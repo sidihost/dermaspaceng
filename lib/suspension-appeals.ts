@@ -168,3 +168,36 @@ export function maskEmail(email: string | null | undefined): string {
   }
   return `${local.slice(0, 2)}${'*'.repeat(Math.min(5, local.length - 2))}@${domain}`
 }
+
+export interface AppealRecordSummary {
+  id: string
+  status: string
+  createdAt: string
+}
+
+/**
+ * Determines whether a suspended account has already submitted an appeal
+ * for the current suspension cycle (either currently pending review, or
+ * already declined since the last reinstatement/approval).
+ *
+ * Expects rows ordered newest-first (`ORDER BY created_at DESC`).
+ */
+export function findBlockingAppealForSuspension(
+  appealsNewestFirst: AppealRecordSummary[],
+): { blocked: true; appeal: AppealRecordSummary; reason: 'pending' | 'already_decided' } | { blocked: false } {
+  for (const row of appealsNewestFirst) {
+    const status = (row.status || '').toLowerCase()
+    if (status === 'approved') {
+      // Any earlier appeal belongs to a previous suspension that was already reinstated.
+      break
+    }
+    if (status === 'pending') {
+      return { blocked: true, appeal: row, reason: 'pending' }
+    }
+    if (status === 'rejected' || status === 'declined') {
+      return { blocked: true, appeal: row, reason: 'already_decided' }
+    }
+  }
+  return { blocked: false }
+}
+

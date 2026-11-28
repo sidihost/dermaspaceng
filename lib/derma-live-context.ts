@@ -18,41 +18,69 @@ import {
   formatLiveWebsiteStatus,
 } from './derma-knowledge'
 
+const LIVE_CONTEXT_TTL_MS = 20_000
+let cachedLiveContext: { value: string; expiresAt: number } | null = null
+let inFlightLiveContext: Promise<string> | null = null
+
+export function clearLiveWebsiteKnowledgeCache(): void {
+  cachedLiveContext = null
+  inFlightLiveContext = null
+}
+
 export async function buildLiveWebsiteKnowledgePrompt(): Promise<string> {
-  const [flagsRes, effectiveRes, maintenanceRes, locationsRes, postsRes] =
-    await Promise.allSettled([
-      getAllFlags(),
-      getEffectiveFlagMap(),
-      getMaintenance(),
-      listLocations(),
-      getPublishedPosts({ limit: 6 }),
-    ])
+  const now = Date.now()
+  if (cachedLiveContext && now < cachedLiveContext.expiresAt) {
+    return cachedLiveContext.value
+  }
+  if (inFlightLiveContext) {
+    return inFlightLiveContext
+  }
 
-  const flags = flagsRes.status === 'fulfilled' ? flagsRes.value : []
-  const effectiveMap = effectiveRes.status === 'fulfilled' ? effectiveRes.value : {}
-  const maintenance =
-    maintenanceRes.status === 'fulfilled'
-      ? maintenanceRes.value
-      : { enabled: false, message: '', eta: null }
-  const activeLocations =
-    locationsRes.status === 'fulfilled' ? locationsRes.value : undefined
-  const recentPosts =
-    postsRes.status === 'fulfilled'
-      ? postsRes.value.map((p) => ({
-          title: p.title,
-          slug: p.slug,
-          categoryName: p.category_name,
-        }))
-      : undefined
+  inFlightLiveContext = (async () => {
+    const [flagsRes, effectiveRes, maintenanceRes, locationsRes, postsRes] =
+      await Promise.allSettled([
+        getAllFlags(),
+        getEffectiveFlagMap(),
+        getMaintenance(),
+        listLocations(),
+        getPublishedPosts({ limit: 6 }),
+      ])
 
-  const canonical = buildCanonicalWebsiteFactsPrompt()
-  const liveStatus = formatLiveWebsiteStatus({
-    flags,
-    effectiveMap,
-    maintenance,
-    activeLocations,
-    recentPosts,
+    const flags = flagsRes.status === 'fulfilled' ? flagsRes.value : []
+    const effectiveMap = effectiveRes.status === 'fulfilled' ? effectiveRes.value : {}
+    const maintenance =
+      maintenanceRes.status === 'fulfilled'
+        ? maintenanceRes.value
+        : { enabled: false, message: '', eta: null }
+    const activeLocations =
+      locationsRes.status === 'fulfilled' ? locationsRes.value : undefined
+    const recentPosts =
+      postsRes.status === 'fulfilled'
+        ? postsRes.value.map((p) => ({
+            title: p.title,
+            slug: p.slug,
+            categoryName: p.category_name,
+          }))
+        : undefined
+
+    const canonical = buildCanonicalWebsiteFactsPrompt()
+    const liveStatus = formatLiveWebsiteStatus({
+      flags,
+      effectiveMap,
+      maintenance,
+      activeLocations,
+      recentPosts,
+    })
+
+    const combined = `${canonical}\n\n${liveStatus}`
+    cachedLiveContext = {
+      value: combined,
+      expiresAt: Date.now() + LIVE_CONTEXT_TTL_MS,
+    }
+    return combined
+  })().finally(() => {
+    inFlightLiveContext = null
   })
 
-  return `${canonical}\n\n${liveStatus}`
+  return inFlightLiveContext
 }

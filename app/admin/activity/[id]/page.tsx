@@ -45,6 +45,8 @@ import {
   User as UserIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SessionTimelineChart } from '@/components/charts/session-timeline-chart'
+import type { UserSessionTimelinePayload } from '@/lib/activity-session-timeline'
 
 interface EventDetail {
   id: number
@@ -78,6 +80,7 @@ interface DetailResponse {
   integrity: { chainLinkIntact: boolean; predecessorHash: string | null; isGenesis: boolean }
   timeline: TimelineItem[]
   ipInsight: { total: number; failed: number }
+  sessionTimeline?: UserSessionTimelinePayload | null
 }
 
 const EVENT_COLORS: Record<string, string> = {
@@ -217,7 +220,7 @@ export default function LoginEventDetailPage() {
     )
   }
 
-  const { event, integrity, timeline, ipInsight } = data
+  const { event, integrity, timeline, ipInsight, sessionTimeline } = data
   const device = deviceFromUA(event.userAgent)
   const created = new Date(event.createdAt)
   const createdDate = created.toLocaleDateString(undefined, {
@@ -459,6 +462,12 @@ export default function LoginEventDetailPage() {
               </dl>
             </section>
           )}
+
+          {/* Session frequency & duration timeline chart (Recharts) */}
+          <SessionTimelineChart
+            userId={event.userId}
+            points={sessionTimeline?.points ?? []}
+          />
 
           {/* Recent activity timeline */}
           {timeline.length > 0 && (

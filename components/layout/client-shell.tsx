@@ -30,6 +30,7 @@ import dynamic from 'next/dynamic'
 import { RootErrorBoundary } from '@/components/shared/root-error-boundary'
 import { useFeatureFlag } from '@/lib/use-feature-flag'
 import { LegalAcceptanceGate } from '@/components/legal/legal-acceptance-gate'
+import DermaAIMount from '@/components/shared/derma-ai-mount'
 
 const AmbientMusic = dynamic(
   () => import('@/components/shared/ambient-music'),
@@ -38,11 +39,6 @@ const AmbientMusic = dynamic(
 
 const BirthdayCelebration = dynamic(
   () => import('@/components/shared/birthday-celebration'),
-  { ssr: false, loading: () => null },
-)
-
-const DermaAIMount = dynamic(
-  () => import('@/components/shared/derma-ai-mount'),
   { ssr: false, loading: () => null },
 )
 

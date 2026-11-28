@@ -1146,7 +1146,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Red-Carpet Glow",
     description:
       "Carbon laser peels for instant glow, refined pores and clearer skin — the favourite red-carpet treatment.",
-    image: "/images/carbon-peel-ng.jpg",
+    image: "/images/carbon-laser-peel.jpg",
     treatments: [
       {
         id: "full-face-carbon-peel",

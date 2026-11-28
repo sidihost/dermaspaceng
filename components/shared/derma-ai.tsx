@@ -21,6 +21,7 @@ import { clearCachedUser } from '@/lib/auth-cache'
 import { logoutAndRedirect } from '@/lib/logout'
 import { useAuth } from '@/hooks/use-auth'
 import Image from 'next/image'
+import { UserAvatar } from './user-avatar'
 import {
   convertLiveChatMessagesToThreadEntries,
   detectHumanHandoffIntent,
@@ -7409,16 +7410,20 @@ export default function DermaAI({
                             aria-label="Open Derma AI settings"
                             title="Settings"
                           >
-                            {userInfo.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={userInfo.avatarUrl}
-                                alt={userInfo.name ? `${userInfo.name} avatar` : 'Your avatar'}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : userInfo.name ? (
-                              <span className="text-[11px] font-bold text-white">
-                                {userInfo.name.charAt(0).toUpperCase()}
+                            {userInfo.avatarUrl || userInfo.name || authUser ? (
+                              <span className="w-full h-full flex items-center justify-center text-[11px] font-bold text-white">
+                                <UserAvatar
+                                  avatarUrl={userInfo.avatarUrl}
+                                  firstName={authUser?.firstName || userInfo.name}
+                                  lastName={authUser?.lastName}
+                                  role={authUser?.role}
+                                  gender={authUser?.gender}
+                                  sizePx={64}
+                                  priority
+                                  alt={userInfo.name ? `${userInfo.name} avatar` : 'Your avatar'}
+                                  fallback={userInfo.name ? userInfo.name.charAt(0).toUpperCase() : 'D'}
+                                  imgClassName="w-full h-full object-cover"
+                                />
                               </span>
                             ) : (
                               <SettingsIcon className="w-3.5 h-3.5 text-white" />

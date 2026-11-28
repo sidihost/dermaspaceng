@@ -259,30 +259,102 @@ export async function pingChatProvider(
   }
 }
 
+interface ProviderHealthEntry {
+  healthy: boolean
+  expiresAt: number
+}
+
+const CHAT_PROVIDER_HEALTHY_TTL_MS = 45_000
+const CHAT_PROVIDER_UNHEALTHY_TTL_MS = 15_000
+const chatProviderHealthCache = new Map<string, ProviderHealthEntry>()
+
 /**
- * Walk the chat chain and return the first provider whose ping
- * succeeds. Caller can then commit to it for streamText() with
- * confidence the upstream is alive. If every provider fails the
- * ping (network outage, all keys revoked, all upstreams down), we
- * still return the LAST entry in the chain so the caller can attempt
- * it anyway and surface a real error to the user instead of a
- * silent empty reply.
+ * Mark a provider as temporarily unhealthy (e.g. when `streamText` errors
+ * or returns empty) so the next request immediately routes around it.
+ */
+export function markChatProviderUnhealthy(
+  providerName: string,
+  now = Date.now(),
+): void {
+  chatProviderHealthCache.set(providerName, {
+    healthy: false,
+    expiresAt: now + CHAT_PROVIDER_UNHEALTHY_TTL_MS,
+  })
+}
+
+/** Reset the in-memory provider health cache (used in tests and resets). */
+export function clearChatProviderHealthCache(): void {
+  chatProviderHealthCache.clear()
+}
+
+/**
+ * Walk the chat chain and return the first healthy provider.
+ *
+ * Uses a short 45-second in-memory health cache so steady-state turns
+ * start streaming immediately (0ms pre-flight overhead) instead of
+ * paying a redundant LLM ping round-trip on every message, while
+ * `markChatProviderUnhealthy()` immediately invalidates any provider
+ * that errors mid-stream.
  */
 export async function pickFirstHealthyChatProvider(
   chain: ProviderPick[],
   timeoutMs = 2500,
-): Promise<{ pick: ProviderPick; healthy: boolean }> {
+  opts?: {
+    now?: number
+    pingFn?: (pick: ProviderPick, timeoutMs: number) => Promise<boolean>
+  },
+): Promise<{ pick: ProviderPick; healthy: boolean; fromCache?: boolean }> {
+  const now = opts?.now ?? Date.now()
+  const ping = opts?.pingFn ?? pingChatProvider
+
+  // Fast path: pick the highest-priority provider that already passed a
+  // recent health probe within the TTL window.
   for (const pick of chain) {
-    const ok = await pingChatProvider(pick, timeoutMs)
-    if (ok) {
-      console.log(`Chat provider healthy: ${pick.name}`)
-      return { pick, healthy: true }
+    const cached = chatProviderHealthCache.get(pick.name)
+    if (cached && cached.healthy && now < cached.expiresAt) {
+      return { pick, healthy: true, fromCache: true }
     }
   }
+
+  // Probe providers that aren't currently in a short unhealthy cooldown.
+  const skippedUnhealthy: ProviderPick[] = []
+  for (const pick of chain) {
+    const cached = chatProviderHealthCache.get(pick.name)
+    if (cached && !cached.healthy && now < cached.expiresAt) {
+      skippedUnhealthy.push(pick)
+      continue
+    }
+    const ok = await ping(pick, timeoutMs)
+    chatProviderHealthCache.set(pick.name, {
+      healthy: ok,
+      expiresAt:
+        now + (ok ? CHAT_PROVIDER_HEALTHY_TTL_MS : CHAT_PROVIDER_UNHEALTHY_TTL_MS),
+    })
+    if (ok) {
+      console.log(`Chat provider healthy: ${pick.name}`)
+      return { pick, healthy: true, fromCache: false }
+    }
+  }
+
+  // If every non-cooldown provider failed, re-probe any cooled-down
+  // providers before giving up (covers transient spikes).
+  for (const pick of skippedUnhealthy) {
+    const ok = await ping(pick, timeoutMs)
+    chatProviderHealthCache.set(pick.name, {
+      healthy: ok,
+      expiresAt:
+        now + (ok ? CHAT_PROVIDER_HEALTHY_TTL_MS : CHAT_PROVIDER_UNHEALTHY_TTL_MS),
+    })
+    if (ok) {
+      console.log(`Chat provider recovered: ${pick.name}`)
+      return { pick, healthy: true, fromCache: false }
+    }
+  }
+
   // Nothing answered — return the last entry so the caller can still
   // try it (and surface its real error) rather than crash.
   console.error('Every chat provider failed ping')
-  return { pick: chain[chain.length - 1], healthy: false }
+  return { pick: chain[chain.length - 1], healthy: false, fromCache: false }
 }
 
 /**

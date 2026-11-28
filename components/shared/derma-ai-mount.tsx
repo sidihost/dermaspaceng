@@ -1,15 +1,19 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { ButterflyLogo } from './butterfly-logo'
 import type { DermaLiveChatStatusDetail } from './derma-inline-live-chat'
+import { isLocalAssetUrl } from '@/lib/avatar-utils'
 
 /**
  * Lightweight avatar for the floating launcher when a live rep is active.
- * Kept inline here so we don't statically import the ~2,700-line
- * `derma-inline-live-chat.tsx` module into every page bundle.
+ * Optimizes local `/avatars/*` portraits through Next `<Image>` (converting
+ * 400KB+ JPEGs into tiny WebP thumbnails) while keeping native `<img>` with
+ * high fetch priority for external/CDN/data URLs.
  */
 function LauncherRepAvatar({
   src,
@@ -31,6 +35,24 @@ function LauncherRepAvatar({
   const initial = label.charAt(0).toUpperCase() || 'D'
 
   if (cleanSrc && !imgFailed) {
+    if (isLocalAssetUrl(cleanSrc)) {
+      return (
+        <Image
+          src={cleanSrc}
+          alt={label}
+          width={size * 2}
+          height={size * 2}
+          sizes={`${size}px`}
+          priority
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          style={{ width: size, height: size }}
+          className="w-full h-full rounded-full object-cover shrink-0 bg-[#FAF6FB] border-2 border-white"
+        />
+      )
+    }
+
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -39,7 +61,9 @@ function LauncherRepAvatar({
         width={size}
         height={size}
         referrerPolicy="no-referrer"
+        loading="eager"
         decoding="async"
+        fetchPriority="high"
         onError={() => setImgFailed(true)}
         style={{ width: size, height: size }}
         className="w-full h-full rounded-full object-cover shrink-0 bg-[#FAF6FB] border-2 border-white"
@@ -59,20 +83,94 @@ function LauncherRepAvatar({
 }
 
 /**
- * DermaAI is large (≈6,600 lines + speech / audio / map deps), so we
+ * Deduplicated chunk preloader for the heavy `derma-ai.tsx` bundle.
+ * Triggered on browser idle after initial paint AND immediately on
+ * launcher hover/touch/focus so the panel opens synchronously with
+ * zero blank delay when tapped.
+ */
+let dermaAIChunkPreloadPromise: Promise<unknown> | null = null
+function preloadDermaAIChunk() {
+  if (typeof window === 'undefined') return
+  if (!dermaAIChunkPreloadPromise) {
+    dermaAIChunkPreloadPromise = import('@/components/shared/derma-ai').catch(
+      () => {
+        dermaAIChunkPreloadPromise = null
+      },
+    )
+  }
+}
+
+/**
+ * Instant 0ms branded panel shell shown ONLY if the user clicks the
+ * launcher before the idle/hover chunk prefetch finishes. Matches the
+ * exact Derma AI floating panel geometry so hydration swaps cleanly
+ * with zero layout jump.
+ */
+function DermaAILaunchShell() {
+  return (
+    <div
+      aria-label="Opening Derma AI"
+      className="fixed z-[65] inset-0 md:inset-auto md:bottom-4 md:right-4 md:h-[min(680px,calc(100dvh-2rem))] lg:bottom-6 lg:right-6 lg:h-[min(740px,calc(100dvh-3rem))] xl:right-8 xl:h-[min(780px,calc(100dvh-4rem))] md:w-[min(440px,calc(100vw-2rem))] lg:w-[min(600px,calc(100vw-3rem))] xl:w-[min(680px,calc(100vw-4rem))] flex flex-col bg-white md:rounded-2xl md:border md:border-gray-200/80 overflow-hidden"
+    >
+      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 flex-shrink-0 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-[#7B2D8E] flex items-center justify-center shrink-0">
+            <ButterflyLogo className="w-4.5 h-4.5 text-white" />
+          </div>
+          <div className="min-w-0 leading-tight">
+            <h3 className="font-semibold text-gray-900 text-[15px] tracking-tight truncate">
+              Derma AI
+            </h3>
+            <p className="text-[12.5px] leading-none mt-1 text-emerald-600 font-medium inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              Available
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new Event('closeDermaAI'))
+            }
+          }}
+          className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/10 rounded-full transition-colors"
+          aria-label="Close chat"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="flex-1 p-5 flex flex-col justify-center items-center gap-3 bg-white">
+        <div className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center">
+          <ButterflyLogo className="w-6 h-6 text-[#7B2D8E]" />
+        </div>
+        <p className="text-sm font-medium text-gray-800">Preparing Derma AI…</p>
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E] animate-bounce [animation-delay:-0.3s]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E] animate-bounce [animation-delay:-0.15s]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E] animate-bounce" />
+        </div>
+      </div>
+      <div className="px-3 py-3 border-t border-gray-100 bg-white">
+        <div className="h-11 rounded-full bg-gray-50 border border-gray-200/80" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * DermaAI is large (speech / audio / map / live-chat deps), so we
  * code-split it out of the main bundle with `next/dynamic`. SSR is
  * disabled because the component touches `window`, `navigator`,
- * `localStorage`, and the Web Speech API on mount — none of which
- * exist on the server.
+ * `localStorage`, and the Web Speech API on mount.
  *
- * The chunk download starts as soon as this mount component
- * hydrates. By the time the user taps (usually several seconds
- * later) the chunk is already parsed and the panel can render
- * synchronously.
+ * The chunk is prefetched quietly during browser idle (and on
+ * launcher hover/touch/focus), and `DermaAILaunchShell` guarantees
+ * instant visual feedback even on a sub-second first click.
  */
 const DermaAI = dynamic(() => import('@/components/shared/derma-ai'), {
   ssr: false,
-  loading: () => null,
+  loading: () => <DermaAILaunchShell />,
 })
 
 // Paths where the assistant should NOT mount. We keep it out of:
@@ -182,6 +280,26 @@ export default function DermaAIMount() {
     moved: boolean
     pointerId: number
   } | null>(null)
+
+  // Quietly warm the Derma AI chunk during browser idle so clicking the
+  // floating launcher opens synchronously without waiting on a network fetch.
+  useEffect(() => {
+    if (blocked || typeof window === 'undefined') return
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(() => preloadDermaAIChunk(), {
+        timeout: 1200,
+      })
+      return () => {
+        win.cancelIdleCallback?.(idleId)
+      }
+    }
+    const timer = window.setTimeout(() => preloadDermaAIChunk(), 400)
+    return () => window.clearTimeout(timer)
+  }, [blocked])
 
   // Restore saved launcher position. Same storage key DermaAI used
   // previously, so returning users keep their dragged position
@@ -313,6 +431,9 @@ export default function DermaAIMount() {
             ? `Open Live Support with ${liveRepName} — drag to reposition`
             : 'Open Derma AI — drag to reposition'
         }
+        onPointerEnter={preloadDermaAIChunk}
+        onTouchStart={preloadDermaAIChunk}
+        onFocus={preloadDermaAIChunk}
         onClick={() => {
           // Swallow the click if it was actually the tail-end of a
           // drag gesture. Otherwise lifting your finger after
@@ -321,9 +442,11 @@ export default function DermaAIMount() {
             draggedRef.current = false
             return
           }
+          preloadDermaAIChunk()
           openPanel()
         }}
         onPointerDown={(e) => {
+          preloadDermaAIChunk()
           if (!buttonRef.current) return
           const rect = buttonRef.current.getBoundingClientRect()
           dragStateRef.current = {

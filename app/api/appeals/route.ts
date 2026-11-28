@@ -7,6 +7,7 @@ import { sendAppealReceivedEmail } from '@/lib/email'
 import { notifyAdmins } from '@/lib/notifications'
 import { ensureAccountAppealsTable } from '@/lib/suspension-appeals-db'
 import {
+  findBlockingAppealForSuspension,
   normalizeAppealRole,
   validateAppealSubmission,
   verifyAppealToken,
@@ -15,6 +16,35 @@ import {
 export const dynamic = 'force-dynamic'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+type AppealTargetUser = {
+  id: string
+  email: string | null
+  first_name: string | null
+  last_name: string | null
+  role: string | null
+  is_active: boolean
+  deleted_at: string | null
+}
+
+async function checkBlockingAppeal(userId: string) {
+  await ensureAccountAppealsTable()
+  const rows = (await sql`
+    SELECT id, status, created_at
+    FROM account_appeals
+    WHERE user_id = ${userId}
+    ORDER BY created_at DESC
+    LIMIT 10
+  `) as Array<{ id: string; status: string; created_at: string }>
+
+  return findBlockingAppealForSuspension(
+    rows.map((row) => ({
+      id: String(row.id),
+      status: String(row.status),
+      createdAt: String(row.created_at),
+    })),
+  )
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -49,15 +79,7 @@ export async function POST(request: NextRequest) {
     const rawToken = typeof body.token === 'string' ? body.token.trim() : ''
     const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
 
-    let targetUser: {
-      id: string
-      email: string | null
-      first_name: string | null
-      last_name: string | null
-      role: string | null
-      is_active: boolean
-      deleted_at: string | null
-    } | null = null
+    let targetUser: AppealTargetUser | null = null
     let suspensionReason: string | null = null
 
     if (rawToken) {
@@ -67,8 +89,8 @@ export async function POST(request: NextRequest) {
           {
             error:
               verified.code === 'expired'
-                ? 'Your appeal link has expired. Enter your account email instead to submit an appeal.'
-                : 'Your appeal link is invalid. Enter your account email instead to submit an appeal.',
+                ? 'Your appeal link has expired. Please return to the sign-in screen to request a fresh link.'
+                : 'Your appeal link is invalid. Please return to the sign-in screen and try again.',
           },
           { status: 400 },
         )
@@ -79,15 +101,7 @@ export async function POST(request: NextRequest) {
         FROM users
         WHERE id = ${verified.payload.userId}
         LIMIT 1
-      `) as Array<{
-        id: string
-        email: string | null
-        first_name: string | null
-        last_name: string | null
-        role: string | null
-        is_active: boolean
-        deleted_at: string | null
-      }>
+      `) as AppealTargetUser[]
       const candidate = rows[0] ?? null
       if (
         !candidate ||
@@ -96,168 +110,73 @@ export async function POST(request: NextRequest) {
       ) {
         return NextResponse.json(
           {
-            error:
-              'Your appeal link is no longer valid. Enter your account email instead to submit an appeal.',
+            error: 'Your appeal link is no longer valid.',
           },
           { status: 400 },
         )
       }
       targetUser = candidate
-
-      if (targetUser.is_active !== false) {
+    } else {
+      if (!rawEmail || rawEmail.length > 254 || !EMAIL_RE.test(rawEmail)) {
         return NextResponse.json(
-          {
-            error: 'This account is currently active and does not require an appeal. You can sign in directly.',
-          },
-          { status: 409 },
+          { error: 'Please enter the email address on your suspended account.' },
+          { status: 400 },
         )
       }
 
-      await ensureAccountAppealsTable()
+      const emailLimit = await rateLimit('appeals:email', rawEmail, 5, 3600)
+      if (!emailLimit.ok) {
+        return NextResponse.json(
+          { error: 'Too many appeal requests for this email address. Please try again later.' },
+          { status: 429 },
+        )
+      }
 
-      const existing = (await sql`
-        SELECT id, created_at
-        FROM account_appeals
-        WHERE user_id = ${targetUser.id} AND status = 'pending'
-        ORDER BY created_at DESC
+      const rows = (await sql`
+        SELECT id, email, first_name, last_name, role, COALESCE(is_active, TRUE) AS is_active, deleted_at
+        FROM users
+        WHERE LOWER(email) = LOWER(${rawEmail})
+          AND deleted_at IS NULL
         LIMIT 1
-      `) as Array<{ id: string; created_at: string }>
+      `) as AppealTargetUser[]
+      targetUser = rows[0] ?? null
 
-      if (existing.length > 0) {
+      if (!targetUser) {
         return NextResponse.json(
           {
-            error: 'You already have an appeal under review.',
-            existingAppealId: String(existing[0].id),
-            createdAt: String(existing[0].created_at),
+            error:
+              "We couldn't find a suspended Dermaspace account matching that email address.",
           },
-          { status: 409 },
+          { status: 404 },
         )
       }
+    }
 
-      const appealId = `APL-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`
-      const userRole = normalizeAppealRole(targetUser.role)
-      const userName =
-        [targetUser.first_name, targetUser.last_name].filter(Boolean).join(' ').trim() ||
-        targetUser.email ||
-        'Dermaspace Member'
-      const storedEmail = targetUser.email || ''
-
-      await sql`
-        INSERT INTO account_appeals (
-          id,
-          user_id,
-          user_email,
-          user_name,
-          user_role,
-          suspension_reason,
-          appeal_message,
-          contact_email,
-          status
-        ) VALUES (
-          ${appealId},
-          ${String(targetUser.id)},
-          ${storedEmail},
-          ${userName},
-          ${userRole},
-          ${suspensionReason},
-          ${validation.appealMessage},
-          ${validation.contactEmail},
-          'pending'
-        )
-      `
-
-      if (targetUser.email && !isPlaceholderEmail(targetUser.email)) {
-        await sendAppealReceivedEmail({
-          email: targetUser.email,
-          firstName: targetUser.first_name,
-          appealId,
-          role: userRole,
-        }).catch((err) => {
-          console.error('[api/appeals] failed to send confirmation email:', err)
-        })
-      }
-
-      const roleLabel = userRole === 'user' ? 'Client' : userRole === 'staff' ? 'Staff' : 'Admin'
-      await notifyAdmins({
-        title: 'New suspension appeal',
-        message: `${roleLabel} ${userName} submitted appeal ${appealId}.`,
-        type: 'system',
-        referenceType: 'appeal',
-        referenceId: appealId,
-        actionUrl: '/admin/appeals',
-        priority: 'high',
-        roles: ['admin'],
-      })
-
+    if (targetUser.is_active !== false) {
       return NextResponse.json(
         {
-          success: true,
-          appealId,
-          status: 'pending',
+          error:
+            'This account is currently active and does not require an appeal. You can sign in directly.',
         },
-        { status: 201 },
+        { status: 409 },
       )
     }
 
-    // Untokenized appeal submission: prevent account/suspension-status
-    // enumeration and third-party contactEmail relay abuse by enforcing
-    // per-email rate limiting and always returning the same generic
-    // confirmation regardless of whether the email exists, is active, or
-    // already has an open appeal.
-    if (!rawEmail || rawEmail.length > 254 || !EMAIL_RE.test(rawEmail)) {
+    const blocking = await checkBlockingAppeal(targetUser.id)
+    if (blocking.blocked) {
       return NextResponse.json(
-        { error: 'Please enter the email address on your suspended account.' },
-        { status: 400 },
+        {
+          error:
+            blocking.reason === 'pending'
+              ? 'You already have an appeal under review for this account.'
+              : 'An appeal has already been submitted and reviewed for this suspension.',
+          alreadySubmitted: true,
+          appealStatus: blocking.appeal.status,
+          existingAppealId: blocking.appeal.id,
+          createdAt: blocking.appeal.createdAt,
+        },
+        { status: 409 },
       )
-    }
-
-    const emailLimit = await rateLimit('appeals:email', rawEmail, 3, 3600)
-    if (!emailLimit.ok) {
-      return NextResponse.json(
-        { error: 'Too many appeal requests for this email address. Please try again later.' },
-        { status: 429 },
-      )
-    }
-
-    const genericSuccess = {
-      success: true,
-      generic: true,
-      message:
-        'If a suspended account matches that email address, your appeal has been recorded and updates will be sent to the email address on file.',
-    }
-
-    const rows = (await sql`
-      SELECT id, email, first_name, last_name, role, COALESCE(is_active, TRUE) AS is_active, deleted_at
-      FROM users
-      WHERE LOWER(email) = LOWER(${rawEmail})
-        AND deleted_at IS NULL
-      LIMIT 1
-    `) as Array<{
-      id: string
-      email: string | null
-      first_name: string | null
-      last_name: string | null
-      role: string | null
-      is_active: boolean
-      deleted_at: string | null
-    }>
-    targetUser = rows[0] ?? null
-
-    if (!targetUser || targetUser.is_active !== false) {
-      return NextResponse.json(genericSuccess, { status: 200 })
-    }
-
-    await ensureAccountAppealsTable()
-
-    const existing = (await sql`
-      SELECT id
-      FROM account_appeals
-      WHERE user_id = ${targetUser.id} AND status = 'pending'
-      LIMIT 1
-    `) as Array<{ id: string }>
-
-    if (existing.length > 0) {
-      return NextResponse.json(genericSuccess, { status: 200 })
     }
 
     const appealId = `APL-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`
@@ -266,6 +185,7 @@ export async function POST(request: NextRequest) {
       [targetUser.first_name, targetUser.last_name].filter(Boolean).join(' ').trim() ||
       targetUser.email ||
       'Dermaspace Member'
+    const storedEmail = targetUser.email || rawEmail
 
     await sql`
       INSERT INTO account_appeals (
@@ -281,10 +201,10 @@ export async function POST(request: NextRequest) {
       ) VALUES (
         ${appealId},
         ${String(targetUser.id)},
-        ${targetUser.email || rawEmail},
+        ${storedEmail},
         ${userName},
         ${userRole},
-        ${null},
+        ${suspensionReason},
         ${validation.appealMessage},
         ${validation.contactEmail},
         'pending'
@@ -314,7 +234,14 @@ export async function POST(request: NextRequest) {
       roles: ['admin'],
     })
 
-    return NextResponse.json(genericSuccess, { status: 200 })
+    return NextResponse.json(
+      {
+        success: true,
+        appealId,
+        status: 'pending',
+      },
+      { status: 201 },
+    )
   } catch (error) {
     console.error('[api/appeals] POST error:', error)
     return NextResponse.json(

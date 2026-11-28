@@ -12,7 +12,9 @@
 // ---------------------------------------------------------------------------
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
+import { isLocalAssetUrl } from '@/lib/avatar-utils'
 import {
   Check,
   CheckCheck,
@@ -179,22 +181,44 @@ export function RepAvatar({
 
   const core =
     cleanSrc && !imgFailed ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={cleanSrc}
-        alt={label}
-        width={size}
-        height={size}
-        referrerPolicy="no-referrer"
-        decoding="async"
-        onError={() => setImgFailed(true)}
-        style={{ width: size, height: size }}
-        className={cn(
-          'rounded-full object-cover shrink-0 bg-[#FAF6FB]',
-          brandCircles ? 'border-2 border-white' : 'border border-[#7B2D8E]/25',
-          className,
-        )}
-      />
+      isLocalAssetUrl(cleanSrc) ? (
+        <Image
+          src={cleanSrc}
+          alt={label}
+          width={size * 2}
+          height={size * 2}
+          sizes={`${size}px`}
+          priority
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          style={{ width: size, height: size }}
+          className={cn(
+            'rounded-full object-cover shrink-0 bg-[#FAF6FB]',
+            brandCircles ? 'border-2 border-white' : 'border border-[#7B2D8E]/25',
+            className,
+          )}
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={cleanSrc}
+          alt={label}
+          width={size}
+          height={size}
+          referrerPolicy="no-referrer"
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
+          onError={() => setImgFailed(true)}
+          style={{ width: size, height: size }}
+          className={cn(
+            'rounded-full object-cover shrink-0 bg-[#FAF6FB]',
+            brandCircles ? 'border-2 border-white' : 'border border-[#7B2D8E]/25',
+            className,
+          )}
+        />
+      )
     ) : (
       <div
         aria-label={label}
@@ -256,6 +280,27 @@ export function CustomerAvatar({
     '?'
 
   if (cleanSrc && !imgFailed) {
+    if (isLocalAssetUrl(cleanSrc)) {
+      return (
+        <Image
+          src={cleanSrc}
+          alt={label}
+          width={size * 2}
+          height={size * 2}
+          sizes={`${size}px`}
+          priority
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          style={{ width: size, height: size }}
+          className={cn(
+            'rounded-full object-cover shrink-0 border border-gray-200 bg-[#FAF6FB]',
+            className,
+          )}
+        />
+      )
+    }
+
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -264,7 +309,9 @@ export function CustomerAvatar({
         width={size}
         height={size}
         referrerPolicy="no-referrer"
+        loading="eager"
         decoding="async"
+        fetchPriority="high"
         onError={() => setImgFailed(true)}
         style={{ width: size, height: size }}
         className={cn(

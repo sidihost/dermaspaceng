@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
+import {
+  buildUserSessionTimeline,
+  type UserSessionTimelinePayload,
+} from '@/lib/activity-session-timeline'
 
 /**
  * GET /api/admin/activity/logins/[id]
@@ -75,17 +79,89 @@ export async function GET(
         ? r.prev_hash === null || r.prev_hash === undefined
         : r.prev_hash === predecessorHash
 
-    // The actor's recent auth timeline (skip this build for anonymous /
-    // unknown-identifier failed attempts where user_id is NULL).
+    // The actor's recent auth timeline + 30-day session frequency & duration
+    // telemetry (skip for anonymous / unknown-identifier failed attempts
+    // where user_id is NULL).
+    const safeQuery = async <T,>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+      try {
+        return await fn()
+      } catch {
+        return fallback
+      }
+    }
+
     let timeline: any[] = []
+    let sessionTimeline: UserSessionTimelinePayload | null = null
     if (r.user_id) {
-      timeline = (await sql`
-        SELECT id, event_type, ip_address, user_agent, created_at, event_data
-        FROM auth_audit_chain
-        WHERE user_id = ${r.user_id}
-        ORDER BY created_at DESC
-        LIMIT 8
-      `) as any[]
+      const [recentTimeline, authWindowRows, sessionRows, pageViewRows] =
+        await Promise.all([
+          sql`
+            SELECT id, event_type, ip_address, user_agent, created_at, event_data
+            FROM auth_audit_chain
+            WHERE user_id = ${r.user_id}
+            ORDER BY created_at DESC
+            LIMIT 8
+          ` as Promise<any[]>,
+          safeQuery(
+            () =>
+              sql`
+                SELECT id, event_type, created_at
+                FROM auth_audit_chain
+                WHERE user_id = ${r.user_id}
+                  AND created_at >= NOW() - INTERVAL '30 days'
+                ORDER BY created_at ASC
+                LIMIT 500
+              ` as Promise<any[]>,
+            [] as any[],
+          ),
+          safeQuery(
+            () =>
+              sql`
+                SELECT id, created_at, expires_at
+                FROM sessions
+                WHERE user_id = ${r.user_id}
+                  AND created_at >= NOW() - INTERVAL '30 days'
+                ORDER BY created_at ASC
+                LIMIT 200
+              ` as Promise<any[]>,
+            [] as any[],
+          ),
+          safeQuery(
+            () =>
+              sql`
+                SELECT created_at
+                FROM page_views
+                WHERE user_id = ${r.user_id}
+                  AND created_at >= NOW() - INTERVAL '30 days'
+                ORDER BY created_at ASC
+                LIMIT 1000
+              ` as Promise<any[]>,
+            [] as any[],
+          ),
+        ])
+
+      const toIso = (v: unknown): string =>
+        v instanceof Date ? v.toISOString() : String(v ?? '')
+
+      timeline = recentTimeline
+      sessionTimeline = buildUserSessionTimeline({
+        userId: String(r.user_id),
+        windowDays: 30,
+        authEvents: authWindowRows.map((row) => ({
+          id: Number(row.id),
+          eventType: String(row.event_type),
+          createdAt: toIso(row.created_at),
+        })),
+        sessions: sessionRows.map((row) => ({
+          id: String(row.id),
+          createdAt: toIso(row.created_at),
+          expiresAt: row.expires_at ? toIso(row.expires_at) : null,
+        })),
+        pageViews: pageViewRows.map((row) => ({
+          createdAt: toIso(row.created_at),
+        })),
+        behaviors: [],
+      })
     }
 
     // How chatty is this IP? Quick triage signal for failed attempts.
@@ -144,6 +220,7 @@ export async function GET(
         total: sameIpCount,
         failed: sameIpFailed,
       },
+      sessionTimeline,
     })
   } catch (error) {
     console.error('Get login event detail error:', error)

@@ -37,7 +37,7 @@ type VerifyResponse = {
   valid: boolean
   code?: string
   error?: string
-  status?: 'eligible' | 'already_pending' | 'reinstated'
+  status?: 'eligible' | 'already_pending' | 'already_decided' | 'reinstated'
   firstName?: string | null
   email?: string | null
   maskedEmail?: string | null
@@ -46,11 +46,54 @@ type VerifyResponse = {
   appeal?: {
     id: string
     createdAt: string
+    status?: string
   }
 }
 
 const DERMASPACE_LOGO =
   'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp'
+
+function getSubmittedAppealStorageKey(emailAddress: string): string {
+  return `ds.appeal.submitted:${emailAddress.trim().toLowerCase()}`
+}
+
+function readLocalSubmittedAppeal(
+  emailAddress: string,
+): { id: string; createdAt: string; status: 'already_pending' | 'already_decided' } | null {
+  if (typeof window === 'undefined' || !emailAddress.trim()) return null
+  try {
+    const raw = window.sessionStorage.getItem(getSubmittedAppealStorageKey(emailAddress))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as {
+      id?: string
+      createdAt?: string
+      status?: 'already_pending' | 'already_decided'
+    }
+    if (!parsed?.id) return null
+    return {
+      id: String(parsed.id),
+      createdAt: String(parsed.createdAt || new Date().toISOString()),
+      status: parsed.status === 'already_decided' ? 'already_decided' : 'already_pending',
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeLocalSubmittedAppeal(
+  emailAddress: string,
+  record: { id: string; createdAt: string; status: 'already_pending' | 'already_decided' },
+) {
+  if (typeof window === 'undefined' || !emailAddress.trim()) return
+  try {
+    window.sessionStorage.setItem(
+      getSubmittedAppealStorageKey(emailAddress),
+      JSON.stringify(record),
+    )
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function BrandSidePanel({
   eyebrow,
@@ -103,7 +146,7 @@ function AppealPortalContent({
     initialSignedInUser,
   )
   const [signingOut, setSigningOut] = useState(false)
-  const [verifying, setVerifying] = useState(Boolean(token))
+  const [verifying, setVerifying] = useState(Boolean(token || fallbackEmail))
   const [tokenInfo, setTokenInfo] = useState<VerifyResponse | null>(null)
 
   const [email, setEmail] = useState(fallbackEmail)
@@ -112,7 +155,6 @@ function AppealPortalContent({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [submittedAppealId, setSubmittedAppealId] = useState<string | null>(null)
-  const [submittedGenericMessage, setSubmittedGenericMessage] = useState<string | null>(null)
 
   const handleSignOutToAppeal = async () => {
     setSigningOut(true)
@@ -130,45 +172,86 @@ function AppealPortalContent({
 
   useEffect(() => {
     if (fallbackEmail) {
-      setEmail((prev) => prev || fallbackEmail)
+      setEmail(fallbackEmail)
     }
   }, [fallbackEmail])
 
   useEffect(() => {
     let cancelled = false
-    if (!token) {
+    if (!token && !fallbackEmail) {
       setVerifying(false)
       setTokenInfo(null)
       return
     }
+
+    const verifyUrl = token
+      ? `/api/appeals/verify?token=${encodeURIComponent(token)}`
+      : `/api/appeals/verify?email=${encodeURIComponent(fallbackEmail)}`
+
     setVerifying(true)
-    fetch(`/api/appeals/verify?token=${encodeURIComponent(token)}`, {
+    fetch(verifyUrl, {
       cache: 'no-store',
     })
       .then((res) => res.json())
       .then((data: VerifyResponse) => {
-        if (!cancelled) {
+        if (cancelled) return
+        const resolvedEmail = (data.email || fallbackEmail || '').trim().toLowerCase()
+        if (resolvedEmail) {
+          setEmail(resolvedEmail)
+        }
+
+        // If backend reports already_pending or already_decided, remember locally too.
+        if (
+          (data.status === 'already_pending' || data.status === 'already_decided') &&
+          data.appeal?.id &&
+          resolvedEmail
+        ) {
+          writeLocalSubmittedAppeal(resolvedEmail, {
+            id: data.appeal.id,
+            createdAt: data.appeal.createdAt,
+            status: data.status,
+          })
           setTokenInfo(data)
-          if (data.valid && data.email) {
-            setEmail(data.email)
-          } else if (fallbackEmail) {
-            setEmail((prev) => prev || fallbackEmail)
+          return
+        }
+
+        // Immediate refresh guard if the visitor just submitted in this browser session.
+        if (data.status === 'eligible' && resolvedEmail) {
+          const cached = readLocalSubmittedAppeal(resolvedEmail)
+          if (cached) {
+            setTokenInfo({
+              ...data,
+              status: cached.status,
+              appeal: { id: cached.id, createdAt: cached.createdAt },
+            })
+            return
           }
-          if (!data.valid && data.error) {
-            setError(data.error)
-          }
+        }
+
+        setTokenInfo(data)
+        if (!data.valid && data.error) {
+          setError(data.error)
         }
       })
       .catch(() => {
-        if (!cancelled) {
-          if (fallbackEmail) {
-            setEmail((prev) => prev || fallbackEmail)
+        if (cancelled) return
+        if (fallbackEmail) {
+          setEmail(fallbackEmail)
+          const cached = readLocalSubmittedAppeal(fallbackEmail)
+          if (cached) {
+            setTokenInfo({
+              valid: true,
+              status: cached.status,
+              email: fallbackEmail,
+              appeal: { id: cached.id, createdAt: cached.createdAt },
+            })
+            return
           }
-          setTokenInfo({
-            valid: false,
-            error: 'Could not verify your link. Please enter your account email below.',
-          })
         }
+        setTokenInfo({
+          valid: false,
+          error: 'Could not verify your account status right now. Please try again shortly.',
+        })
       })
       .finally(() => {
         if (!cancelled) setVerifying(false)
@@ -179,6 +262,10 @@ function AppealPortalContent({
   }, [token, fallbackEmail])
 
   const hasValidToken = Boolean(token && tokenInfo?.valid)
+  const lockedEmailValue = hasValidToken
+    ? tokenInfo?.email || tokenInfo?.maskedEmail || fallbackEmail || email
+    : fallbackEmail || tokenInfo?.email || ''
+  const isEmailLocked = Boolean(hasValidToken || fallbackEmail || tokenInfo?.email)
   const isStaff = Boolean(
     hasValidToken && (tokenInfo?.role === 'staff' || tokenInfo?.role === 'admin'),
   )
@@ -186,38 +273,54 @@ function AppealPortalContent({
   const eyebrow = 'Dermaspace Account Security'
   const sidePoints = [
     'Your account details, history, and records remain safely preserved during review.',
-    'Every reinstatement request is automatically routed to the appropriate Dermaspace review team.',
-    'Automated updates are sent directly to your email once a decision is made.',
+    'Every reinstatement request is reviewed directly by our Dermaspace team.',
+    'An email update is sent to your address on file as soon as a decision is made.',
   ]
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setSubmitting(true)
+    const activeEmail = (isEmailLocked ? lockedEmailValue : email).trim().toLowerCase()
     try {
       const res = await fetch('/api/appeals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...(hasValidToken ? { token } : { email: email.trim() }),
+          ...(hasValidToken ? { token } : { email: activeEmail }),
           appealMessage: appealMessage.trim(),
           contactEmail: contactEmail.trim() || undefined,
         }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        if (data?.existingAppealId) {
+        if (data?.existingAppealId || data?.alreadySubmitted) {
+          const nextStatus =
+            data?.appealStatus === 'rejected' || data?.appealStatus === 'declined'
+              ? 'already_decided'
+              : 'already_pending'
+          const record = {
+            id: String(data.existingAppealId || 'Submitted'),
+            createdAt: String(data.createdAt || new Date().toISOString()),
+            status: nextStatus as 'already_pending' | 'already_decided',
+          }
+          if (activeEmail) {
+            writeLocalSubmittedAppeal(activeEmail, record)
+          }
           setTokenInfo((prev) => ({
             ...(prev ?? { valid: true }),
-            status: 'already_pending',
+            status: nextStatus,
             appeal: {
-              id: String(data.existingAppealId),
-              createdAt: data.createdAt || new Date().toISOString(),
+              id: record.id,
+              createdAt: record.createdAt,
+              status: data?.appealStatus,
             },
           }))
           notify.info(
-            'Appeal already under review',
-            `Reference ${String(data.existingAppealId)} is currently in our review queue.`,
+            nextStatus === 'already_decided'
+              ? 'Appeal already reviewed'
+              : 'Appeal already under review',
+            `Reference ${record.id} is already recorded for this account.`,
           )
           return
         }
@@ -226,21 +329,20 @@ function AppealPortalContent({
         notify.error('Could not submit appeal', message)
         return
       }
-      if (data?.generic) {
-        const genericMsg = String(
-          data.message ||
-            'If a suspended account matches that email address, your appeal has been recorded and updates will be sent to the email address on file.',
-        )
-        setSubmittedGenericMessage(genericMsg)
-        notify.success('Account appeal submitted')
-      } else {
-        const refId = String(data.appealId || 'Submitted')
-        setSubmittedAppealId(refId)
-        notify.success(
-          'Account appeal received',
-          `Reference ${refId} has been queued for review.`,
-        )
+
+      const refId = String(data.appealId || 'Submitted')
+      if (activeEmail) {
+        writeLocalSubmittedAppeal(activeEmail, {
+          id: refId,
+          createdAt: new Date().toISOString(),
+          status: 'already_pending',
+        })
       }
+      setSubmittedAppealId(refId)
+      notify.success(
+        'Appeal received',
+        `Reference ${refId} has been queued for our review team.`,
+      )
     } catch {
       setError('Something went wrong. Please try again.')
       notify.error('Network error', 'Could not reach Dermaspace. Please try again.')
@@ -322,7 +424,7 @@ function AppealPortalContent({
         <BrandSidePanel
           eyebrow={eyebrow}
           title="Account Appeal"
-          description="We are verifying your suspension notice so you can submit an appeal for review."
+          description="We are checking your account appeal status before loading your form."
           points={sidePoints}
         />
         <div className="flex-1 flex items-center justify-center px-6 py-16">
@@ -335,45 +437,50 @@ function AppealPortalContent({
     )
   }
 
-  if (submittedAppealId || submittedGenericMessage) {
+  if (submittedAppealId) {
     return (
       <div className="min-h-screen bg-white lg:flex lg:flex-row">
         <BrandSidePanel
           eyebrow={eyebrow}
-          title="Appeal Submitted"
-          description="Our team reviews every reinstatement request carefully and will send an automated update to your email."
+          title="Appeal Received"
+          description="Our team reviews every reinstatement request personally and will send an email update once your review is complete."
           points={sidePoints}
         />
         <div className="flex-1 flex items-center justify-center px-6 pt-12 pb-24 lg:p-8">
           <div className="w-full max-w-md text-center mx-auto">
+            <Link href="/" className="inline-block mb-6">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={DERMASPACE_LOGO}
+                alt="Dermaspace"
+                className="h-9 w-auto mx-auto"
+              />
+            </Link>
             <div className="w-14 h-14 bg-[#7B2D8E]/10 border border-[#7B2D8E]/20 rounded-full flex items-center justify-center mx-auto mb-4">
               <Check className="w-7 h-7 text-[#7B2D8E]" />
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">
-              {submittedGenericMessage ? 'Request Submitted' : 'Appeal Received'}
+              Appeal Received
             </h1>
             <p className="text-sm text-gray-600 mb-5 leading-relaxed">
-              {submittedGenericMessage ||
-                'Thank you for reaching out. Our team is reviewing your request and will send an update to your email address.'}
+              Thank you for submitting your appeal. Our review team has received your request and is looking into your account. We&apos;ll send an email update to your address on file as soon as a decision is made.
             </p>
-            {submittedAppealId && (
-              <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] p-4 mb-4 text-left">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Appeal Reference
-                </p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#7B2D8E] break-all">
-                  {submittedAppealId}
-                </p>
-              </div>
-            )}
+            <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] p-4 mb-4 text-left">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                Appeal Reference
+              </p>
+              <p className="mt-1 font-mono text-sm font-semibold text-[#7B2D8E] break-all tabular-nums">
+                {submittedAppealId}
+              </p>
+            </div>
             <div className="rounded-xl border border-gray-200 bg-white p-4 mb-6 text-left space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 What happens next
               </p>
               <ul className="space-y-1.5 text-xs text-gray-600 leading-relaxed">
-                <li>1. Our admin team reviews your explanation and account details.</li>
-                <li>2. If approved, your account is automatically reinstated and you&apos;ll receive an email to sign back in.</li>
-                <li>3. No need to submit another form while this appeal is pending.</li>
+                <li>1. Our review team carefully checks your explanation and account history.</li>
+                <li>2. As soon as a decision is reached, we&apos;ll email you directly with the outcome.</li>
+                <li>3. If approved, your access is restored immediately and you can sign right back in.</li>
               </ul>
             </div>
             <Link
@@ -420,31 +527,53 @@ function AppealPortalContent({
     )
   }
 
-  if (tokenInfo?.status === 'already_pending' && tokenInfo.appeal) {
+  if (
+    (tokenInfo?.status === 'already_pending' || tokenInfo?.status === 'already_decided') &&
+    tokenInfo.appeal
+  ) {
+    const isDecided = tokenInfo.status === 'already_decided'
     return (
       <div className="min-h-screen bg-white lg:flex lg:flex-row">
         <BrandSidePanel
           eyebrow={eyebrow}
-          title="Under Review"
-          description="Your reinstatement appeal is already in our queue. We will email you as soon as a decision is made."
+          title={isDecided ? 'Appeal Reviewed' : 'Under Review'}
+          description={
+            isDecided
+              ? 'An appeal has already been submitted and reviewed for this suspension. Our decision has been sent to your email address.'
+              : 'Your reinstatement appeal is already in our queue. We will email you as soon as a decision is made.'
+          }
           points={sidePoints}
         />
         <div className="flex-1 flex items-center justify-center px-6 pt-12 pb-24 lg:p-8">
           <div className="w-full max-w-md text-center mx-auto">
+            <Link href="/" className="inline-block mb-6">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={DERMASPACE_LOGO}
+                alt="Dermaspace"
+                className="h-9 w-auto mx-auto"
+              />
+            </Link>
             <div className="w-14 h-14 bg-[#7B2D8E]/10 border border-[#7B2D8E]/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Clock className="w-7 h-7 text-[#7B2D8E]" />
+              {isDecided ? (
+                <ShieldAlert className="w-7 h-7 text-[#7B2D8E]" />
+              ) : (
+                <Clock className="w-7 h-7 text-[#7B2D8E]" />
+              )}
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">
-              Appeal Already Under Review
+              {isDecided ? 'Appeal Already Submitted' : 'Appeal Already Under Review'}
             </h1>
             <p className="text-sm text-gray-600 mb-5 leading-relaxed">
-              We already have an open appeal for your account and will notify you by email once our team finishes reviewing it.
+              {isDecided
+                ? 'An appeal for this suspension has already been submitted and reviewed by our team. Duplicate submissions are not permitted.'
+                : 'You have already submitted an appeal for this account. Our team is currently reviewing it and will notify you by email once a decision is made.'}
             </p>
             <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] p-4 mb-4 text-left space-y-1">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 Reference ID
               </p>
-              <p className="font-mono text-sm font-semibold text-[#7B2D8E] break-all">
+              <p className="font-mono text-sm font-semibold text-[#7B2D8E] break-all tabular-nums">
                 {tokenInfo.appeal.id}
               </p>
               <p className="text-xs text-gray-500">
@@ -458,13 +587,19 @@ function AppealPortalContent({
             </div>
             <div className="rounded-xl border border-gray-200 bg-white p-4 mb-6 text-left space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                What happens next
+                {isDecided ? 'Need further assistance?' : 'What happens next'}
               </p>
-              <ul className="space-y-1.5 text-xs text-gray-600 leading-relaxed">
-                <li>1. You don&apos;t need to submit another appeal — your request is already in our review queue.</li>
-                <li>2. As soon as an admin makes a decision, we&apos;ll email you automatically.</li>
-                <li>3. If approved, your access is restored immediately and you can sign back in.</li>
-              </ul>
+              {isDecided ? (
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Please check your inbox for our review decision email. If you have new supporting information, contact Dermaspace support directly using your reference ID.
+                </p>
+              ) : (
+                <ul className="space-y-1.5 text-xs text-gray-600 leading-relaxed">
+                  <li>1. Only one appeal can be submitted per suspension — your request is already in our review queue.</li>
+                  <li>2. As soon as an admin makes a decision, we&apos;ll email you automatically.</li>
+                  <li>3. If approved, your access is restored immediately and you can sign back in.</li>
+                </ul>
+              )}
             </div>
             <Link
               href="/signin"
@@ -532,35 +667,29 @@ function AppealPortalContent({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label
-                  htmlFor="appeal-email"
-                  className="block text-xs font-medium text-gray-700"
-                >
-                  Suspended Account Email
-                </label>
-                {((hasValidToken && (tokenInfo?.email || tokenInfo?.maskedEmail || email)) ||
-                  (Boolean(fallbackEmail) && email.trim().toLowerCase() === fallbackEmail)) && (
-                  <span className="text-[11px] font-medium text-[#7B2D8E]">
-                    Auto-filled
-                  </span>
-                )}
-              </div>
+              <label
+                htmlFor="appeal-email"
+                className="block text-xs font-medium text-gray-700 mb-1"
+              >
+                Suspended Account Email
+              </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   id="appeal-email"
-                  type={hasValidToken ? 'text' : 'email'}
-                  required={!hasValidToken}
-                  readOnly={hasValidToken}
-                  value={hasValidToken ? (tokenInfo?.email || tokenInfo?.maskedEmail || email) : email}
+                  type={isEmailLocked ? 'text' : 'email'}
+                  required={!isEmailLocked}
+                  readOnly={isEmailLocked}
+                  aria-readonly={isEmailLocked}
+                  tabIndex={isEmailLocked ? -1 : undefined}
+                  value={isEmailLocked ? lockedEmailValue : email}
                   onChange={(e) => {
-                    if (!hasValidToken) setEmail(e.target.value)
+                    if (!isEmailLocked) setEmail(e.target.value)
                   }}
                   placeholder="you@email.com"
                   className={`w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-base sm:text-sm focus:outline-none ${
-                    hasValidToken
-                      ? 'bg-[#FAF6FB] text-gray-700 cursor-default'
+                    isEmailLocked
+                      ? 'bg-[#FAF6FB] text-gray-700 cursor-not-allowed select-none'
                       : 'bg-white text-gray-900 focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]'
                   }`}
                 />

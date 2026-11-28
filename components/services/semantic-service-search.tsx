@@ -39,6 +39,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { Search, ArrowUpRight, Loader2, X, Clock, SearchX } from 'lucide-react'
 import { DermaAIMark } from '@/components/shared/derma-ai-mark'
 
@@ -78,6 +79,7 @@ function saveRecentSearches(list: string[]): void {
 
 interface SemanticHit {
   kind: 'service' | 'service-category' | 'blog' | 'faq'
+  itemId?: string
   title: string
   summary: string | null
   url: string
@@ -85,6 +87,8 @@ interface SemanticHit {
   tags: string[]
   priceFrom: string | null
   duration: string | null
+  image?: string | null
+  matchReason?: string | null
 }
 
 const KIND_LABEL: Record<SemanticHit['kind'], string> = {
@@ -111,16 +115,13 @@ export default function SemanticServiceSearch() {
   // client side — we still ship `[]` from the server so SSR/CSR markup
   // matches and React doesn't complain about a hydration mismatch.
   const [recentSearches, setRecentSearches] = useState<string[]>([])
+
   useEffect(() => {
     setRecentSearches(loadRecentSearches())
   }, [])
   const inputId = useId()
   const helpId = useId()
 
-  // Commit a successful search into the recent-searches list. We
-  // de-duplicate case-insensitively (so "melasma" and "Melasma" don't
-  // both occupy a slot), bump the matched value to the front, and cap
-  // the total at RECENT_SEARCHES_MAX.
   const commitToHistory = useCallback((value: string) => {
     const cleaned = value.trim()
     if (cleaned.length < 2) return
@@ -207,7 +208,7 @@ export default function SemanticServiceSearch() {
     return () => {
       clearTimeout(handle)
     }
-  }, [trimmed])
+  }, [trimmed, commitToHistory])
 
   const showResults = hasSearched && trimmed.length >= 2
   const empty = useMemo(
@@ -248,7 +249,7 @@ export default function SemanticServiceSearch() {
           <label htmlFor={inputId} className="sr-only">
             Describe your concern
           </label>
-          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-full shadow-sm focus-within:border-[#7B2D8E]/40 focus-within:ring-2 focus-within:ring-[#7B2D8E]/15 transition-colors">
+          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-full focus-within:border-[#7B2D8E]/40 focus-within:ring-2 focus-within:ring-[#7B2D8E]/15 transition-colors">
             <span className="pl-5 text-gray-400" aria-hidden="true">
               <Search className="w-5 h-5" />
             </span>
@@ -340,18 +341,13 @@ export default function SemanticServiceSearch() {
                 </div>
               )}
 
-              <div className="flex items-center justify-center gap-2 mb-2">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-gray-500">
-                  Try
-                </span>
-              </div>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTED_QUERIES.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setQuery(s)}
-                    className="px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[12.5px] font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors"
+                    className="px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[12.5px] font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors cursor-pointer"
                   >
                     {s}
                   </button>
@@ -433,28 +429,48 @@ export default function SemanticServiceSearch() {
                   <li key={`${r.kind}:${r.url}`} role="option" aria-selected={false}>
                     <Link
                       href={r.url}
-                      className="group flex items-start gap-3 p-3 md:p-4 bg-white border border-gray-200 rounded-2xl hover:border-[#7B2D8E]/40 hover:shadow-md hover:shadow-[#7B2D8E]/5 transition-all"
+                      className="group flex items-start gap-3.5 p-3 md:p-4 bg-white border border-gray-200 rounded-2xl hover:border-[#7B2D8E]/40 transition-colors"
                     >
-                      {/* Kind chip — the colour stays inside the
-                          brand palette regardless of which type was
-                          matched. */}
-                      <span
-                        aria-hidden="true"
-                        className="flex-shrink-0 inline-flex items-center justify-center px-2 py-0.5 mt-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[10.5px] font-semibold uppercase tracking-wider"
-                      >
-                        {KIND_LABEL[r.kind]}
-                      </span>
+                      {r.image ? (
+                        <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-gray-100 bg-[#FAF6FB] shrink-0">
+                          <Image
+                            src={r.image}
+                            alt={r.title}
+                            fill
+                            sizes="56px"
+                            referrerPolicy="no-referrer"
+                            className="object-cover object-[center_22%]"
+                          />
+                        </div>
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="flex-shrink-0 inline-flex items-center justify-center px-2 py-0.5 mt-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[10.5px] font-semibold uppercase tracking-wider"
+                        >
+                          {KIND_LABEL[r.kind]}
+                        </span>
+                      )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14.5px] font-semibold text-gray-900 group-hover:text-[#7B2D8E] transition-colors leading-snug">
-                          {r.title}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-[14.5px] font-semibold text-gray-900 group-hover:text-[#7B2D8E] transition-colors leading-snug truncate">
+                            {r.title}
+                          </p>
+                          {r.image && (
+                            <span
+                              aria-hidden="true"
+                              className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E]/75"
+                            >
+                              {KIND_LABEL[r.kind]}
+                            </span>
+                          )}
+                        </div>
                         {r.summary && (
                           <p className="mt-1 text-[12.5px] text-gray-600 leading-relaxed line-clamp-2">
                             {r.summary}
                           </p>
                         )}
-                        {(r.priceFrom || r.duration) && (
-                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-gray-500">
+                        {(r.priceFrom || r.duration || r.matchReason) && (
+                          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-gray-500 tabular-nums">
                             {r.priceFrom && (
                               <span>
                                 From{' '}
@@ -463,7 +479,8 @@ export default function SemanticServiceSearch() {
                                 </span>
                               </span>
                             )}
-                            {r.duration && <span>{r.duration}</span>}
+                            {r.duration && <span>· {r.duration}</span>}
+                            {r.matchReason && <span>· {r.matchReason}</span>}
                           </div>
                         )}
                       </div>

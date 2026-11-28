@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   X,
@@ -44,6 +45,7 @@ import { formatAccountSubtitle } from '@/lib/auth-onboarding'
 // sync means we get treatment, category and blog matches for free.
 interface SemanticHit {
   kind: 'service' | 'service-category' | 'blog' | 'faq'
+  itemId?: string
   title: string
   summary: string | null
   url: string
@@ -51,6 +53,8 @@ interface SemanticHit {
   tags: string[]
   priceFrom: string | null
   duration: string | null
+  image?: string | null
+  matchReason?: string | null
 }
 
 const KIND_LABEL: Record<SemanticHit['kind'], string> = {
@@ -117,9 +121,6 @@ export default function MobileNav() {
   const [searchQuery, setSearchQuery] = useState('')
   const [semanticResults, setSemanticResults] = useState<SemanticHit[] | null>(null)
   const [semanticLoading, setSemanticLoading] = useState(false)
-  // Track the latest in-flight semantic request so a slow response
-  // can never overwrite a fresher one. Same pattern the standalone
-  // SemanticServiceSearch on /services uses.
   const latestSearchRef = useRef(0)
   const [showServices, setShowServices] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
@@ -217,13 +218,6 @@ export default function MobileNav() {
     return () => clearTimeout(handle)
   }, [searchQuery, showSearch])
 
-  // Quick-tap shortcuts shown when the user hasn't typed anything.
-  // We deliberately keep this list short and text-only — pictures
-  // turned the search sheet into a busy storefront, when what users
-  // actually want is a fast type-then-go surface. If the typed query
-  // doesn't match a treatment in the catalog, the semantic search
-  // (powered by Upstash Vector via `/api/search/semantic`) takes over
-  // and surfaces matches by *meaning*, not keyword.
   const searchItems = [
     { name: 'Laser Tech', href: '/laser-tech', tag: 'Advanced' },
     { name: 'Laser Hair Removal', href: '/laser-tech', tag: 'Popular' },
@@ -591,16 +585,25 @@ export default function MobileNav() {
                             }}
                             className="group flex items-start gap-3 px-3 py-3 bg-gray-50 hover:bg-[#7B2D8E]/[0.05] active:bg-[#7B2D8E]/[0.08] rounded-xl transition-colors"
                           >
-                            {/* Visual anchor — small brand-tinted icon
-                                tile. Replaces the tiny TREATMENT text
-                                chip that used to sit here, which made
-                                the list feel like a wall of text. */}
-                            <span
-                              aria-hidden
-                              className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E]/15 transition-colors"
-                            >
-                              <KindIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-                            </span>
+                            {r.image ? (
+                              <span className="relative flex-shrink-0 w-12 h-12 rounded-xl overflow-hidden border border-gray-100 bg-[#FAF6FB]">
+                                <Image
+                                  src={r.image}
+                                  alt={r.title}
+                                  fill
+                                  sizes="48px"
+                                  referrerPolicy="no-referrer"
+                                  className="object-cover object-[center_22%]"
+                                />
+                              </span>
+                            ) : (
+                              <span
+                                aria-hidden
+                                className="flex-shrink-0 w-12 h-12 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E]/15 transition-colors"
+                              >
+                                <KindIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                              </span>
+                            )}
                             <div className="min-w-0 flex-1">
                               {/* Kind eyebrow — keeps the "this is a
                                   treatment vs an article" distinction
