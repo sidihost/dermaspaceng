@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { rateLimit } from '@/lib/redis'
 import {
+  computeEffectiveClearTimestamp,
   normalizeDeletedIds,
   parseIsoMs,
   reconcileDermaSessions,
@@ -255,35 +256,108 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-// Convenience clear endpoint — persists a `cleared_at = NOW()` tombstone row
-// instead of deleting the row so other signed-in devices wipe stale caches
-// on their next sync rather than pushing old localStorage chats back up.
-export async function DELETE() {
+// Convenience clear endpoint — persists a `cleared_at` watermark plus merged
+// `deleted_ids` tombstones instead of deleting the row so other signed-in
+// devices and racing PUTs never resurrect pre-clear history even under
+// mobile/server clock skew.
+export async function DELETE(request: NextRequest) {
   const user = await getCurrentUser()
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  const limit = await rateLimit('derma-sessions-clear', user.id, 10, 60)
+  const limit = await rateLimit('derma-sessions-clear', user.id, 30, 60)
   if (!limit.ok) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   }
+
+  let incomingDeletedIds: string[] = []
+  let incomingClearedAt: string | null = null
+  try {
+    const raw = await request.text()
+    if (raw.trim()) {
+      const parsed = JSON.parse(raw) as {
+        deleted_ids?: unknown
+        cleared_at?: unknown
+      }
+      if (parsed && typeof parsed === 'object') {
+        incomingDeletedIds = normalizeDeletedIds(parsed.deleted_ids)
+        if (typeof parsed.cleared_at === 'string' && parseIsoMs(parsed.cleared_at) > 0) {
+          incomingClearedAt = new Date(parseIsoMs(parsed.cleared_at)).toISOString()
+        }
+      }
+    }
+  } catch {
+    // Empty or non-JSON DELETE body is valid
+  }
+
   try {
     await ensureDermaChatSessionsTable()
+
+    const existingRows = (await sql`
+      SELECT sessions, active, deleted_ids, cleared_at, updated_at
+      FROM derma_chat_sessions
+      WHERE user_id = ${user.id}
+      LIMIT 1
+    `) as unknown as SessionsRow[]
+
+    const existing = existingRows[0]
+    const existingSessions = (
+      existing && Array.isArray(existing.sessions) ? existing.sessions : []
+    ) as SyncableChatSession[]
+    const existingActive =
+      existing && existing.active && typeof existing.active === 'object'
+        ? (existing.active as SyncableActiveChat)
+        : null
+    const existingDeletedIds = existing
+      ? normalizeDeletedIds(existing.deleted_ids)
+      : []
+
+    const existingSessionIds = existingSessions
+      .map((s) => (typeof s?.id === 'string' ? s.id : ''))
+      .filter(Boolean)
+    const existingActiveId =
+      typeof existingActive?.sessionId === 'string' ? existingActive.sessionId : ''
+
+    const mergedDeletedIds = normalizeDeletedIds([
+      ...existingDeletedIds,
+      ...existingSessionIds,
+      ...(existingActiveId ? [existingActiveId] : []),
+      ...incomingDeletedIds,
+    ])
+
+    const effectiveClearedAt = computeEffectiveClearTimestamp({
+      clientClearedAt: incomingClearedAt,
+      serverNowIso: new Date().toISOString(),
+      existingSessions,
+      existingActive,
+    })
+
     const rows = (await sql`
       INSERT INTO derma_chat_sessions (user_id, sessions, active, deleted_ids, cleared_at, updated_at)
-      VALUES (${user.id}, '[]'::jsonb, NULL, '[]'::jsonb, NOW(), NOW())
+      VALUES (
+        ${user.id},
+        '[]'::jsonb,
+        NULL,
+        ${JSON.stringify(mergedDeletedIds)}::jsonb,
+        ${effectiveClearedAt}::timestamptz,
+        NOW()
+      )
       ON CONFLICT (user_id) DO UPDATE
       SET sessions = '[]'::jsonb,
           active = NULL,
-          deleted_ids = '[]'::jsonb,
-          cleared_at = NOW(),
+          deleted_ids = EXCLUDED.deleted_ids,
+          cleared_at = GREATEST(COALESCE(derma_chat_sessions.cleared_at, EXCLUDED.cleared_at), EXCLUDED.cleared_at, NOW()),
           updated_at = NOW()
       RETURNING cleared_at
     `) as unknown as Array<{ cleared_at: string }>
     const clearedAt = rows[0]?.cleared_at
       ? new Date(rows[0].cleared_at).toISOString()
-      : new Date().toISOString()
-    return NextResponse.json({ success: true, cleared_at: clearedAt })
+      : effectiveClearedAt
+    return NextResponse.json({
+      success: true,
+      cleared_at: clearedAt,
+      deleted_ids: mergedDeletedIds,
+    })
   } catch (err) {
     console.error('[derma/sessions] DELETE failed:', err)
     return NextResponse.json(

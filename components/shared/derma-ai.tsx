@@ -42,7 +42,7 @@ import {
   RepAvatar,
   type FinalizedLiveSessionPayload,
 } from './derma-inline-live-chat'
-import { sanitizeAssistantDashes } from '@/lib/derma-prompt'
+import { sanitizeAssistantReply } from '@/lib/derma-prompt'
 
 // Leaflet is SSR-unsafe, so the interactive map must be dynamic-imported
 // with `ssr: false`. We render a small branded placeholder while the
@@ -436,7 +436,7 @@ function formatMessage(text: string) {
   // only at stream-commit time) so the bubble looks correct WHILE the
   // leaked prefix is still streaming, instead of flashing the leak and
   // then rewriting on commit.
-  text = sanitizeAssistantDashes(stripLeakedToolPrefix(text))
+  text = sanitizeAssistantReply(stripLeakedToolPrefix(text))
   const lines = text.replace(/\r\n/g, '\n').split('\n')
   const out: string[] = []
   let i = 0
@@ -1926,7 +1926,7 @@ function LogoutConfirmCard({ message }: { message: string }) {
           <X className="w-4 h-4" strokeWidth={2.5} />
         </div>
         <p className="text-[11.5px] text-gray-600 leading-snug">
-          No problem. You&apos;re still signed in.
+          Understood. You remain signed in.
         </p>
       </div>
     )
@@ -2697,35 +2697,60 @@ export default function DermaAI({
     } catch { /* ignore quota */ }
   }, [textSize, memoryEnabled, proactiveSuggestions, inlineMapsEnabled, voiceEnabled])
 
-  // Hydrate memories once on mount. Schema: { memories: string[] }.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
+  // Read/write helpers for `derma-ai-memories`. Persisting directly inside
+  // mutation callbacks (instead of an unguarded `useEffect([memories])`)
+  // guarantees mount/StrictMode never clobbers saved memories with `[]`.
+  const readStoredMemories = useCallback((): string[] => {
+    if (typeof window === 'undefined') return []
     try {
       const raw = localStorage.getItem('derma-ai-memories')
       if (raw) {
         const parsed = JSON.parse(raw) as { memories?: unknown }
         if (Array.isArray(parsed.memories)) {
-          setMemories(parsed.memories.filter((m): m is string => typeof m === 'string'))
+          return parsed.memories.filter((m): m is string => typeof m === 'string')
         }
       }
     } catch {
       /* ignore corrupt */
     }
+    return []
   }, [])
 
-  // Persist memory list whenever it changes. Cap at 30 so we never send
-  // an unbounded prompt to the model.
-  useEffect(() => {
+  const persistMemories = useCallback((next: string[]) => {
     if (typeof window === 'undefined') return
     try {
-      localStorage.setItem(
-        'derma-ai-memories',
-        JSON.stringify({ memories: memories.slice(0, 30) }),
-      )
+      if (next.length === 0) {
+        localStorage.removeItem('derma-ai-memories')
+      } else {
+        localStorage.setItem(
+          'derma-ai-memories',
+          JSON.stringify({ memories: next.slice(0, 30) }),
+        )
+      }
     } catch {
       /* quota */
     }
-  }, [memories])
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    setMemories(readStoredMemories())
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'derma-ai-memories') {
+        setMemories(readStoredMemories())
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [readStoredMemories])
+
+  // Re-sync memories from storage whenever the Settings sheet opens so changes
+  // made on /dashboard/settings or in another tab show up immediately.
+  useEffect(() => {
+    if (!showSettingsSheet) return
+    setMemories(readStoredMemories())
+  }, [showSettingsSheet, readStoredMemories])
 
   // Push a new fact. Dedup by lowercase string so we don't fill the
   // list with near-duplicates.
@@ -2735,22 +2760,29 @@ export default function DermaAI({
     setMemories((prev) => {
       const lower = trimmed.toLowerCase()
       if (prev.some((m) => m.toLowerCase() === lower)) return prev
-      return [trimmed, ...prev].slice(0, 30)
+      const next = [trimmed, ...prev].slice(0, 30)
+      persistMemories(next)
+      return next
     })
     // Flash a tiny "Remembered…" toast for 2.5s.
     setRecentlyRemembered(trimmed)
     setTimeout(() => {
       setRecentlyRemembered((current) => (current === trimmed ? null : current))
     }, 2500)
-  }, [])
+  }, [persistMemories])
 
   const removeMemory = useCallback((fact: string) => {
-    setMemories((prev) => prev.filter((m) => m !== fact))
-  }, [])
+    setMemories((prev) => {
+      const next = prev.filter((m) => m !== fact)
+      persistMemories(next)
+      return next
+    })
+  }, [persistMemories])
 
   const clearAllMemories = useCallback(() => {
+    persistMemories([])
     setMemories([])
-  }, [])
+  }, [persistMemories])
   // Expose memory helpers globally so the settings page can read/write
   // the same list without needing a React context. Namespaced under
   // __dermaAI so it doesn't collide with anything else.
@@ -2791,8 +2823,10 @@ export default function DermaAI({
   const remoteHydratedRef = useRef<boolean>(false)
   const syncPutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const suppressNextSyncRef = useRef<boolean>(false)
+  const clearInFlightRef = useRef<boolean>(false)
   const deletedSessionIdsRef = useRef<Set<string>>(new Set())
   const clearedAtRef = useRef<string | null>(null)
+  const teardownActiveTurnRef = useRef<() => void>(() => {})
 
   const purgeLegacyDermaChatLocalStorage = useCallback(() => {
     if (typeof window === 'undefined') return
@@ -2816,15 +2850,45 @@ export default function DermaAI({
     } catch { /* ignore storage errors */ }
   }, [])
 
-  // Clear all chat sessions — wipe React state, ephemeral guest sessionStorage,
-  // AND PostgreSQL (/api/derma/sessions) with a cleared_at tombstone so other
-  // devices immediately drop pre-clear history on their next sync.
+  // Clear all chat sessions — abort any active stream, wipe React state,
+  // ephemeral guest sessionStorage, AND PostgreSQL (/api/derma/sessions) with
+  // a clock-skew-safe cleared_at watermark + tombstones so cleared chats never
+  // resurrect across focus events or other devices.
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false)
   const clearAllSessions = useCallback(() => {
-    for (const s of sessions) {
-      deletedSessionIdsRef.current.add(s.id)
+    teardownActiveTurnRef.current()
+    setStreamingContent('')
+    setActiveTool(null)
+    setInput('')
+    setPendingAttachments([])
+    setFeedbackTargetId(null)
+    setEditingMessageId(null)
+    setSelectTextId(null)
+
+    const snap = syncSnapshotRef.current
+    let latestMsgMs = Date.now()
+    for (const s of snap.sessions) {
+      if (s.id) deletedSessionIdsRef.current.add(s.id)
+      const createdMs = s.createdAt instanceof Date ? s.createdAt.getTime() : new Date(s.createdAt).getTime()
+      if (Number.isFinite(createdMs) && createdMs >= latestMsgMs) latestMsgMs = createdMs + 1
+      for (const m of s.messages ?? []) {
+        const ts = m.timestamp instanceof Date ? m.timestamp.getTime() : new Date(m.timestamp).getTime()
+        if (Number.isFinite(ts) && ts >= latestMsgMs) latestMsgMs = ts + 1
+      }
     }
-    const nowIso = new Date().toISOString()
+    if (snap.currentSessionId) {
+      deletedSessionIdsRef.current.add(snap.currentSessionId)
+    }
+    const activeFirstUser = snap.messages.find((m) => m.role === 'user')
+    if (activeFirstUser?.id) {
+      deletedSessionIdsRef.current.add(activeFirstUser.id)
+    }
+    for (const m of snap.messages) {
+      const ts = m.timestamp instanceof Date ? m.timestamp.getTime() : new Date(m.timestamp).getTime()
+      if (Number.isFinite(ts) && ts >= latestMsgMs) latestMsgMs = ts + 1
+    }
+
+    const nowIso = new Date(latestMsgMs).toISOString()
     clearedAtRef.current = nowIso
     if (syncPutTimerRef.current) {
       clearTimeout(syncPutTimerRef.current)
@@ -2839,27 +2903,46 @@ export default function DermaAI({
       sessionStorage.removeItem('derma-anon-active')
     } catch { /* ignore */ }
     if (isLoggedIn === true) {
+      clearInFlightRef.current = true
+      const deletedIdsSnapshot = Array.from(deletedSessionIdsRef.current)
       void fetch('/api/derma/sessions', {
         method: 'DELETE',
         credentials: 'same-origin',
         keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deleted_ids: deletedIdsSnapshot,
+          cleared_at: nowIso,
+        }),
       })
         .then(async (r) => {
           if (!r.ok) return
-          const d = (await r.json().catch(() => null)) as { cleared_at?: string } | null
+          const d = (await r.json().catch(() => null)) as {
+            cleared_at?: string
+            deleted_ids?: string[]
+          } | null
           if (d?.cleared_at) {
-            clearedAtRef.current = d.cleared_at
+            const serverMs = new Date(d.cleared_at).getTime()
+            const localMs = clearedAtRef.current ? new Date(clearedAtRef.current).getTime() : 0
+            if (Number.isFinite(serverMs) && serverMs > localMs) {
+              clearedAtRef.current = d.cleared_at
+            }
+          }
+          if (Array.isArray(d?.deleted_ids)) {
+            for (const id of d.deleted_ids) {
+              if (typeof id === 'string' && id) deletedSessionIdsRef.current.add(id)
+            }
           }
         })
-        .catch(() => { /* ignore */ })
+        .catch(() => { /* keep local tombstones & clearedAtRef so next sync pushes clear */ })
+        .finally(() => {
+          clearInFlightRef.current = false
+        })
     }
-    const greeting = userInfo.name
-      ? `Hello ${userInfo.name}! How can I help you today?`
-      : "Hello! How can I help you today?"
     setMessages([{
-      id: Date.now().toString(),
+      id: '1',
       role: 'assistant',
-      content: greeting,
+      content: 'Hello. How may I assist you today?',
       timestamp: new Date(),
       actions: [
         { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
@@ -2868,7 +2951,8 @@ export default function DermaAI({
     }])
     setShowClearAllConfirm(false)
     setShowSidebar(false)
-  }, [sessions, userInfo.name, isLoggedIn])
+    setLiveHintDismissed(true)
+  }, [isLoggedIn, purgeLegacyDermaChatLocalStorage])
 
   // Export the CURRENT conversation as a tidy plain-text transcript.
   // Tool results are flattened to a short summary line so the file is
@@ -2877,7 +2961,7 @@ export default function DermaAI({
   const exportCurrentChat = useCallback(() => {
     if (messages.length === 0) return
     const lines: string[] = []
-    lines.push('Derma AI — Conversation export')
+    lines.push('Derma AI Conversation Export')
     lines.push(`Exported: ${new Date().toLocaleString()}`)
     if (userInfo.name) lines.push(`User: ${userInfo.name}`)
     lines.push('')
@@ -3069,7 +3153,7 @@ export default function DermaAI({
   }
 
   const syncRemoteSessions = useCallback(async () => {
-    if (isLoggedIn !== true) return
+    if (isLoggedIn !== true || clearInFlightRef.current) return
     try {
       const res = await fetch('/api/derma/sessions', {
         credentials: 'same-origin',
@@ -3125,13 +3209,10 @@ export default function DermaAI({
 
       if (hasRealLocalActive && reconciled.active === null) {
         setCurrentSessionId('')
-        const greeting = snap.userName
-          ? `Hello ${snap.userName}! How can I help you today?`
-          : "Hello! How can I help you today?"
         setMessages([{
-          id: Date.now().toString(),
+          id: '1',
           role: 'assistant',
-          content: greeting,
+          content: 'Hello. How may I assist you today?',
           timestamp: new Date(),
           actions: [
             { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
@@ -3251,10 +3332,8 @@ export default function DermaAI({
     if (isLoggedIn === null) return
 
     const greeting = isLoggedIn
-      ? userInfo.name
-        ? `Hello ${userInfo.name}! I\u2019m Derma, your personal spa assistant at Dermaspace. I can check your wallet, manage your bookings, and answer anything about services or pricing. How can I help you today?`
-        : "Hello! I\u2019m Derma, your personal spa assistant at Dermaspace. I can help you book appointments, check services and prices, find our locations, and answer any questions. How can I help you today?"
-      : "Hello! I\u2019m Derma, your Dermaspace spa assistant. Ask me about services, prices, or locations — or [sign in](/signin) and I can check your wallet, manage bookings, and keep things personal."
+      ? 'Hello. I am Derma, your skincare advisor and spa assistant at Dermaspace. How may I assist you today?'
+      : 'Hello. I am Derma, your Dermaspace spa assistant. Ask me about services, prices, or locations, or [sign in](/signin) to check your wallet and manage bookings.'
 
     const actions: ActionCard[] = isLoggedIn
       ? [
@@ -5034,6 +5113,7 @@ export default function DermaAI({
     setIsSpeaking(false)
     setIsLoading(false)
   }
+  teardownActiveTurnRef.current = teardownActiveTurn
 
   const startNewChat = () => {
     // Kill the previous chat's stream FIRST. Otherwise the in-flight
@@ -5042,16 +5122,10 @@ export default function DermaAI({
     // those late tokens land inside the brand-new (empty) chat.
     teardownActiveTurn()
 
-    // Active conversation is already auto-saved via the upsert effect, so we
-    // just need a fresh blank slate with a new greeting.
-    const greeting = userInfo.name
-      ? `Hello ${userInfo.name}! How can I help you today?`
-      : "Hello! How can I help you today?"
-
     setMessages([{
-      id: Date.now().toString(),
+      id: '1',
       role: 'assistant',
-      content: greeting,
+      content: 'Hello. How may I assist you today?',
       timestamp: new Date(),
       actions: [
         { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
@@ -5270,7 +5344,7 @@ export default function DermaAI({
     const denyMessage: Message = {
       id: Date.now().toString(),
       role: 'assistant',
-      content: "No problem! I respect your privacy. If you change your mind, just ask about your account again and I'll request permission. In the meantime, I can still help you with general questions about our services, locations, and pricing.",
+      content: "Understood. Your privacy settings remain unchanged. If you would like account assistance later, you can grant permission at any time; in the meantime, I can help with services, locations, and pricing.",
       timestamp: new Date()
     }
     setMessages(prev => [...prev, denyMessage])
@@ -5772,8 +5846,8 @@ export default function DermaAI({
   ? ` (${streamError.replace(/\s+/g, ' ').trim()})`
   : ''
   finalContent = streamError
-  ? `Hmm, I had trouble generating a reply${safeErr}. Tap the Regenerate icon below or send your message again.`
-  : "I didn't catch that one — could you rephrase, or tap Regenerate below to try again?"
+  ? `I was unable to generate a reply${safeErr}. Tap Regenerate below or send your message again.`
+  : "I could not process that request. Please rephrase or tap Regenerate below to try again."
   isErrorReply = true
       } else if (!finalContent && toolResults.length > 0) {
         // We have tool output but no natural-language summary. Give a short,
@@ -5831,7 +5905,11 @@ export default function DermaAI({
         // case-insensitively so it doesn't get tripped up by casing.
         if (tr.toolName === 'forgetMemory' && r?.success && typeof r.fact === 'string') {
           const needle = (r.fact as string).toLowerCase()
-          setMemories((prev) => prev.filter((m) => !m.toLowerCase().includes(needle)))
+          setMemories((prev) => {
+            const next = prev.filter((m) => !m.toLowerCase().includes(needle))
+            persistMemories(next)
+            return next
+          })
         }
         // navigateToPage — the AI decided the user should be taken to a
         // page. Unlike a plain link, we actually drive the router here so
@@ -7513,7 +7591,7 @@ export default function DermaAI({
                           Derma AI
                         </p>
                         <h4 className="text-[22px] font-semibold text-gray-900 tracking-tight leading-tight text-balance">
-                          {userInfo.name ? `Hello, ${userInfo.name}.` : 'Hello there.'}
+                          {userInfo.name ? `Hello, ${userInfo.name}.` : 'Hello.'}
                         </h4>
                         <p className="text-[13px] text-gray-500 mt-1 leading-relaxed max-w-[280px] text-pretty">
                           {userInfo.name
@@ -7565,6 +7643,7 @@ export default function DermaAI({
                       and stays comfortable on tablets / desktop. */}
                   {!liveHintDismissed &&
                     isOpen &&
+                    !showSettingsSheet &&
                     !inlineLiveChat.isLiveMode &&
                     !inlineLiveChat.guestFormOpen &&
                     !inlineLiveChat.showRating &&
@@ -7645,8 +7724,7 @@ export default function DermaAI({
                                 <Camera className="w-4 h-4 text-[#7B2D8E]" />
                               </span>
                               <p className="text-[13px] leading-relaxed text-gray-800 text-pretty">
-                                Switch on your camera mid-call so I can see your skin while we talk &mdash;
-                                you keep talking, I keep watching.
+                                Switch on your camera mid-call so I can view your skin while we speak.
                               </p>
                             </li>
                             <li className="flex items-start gap-3 py-3">
@@ -9165,17 +9243,20 @@ export default function DermaAI({
                             <div className="rounded-2xl border border-gray-200 bg-white p-3">
                               <p className="text-[13.5px] font-semibold text-gray-900">Clear chat history</p>
                               <p className="text-[11.5px] text-gray-500 mt-0.5 mb-3 leading-relaxed">
-                                Deletes every saved conversation on this device. This cannot be undone.
+                                {isLoggedIn
+                                  ? 'Deletes every saved conversation on this device and across your signed-in account. This cannot be undone.'
+                                  : 'Deletes every saved conversation on this device. This cannot be undone.'}
                               </p>
                               <button
                                 type="button"
                                 onClick={() => {
                                   clearAllSessions()
+                                  setSettingsPage('root')
                                   setShowSettingsSheet(false)
                                   setTransientToast('Chat history cleared')
                                   setTimeout(() => setTransientToast(null), 2200)
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 transition-colors"
+                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 active:bg-red-200/70 transition-colors"
                               >
                                 Clear history on this device
                               </button>
@@ -9183,25 +9264,45 @@ export default function DermaAI({
                             <div className="rounded-2xl border border-gray-200 bg-white p-3">
                               <div className="flex items-center justify-between gap-2">
                                 <p className="text-[13.5px] font-semibold text-gray-900">Saved memories</p>
-                                <span className="px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold">
+                                <span
+                                  data-testid="derma-memories-count"
+                                  className="px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold"
+                                >
                                   {memories.length}
                                 </span>
                               </div>
                               <p className="text-[11.5px] text-gray-500 mt-0.5 mb-3 leading-relaxed">
                                 Facts Derma has learned about you across chats (preferences, allergies, favourites).
                               </p>
+                              {memories.length > 0 && (
+                                <ul className="mb-3 max-h-32 overflow-y-auto space-y-1.5">
+                                  {memories.map((fact) => (
+                                    <li
+                                      key={fact}
+                                      className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 border border-gray-100 px-2.5 py-1.5 text-[11.5px] text-gray-700"
+                                    >
+                                      <span className="truncate">{fact}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeMemory(fact)}
+                                        className="text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
+                                        aria-label={`Remove memory: ${fact}`}
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
                               <button
                                 type="button"
                                 disabled={memories.length === 0}
                                 onClick={() => {
-                                  try {
-                                    localStorage.removeItem('derma-ai-memories')
-                                  } catch { /* ignore */ }
-                                  setMemories([])
+                                  clearAllMemories()
                                   setTransientToast('Memories cleared')
                                   setTimeout(() => setTransientToast(null), 2200)
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 active:bg-red-200/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 Forget everything Derma remembers
                               </button>
@@ -9211,7 +9312,7 @@ export default function DermaAI({
                               {' '}
                               <Link
                                 href="/privacy"
-                                onClick={() => { setShowSettingsSheet(false); setIsOpen(false) }}
+                                onClick={() => { setSettingsPage('root'); setShowSettingsSheet(false); setIsOpen(false) }}
                                 className="text-[#7B2D8E] font-semibold underline-offset-2 hover:underline"
                               >
                                 Privacy Policy

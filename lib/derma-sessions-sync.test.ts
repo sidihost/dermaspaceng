@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  computeEffectiveClearTimestamp,
   normalizeDeletedIds,
   reconcileDermaSessions,
   type SyncableChatSession,
@@ -101,3 +102,39 @@ test('normalizeDeletedIds deduplicates and bounds tombstones', () => {
   const normalized = normalizeDeletedIds(['a', 'b', 'a', 'c', ''], 2)
   assert.deepEqual(normalized, ['b', 'c'])
 })
+
+test('computeEffectiveClearTimestamp beats mobile clock skew ahead of server NOW() so cleared chats never resurrect', () => {
+  // Phone clock is 10 seconds ahead of database server NOW()
+  const serverNow = '2026-11-29T12:00:00.000Z'
+  const phoneMsgTime = '2026-11-29T12:00:10.000Z'
+  const staleSession = makeSession('chat-skew', phoneMsgTime, 2)
+
+  const clearedAt = computeEffectiveClearTimestamp({
+    clientClearedAt: '2026-11-29T12:00:11.000Z',
+    serverNowIso: serverNow,
+    existingSessions: [staleSession],
+    existingActive: {
+      sessionId: 'chat-skew',
+      messages: staleSession.messages,
+      isOpen: true,
+    },
+  })
+
+  // Even if an in-flight PUT arrives right after DELETE with the phone-stamped session,
+  // reconciliation must drop both the session and active chat.
+  const reconciled = reconcileDermaSessions({
+    localSessions: [staleSession],
+    serverSessions: [],
+    serverClearedAt: clearedAt,
+    serverDeletedIds: ['chat-skew'],
+    active: {
+      sessionId: 'chat-skew',
+      messages: staleSession.messages,
+      isOpen: true,
+    },
+  })
+
+  assert.equal(reconciled.sessions.length, 0)
+  assert.equal(reconciled.active, null)
+})
+

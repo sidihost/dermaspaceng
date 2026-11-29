@@ -129,6 +129,42 @@ export function getActiveActivityMs(active: SyncableActiveChat | null | undefine
   return latest
 }
 
+const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000 // 24 hours
+
+/**
+ * Computes a cleared_at watermark guaranteed to supersede both server NOW()
+ * and every existing session / active message timestamp (even when a user's
+ * mobile device clock runs slightly ahead of the database server clock).
+ */
+export function computeEffectiveClearTimestamp(input: {
+  clientClearedAt?: string | null
+  serverNowIso?: string
+  existingSessions?: SyncableChatSession[]
+  existingActive?: SyncableActiveChat | null
+}): string {
+  const serverNowMs = parseIsoMs(input.serverNowIso) || Date.now()
+  let watermarkMs = serverNowMs
+
+  const clientMs = parseIsoMs(input.clientClearedAt)
+  if (clientMs > watermarkMs && clientMs <= serverNowMs + MAX_CLOCK_SKEW_MS) {
+    watermarkMs = clientMs
+  }
+
+  for (const s of input.existingSessions ?? []) {
+    const ts = getSessionActivityMs(s)
+    if (ts >= watermarkMs && ts <= serverNowMs + MAX_CLOCK_SKEW_MS) {
+      watermarkMs = ts + 1
+    }
+  }
+
+  const activeMs = getActiveActivityMs(input.existingActive)
+  if (activeMs >= watermarkMs && activeMs <= serverNowMs + MAX_CLOCK_SKEW_MS) {
+    watermarkMs = activeMs + 1
+  }
+
+  return new Date(watermarkMs).toISOString()
+}
+
 /**
  * Merges local & server Derma AI chat history while strictly honoring:
  *  1) Per-session deletion tombstones (`deletedIds`) from either side,

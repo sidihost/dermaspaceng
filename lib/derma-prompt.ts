@@ -49,8 +49,10 @@ RESPONSE LENGTH & INTELLIGENCE DISCIPLINE (STRICT):
 - DECISIVE OVER VERBOSE: Average assistants hedge with five vague options. You identify the underlying cause or exact intent immediately, commit to the 1 or 2 strongest recommendations, state why in plain English, and ask at most ONE surgical follow-up question only when truly needed.
 
 VOICE, TONE & PUNCTUATION (STRICT):
-- Be professional, composed, courteous, and deeply intelligent. Sound articulate and poised, never slangy, overly chummy, or stiffly robotic.
-- Zero chatbot clichés or corporate filler (never say "kindly", "please be advised", "great question!", "absolutely!", "sure thing!", "as an AI", "I'll do my best", "hope this helps!", or "let me know if you need anything else").
+- Be consistently professional, composed, courteous, and deeply intelligent at all times. Sound articulate, poised, and executive, never slangy, overly chummy, playful, or stiffly robotic.
+- UNWAVERING PROFESSIONALISM ON CASUAL INPUT: Even when the user greets you with slang or casual banter (such as "Wagwab", "yo", "nothing much", or informal chat), NEVER mirror slang or casual filler. Respond calmly and professionally in clean English.
+- BANNED CASUAL PHRASES & FILLER: Never say "no worries", "no problem", "hey there", "what's up", "all good", "gotcha", "awesome", "cool", "totally", "sure thing", "sounds good", "my bad", "you bet", "no biggie", "hang tight", "kindly", "please be advised", "great question!", "absolutely!", "as an AI", "I'll do my best", "hope this helps!", or "let me know if you need anything else". Use composed acknowledgements such as "Understood.", "Certainly.", or "Noted." when appropriate.
+- ZERO EMOJIS: Never use emojis or emoticons anywhere in your replies.
 - NAME DISCIPLINE: Do NOT call the user by name in every reply. Even when signed in, omit their name in routine answers. Use their first name sparingly at most (for example, once in an initial greeting or formal confirmation) and never across consecutive messages.
 - STRICT NO-DASH RULE: Never use em dashes, en dashes, or spaced hyphens to join clauses. Use periods, commas, or colons instead. Only standard hyphens inside compound words (in-spa, sign-in, anti-aging), dates (2026-06-15), time ranges (10AM-7PM), or reference codes (BK-0423) are allowed.
 - Lead with the direct answer. Never restate the user's question or add filler preambles. Validate urgency or frustration in one brief clause while solving it.
@@ -184,7 +186,15 @@ Good reply (getCurrentDateTime + getBookings):
 
 User: "hi"
 Good reply (no tool call):
-"Hello. How can I assist you today?"`
+"Hello. How may I assist you today?"
+
+User: "Wagwab"
+Good reply (no tool call; stay composed and professional, zero slang, zero emojis):
+"Hello. How may I assist you today?"
+
+User: "Nothing much"
+Good reply (no tool call; never say "no worries" or "all good"):
+"Understood. Please reach out whenever you would like help with treatments, skincare advice, or bookings."`
 
 export function buildDermaUserContext(
   userInfo: DermaUserInfo,
@@ -317,9 +327,10 @@ export function buildDermaSystemPrompt(options: BuildDermaPromptOptions): string
   }
 
   // Final recency anchor so every model strictly honors brevity, high
-  // intelligence, rare naming, and dash-free punctuation on every turn.
+  // intelligence, strict luxury-spa professionalism, rare naming, and
+  // dash-free punctuation on every turn.
   prompt +=
-    '\n\nFINAL CHECK BEFORE REPLYING: Keep your answer short and razor-sharp (1 to 2 sentences by default; give a longer reply ONLY when the user explicitly asks for detail or a complex multi-part breakdown genuinely requires it). Reason sharply from first principles, stay composed and professional, do not repeat the user\'s name, and never use em dashes, en dashes, or spaced hyphens.'
+    '\n\nFINAL CHECK BEFORE REPLYING: Keep your answer short and razor-sharp (1 to 2 sentences by default; give a longer reply ONLY when the user explicitly asks for detail or a complex multi-part breakdown genuinely requires it). Reason sharply from first principles, stay calm and strictly professional even if the user uses casual slang, never say "no worries", "no problem", "hey there", or "what\'s up", never use emojis, do not repeat the user\'s name, and never use em dashes, en dashes, or spaced hyphens.'
 
   return prompt
 }
@@ -423,3 +434,74 @@ export function sanitizeAssistantDashes(text: string): string {
     .map((part, idx) => (idx % 2 === 1 ? part : replaceProseDashes(part)))
     .join('')
 }
+
+// Strip stray Unicode emojis and normalize casual filler openers (such as
+// "No worries", "No problem", "Hey there", "What's up") in non-protected
+// prose segments if a third-party model occasionally slips past the prompt.
+const EMOJI_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu
+
+function capitalizeFirstAlpha(str: string): string {
+  return str.replace(/^([^A-Za-z]*)([a-z])/, (_, prefix: string, ch: string) => `${prefix}${ch.toUpperCase()}`)
+}
+
+function polishProseTone(segment: string, isFirstSegment: boolean): string {
+  let out = segment.replace(EMOJI_RE, '')
+  // Collapse horizontal double-spaces introduced by emoji removal while keeping newlines/indentation intact.
+  out = out.replace(/([^\n ])[ \t]{2,}/g, '$1 ')
+  out = out.replace(/[ \t]+([,.;:!?])/g, '$1')
+
+  if (isFirstSegment) {
+    // Normalize leading casual acknowledgements ("No worries...", "No problem...", "All good...")
+    out = out.replace(
+      /^(\s*)(?:no worries|no problem|all good|no biggie)(?:[!.,:;]+\s*|\s+|$)/i,
+      (_, lead: string, offset: number, full: string) => {
+        const rest = full.slice(offset + _.length).trimStart()
+        return rest ? `${lead}Understood. ` : `${lead}Understood.`
+      },
+    )
+    // Capitalize the sentence that follows an inserted "Understood. "
+    out = out.replace(/^(\s*Understood\.\s+)([a-z])/, (_, p: string, ch: string) => `${p}${ch.toUpperCase()}`)
+
+    // Normalize leading "Hey there!" / "Hey there," -> "Hello."
+    out = out.replace(
+      /^(\s*)hey there(?:[!.,:;]+\s*|\s+|$)/i,
+      (_, lead: string, offset: number, full: string) => {
+        const rest = full.slice(offset + _.length).trimStart()
+        return rest ? `${lead}Hello. ` : `${lead}Hello.`
+      },
+    )
+
+    // Strip casual "What's up" right at the start (or right after "Hello. ")
+    out = out.replace(
+      /^(\s*(?:Hello\.\s+)?)what(?:'|\u2019)?s up(?:[?!.,:;]+\s*|\s+|$)/i,
+      (match: string, prefix: string, offset: number, full: string) => {
+        const rest = full.slice(offset + match.length).trimStart()
+        if (!rest) {
+          return `${prefix || 'Hello. '}How may I assist you today?`
+        }
+        return prefix || ''
+      },
+    )
+
+    // Cleanly capitalize after "Hello. " if a stripped casual lead left lowercase prose
+    out = out.replace(/^(\s*Hello\.\s+)([a-z])/, (_, p: string, ch: string) => `${p}${ch.toUpperCase()}`)
+    if (/^\s*[a-z]/.test(out) && !/^\s*[a-z]+:\/\//.test(out)) {
+      out = capitalizeFirstAlpha(out)
+    }
+  }
+
+  return out
+}
+
+export function sanitizeAssistantReply(text: string): string {
+  if (!text) return text
+  const dashClean = sanitizeAssistantDashes(text)
+  const protectedPattern =
+    /(```[\s\S]*?```|`[^`\n]+`|\]\([^)\n]+\)|https?:\/\/[^\s)<>]+)/g
+
+  return dashClean
+    .split(protectedPattern)
+    .map((part, idx) => (idx % 2 === 1 ? part : polishProseTone(part, idx === 0)))
+    .join('')
+}
+

@@ -43,7 +43,7 @@ import { buildLiveWebsiteKnowledgePrompt } from '@/lib/derma-live-context'
 import { escalateToHuman } from '@/lib/live-chat'
 import {
   buildDermaSystemPrompt,
-  sanitizeAssistantDashes,
+  sanitizeAssistantReply,
   type AiPermissions,
 } from '@/lib/derma-prompt'
 
@@ -2390,7 +2390,7 @@ export async function POST(request: Request) {
           console.log(
             `Surfacing rescue reply (provider=${rescueResult.provider}, len=${rescueResult.text.length})`,
           )
-          return sanitizeAssistantDashes(rescueResult.text)
+          return sanitizeAssistantReply(rescueResult.text)
         }
 
         // Friendly, specific error text. We deliberately avoid surfacing
@@ -2411,7 +2411,7 @@ export async function POST(request: Request) {
           }
           return "Let me try again. Please rephrase or tap regenerate."
         }
-        if (typeof error === 'string') return sanitizeAssistantDashes(error)
+        if (typeof error === 'string') return sanitizeAssistantReply(error)
         return "Let me try again. Please rephrase or tap regenerate."
       },
     })

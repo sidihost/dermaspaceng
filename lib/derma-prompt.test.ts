@@ -5,6 +5,7 @@ import {
   buildDermaUserContext,
   buildDermaSystemPrompt,
   sanitizeAssistantDashes,
+  sanitizeAssistantReply,
 } from './derma-prompt'
 import {
   buildCanonicalWebsiteFactsPrompt,
@@ -20,6 +21,10 @@ test('DERMA_SYSTEM_PROMPT has zero em dashes, en dashes, or prose spaced hyphens
 test('DERMA_SYSTEM_PROMPT enforces short-by-default replies, first-principles intelligence, rare naming, and no dashes', () => {
   assert.match(DERMA_SYSTEM_PROMPT, /SHORT BY DEFAULT, LONG ONLY WHEN NECESSARY/i)
   assert.match(DERMA_SYSTEM_PROMPT, /1 to 2 sharp, high-signal sentences/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /UNWAVERING PROFESSIONALISM ON CASUAL INPUT/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /BANNED CASUAL PHRASES/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /no worries/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /ZERO EMOJIS/i)
   assert.match(DERMA_SYSTEM_PROMPT, /FIRST-PRINCIPLES ESTHETIC INTELLIGENCE/i)
   assert.match(DERMA_SYSTEM_PROMPT, /DECISIVE OVER VERBOSE/i)
   assert.match(DERMA_SYSTEM_PROMPT, /NAME DISCIPLINE/i)
@@ -123,3 +128,27 @@ test('sanitizeAssistantDashes preserves markdown bullets, horizontal rules, comp
 
   assert.equal(sanitizeAssistantDashes(sample), sample)
 })
+
+test('sanitizeAssistantReply strips emojis and normalizes casual filler openers cleanly', () => {
+  assert.equal(
+    sanitizeAssistantReply("Hey there! 😊 What's up, anything I can help you with today?"),
+    'Hello. Anything I can help you with today?',
+  )
+  assert.equal(
+    sanitizeAssistantReply('No worries! Let me know if you would like to book.'),
+    'Understood. Let me know if you would like to book.',
+  )
+  assert.equal(
+    sanitizeAssistantReply('No worries, I am ready whenever you are.'),
+    'Understood. I am ready whenever you are.',
+  )
+  assert.equal(
+    sanitizeAssistantReply('No problem — your booking is still active.'),
+    'Understood. Your booking is still active.',
+  )
+  assert.equal(
+    sanitizeAssistantReply('Your wallet balance is **₦12,500**. Tap **Top up** below.'),
+    'Your wallet balance is **₦12,500**. Tap **Top up** below.',
+  )
+})
+
