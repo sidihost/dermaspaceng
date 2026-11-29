@@ -192,7 +192,7 @@ export const WEBSITE_FACTS = {
   policies: {
     privacy: 'Nigeria Data Protection Act (NDPA) aligned (/privacy).',
     terms: 'Terms of Service (/terms).',
-    dermaAiTerms: 'Derma AI Terms & Acceptable Use (/derma-ai-terms) — Derma AI is a wellness assistant, not a medical doctor.',
+    dermaAiTerms: 'Derma AI Terms & Acceptable Use (/derma-ai-terms): Derma AI is a wellness assistant, not a medical doctor.',
   },
 } as const
 
@@ -255,7 +255,7 @@ export function formatLiveWebsiteStatus(opts: {
     else pausedFeatures.push(`${label} [${key}] (paused / off)`)
   }
 
-  const lines: string[] = ['CURRENT WEBSITE STATUS (live runtime state — obey strictly):']
+  const lines: string[] = ['CURRENT WEBSITE STATUS (live runtime state; obey strictly):']
 
   if (maintenance.enabled) {
     lines.push(
@@ -299,15 +299,15 @@ export function formatLiveWebsiteStatus(opts: {
  */
 export function buildCanonicalWebsiteFactsPrompt(): string {
   const foundersText = WEBSITE_FACTS.founders
-    .map((f) => `${f.name} (${f.role} — ${f.bio})`)
+    .map((f) => `${f.name} (${f.role}: ${f.bio})`)
     .join('\n  * ')
 
   const membershipText = MEMBERSHIP_PLANS.map(
     (m) =>
       `${m.name}: ${formatNgn(m.price)}/year (${m.validityMonths} months), ${formatGlowPoints(m.glowPointsOnSignup)}${
         m.siteWideOnly
-          ? ' — site-wide membership, NOT tied to spa service'
-          : ` — flagship spa membership (${m.treatmentDiscountPct}% off facial & body treatments, ${m.waxingDiscountPct}% off waxing & mani-pedi, ${formatNgn(m.price)} wallet credit, priority booking every day, complimentary quarterly signature facial)`
+          ? ', site-wide membership, NOT tied to spa service'
+          : `, flagship spa membership (${m.treatmentDiscountPct}% off facial & body treatments, ${m.waxingDiscountPct}% off waxing & mani-pedi, ${formatNgn(m.price)} wallet credit, priority booking every day, complimentary quarterly signature facial)`
       }`,
   ).join('\n  * ')
 
@@ -315,7 +315,7 @@ export function buildCanonicalWebsiteFactsPrompt(): string {
     .map((p) => `${p.name} (${p.type}): ${formatNgn(p.priceNaira)} · ${p.duration}`)
     .join(' | ')
 
-  return `CANONICAL DERMASPACE WEBSITE KNOWLEDGE (strict ground truth — NEVER invent or guess names, prices, or features outside this and live tool outputs):
+  return `CANONICAL DERMASPACE WEBSITE KNOWLEDGE (strict ground truth; NEVER invent or guess names, prices, or features outside this and live tool outputs):
 - BRAND & STORY: ${WEBSITE_FACTS.brandName} (${WEBSITE_FACTS.legalName}), founded ${WEBSITE_FACTS.founded} in ${WEBSITE_FACTS.city}. ${WEBSITE_FACTS.mission} Stats: Founded ${WEBSITE_FACTS.stats.founded}, ${WEBSITE_FACTS.stats.happyClients} Happy Clients, ${WEBSITE_FACTS.stats.locationsCount} Locations, ${WEBSITE_FACTS.stats.treatmentsCount} Treatments.
 - FOUNDERS & LEADERSHIP (/about):
   * ${foundersText}

@@ -6,6 +6,10 @@ import {
   buildDermaSystemPrompt,
   sanitizeAssistantDashes,
 } from './derma-prompt'
+import {
+  buildCanonicalWebsiteFactsPrompt,
+  formatLiveWebsiteStatus,
+} from './derma-knowledge'
 
 test('DERMA_SYSTEM_PROMPT has zero em dashes, en dashes, or prose spaced hyphens', () => {
   assert.equal(DERMA_SYSTEM_PROMPT.includes('\u2014'), false, 'prompt must not contain em dashes')
@@ -13,14 +17,17 @@ test('DERMA_SYSTEM_PROMPT has zero em dashes, en dashes, or prose spaced hyphens
   assert.equal(/ - /.test(DERMA_SYSTEM_PROMPT), false, 'prompt must not contain spaced hyphens')
 })
 
-test('DERMA_SYSTEM_PROMPT enforces professional tone, brevity, rare naming, and no dashes', () => {
-  assert.match(DERMA_SYSTEM_PROMPT, /professional, composed, courteous, and highly intelligent/i)
+test('DERMA_SYSTEM_PROMPT enforces short-by-default replies, first-principles intelligence, rare naming, and no dashes', () => {
+  assert.match(DERMA_SYSTEM_PROMPT, /SHORT BY DEFAULT, LONG ONLY WHEN NECESSARY/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /1 to 2 sharp, high-signal sentences/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /FIRST-PRINCIPLES ESTHETIC INTELLIGENCE/i)
+  assert.match(DERMA_SYSTEM_PROMPT, /DECISIVE OVER VERBOSE/i)
   assert.match(DERMA_SYSTEM_PROMPT, /NAME DISCIPLINE/i)
   assert.match(DERMA_SYSTEM_PROMPT, /STRICT NO-DASH RULE/i)
-  assert.match(DERMA_SYSTEM_PROMPT, /1 to 2 crisp sentences/i)
-  assert.match(DERMA_SYSTEM_PROMPT, /2 to 3 focused sentences/i)
-  assert.doesNotMatch(DERMA_SYSTEM_PROMPT, /Address them by name/i)
+  assert.doesNotMatch(DERMA_SYSTEM_PROMPT, /\.\s*Address them by name\./)
   assert.doesNotMatch(DERMA_SYSTEM_PROMPT, /wassup|abeg/i)
+  assert.doesNotMatch(DERMA_SYSTEM_PROMPT, /\bconcierge\b/i)
+  assert.doesNotMatch(DERMA_SYSTEM_PROMPT, /\bclinical\b/i)
 })
 
 test('buildDermaUserContext does not force name repetition and has zero em/en dashes', () => {
@@ -50,9 +57,18 @@ test('buildDermaUserContext does not force name repetition and has zero em/en da
   assert.equal(disconnected.includes('\u2013'), false)
 })
 
-test('buildDermaSystemPrompt includes voice mode and toggles without em/en dashes', () => {
+test('buildDermaSystemPrompt appends final recency check and keeps full prompt dash-free', () => {
+  const liveWebsiteKnowledge = [
+    buildCanonicalWebsiteFactsPrompt(),
+    formatLiveWebsiteStatus({
+      flags: [],
+      effectiveMap: { booking: true },
+      maintenance: { enabled: false, message: '', eta: null },
+    }),
+  ].join('\n\n')
+
   const full = buildDermaSystemPrompt({
-    liveWebsiteKnowledge: 'LIVE STATUS: Booking is active.',
+    liveWebsiteKnowledge,
     userInfo: { name: 'Ada' },
     accountAccessConsent: true,
     isLoggedIn: true,
@@ -65,8 +81,9 @@ test('buildDermaSystemPrompt includes voice mode and toggles without em/en dashe
   assert.match(full, /MEMORY SETTING: DISABLED/)
   assert.match(full, /PROACTIVE SUGGESTIONS: DISABLED/)
   assert.match(full, /RESPONSE LANGUAGE: French/)
-  assert.equal(full.includes('\u2014'), false)
-  assert.equal(full.includes('\u2013'), false)
+  assert.match(full, /FINAL CHECK BEFORE REPLYING:[\s\S]*1 to 2 sentences by default/)
+  assert.equal(full.includes('\u2014'), false, 'assembled system prompt must have zero em dashes')
+  assert.equal(full.includes('\u2013'), false, 'assembled system prompt must have zero en dashes')
 })
 
 test('sanitizeAssistantDashes removes em/en/spaced prose dashes cleanly', () => {
