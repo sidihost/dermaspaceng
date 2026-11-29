@@ -42,6 +42,7 @@ import {
   RepAvatar,
   type FinalizedLiveSessionPayload,
 } from './derma-inline-live-chat'
+import { sanitizeAssistantDashes } from '@/lib/derma-prompt'
 
 // Leaflet is SSR-unsafe, so the interactive map must be dynamic-imported
 // with `ssr: false`. We render a small branded placeholder while the
@@ -435,7 +436,7 @@ function formatMessage(text: string) {
   // only at stream-commit time) so the bubble looks correct WHILE the
   // leaked prefix is still streaming, instead of flashing the leak and
   // then rewriting on commit.
-  text = stripLeakedToolPrefix(text)
+  text = sanitizeAssistantDashes(stripLeakedToolPrefix(text))
   const lines = text.replace(/\r\n/g, '\n').split('\n')
   const out: string[] = []
   let i = 0
@@ -1925,7 +1926,7 @@ function LogoutConfirmCard({ message }: { message: string }) {
           <X className="w-4 h-4" strokeWidth={2.5} />
         </div>
         <p className="text-[11.5px] text-gray-600 leading-snug">
-          No problem — you&apos;re still signed in.
+          No problem. You&apos;re still signed in.
         </p>
       </div>
     )
@@ -5376,7 +5377,7 @@ export default function DermaAI({
         id: `notice-conn-${Date.now()}`,
         role: 'assistant',
         content:
-          "Welcome back — your account is reconnected. I can view your wallet, bookings, profile, and notifications again. How can I help?",
+          "Welcome back. Your account is reconnected, so I can view your wallet, bookings, profile, and notifications again. How can I help?",
         timestamp: new Date(),
         banner: 'access-granted',
       },
