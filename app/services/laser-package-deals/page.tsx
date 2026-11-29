@@ -122,7 +122,7 @@ export default function LaserPackageDealsPage() {
                 Pair zones in one appointment and save more
               </h2>
               <p className="text-sm text-gray-600 leading-relaxed mb-5">
-                Treating complementary areas together reduces total clinic visits and lowers your per-area cost. All bundles use our melanin-safe diode laser systems across Victoria Island and Ikoyi.
+                Treating complementary areas together reduces total spa visits and lowers your per-area cost. All bundles use our melanin-safe diode laser systems across Victoria Island and Ikoyi.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">

@@ -87,13 +87,13 @@ export function SessionTimelineChart({
       className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
     >
       {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
             <BarChart3 className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-gray-900 truncate">
+            <h2 className="text-sm font-semibold text-gray-900 leading-snug">
               Session frequency &amp; duration
             </h2>
             <p className="text-[11px] text-gray-500 truncate">
@@ -103,7 +103,7 @@ export function SessionTimelineChart({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           {/* Duration mode switch */}
           <div
             role="tablist"
@@ -167,19 +167,21 @@ export function SessionTimelineChart({
         </div>
       </div>
 
-      {/* KPI summary strip */}
-      <div className="grid grid-cols-3 divide-x divide-gray-100 border-b border-gray-100">
+      {/* KPI summary strip — 2-col + full-width 3rd row on mobile so labels never truncate; 3 equal columns from sm up */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 border-b border-gray-100">
         <KpiCell
           icon={<Activity className="h-3.5 w-3.5" />}
           label="Sessions"
           value={summary.totalSessions.toLocaleString()}
           sub={`${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'}`}
+          className="border-r border-b border-gray-100 sm:border-b-0"
         />
         <KpiCell
           icon={<Clock className="h-3.5 w-3.5" />}
           label="Avg duration"
           value={formatDurationMins(summary.avgDurationMins)}
           sub={`${formatDurationMins(summary.totalDurationMins)} total`}
+          className="border-b border-gray-100 sm:border-b-0 sm:border-r"
         />
         <KpiCell
           icon={<CalendarDays className="h-3.5 w-3.5" />}
@@ -190,18 +192,19 @@ export function SessionTimelineChart({
               ? `${summary.peakDay.sessions} session${summary.peakDay.sessions === 1 ? '' : 's'}`
               : 'No sessions'
           }
+          className="col-span-2 sm:col-span-1"
         />
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-1 sm:px-6">
-        <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-gray-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-1 sm:px-6 sm:pt-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-gray-500">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#7B2D8E]" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#7B2D8E] flex-shrink-0" aria-hidden="true" />
             Session frequency (count)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4 bg-[#1F1226]" aria-hidden="true" />
+            <span className="h-0.5 w-4 bg-[#1F1226] flex-shrink-0" aria-hidden="true" />
             {durationMode === 'avg' ? 'Avg session duration (min)' : 'Total duration (min)'}
           </span>
         </div>
@@ -214,11 +217,11 @@ export function SessionTimelineChart({
 
       {/* Recharts ComposedChart */}
       <div className="px-2 pt-2 pb-4 sm:px-4">
-        <div className="h-[235px] w-full">
+        <div className="h-[215px] sm:h-[235px] w-full">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <ComposedChart
               data={chartData}
-              margin={{ top: 10, right: 8, bottom: 4, left: -12 }}
+              margin={{ top: 10, right: 6, bottom: 4, left: -14 }}
             >
               <CartesianGrid vertical={false} stroke="#F3F4F6" strokeDasharray="0" />
               <XAxis
@@ -327,22 +330,24 @@ function KpiCell({
   label,
   value,
   sub,
+  className,
 }: {
   icon: React.ReactNode
   label: string
   value: string
   sub: string
+  className?: string
 }) {
   return (
-    <div className="px-4 py-3 sm:px-5">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-        <span className="text-[#7B2D8E]">{icon}</span>
-        <span className="truncate">{label}</span>
+    <div className={cn('min-w-0 px-3.5 py-3 sm:px-5', className)}>
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400 leading-tight">
+        <span className="text-[#7B2D8E] flex-shrink-0">{icon}</span>
+        <span>{label}</span>
       </div>
-      <p className="mt-1 text-base font-semibold text-gray-900 tabular-nums truncate">
+      <p className="mt-1 text-base font-semibold text-gray-900 tabular-nums">
         {value}
       </p>
-      <p className="text-[11px] text-gray-500 truncate">{sub}</p>
+      <p className="text-[11px] text-gray-500 leading-snug">{sub}</p>
     </div>
   )
 }

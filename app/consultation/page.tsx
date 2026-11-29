@@ -705,7 +705,7 @@ export default function ConsultationPage() {
             {locationPrefilled && step === 2 && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
                 <MapPin className="w-3 h-3" aria-hidden="true" />
-                Using your preferred clinic
+                Using your preferred branch
               </span>
             )}
           </div>
@@ -716,7 +716,7 @@ export default function ConsultationPage() {
           <div className="space-y-4">
             <div className="text-center mb-6">
               <h2 className="text-lg font-bold text-gray-900 mb-1">
-                Choose your clinic
+                Choose your branch
               </h2>
               <p className="text-sm text-gray-500">
                 Pick the Dermaspace location that&apos;s closest to you

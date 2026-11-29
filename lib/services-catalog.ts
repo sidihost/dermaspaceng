@@ -275,7 +275,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     title: "Dermaspace Peels",
     tagline: "Advanced Pigmentation Correction",
     description:
-      "Clinical-grade chemical peels for pigmentation, melasma and deep tone correction. Performed by trained therapists with full consultation.",
+      "Professional-grade chemical peels for pigmentation, melasma and deep tone correction. Performed by trained therapists with full consultation.",
     image: "/images/dermaspace-peels.png",
     treatments: [
       {
@@ -303,7 +303,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
         duration: "60 mins",
         priceFrom: 650000,
         description:
-          "The gold standard for melasma — a globally renowned in-clinic peel and home-care system.",
+          "The gold standard for melasma — a globally renowned in-spa peel and home-care system.",
         concerns: ["melasma", "deep pigmentation", "sun damage"],
       },
     ],
@@ -733,7 +733,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     title: "Waxing",
     tagline: "Silky Smooth Perfection",
     description:
-      "Achieve smooth, hair-free skin with our professional waxing services. We use premium wax for comfortable, long-lasting results. Female pricing shown — male pricing available at the clinic.",
+      "Achieve smooth, hair-free skin with our professional waxing services. We use premium wax for comfortable, long-lasting results. Female pricing shown — male pricing available at the spa.",
     image:
       "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/beautiful-young-girl-beauty-salon-1024x681.jpg-oxGrqVSRoD400FZKPP5mLOdN42EJvX.webp",
     treatments: [
@@ -888,7 +888,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     title: "Laser Hair Removal",
     tagline: "Permanent Reduction, Safely Delivered",
     description:
-      "FDA-cleared diode and Nd:YAG laser hair removal, safe on deeper skin tones. Female pricing shown — male pricing available at the clinic.",
+      "FDA-cleared diode and Nd:YAG laser hair removal, safe on deeper skin tones. Female pricing shown — male pricing available at the spa.",
     image: "/images/laser-hero-ng.jpg",
     treatments: [
       {

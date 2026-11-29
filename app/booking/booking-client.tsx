@@ -316,7 +316,7 @@ export default function BookingClient() {
     // alone so we don't yank them backwards.
     if (step === 'location') {
       setStep('services')
-      setResumeNotice(`Using your preferred clinic: ${preferred.name}`)
+      setResumeNotice(`Using your preferred branch: ${preferred.name}`)
     }
   }, [locations, preferredLocationId, locationId, step])
 
@@ -333,7 +333,7 @@ export default function BookingClient() {
       setTime(null)
       if (step !== 'location') setStep('location')
       setReconcileNotice(
-        'Your saved clinic is no longer available — please pick another.',
+        'Your saved branch is no longer available — please pick another.',
       )
     }
   }, [locations, locationId, step])

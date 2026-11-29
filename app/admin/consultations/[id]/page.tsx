@@ -607,7 +607,7 @@ export default function ConsultationDetailPage() {
               />
               <ContactRow
                 icon={<MapPin className="w-4 h-4" />}
-                label="Preferred clinic"
+                label="Preferred branch"
                 value={consultation.location}
               />
             </CardContent>

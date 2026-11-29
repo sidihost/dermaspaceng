@@ -244,7 +244,7 @@ export default function LaserHairRemovalServicePage() {
                 Smooth skin without ingrown hairs or irritation
               </h2>
               <p className="text-sm text-gray-600 leading-relaxed mb-5">
-                Every session uses FDA-cleared medical diode and Nd:YAG wavelengths selected for Nigerian and melanin-rich skin, delivered by certified therapists at our Victoria Island and Ikoyi clinics.
+                Every session uses FDA-cleared diode and Nd:YAG wavelengths selected for Nigerian and melanin-rich skin, delivered by certified therapists at our Victoria Island and Ikoyi branches.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">

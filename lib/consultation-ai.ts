@@ -58,7 +58,7 @@ export const consultationAnalysisSchema = z.object({
   nextSteps: z
     .string()
     .describe(
-      'A short, reassuring paragraph on what to expect at the in-clinic consultation.',
+      'A short, reassuring paragraph on what to expect at the in-spa consultation.',
     ),
 })
 
@@ -82,7 +82,7 @@ function buildFallback(concerns: string[]): ConsultationAnalysis {
     })),
     recommendations: [
       {
-        title: 'In-clinic skin assessment',
+        title: 'In-spa skin assessment',
         reason:
           'A hands-on assessment lets us tailor treatments precisely to your skin type and concerns.',
       },
@@ -100,7 +100,7 @@ function buildFallback(concerns: string[]): ConsultationAnalysis {
   }
 }
 
-const SYSTEM_PROMPT = `You are a senior dermatology consultant assistant for Dermaspace, a premium skincare and dermatology clinic in Lagos, Nigeria.
+const SYSTEM_PROMPT = `You are a senior skincare consultant assistant for Dermaspace, a premier esthetic and wellness spa in Lagos, Nigeria.
 
 Your job: turn a customer's booking details into an accurate, genuinely helpful preliminary skin analysis. Be precise, evidence-based, and calm.
 

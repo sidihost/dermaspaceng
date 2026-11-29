@@ -66,7 +66,7 @@ const sections: LegalSection[] = [
         </p>
         <ul>
           <li>
-            <strong>A medical device or licensed clinician.</strong> It cannot
+            <strong>A medical device or licensed doctor.</strong> It cannot
             diagnose conditions, prescribe medication, or replace a
             consultation with a qualified physician or dermatologist.
           </li>
@@ -105,7 +105,7 @@ const sections: LegalSection[] = [
           <li>
             Always disclose allergies, medications, pregnancy, recent surgical
             procedures and pre-existing skin conditions to a human therapist
-            during your in-clinic consultation, even if you have already
+            during your in-spa consultation, even if you have already
             mentioned them to Derma AI.
           </li>
           <li>

@@ -551,7 +551,7 @@ export function getCelebrationThemeCopy(
         ? 'Your Birthday Treat'
         : 'Celebrate Your Glow',
       boxBody: recap.isBirthdayToday
-        ? 'Book any treatment in the next 30 days and our team will have a birthday surprise waiting for you in-clinic.'
+        ? 'Book any treatment in the next 30 days and our team will have a birthday surprise waiting for you at the spa.'
         : 'Whenever you are ready for your next reset, our therapists are waiting with a plan tailored to your skin.',
       primaryCta: recap.isBirthdayToday
         ? 'Book your birthday visit'

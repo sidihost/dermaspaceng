@@ -139,7 +139,7 @@ const rooms: Room[] = [
     src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3371.JPG-KIOf6sbksYGE8PoJuir8tfR9EQfobA.jpeg',
     alt: 'Private Treatment Room',
     category: 'Ikoyi',
-    caption: 'Calm, clinical-grade private facial room.',
+    caption: 'Calm, serene private facial room.',
   },
   {
     src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3369.JPG-Tv3PEg3TqjOgEem6DAtDw5Pk4MrqA5.jpeg',
