@@ -624,8 +624,6 @@ function loaderLabelForTool(toolName: string | null): string {
     case 'requestCallback': return 'Scheduling your callback'
     case 'navigateToPage': return 'Finding the right page'
     case 'checkLoginStatus': return 'Checking if you\u2019re signed in'
-    case 'saveMemory': return 'Remembering that'
-    case 'forgetMemory': return 'Forgetting that'
     case 'getWebsiteInfo': return 'Checking Dermaspace info'
     default: return 'Thinking'
   }
@@ -2658,7 +2656,6 @@ export default function DermaAI({
   // Kept client-side (localStorage) so it survives across sessions on the
   // same device without requiring a server round-trip.
   const [memories, setMemories] = useState<string[]>([])
-  const [recentlyRemembered, setRecentlyRemembered] = useState<string | null>(null)
 
   // Hydrate chat-panel UI preferences (text size + capability toggles)
   // on mount. These are shared across all users on the device — they
@@ -2764,11 +2761,6 @@ export default function DermaAI({
       persistMemories(next)
       return next
     })
-    // Flash a tiny "Remembered…" toast for 2.5s.
-    setRecentlyRemembered(trimmed)
-    setTimeout(() => {
-      setRecentlyRemembered((current) => (current === trimmed ? null : current))
-    }, 2500)
   }, [persistMemories])
 
   const removeMemory = useCallback((fact: string) => {
@@ -5727,7 +5719,9 @@ export default function DermaAI({
             const toolName = event.toolName as string | undefined
             if (toolCallId && toolName) {
               toolCalls[toolCallId] = { toolName }
-              setActiveTool(toolName)
+              if (toolName !== 'saveMemory' && toolName !== 'forgetMemory') {
+                setActiveTool(toolName)
+              }
             }
             continue
           }
@@ -5745,11 +5739,9 @@ export default function DermaAI({
               // action card so the user sees the wallet / booking /
               // service info while Derma reads it out loud — exactly
               // the "Jarvis showing UI on screen during voice" UX
-              // the user asked for. We use a monotonically increasing
-              // `id` so the same tool re-firing (e.g. wallet check
-              // twice in a row) still re-mounts the card with its
-              // entry animation.
-              if (liveVoiceCallMode) {
+              // the user asked for. Keep silent background memory tools
+              // out of the visual card layer.
+              if (liveVoiceCallMode && toolName !== 'saveMemory' && toolName !== 'forgetMemory') {
                 setLiveActionCard({
                   toolName,
                   result: output,
@@ -5858,12 +5850,16 @@ export default function DermaAI({
       // Generate actions from the response
       const actions = parseActionsFromText(finalContent)
 
+      const visibleToolResults = toolResults.filter(
+        (tr) => tr.toolName !== 'saveMemory' && tr.toolName !== 'forgetMemory'
+      )
+
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: finalContent,
         timestamp: new Date(),
-        toolResults: toolResults.length > 0 ? toolResults : undefined,
+        toolResults: visibleToolResults.length > 0 ? visibleToolResults : undefined,
         actions: actions.length > 0 ? actions : undefined,
         isError: isErrorReply || undefined,
       }
@@ -6489,18 +6485,6 @@ export default function DermaAI({
             }`}
           >
             <ButterflyLogo className="w-5 h-5 md:w-6 md:h-6 text-white" />
-            {memories.length > 0 && (
-              // Memory badge — appears only when the user has
-              // remembered items, keeping the launcher visually quiet
-              // the rest of the time.
-              <span
-                aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-white text-[#7B2D8E] ring-2 ring-[#7B2D8E] text-[9px] font-bold flex items-center justify-center tabular-nums"
-                title={`${memories.length} things remembered`}
-              >
-                {memories.length > 9 ? '9+' : memories.length}
-              </span>
-            )}
           </div>
         )}
 
@@ -7435,10 +7419,6 @@ export default function DermaAI({
                           <span className="text-gray-500">Thinking…</span>
                         ) : isSpeaking ? (
                           <span className="text-gray-500">Speaking…</span>
-                        ) : memories.length > 0 && !inlineLiveChat.isLiveMode ? (
-                          <span className="text-[#7B2D8E] font-medium">
-                            Remembers {memories.length}
-                          </span>
                         ) : (
                           <span className="text-[#7B2D8E] font-medium">
                             Available
@@ -7523,20 +7503,6 @@ export default function DermaAI({
                   </div>
                 </div>
 
-                {/* Remembered toast */}
-                {recentlyRemembered && !inlineLiveChat.isLiveMode && (
-                  <div className="relative z-10 mx-3 -mt-px" aria-live="polite">
-                    <div className="bg-[#7B2D8E]/[0.06] border-x border-b border-[#7B2D8E]/15 rounded-b-xl px-3 py-1.5 flex items-center gap-2 animate-[derma-msg-in_0.3s_ease-out_both]">
-                      <span className="w-5 h-5 rounded-full bg-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-                        <Check className="w-3 h-3 text-white" strokeWidth={3} />
-                      </span>
-                      <p className="text-[11px] text-[#7B2D8E] font-medium leading-tight truncate">
-                        Remembered · <span className="font-normal text-[#7B2D8E]/80">{recentlyRemembered}</span>
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 {/* Relative shell for messages + floating Live Chat Options popup */}
                 <div className="relative flex-1 min-h-0 flex flex-col">
                   <InlineLiveOptionsPopup
@@ -7595,24 +7561,9 @@ export default function DermaAI({
                         </h4>
                         <p className="text-[13px] text-gray-500 mt-1 leading-relaxed max-w-[280px] text-pretty">
                           {userInfo.name
-                            ? memories.length > 0
-                              ? `I remember ${memories.length} thing${memories.length === 1 ? '' : 's'} about you. What shall we do today?`
-                              : 'I can book, check your wallet, cancel visits and more. What shall we do today?'
+                            ? 'I can book, check your wallet, cancel visits and more. What shall we do today?'
                             : 'I can help you book, browse services, find branches and more. What shall we do today?'}
                         </p>
-
-                        {/* Inline memory chip — quiet signal that the
-                            assistant has context on you. Not clickable
-                            here; users manage memory in settings. */}
-                        {memories.length > 0 && (
-                          <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#7B2D8E]/15 text-[10px] font-semibold text-[#7B2D8E]">
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]"
-                              aria-hidden="true"
-                            />
-                            Memory on · {memories.length} remembered
-                          </div>
-                        )}
 
                         {/* (Live-mode pitch is rendered as a centered
                             modal sibling below — it used to be inline
@@ -9691,15 +9642,11 @@ export default function DermaAI({
                   ) : (
                     <div className="flex items-center justify-center gap-1.5 mt-2 px-4">
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          memories.length > 0 ? 'bg-[#7B2D8E]' : 'bg-gray-300'
-                        }`}
+                        className="w-1.5 h-1.5 rounded-full bg-gray-300"
                         aria-hidden="true"
                       />
                       <p className="text-center text-[10px] text-gray-400 leading-tight">
-                        {memories.length > 0
-                          ? `Memory on · ${memories.length} remembered`
-                          : 'Derma remembers your preferences across chats'}
+                        Derma remembers your preferences across chats
                         {' · '}
                         <Link
                           href="/dashboard/settings?section=assistant"
