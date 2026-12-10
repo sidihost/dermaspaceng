@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import { getAdminPermissions } from '@/lib/admin-permissions'
 import { invalidateAfterQueueWrite } from '@/lib/stats-cache'
@@ -11,7 +11,6 @@ import { invalidateAfterQueueWrite } from '@/lib/stats-cache'
  * go through the existing PUT on /api/admin/consultations; replies
  * use /api/admin/reply. This is read-only.
  */
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(
   _req: NextRequest,

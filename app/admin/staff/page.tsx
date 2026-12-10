@@ -362,7 +362,6 @@ export default function StaffPage() {
     } finally {
       setBusyMember((b) => ({ ...b, [member.id]: undefined }))
       setConfirmModal(null)
-      setSuspendReason('')
     }
   }
 
@@ -1229,7 +1228,6 @@ export default function StaffPage() {
                                           type="button"
                                           onClick={() => {
                                             setOpenMenuId(null)
-                                            setSuspendReason('')
                                             setConfirmModal({ kind: 'suspend', member })
                                           }}
                                           className="w-full px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
@@ -1452,7 +1450,6 @@ export default function StaffPage() {
                                 type="button"
                                 disabled={!!busy}
                                 onClick={() => {
-                                  setSuspendReason('')
                                   setConfirmModal({ kind: 'suspend', member })
                                 }}
                                 className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 cursor-pointer"

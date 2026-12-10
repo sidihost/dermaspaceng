@@ -4,7 +4,7 @@ import { createUser, verifyHCaptcha } from '@/lib/auth'
 import { sendSignupOtpEmail } from '@/lib/email'
 import { generateOtp, storeOtp } from '@/lib/signup-otp'
 import { isFeatureEnabled } from '@/lib/feature-flags'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { evaluatePassword } from '@/lib/password-strength'
 import { isPasswordPwned } from '@/lib/password-breach'
 import { appendAuditEvent } from '@/lib/auth-audit'
@@ -13,7 +13,6 @@ import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
 import { notifyAdmins } from '@/lib/notifications'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function POST(request: Request) {
   try {

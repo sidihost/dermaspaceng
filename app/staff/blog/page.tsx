@@ -17,8 +17,8 @@ export const dynamic = 'force-dynamic'
 
 export default async function StaffBlogPage() {
   const user = await getCurrentUser()
-  if (!user) redirect('/signin')
-  if (user.role !== 'staff' && user.role !== 'admin') redirect('/')
+  if (!user) redirect('/signin?redirect=/staff/blog')
+  if (user.role !== 'staff' && user.role !== 'admin') redirect('/dashboard')
 
   const perms = await getBlogPermissions(user)
 

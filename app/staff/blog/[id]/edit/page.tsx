@@ -22,8 +22,8 @@ export default async function EditStaffPost({
 }) {
   const { id } = await params
   const user = await getCurrentUser()
-  if (!user) redirect('/signin')
-  if (user.role !== 'staff' && user.role !== 'admin') redirect('/')
+  if (!user) redirect(`/signin?redirect=${encodeURIComponent(`/staff/blog/${id}/edit`)}`)
+  if (user.role !== 'staff' && user.role !== 'admin') redirect('/dashboard')
 
   const [post, categories, permissions] = await Promise.all([
     getPostById(id),

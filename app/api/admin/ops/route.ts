@@ -16,11 +16,10 @@
  */
 
 import { NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 import { cached, KEYS } from '@/lib/redis'
 
-const sql = neon(process.env.DATABASE_URL!)
 const OPS_TTL_SECONDS = 30
 
 // Lagos timezone is used everywhere on the public site so the

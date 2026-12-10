@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 import { cached, KEYS } from '@/lib/redis'
 import {
@@ -8,7 +8,6 @@ import {
   staffDisplayName,
 } from '@/lib/live-chat'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 // 60-second cache window. Admins reload the dashboard frequently while
 // triaging — a minute-old aggregate is plenty fresh, and the 8 SUM/COUNT

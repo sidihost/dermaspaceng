@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import { sendReplyNotification } from '@/lib/email'
 import { sendPushToUser } from '@/lib/push'
@@ -24,7 +24,6 @@ import { sanitizeReplyAttachments, type ReplyAttachment } from '@/lib/attachment
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-const sql = neon(process.env.DATABASE_URL!)
 
 /**
  * Insert an admin_replies row, attempting to persist the optional

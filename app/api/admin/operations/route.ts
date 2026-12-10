@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 // Operations feed — single round trip that backs the four
 // dashboard widgets the admin lands on:

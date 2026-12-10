@@ -7,6 +7,7 @@ import {
   readCachedUser,
   commitAuthenticatedUser,
   clearCachedUser,
+  clearLocalUserStorageOnly,
   hasClientAuthChangedSinceLoad,
 } from './auth-cache'
 
@@ -176,6 +177,12 @@ describe('commitAuthenticatedUser & readCachedUser browser integration', () => {
     cookieJar.cookie = `${AUTH_UID_COOKIE}=admin-1`
     assert.equal(readCachedUser(), null)
     assert.equal(store.has('dermaspace.auth.user.v2'), false)
+
+    // clearLocalUserStorageOnly clears localStorage without expiring ds_auth_uid
+    store.set('dermaspace.auth.user.v2', '{"user":{"id":"admin-1"}}')
+    clearLocalUserStorageOnly()
+    assert.equal(store.has('dermaspace.auth.user.v2'), false)
+    assert.equal(parseAuthUidCookie(cookieJar.cookie), 'admin-1')
 
     clearCachedUser()
     assert.equal(hasClientAuthChangedSinceLoad(), false)

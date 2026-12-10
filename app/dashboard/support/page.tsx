@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useFeatureFlag } from '@/lib/use-feature-flag'
 import { formatAccountSubtitle, getVisibleEmail } from '@/lib/auth-onboarding'
+import { clearCachedUser } from '@/lib/auth-cache'
 
 interface UserData {
   id: string
@@ -93,23 +94,33 @@ export default function SupportPage() {
   useEffect(() => {
     const init = async () => {
       try {
+        const reqOpts: RequestInit = { credentials: 'include', cache: 'no-store' }
         // Check auth
-        const authRes = await fetch('/api/auth/me')
+        const authRes = await fetch('/api/auth/me', reqOpts)
+        if (authRes.status === 401) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/support')
+          return
+        }
         if (!authRes.ok) {
-          router.push('/signin?redirect=/dashboard/support')
           return
         }
         const authData = await authRes.json()
+        if (!authData?.user) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/support')
+          return
+        }
         setUser(authData.user)
 
         // Fetch tickets
-        const ticketsRes = await fetch('/api/tickets')
+        const ticketsRes = await fetch('/api/tickets', reqOpts)
         if (ticketsRes.ok) {
           const ticketsData = await ticketsRes.json()
           setTickets(ticketsData.tickets || [])
         }
-      } catch {
-        router.push('/signin')
+      } catch (err) {
+        console.error('[support] init error:', err)
       } finally {
         setIsLoading(false)
       }

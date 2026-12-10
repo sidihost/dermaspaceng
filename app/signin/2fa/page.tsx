@@ -20,54 +20,49 @@ function TwoFactorForm() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const partialToken = searchParams.get('token')
-  const redirectTo = sanitizeSafeInternalPath(
-    searchParams.get('redirect'),
-    '/dashboard',
-  )
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
 
-  // Each slot is tracked individually so we can render an OTP-style group
-  // (similar to banking / passport apps) while still submitting a single
-  // 6-character code to the existing API.
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', ''])
+  const [useBackupMode, setUseBackupMode] = useState(false)
+  const [backupCode, setBackupCode] = useState('')
   const inputsRef = useRef<(HTMLInputElement | null)[]>([])
+  const backupInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
-  // When the partial token has expired we show a dedicated "session
-  // expired" state instead of the generic error text, and kick off an
-  // auto-redirect to /signin after a short pause so the user has time to
-  // read the message. Tracked separately from `error` so the OTP inputs
-  // don't flash red while the redirect is pending.
   const [sessionExpired, setSessionExpired] = useState(false)
 
   useEffect(() => {
-    // If no token is present the user hit this URL directly — send them
-    // back to sign in rather than showing a half-broken 2FA form.
     if (!partialToken) {
-      router.push('/signin')
+      router.replace('/signin')
     }
   }, [partialToken, router])
 
   useEffect(() => {
-    // Auto-focus the first slot once the form is ready.
-    inputsRef.current[0]?.focus()
-  }, [])
+    if (useBackupMode) {
+      backupInputRef.current?.focus()
+    } else {
+      inputsRef.current[0]?.focus()
+    }
+  }, [useBackupMode])
 
   useEffect(() => {
-    // When the session has expired, wait 3 seconds (enough time for the
-    // user to read the message) and then bounce them back to /signin
-    // with the same redirect target so they land where they started
-    // after re-authenticating.
     if (!sessionExpired) return
     const timer = setTimeout(() => {
-      const target = `/signin${redirectTo && redirectTo !== '/dashboard' ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`
+      const target = explicitRedirect
+        ? `/signin?redirect=${encodeURIComponent(explicitRedirect)}`
+        : '/signin'
       router.replace(target)
     }, 3000)
     return () => clearTimeout(timer)
-  }, [sessionExpired, redirectTo, router])
+  }, [sessionExpired, explicitRedirect, router])
 
-  const code = digits.join('')
-  const isComplete = code.length === 6
+  const normalizedBackup = backupCode.trim().toUpperCase().replace(/[\s-]+/g, '')
+  const code = useBackupMode ? normalizedBackup : digits.join('')
+  const isComplete = useBackupMode ? normalizedBackup.length === 8 : code.length === 6
 
   function setDigitAt(index: number, value: string) {
     setDigits((prev) => {
@@ -78,8 +73,6 @@ function TwoFactorForm() {
   }
 
   function handleChange(index: number, raw: string) {
-    // Strip non-digits and take only the last typed character so holding a
-    // key doesn't stuff the whole string into one slot.
     const cleaned = raw.replace(/\D/g, '')
     if (!cleaned) {
       setDigitAt(index, '')
@@ -87,7 +80,6 @@ function TwoFactorForm() {
     }
     const char = cleaned[cleaned.length - 1]
     setDigitAt(index, char)
-    // Advance focus when a digit is entered.
     if (index < 5) {
       inputsRef.current[index + 1]?.focus()
     }
@@ -95,8 +87,6 @@ function TwoFactorForm() {
 
   function handleKeyDown(index: number, e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Backspace' && !digits[index] && index > 0) {
-      // Jump back a slot on backspace when the current slot is empty so
-      // users can correct mistakes fluidly.
       inputsRef.current[index - 1]?.focus()
     } else if (e.key === 'ArrowLeft' && index > 0) {
       inputsRef.current[index - 1]?.focus()
@@ -105,10 +95,28 @@ function TwoFactorForm() {
     }
   }
 
+  function formatBackupDisplay(raw: string): string {
+    const alnum = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
+    if (alnum.length > 4) {
+      return `${alnum.slice(0, 4)}-${alnum.slice(4)}`
+    }
+    return alnum
+  }
+
   function handlePaste(e: ClipboardEvent<HTMLInputElement>) {
-    // Support pasting the entire 6-digit code from the authenticator app
-    // or a password manager — a very common flow on 2FA screens.
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+    const rawText = e.clipboardData.getData('text').trim()
+    const alnum = rawText.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    // If the user pastes an 8-char backup code (e.g. "A1B2-C3D4") directly
+    // into the 6-digit OTP box, automatically switch to backup-code mode!
+    if (alnum.length === 8 && (!/^\d+$/.test(alnum) || rawText.includes('-'))) {
+      e.preventDefault()
+      setError('')
+      setUseBackupMode(true)
+      setBackupCode(formatBackupDisplay(alnum))
+      return
+    }
+
+    const pasted = rawText.replace(/\D/g, '').slice(0, 6)
     if (!pasted) return
     e.preventDefault()
     const next = ['', '', '', '', '', '']
@@ -123,10 +131,12 @@ function TwoFactorForm() {
     if (!isComplete) return
     setIsLoading(true)
     setError('')
+    let navigating = false
 
     try {
       const res = await fetch('/api/auth/2fa/login-verify', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ partialToken, code }),
       })
@@ -140,6 +150,7 @@ function TwoFactorForm() {
           lastName?: string
           avatarUrl?: string | null
           role?: 'user' | 'staff' | 'admin'
+          isSuperAdmin?: boolean
           gender?: 'male' | 'female' | null
           username?: string | null
           needsProfileCompletion?: boolean
@@ -147,12 +158,6 @@ function TwoFactorForm() {
       }
 
       if (!res.ok) {
-        // The API distinguishes between an expired sign-in session
-        // (partial JWT lifetime exceeded) and a wrong 6-digit code.
-        // Expired sessions flip us into a non-interactive "session
-        // expired" state with an auto-redirect; wrong codes just show
-        // inline text and let the user retry without bouncing them
-        // away from the page.
         if (data.code === 'SESSION_EXPIRED' || data.code === 'SESSION_INVALID') {
           setSessionExpired(true)
           return
@@ -161,16 +166,23 @@ function TwoFactorForm() {
       }
 
       commitAuthenticatedUser(data.user)
-      // Full-page navigation so the freshly-issued session cookie is
-      // definitely picked up on the destination route.
-      window.location.href = resolvePostAuthRedirect(redirectTo, data.user)
+      navigating = true
+      window.location.replace(
+        resolvePostAuthRedirect(explicitRedirect || null, data.user),
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed')
-      // Clear the slots on error so the user can retype cleanly.
-      setDigits(['', '', '', '', '', ''])
-      inputsRef.current[0]?.focus()
+      if (useBackupMode) {
+        setBackupCode('')
+        backupInputRef.current?.focus()
+      } else {
+        setDigits(['', '', '', '', '', ''])
+        inputsRef.current[0]?.focus()
+      }
     } finally {
-      setIsLoading(false)
+      if (!navigating) {
+        setIsLoading(false)
+      }
     }
   }
 
@@ -182,13 +194,15 @@ function TwoFactorForm() {
     )
   }
 
+  const backToSignInHref = explicitRedirect
+    ? `/signin?redirect=${encodeURIComponent(explicitRedirect)}`
+    : '/signin'
+
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      {/* Slim top bar: back arrow on the left, centered logo, help icon on
-          the right — same rhythm as the Yandex ID reference screens. */}
       <header className="flex items-center justify-between px-5 py-4 md:px-8 md:py-5">
         <Link
-          href="/signin"
+          href={backToSignInHref}
           aria-label="Back to sign in"
           className="p-2 -ml-2 rounded-full text-gray-700 hover:bg-gray-100 transition-colors"
         >
@@ -212,17 +226,9 @@ function TwoFactorForm() {
         </Link>
       </header>
 
-      {/* Centered content column. Capped at max-w-sm so slots stay large
-          and tappable without stretching on wide screens. */}
       <main className="flex-1 flex items-start justify-center px-5 pt-6 md:pt-12">
         <div className="w-full max-w-sm">
           {sessionExpired ? (
-            /* Non-interactive expired state. We hide the OTP form to
-               stop the user from typing a code that can no longer be
-               verified, and the useEffect above will redirect them back
-               to /signin after a short delay. A manual link is provided
-               as a fallback in case the redirect is blocked (e.g. slow
-               network, client nav disabled). */
             <div className="text-center">
               <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#7B2D8E]/10">
                 <Loader2 className="w-6 h-6 text-[#7B2D8E] animate-spin" />
@@ -235,7 +241,7 @@ function TwoFactorForm() {
                 left open too long. Redirecting you to sign in again…
               </p>
               <Link
-                href={`/signin${redirectTo && redirectTo !== '/dashboard' ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`}
+                href={backToSignInHref}
                 className="mt-6 inline-flex items-center justify-center w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors"
               >
                 Back to sign in
@@ -243,76 +249,112 @@ function TwoFactorForm() {
             </div>
           ) : (
             <>
-          <div className="text-center mb-8">
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 text-balance mb-3">
-              Two-factor authentication
-            </h1>
-            <p className="text-[15px] text-gray-600 leading-relaxed text-pretty">
-              Enter the 6-digit code from your authenticator app to finish signing in.
-            </p>
-          </div>
+              <div className="text-center mb-8">
+                <h1 className="text-2xl md:text-3xl font-bold text-gray-900 text-balance mb-3">
+                  {useBackupMode ? 'Enter backup code' : 'Two-factor authentication'}
+                </h1>
+                <p className="text-[15px] text-gray-600 leading-relaxed text-pretty">
+                  {useBackupMode
+                    ? 'Enter one of your 8-character recovery codes (for example, A1B2-C3D4) to sign in.'
+                    : 'Enter the 6-digit code from your authenticator app to finish signing in.'}
+                </p>
+              </div>
 
-          <form onSubmit={handleVerify} noValidate>
-            {/* 6-slot OTP input. Each slot is a separate <input> so mobile
-                keyboards show the numeric pad and autofill/paste work well. */}
-            <div
-              className="flex items-center justify-between gap-2 sm:gap-3"
-              role="group"
-              aria-label="Verification code"
-            >
-              {digits.map((digit, i) => (
-                <input
-                  key={i}
-                  ref={(el) => {
-                    inputsRef.current[i] = el
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete={i === 0 ? 'one-time-code' : 'off'}
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleChange(i, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(i, e)}
-                  onPaste={handlePaste}
-                  onFocus={(e) => e.target.select()}
-                  aria-label={`Digit ${i + 1}`}
-                  className={`w-full aspect-square text-center text-2xl font-semibold text-gray-900 bg-white border rounded-xl outline-none transition-all
-                    ${
-                      error
-                        ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                        : digit
-                          ? 'border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
+              <form onSubmit={handleVerify} noValidate>
+                {useBackupMode ? (
+                  <div>
+                    <input
+                      ref={backupInputRef}
+                      type="text"
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={backupCode}
+                      onChange={(e) => {
+                        setError('')
+                        setBackupCode(formatBackupDisplay(e.target.value))
+                      }}
+                      placeholder="XXXX-XXXX"
+                      aria-label="8-character backup code"
+                      className={`w-full py-3.5 px-4 text-center text-xl font-mono font-semibold tracking-widest uppercase text-gray-900 bg-white border rounded-xl outline-none transition-all ${
+                        error
+                          ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
                           : 'border-gray-200 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
-                    }`}
-                />
-              ))}
-            </div>
+                      }`}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="flex items-center justify-between gap-2 sm:gap-3"
+                    role="group"
+                    aria-label="Verification code"
+                  >
+                    {digits.map((digit, i) => (
+                      <input
+                        key={i}
+                        ref={(el) => {
+                          inputsRef.current[i] = el
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => handleChange(i, e.target.value)}
+                        onKeyDown={(e) => handleKeyDown(i, e)}
+                        onPaste={handlePaste}
+                        onFocus={(e) => e.target.select()}
+                        aria-label={`Digit ${i + 1}`}
+                        className={`w-full aspect-square text-center text-2xl font-semibold text-gray-900 bg-white border rounded-xl outline-none transition-all
+                          ${
+                            error
+                              ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
+                              : digit
+                                ? 'border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
+                                : 'border-gray-200 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
+                          }`}
+                      />
+                    ))}
+                  </div>
+                )}
 
-            {/* Inline error slot — reserves space so the layout doesn't
-                jump when an error appears. */}
-            <p
-              className={`text-sm text-center mt-3 min-h-[20px] ${error ? 'text-red-600' : 'text-gray-500'}`}
-              role={error ? 'alert' : undefined}
-            >
-              {error || 'You can also use a backup code from your account.'}
-            </p>
+                {error ? (
+                  <p className="text-sm text-center mt-3 min-h-[20px] text-red-600" role="alert">
+                    {error}
+                  </p>
+                ) : null}
 
-            <button
-              type="submit"
-              disabled={isLoading || !isComplete}
-              className="mt-6 w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] disabled:bg-[#7B2D8E]/40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Verifying…
-                </>
-              ) : (
-                'Verify & sign in'
-              )}
-            </button>
-          </form>
+                <button
+                  type="submit"
+                  disabled={isLoading || !isComplete}
+                  className="mt-6 w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] disabled:bg-[#7B2D8E]/40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Verifying…
+                    </>
+                  ) : (
+                    'Verify & sign in'
+                  )}
+                </button>
+
+                <div className="mt-5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('')
+                      setUseBackupMode((prev) => !prev)
+                    }}
+                    className="text-sm font-medium text-[#7B2D8E] hover:underline"
+                  >
+                    {useBackupMode
+                      ? 'Use authenticator app code instead'
+                      : 'Use a backup recovery code instead'}
+                  </button>
+                </div>
+              </form>
             </>
           )}
         </div>

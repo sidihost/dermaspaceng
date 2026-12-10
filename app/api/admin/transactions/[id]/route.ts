@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { getCurrentUser, getUserById } from '@/lib/auth'
 import { formatCurrency } from '@/lib/wallet'
 
@@ -11,7 +11,6 @@ import { formatCurrency } from '@/lib/wallet'
  * the user info the same way the list route does, so the detail page
  * can reuse the same shape.
  */
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(
   _req: NextRequest,

@@ -24,9 +24,8 @@ export async function GET(request: NextRequest) {
   const appOrigin = getAppOrigin(request)
   const format = request.nextUrl.searchParams.get('format')
   const isPopup = format === 'json'
-  const safeRedirect = sanitizeRedirectPath(
-    request.nextUrl.searchParams.get('redirect'),
-  )
+  const rawRedirect = request.nextUrl.searchParams.get('redirect')
+  const safeRedirect = rawRedirect ? sanitizeRedirectPath(rawRedirect, '') || undefined : undefined
 
   if (!clientId) {
     if (isPopup) {

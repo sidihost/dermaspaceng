@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import bcrypt from "bcryptjs"
-import { cookies } from "next/headers"
 import { v4 as uuidv4 } from "uuid"
 import { applyAuthUidCookie } from "@/lib/auth-cache-cookie"
 import { getAuthCookieOptions } from "@/lib/cookie-options"
@@ -65,6 +64,7 @@ export async function POST(request: NextRequest) {
     }
 
     const invitation = invitations[0]
+    const inviteEmail = String(invitation.email || "").trim().toLowerCase()
 
     if (invitation.used_at) {
       return NextResponse.json(
@@ -81,7 +81,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Don't allow a duplicate account if someone signed up in the meantime.
-    const existingUsers = await sql`SELECT id FROM users WHERE email = ${invitation.email}`
+    const existingUsers = await sql`
+      SELECT id FROM users WHERE LOWER(email) = ${inviteEmail} LIMIT 1
+    `
     if (existingUsers.length > 0) {
       return NextResponse.json(
         { success: false, error: "An account with this email already exists" },
@@ -99,9 +101,9 @@ export async function POST(request: NextRequest) {
       INSERT INTO users (id, email, first_name, last_name, password_hash, role, email_verified, is_active)
       VALUES (
         ${userId},
-        ${invitation.email},
-        ${firstName},
-        ${lastName},
+        ${inviteEmail},
+        ${String(firstName).trim()},
+        ${String(lastName).trim()},
         ${hashedPassword},
         ${invitation.role},
         true,
@@ -129,15 +131,6 @@ export async function POST(request: NextRequest) {
       INSERT INTO sessions (id, user_id, device_info, ip_address, expires_at)
       VALUES (${sessionId}, ${userId}, ${userAgent}, ${ipAddress}, ${expiresAt})
     `
-
-    const cookieStore = await cookies()
-    cookieStore.set("session_id", sessionId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      expires: expiresAt,
-      path: "/",
-    })
 
     // Best-effort activity logging. Schema drift on `activity_log` across
     // migrations has historically broken signup here; swallow errors so a

@@ -89,17 +89,45 @@ export async function verifyAndEnable2FA(userId: string, code: string): Promise<
     WHERE user_id = ${userId}::uuid
   `
 
-  // Update user to require 2FA
-  await sql`
-    UPDATE users SET requires_2fa = true WHERE id = ${userId}
-  `
+  // Update user to require 2FA (best-effort if column is absent on legacy DB)
+  try {
+    await sql`
+      UPDATE users SET requires_2fa = true WHERE id = ${userId}
+    `
+  } catch {
+    /* optional column */
+  }
 
   return { verified: true, backupCodes }
 }
 
-// Verify a TOTP code during login
+export function parseBackupCodesList(raw: unknown): string[] {
+  if (!raw) return []
+  if (Array.isArray(raw)) {
+    return raw.filter((item): item is string => typeof item === 'string')
+  }
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === 'string')
+        : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export function normalizeBackupCodeInput(code: string): string {
+  return String(code ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '')
+}
+
+// Verify a TOTP code or backup code during login
 export async function verifyTOTPCode(userId: string, code: string): Promise<boolean> {
-  // Get the user's secret
   const result = await sql`
     SELECT totp_secret, backup_codes FROM user_2fa_settings 
     WHERE user_id = ${userId}::uuid AND totp_enabled = true
@@ -110,29 +138,32 @@ export async function verifyTOTPCode(userId: string, code: string): Promise<bool
   }
 
   const { totp_secret, backup_codes } = result[0]
+  const trimmedCode = String(code ?? '').trim()
 
-  // Try TOTP first
-  const totp = new OTPAuth.TOTP({
-    algorithm: 'SHA1',
-    digits: 6,
-    period: 30,
-    secret: OTPAuth.Secret.fromBase32(totp_secret)
-  })
+  // Try 6-digit numeric TOTP first when the input is 6 digits
+  if (/^\d{6}$/.test(trimmedCode) && typeof totp_secret === 'string' && totp_secret) {
+    const totp = new OTPAuth.TOTP({
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+      secret: OTPAuth.Secret.fromBase32(totp_secret),
+    })
 
-  const delta = totp.validate({ token: code, window: 1 })
-
-  if (delta !== null) {
-    return true
+    const delta = totp.validate({ token: trimmedCode, window: 1 })
+    if (delta !== null) {
+      return true
+    }
   }
 
-  // Try backup codes
-  if (backup_codes) {
-    const codes = JSON.parse(backup_codes) as string[]
-    const hashedInput = hashBackupCode(code.replace(/-/g, ''))
-    const codeIndex = codes.findIndex(c => c === hashedInput)
+  // Try backup codes (8-character hex codes, e.g. XXXX-XXXX)
+  const codes = parseBackupCodesList(backup_codes)
+  const normalizedBackup = normalizeBackupCodeInput(trimmedCode)
+  if (codes.length > 0 && normalizedBackup.length >= 6) {
+    const hashedInput = hashBackupCode(normalizedBackup)
+    const codeIndex = codes.findIndex((c) => c === hashedInput)
 
     if (codeIndex !== -1) {
-      // Remove used backup code
+      // Remove used backup code (one-time use)
       codes.splice(codeIndex, 1)
       await sql`
         UPDATE user_2fa_settings 
@@ -154,9 +185,13 @@ export async function disable2FA(userId: string): Promise<boolean> {
     WHERE user_id = ${userId}::uuid
   `
 
-  await sql`
-    UPDATE users SET requires_2fa = false WHERE id = ${userId}
-  `
+  try {
+    await sql`
+      UPDATE users SET requires_2fa = false WHERE id = ${userId}
+    `
+  } catch {
+    /* optional column */
+  }
 
   return true
 }
@@ -176,12 +211,12 @@ export async function get2FAStatus(userId: string): Promise<{
   }
 
   const { totp_enabled, backup_codes } = result[0]
-  const codes = backup_codes ? JSON.parse(backup_codes) : []
+  const codes = parseBackupCodesList(backup_codes)
 
   return {
-    isEnabled: totp_enabled,
+    isEnabled: totp_enabled === true,
     hasBackupCodes: codes.length > 0,
-    backupCodesRemaining: codes.length
+    backupCodesRemaining: codes.length,
   }
 }
 
@@ -197,7 +232,7 @@ export async function regenerateBackupCodes(userId: string): Promise<string[] | 
   }
 
   const backupCodes = generateBackupCodes()
-  const hashedBackupCodes = backupCodes.map(code => hashBackupCode(code))
+  const hashedBackupCodes = backupCodes.map((c) => hashBackupCode(c))
 
   await sql`
     UPDATE user_2fa_settings 
@@ -218,8 +253,11 @@ function generateBackupCodes(count: number = 10): string[] {
   return codes
 }
 
-function hashBackupCode(code: string): string {
-  return crypto.createHash('sha256').update(code.replace(/-/g, '')).digest('hex')
+export function hashBackupCode(code: string): string {
+  return crypto
+    .createHash('sha256')
+    .update(normalizeBackupCodeInput(code))
+    .digest('hex')
 }
 
 function base32Encode(buffer: Buffer): string {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { timingSafeEqualStrings } from '@/lib/server-secrets'
 import {
   sendTicketConfirmation,
@@ -47,7 +47,6 @@ import {
 // instead of a duplicate.
 // ============================================================================
 
-const sql = neon(process.env.DATABASE_URL!)
 
 // Match our public ticket codes anywhere in a subject. Format: DS-2026-123456.
 // Tightened to 4-8 trailing digits so we don't match unrelated tracking

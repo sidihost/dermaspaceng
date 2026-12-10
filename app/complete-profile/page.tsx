@@ -51,9 +51,17 @@ const DERMASPACE_LOGO =
 
 import { AvatarPicker } from '@/components/profile/avatar-picker'
 import PageLoader from '@/components/shared/page-loader'
-import { clearCachedUser } from '@/lib/auth-cache'
+import {
+  clearCachedUser,
+  clearLocalUserStorageOnly,
+  commitAuthenticatedUser,
+} from '@/lib/auth-cache'
 import { logoutAndRedirect } from '@/lib/logout'
-import { getVisibleEmail, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
+import {
+  getDefaultHomeForRole,
+  getVisibleEmail,
+  shouldRequireProfileCompletion,
+} from '@/lib/auth-onboarding'
 
 const COUNTRY_CODES = [
   { code: 'NG', dial: '+234', flag: '🇳🇬', name: 'Nigeria' },
@@ -139,14 +147,27 @@ export default function CompleteProfilePage() {
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' })
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        if (res.status === 401) {
+          clearCachedUser()
+          window.location.replace('/signin')
+          return
+        }
         if (!res.ok) {
-          router.replace('/signin')
+          if (!cancelled) setAuthChecking(false)
           return
         }
         const data = await res.json()
         if (cancelled) return
-        const u: MeUser = data.user ?? {}
+        if (!data?.user) {
+          clearCachedUser()
+          window.location.replace('/signin')
+          return
+        }
+        const u: MeUser = data.user
         const stillNeedsCompletion =
           typeof u.needsProfileCompletion === 'boolean'
             ? u.needsProfileCompletion
@@ -157,7 +178,7 @@ export default function CompleteProfilePage() {
                 email: u.email,
               })
         if (!stillNeedsCompletion) {
-          router.replace('/dashboard')
+          window.location.replace(getDefaultHomeForRole(u.role))
           return
         }
         setUser(u)
@@ -168,7 +189,7 @@ export default function CompleteProfilePage() {
         setAvatarUrl(u.avatarUrl || null)
         setAuthChecking(false)
       } catch {
-        router.push('/signin')
+        if (!cancelled) setAuthChecking(false)
       }
     })()
     return () => {
@@ -264,6 +285,7 @@ export default function CompleteProfilePage() {
       // forget — a network blip here must not block the wizard.
       void fetch('/api/auth/signup-progress', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         // We just FINISHED step `stepIndex` (0-indexed photo=0, about=1,
         // username=2, polish=3). Add 1 to convert to the human-facing
@@ -281,10 +303,12 @@ export default function CompleteProfilePage() {
     if (submitting) return
     setSubmitting(true)
     setSubmitError('')
+    let navigating = false
     try {
       const fullPhone = phone ? `${country.dial}${phone.replace(/^0+/, '').replace(/\D/g, '')}` : ''
       const res = await fetch('/api/auth/complete-profile', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           firstName: firstName.trim(),
@@ -312,13 +336,19 @@ export default function CompleteProfilePage() {
         }
         return
       }
-      clearCachedUser()
-      window.dispatchEvent(new Event('user-updated'))
+      if (data?.user) {
+        commitAuthenticatedUser(data.user)
+      } else {
+        clearLocalUserStorageOnly()
+      }
+      navigating = true
       window.location.replace('/dashboard')
     } catch {
       setSubmitError('Network error. Please try again.')
     } finally {
-      setSubmitting(false)
+      if (!navigating) {
+        setSubmitting(false)
+      }
     }
   }
 

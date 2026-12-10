@@ -102,20 +102,43 @@ export function getCookieAuthUid(): string | null {
 
 /**
  * Expire the non-sensitive `ds_auth_uid` cookie directly in `document.cookie`
- * so a stale UID cookie can never survive logout or session expiry even if
- * the user closes the tab before `/api/auth/logout` responds.
+ * across SameSite=Lax and (on HTTPS) SameSite=None / Partitioned variants so a
+ * stale UID cookie can never survive logout or session expiry in top-level tabs
+ * or cross-origin iframes.
  */
 export function clearClientAuthUidCookie(): void {
   if (typeof document === 'undefined') return
   try {
-    const expired = `${AUTH_UID_COOKIE}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`
-    document.cookie = expired
+    const base = `${AUTH_UID_COOKIE}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+    document.cookie = `${base}; SameSite=Lax`
     if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
-      document.cookie = `${expired}; Secure`
+      document.cookie = `${base}; SameSite=Lax; Secure`
+      document.cookie = `${base}; SameSite=None; Secure`
+      document.cookie = `${base}; SameSite=None; Secure; Partitioned`
     }
   } catch {
     /* ignore */
   }
+}
+
+// Snapshot of `ds_auth_uid` at the moment this browser tab's JS bundle booted.
+// Lets `useAuth()` distinguish a genuinely stale `ds_auth_uid` cookie that was
+// ALREADY present when SSR confirmed there was no valid session, versus a brand
+// new `ds_auth_uid` cookie written AFTER page load (e.g. login in another tab,
+// popup handoff, or `/verify-email`).
+let initialPageLoadAuthUid: string | null | undefined = undefined
+
+export function getInitialPageLoadAuthUid(): string | null {
+  if (typeof document === 'undefined') return null
+  if (initialPageLoadAuthUid === undefined) {
+    initialPageLoadAuthUid = getCookieAuthUid()
+  }
+  return initialPageLoadAuthUid
+}
+
+// Initialize eagerly when evaluated in a real browser tab.
+if (typeof document !== 'undefined') {
+  initialPageLoadAuthUid = getCookieAuthUid()
 }
 
 // Tracks whether an in-tab sign-in or profile commit occurred AFTER this
@@ -125,6 +148,12 @@ let clientAuthCommittedInTab = false
 
 export function hasClientAuthChangedSinceLoad(): boolean {
   return clientAuthCommittedInTab
+}
+
+export function hasNewAuthCookieSinceLoad(currentCookieUid?: string | null): boolean {
+  const liveUid = currentCookieUid === undefined ? getCookieAuthUid() : currentCookieUid
+  if (!liveUid) return false
+  return liveUid !== getInitialPageLoadAuthUid()
 }
 
 /**
@@ -344,6 +373,20 @@ export function writeCachedUser(
 }
 
 /**
+ * Wipe ONLY the localStorage display cache without expiring `ds_auth_uid`
+ * in `document.cookie`. Used when the server already set or retained a valid
+ * session cookie (e.g. profile completion or session swap) and only the cached
+ * display blob needs refreshing.
+ */
+export function clearLocalUserStorageOnly(): void {
+  if (!isBrowser()) return
+  try { window.localStorage.removeItem(STORAGE_KEY) } catch {}
+  for (const legacy of LEGACY_STORAGE_KEYS) {
+    try { window.localStorage.removeItem(legacy) } catch {}
+  }
+}
+
+/**
  * Wipe the cache. MUST be called by the logout flow so the next page
  * paint doesn't briefly flash the previous user's name. Also scrubs
  * legacy keys defensively in case logout happens before the next
@@ -351,12 +394,9 @@ export function writeCachedUser(
  */
 export function clearCachedUser(): void {
   clientAuthCommittedInTab = false
+  initialPageLoadAuthUid = null
   clearClientAuthUidCookie()
-  if (!isBrowser()) return
-  try { window.localStorage.removeItem(STORAGE_KEY) } catch {}
-  for (const legacy of LEGACY_STORAGE_KEYS) {
-    try { window.localStorage.removeItem(legacy) } catch {}
-  }
+  clearLocalUserStorageOnly()
 }
 
 /**

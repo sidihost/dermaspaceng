@@ -31,7 +31,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Eye, EyeOff, X, AlertCircle, Lock } from 'lucide-react'
 import { mutate as globalMutate } from 'swr'
-import { commitAuthenticatedUser } from '@/lib/auth-cache'
+import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
+import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
+import { sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { buildAppealHref, normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
 
 interface SignInModalProps {
@@ -76,6 +78,7 @@ export function SignInModal({
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [appealToken, setAppealToken] = useState('')
@@ -84,6 +87,7 @@ export function SignInModal({
   const titleId = useId()
   const descId = useId()
   const firstFieldRef = useRef<HTMLInputElement | null>(null)
+  const captchaRef = useRef<HCaptchaRef>(null)
 
   // Reset the form whenever the modal is closed so reopening it
   // doesn't show stale errors / a half-typed password from the
@@ -94,6 +98,7 @@ export function SignInModal({
       setIdentifier('')
       setPassword('')
       setShowPassword(false)
+      setCaptchaToken('')
       setSubmitting(false)
       setError(null)
       setAppealToken('')
@@ -134,6 +139,13 @@ export function SignInModal({
 
   if (!open) return null
 
+  const rawNext =
+    fullSignInHref ||
+    (typeof window !== 'undefined'
+      ? window.location.pathname + window.location.search
+      : '/')
+  const safeNext = sanitizeSafeInternalPath(rawNext, '/dashboard')
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (submitting) return
@@ -146,25 +158,33 @@ export function SignInModal({
       setError('Enter your email/username and password to continue.')
       return
     }
+    if (!captchaToken) {
+      setError('Please complete the captcha check to continue.')
+      return
+    }
 
     setSubmitting(true)
     try {
       const res = await fetch('/api/auth/signin', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedId, password }),
+        body: JSON.stringify({ email: trimmedId, password, captchaToken }),
       })
       const json = await res.json().catch(() => ({}) as Record<string, unknown>)
 
-      // 2FA cannot be inlined here cleanly (we'd need the TOTP UI,
-      // passkey challenge, the partial-token storage, etc). Fall
-      // through to the full sign-in page, preserving where the
-      // visitor came from so they're returned here after auth.
       if (res.ok && (json as { requires2FA?: boolean }).requires2FA) {
-        const next = fullSignInHref || (typeof window !== 'undefined'
-          ? window.location.pathname + window.location.search
-          : '/')
-        window.location.href = `/signin?next=${encodeURIComponent(next)}`
+        clearCachedUser()
+        const partialToken = (json as { partialToken?: string }).partialToken
+        if (typeof partialToken === 'string' && partialToken) {
+          const params = new URLSearchParams({
+            token: partialToken,
+            redirect: safeNext,
+          })
+          window.location.href = `/signin/2fa?${params.toString()}`
+          return
+        }
+        window.location.href = `/signin?redirect=${encodeURIComponent(safeNext)}`
         return
       }
 
@@ -184,29 +204,35 @@ export function SignInModal({
           payload.error ||
             'Could not sign you in. Please check your details and try again.',
         )
+        setCaptchaToken('')
+        captchaRef.current?.reset()
         return
       }
 
       // Immediately update the client display cache and global SWR
       // state so persistent chrome (Header / MobileNav) reflects the
       // new user without waiting for a page reload.
-      commitAuthenticatedUser((json as { user?: Record<string, unknown> }).user)
-      void globalMutate('/api/auth/me')
+      const authedUser = (json as {
+        user?: Record<string, unknown> & { needsProfileCompletion?: boolean }
+      }).user
+      commitAuthenticatedUser(authedUser)
+      await globalMutate('/api/auth/me')
+      if (authedUser?.needsProfileCompletion === true) {
+        window.location.href = '/complete-profile'
+        return
+      }
       onSuccess()
     } catch (err) {
       console.error('signin modal submit failed:', err)
       setError('Network error. Please try again.')
+      setCaptchaToken('')
+      captchaRef.current?.reset()
     } finally {
       setSubmitting(false)
     }
   }
 
-  const fallbackHref = (() => {
-    const next = fullSignInHref || (typeof window !== 'undefined'
-      ? window.location.pathname + window.location.search
-      : '/')
-    return `/signin?next=${encodeURIComponent(next)}`
-  })()
+  const fallbackHref = `/signin?redirect=${encodeURIComponent(safeNext)}`
 
   return (
     <div
@@ -334,9 +360,16 @@ export function SignInModal({
             </div>
           ) : null}
 
+          <HCaptcha
+            ref={captchaRef}
+            onVerify={setCaptchaToken}
+            onExpire={() => setCaptchaToken('')}
+            onError={() => setCaptchaToken('')}
+          />
+
           <button
             type="submit"
-            disabled={submitting || !identifier.trim() || !password}
+            disabled={submitting || !identifier.trim() || !password || !captchaToken}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-50"
           >
             {submitting ? (
@@ -357,7 +390,7 @@ export function SignInModal({
           <p className="text-[12px] text-gray-600">
             New to Dermaspace?{' '}
             <Link
-              href={`/signup?next=${encodeURIComponent(fullSignInHref || '/')}`}
+              href={`/signup?redirect=${encodeURIComponent(safeNext)}`}
               className="font-semibold text-[#7B2D8E] hover:underline"
             >
               Create an account

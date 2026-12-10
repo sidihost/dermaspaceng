@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 
 /**
@@ -8,7 +8,6 @@ import { requireAdminOrStaff } from '@/lib/auth'
  * Backs /admin/surveys/[id] and staff survey inspection. Pulls the single
  * row joined against the users table so the detail page can show who submitted it.
  */
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(
   _req: NextRequest,

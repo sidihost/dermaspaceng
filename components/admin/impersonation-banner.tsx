@@ -18,7 +18,7 @@
 
 import { useEffect, useState } from 'react'
 import { Eye, X, Loader2 } from 'lucide-react'
-import { clearCachedUser } from '@/lib/auth-cache'
+import { clearCachedUser, clearLocalUserStorageOnly } from '@/lib/auth-cache'
 
 interface ImpersonationStatus {
   impersonating: boolean
@@ -35,6 +35,7 @@ export default function ImpersonationBanner() {
     const load = async () => {
       try {
         const res = await fetch('/api/admin/impersonate/status', {
+          credentials: 'include',
           cache: 'no-store',
         })
         if (!res.ok) return
@@ -59,20 +60,23 @@ export default function ImpersonationBanner() {
     try {
       const res = await fetch('/api/admin/impersonate/stop', {
         method: 'POST',
+        credentials: 'include',
       })
-      const body = await res.json().catch(() => ({}))
-      clearCachedUser()
-      window.dispatchEvent(new Event('auth-logout'))
-      if (body?.adminSessionExpired) {
-        window.location.href = '/signin'
+      if (!res.ok) {
+        setStopping(false)
         return
       }
-      // Hard reload back to the admin dashboard so the restored admin
-      // session is unambiguous. We deliberately do NOT return to
-      // /admin/users/<targetId> — landing on the client's own detail
-      // record made it look like the admin was still "inside" the
-      // customer's view. The main dashboard is a clean admin surface.
-      window.location.href = '/admin'
+      const body = await res.json().catch(() => ({}))
+      if (body?.adminSessionExpired) {
+        clearCachedUser()
+        window.dispatchEvent(new Event('auth-logout'))
+        window.location.replace('/signin')
+        return
+      }
+      // Clear only the impersonated user's localStorage display snapshot
+      // while keeping the restored admin's ds_auth_uid cookie intact.
+      clearLocalUserStorageOnly()
+      window.location.replace('/admin')
     } catch {
       setStopping(false)
     }

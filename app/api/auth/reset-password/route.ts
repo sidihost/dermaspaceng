@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import bcrypt from 'bcryptjs'
-
-const sql = neon(process.env.DATABASE_URL!)
+import { invalidateUserMe } from '@/lib/redis'
+import { clearAuthUidCookie } from '@/lib/auth-cache-cookie'
+import { getAuthCookieOptions } from '@/lib/cookie-options'
 
 export async function POST(request: Request) {
   try {
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
       SELECT id, email, first_name, password_reset_expires
       FROM users 
       WHERE password_reset_token = ${token}
+      LIMIT 1
     `
 
     if (users.length === 0) {
@@ -40,8 +42,7 @@ export async function POST(request: Request) {
     const user = users[0]
 
     // Check if token has expired
-    const expiresAt = new Date(user.password_reset_expires)
-    if (expiresAt < new Date()) {
+    if (!user.password_reset_expires || new Date(user.password_reset_expires) < new Date()) {
       return NextResponse.json(
         { error: 'Reset link has expired. Please request a new one.' },
         { status: 400 }
@@ -51,26 +52,48 @@ export async function POST(request: Request) {
     // Hash new password
     const passwordHash = await bcrypt.hash(password, 12)
 
-    // Update password and clear reset token
-    await sql`
-      UPDATE users 
-      SET password_hash = ${passwordHash},
-          password_reset_token = NULL,
-          password_reset_expires = NULL,
-          updated_at = NOW()
-      WHERE id = ${user.id}
-    `
+    // Update password, clear reset token, and clear forced password rotation flag if present
+    try {
+      await sql`
+        UPDATE users 
+        SET password_hash = ${passwordHash},
+            password_reset_token = NULL,
+            password_reset_expires = NULL,
+            must_change_password = FALSE,
+            updated_at = NOW()
+        WHERE id = ${user.id}
+      `
+    } catch {
+      await sql`
+        UPDATE users 
+        SET password_hash = ${passwordHash},
+            password_reset_token = NULL,
+            password_reset_expires = NULL,
+            updated_at = NOW()
+        WHERE id = ${user.id}
+      `
+    }
 
-    // Optionally invalidate all existing sessions for security
+    // Invalidate all existing sessions for security and bust /api/auth/me cache
     await sql`
       DELETE FROM sessions WHERE user_id = ${user.id}
     `
+    await invalidateUserMe(String(user.id)).catch(() => {})
 
-    return NextResponse.json({
-      success: true,
-      message: 'Password has been reset successfully. You can now sign in.'
-    })
-
+    const response = NextResponse.json(
+      {
+        success: true,
+        message: 'Password has been reset successfully. You can now sign in.',
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+    response.cookies.set(
+      'session_id',
+      '',
+      getAuthCookieOptions({ maxAge: 0, expires: new Date(0) }, request),
+    )
+    clearAuthUidCookie(response, request)
+    return response
   } catch (error) {
     console.error('Reset password error:', error)
     return NextResponse.json(

@@ -9,7 +9,7 @@ import {
   type InitialAuthState,
 } from '@/lib/auth-bootstrap-helpers'
 
-interface ServerCachedUserRow {
+export interface SharedCachedUserMeRow {
   user_id: string
   email: string
   first_name: string
@@ -20,11 +20,20 @@ interface ServerCachedUserRow {
   role: 'user' | 'staff' | 'admin' | null
   is_active: boolean | null
   is_super_admin: boolean | null
+  can_manage_services?: boolean | null
   staff_policy_accepted_version: string | null
   staff_policy_accepted_at: string | null
   must_change_password: boolean | null
   email_verified: boolean | null
   date_of_birth: string | null
+  bio: string | null
+  website: string | null
+  instagram: string | null
+  twitter: string | null
+  tiktok: string | null
+  facebook: string | null
+  linkedin: string | null
+  youtube: string | null
   is_public: boolean | null
   gender: string | null
   cover_style: string | null
@@ -35,6 +44,8 @@ interface ServerCachedUserRow {
   p_preferred_services: unknown
   p_preferred_location: string | null
   p_notifications: boolean | null
+  p_welcome_dismissed: boolean | null
+  p_avatar_intro_dismissed: boolean | null
   membership_tier: string | null
   membership_status: string | null
   membership_started_at: string | null
@@ -45,6 +56,158 @@ interface ServerCachedUserRow {
   profile_complete: boolean | null
   x_username: string | null
   has_social_auth: boolean | null
+}
+
+function asRecord(val: unknown): Record<string, unknown> | null {
+  if (!val) return null
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null
+    } catch {
+      return null
+    }
+  }
+  if (typeof val === 'object' && !Array.isArray(val)) {
+    return val as Record<string, unknown>
+  }
+  return null
+}
+
+function asNullableString(val: unknown): string | null {
+  return typeof val === 'string' ? val : null
+}
+
+function asNullableBool(val: unknown): boolean | null {
+  if (typeof val === 'boolean') return val
+  return null
+}
+
+function normalizeDob(val: unknown): string | null {
+  if (typeof val === 'string' && val.trim().length >= 10) {
+    return val.trim().slice(0, 10)
+  }
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10)
+  }
+  return null
+}
+
+/**
+ * Schema-resilient loader for `${KEYS.userMe}:${userId}` shared by both
+ * `RootLayout` SSR bootstrap and `GET /api/auth/me`.
+ *
+ * Uses `to_jsonb(u)` / `to_jsonb(p)` instead of enumerating 45 optional
+ * migration columns in SQL, so missing optional columns (or a missing
+ * `user_preferences` table in partial environments) never trigger 500s
+ * or auth redirect loops.
+ */
+export async function loadCachedUserMeRow(
+  userId: string,
+): Promise<SharedCachedUserMeRow | null> {
+  return cached<SharedCachedUserMeRow | null>(
+    `${KEYS.userMe}:${userId}`,
+    60,
+    async () => {
+      let rawRow: Record<string, unknown> | undefined
+      try {
+        const rows = await sql`
+          SELECT
+            to_jsonb(u) AS u_json,
+            to_jsonb(p) AS p_json
+          FROM users u
+          LEFT JOIN user_preferences p ON p.user_id = u.id
+          WHERE u.id = ${userId}
+          LIMIT 1
+        `
+        rawRow = rows[0] as Record<string, unknown> | undefined
+      } catch (joinErr) {
+        console.warn(
+          '[auth-me] user_preferences join failed, falling back to users table:',
+          joinErr,
+        )
+        const rows = await sql`
+          SELECT to_jsonb(u) AS u_json
+          FROM users u
+          WHERE u.id = ${userId}
+          LIMIT 1
+        `
+        rawRow = rows[0] as Record<string, unknown> | undefined
+      }
+
+      const u = asRecord(rawRow?.u_json)
+      if (!u || !u.id) return null
+      const p = asRecord(rawRow?.p_json)
+
+      const role =
+        u.role === 'admin' || u.role === 'staff' || u.role === 'user'
+          ? u.role
+          : 'user'
+
+      return {
+        user_id: String(u.id),
+        email: String(u.email ?? ''),
+        first_name: String(u.first_name ?? ''),
+        last_name: String(u.last_name ?? ''),
+        phone: asNullableString(u.phone),
+        avatar_url: asNullableString(u.avatar_url),
+        username: asNullableString(u.username),
+        role,
+        is_active: u.is_active === false ? false : true,
+        is_super_admin: u.is_super_admin === true,
+        can_manage_services: u.can_manage_services === true,
+        staff_policy_accepted_version: asNullableString(u.staff_policy_accepted_version),
+        staff_policy_accepted_at: asNullableString(u.staff_policy_accepted_at),
+        must_change_password: u.must_change_password === true,
+        email_verified: u.email_verified === true,
+        date_of_birth: normalizeDob(u.date_of_birth),
+        bio: asNullableString(u.bio),
+        website: asNullableString(u.website),
+        instagram: asNullableString(u.instagram),
+        twitter: asNullableString(u.twitter),
+        tiktok: asNullableString(u.tiktok),
+        facebook: asNullableString(u.facebook),
+        linkedin: asNullableString(u.linkedin),
+        youtube: asNullableString(u.youtube),
+        is_public: u.is_public === false ? false : true,
+        gender: asNullableString(u.gender),
+        cover_style: asNullableString(u.cover_style),
+        legal_accepted_version: asNullableString(u.legal_accepted_version),
+        legal_accepted_at: asNullableString(u.legal_accepted_at),
+        p_skin_type: p ? asNullableString(p.skin_type) : null,
+        p_concerns: p && p.concerns !== undefined ? p.concerns : null,
+        p_preferred_services:
+          p && p.preferred_services !== undefined ? p.preferred_services : null,
+        p_preferred_location: p ? asNullableString(p.preferred_location) : null,
+        p_notifications: p ? asNullableBool(p.notifications) : null,
+        p_welcome_dismissed: p ? asNullableBool(p.welcome_dismissed) : null,
+        p_avatar_intro_dismissed: p ? asNullableBool(p.avatar_intro_dismissed) : null,
+        membership_tier: asNullableString(u.membership_tier),
+        membership_status: asNullableString(u.membership_status),
+        membership_started_at: asNullableString(u.membership_started_at),
+        membership_expires_at: asNullableString(u.membership_expires_at),
+        membership_funded_amount:
+          typeof u.membership_funded_amount === 'number' ||
+          typeof u.membership_funded_amount === 'string'
+            ? u.membership_funded_amount
+            : 0,
+        membership_balance:
+          typeof u.membership_balance === 'number' ||
+          typeof u.membership_balance === 'string'
+            ? u.membership_balance
+            : 0,
+        glow_points:
+          typeof u.glow_points === 'number' || typeof u.glow_points === 'string'
+            ? u.glow_points
+            : 0,
+        profile_complete: u.profile_complete === true,
+        x_username: asNullableString(u.x_username),
+        has_social_auth: Boolean(u.google_id || u.microsoft_id || u.x_id),
+      }
+    },
+  )
 }
 
 /**
@@ -98,66 +261,7 @@ export async function getServerInitialAuth(): Promise<InitialAuthState> {
     }
 
     const userId = sessionRows[0].user_id as string
-
-    const row = await cached<ServerCachedUserRow | null>(
-      `${KEYS.userMe}:${userId}`,
-      60,
-      async () => {
-        const rows = await sql`
-          SELECT
-            u.id          AS user_id,
-            u.email,
-            u.first_name,
-            u.last_name,
-            u.phone,
-            u.avatar_url,
-            u.username,
-            u.role,
-            COALESCE(u.is_active, TRUE) AS is_active,
-            COALESCE(u.is_super_admin, FALSE) AS is_super_admin,
-            u.staff_policy_accepted_version,
-            u.staff_policy_accepted_at,
-            COALESCE(u.must_change_password, FALSE) AS must_change_password,
-            COALESCE(u.email_verified, FALSE)       AS email_verified,
-            TO_CHAR(u.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
-            u.bio,
-            u.website,
-            u.instagram,
-            u.twitter,
-            u.tiktok,
-            u.facebook,
-            u.linkedin,
-            u.youtube,
-            u.is_public,
-            u.gender,
-            u.cover_style,
-            u.legal_accepted_version,
-            u.legal_accepted_at,
-            p.skin_type            AS p_skin_type,
-            p.concerns             AS p_concerns,
-            p.preferred_services   AS p_preferred_services,
-            p.preferred_location   AS p_preferred_location,
-            p.notifications        AS p_notifications,
-            p.welcome_dismissed    AS p_welcome_dismissed,
-            p.avatar_intro_dismissed AS p_avatar_intro_dismissed,
-            u.membership_tier,
-            u.membership_status,
-            u.membership_started_at,
-            u.membership_expires_at,
-            COALESCE(u.membership_funded_amount, 0) AS membership_funded_amount,
-            COALESCE(u.membership_balance, 0)        AS membership_balance,
-            COALESCE(u.glow_points, 0)               AS glow_points,
-            COALESCE(u.profile_complete, FALSE)      AS profile_complete,
-            u.x_username,
-            (u.google_id IS NOT NULL OR u.microsoft_id IS NOT NULL OR u.x_id IS NOT NULL) AS has_social_auth
-          FROM users u
-          LEFT JOIN user_preferences p ON p.user_id = u.id
-          WHERE u.id = ${userId}
-          LIMIT 1
-        `
-        return (rows[0] as ServerCachedUserRow | undefined) ?? null
-      },
-    )
+    const row = await loadCachedUserMeRow(userId)
 
     if (!row || row.is_active === false) {
       return {

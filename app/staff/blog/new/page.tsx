@@ -16,8 +16,8 @@ export const dynamic = 'force-dynamic'
 
 export default async function NewStaffPost() {
   const user = await getCurrentUser()
-  if (!user) redirect('/signin')
-  if (user.role !== 'staff' && user.role !== 'admin') redirect('/')
+  if (!user) redirect('/signin?redirect=/staff/blog/new')
+  if (user.role !== 'staff' && user.role !== 'admin') redirect('/dashboard')
 
   const [categories, permissions] = await Promise.all([
     getCategories(),

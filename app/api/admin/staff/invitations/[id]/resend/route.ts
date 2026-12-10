@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { v4 as uuidv4 } from 'uuid'
 import { requireAdmin } from '@/lib/auth'
 import { sendStaffInvitation } from '@/lib/email'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 /**
  * POST /api/admin/staff/invitations/[id]/resend

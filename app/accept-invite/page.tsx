@@ -28,7 +28,7 @@
  */
 
 import { useState, useEffect, Suspense } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import {
   Check,
@@ -43,7 +43,6 @@ import { commitAuthenticatedUser } from "@/lib/auth-cache"
 const BRAND = "#7B2D8E"
 
 function AcceptInviteContent() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get("token")
 
@@ -69,15 +68,14 @@ function AcceptInviteContent() {
     } else {
       setStatus("invalid")
     }
-    // We deliberately only re-validate when the token itself changes —
-    // validateToken is stable enough that an exhaustive-deps fix here
-    // would just re-fetch on every render with no upside.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
   const validateToken = async () => {
     try {
-      const res = await fetch(`/api/auth/validate-invite?token=${token}`)
+      const res = await fetch(`/api/auth/validate-invite?token=${encodeURIComponent(token || "")}`, {
+        cache: "no-store",
+      })
       const data = await res.json()
 
       if (data.valid) {
@@ -110,6 +108,7 @@ function AcceptInviteContent() {
     try {
       const res = await fetch("/api/auth/accept-invite", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           token,
@@ -127,8 +126,8 @@ function AcceptInviteContent() {
         }
         setStatus("success")
         setTimeout(() => {
-          router.push(data.role === "admin" ? "/admin" : "/staff")
-        }, 1600)
+          window.location.replace(data.role === "admin" ? "/admin" : "/staff")
+        }, 1200)
       } else {
         setError(data.error || "Failed to accept invitation")
       }

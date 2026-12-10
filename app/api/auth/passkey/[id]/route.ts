@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { deletePasskey } from '@/lib/passkey'
+import { deletePasskey, updatePasskeyName } from '@/lib/passkey'
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser()
-    
+
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { id } = await params
     const success = await deletePasskey(user.id, id)
-    
+
     if (success) {
       return NextResponse.json({ success: true, message: 'Passkey deleted successfully' })
     } else {
@@ -33,7 +33,7 @@ export async function PATCH(
 ) {
   try {
     const user = await getCurrentUser()
-    
+
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -42,11 +42,10 @@ export async function PATCH(
     const body = await request.json()
     const { name } = body
 
-    if (!name) {
+    if (!name || typeof name !== 'string' || !name.trim()) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 })
     }
 
-    const { updatePasskeyName } = await import('@/lib/passkey')
     const success = await updatePasskeyName(user.id, id, name)
     
     if (success) {

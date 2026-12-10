@@ -98,9 +98,21 @@ export async function GET(
             status =
               result.credited || result.alreadyProcessed ? 'completed' : 'pending'
           }
-        } else if (v?.data?.status === 'failed') {
-          status = 'failed'
-          reason = v.data.gateway_response || 'Payment failed'
+        } else if (v?.data?.status === 'failed' || v?.data?.status === 'abandoned') {
+          const isAbandoned = v.data.status === 'abandoned'
+          const { finalizePendingTransactionFailureOrCancel } = await import(
+            '@/lib/transaction-failure-notice'
+          )
+          reason = isAbandoned
+            ? 'Payment cancelled before completion'
+            : v.data.gateway_response || 'Payment failed'
+          await finalizePendingTransactionFailureOrCancel({
+            transaction: tx,
+            nextStatus: isAbandoned ? 'cancelled' : 'failed',
+            reason,
+            customerEmail: v.data.customer?.email,
+          })
+          status = isAbandoned ? 'expired' : 'failed'
         }
       } catch {
         // Network blip — stay pending and let the next poll try again.

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { query } from '@/lib/db'
 import { checkNewDevice, createSession } from '@/lib/auth'
 import { sendNewDeviceAlert, sendWelcomeEmail } from '@/lib/email'
+import { appendAuditEvent } from '@/lib/auth-audit'
 import { v4 as uuidv4 } from 'uuid'
-import { invalidateUserMe } from '@/lib/redis'
-import { isPlaceholderEmail, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
+import { delKey, getJson, invalidateUserMe } from '@/lib/redis'
+import { isPlaceholderEmail, resolvePostAuthRedirect } from '@/lib/auth-onboarding'
+import { getAppOrigin } from '@/lib/x-oauth'
 import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocation'
 import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAuthCookieOptions } from '@/lib/cookie-options'
@@ -37,23 +39,73 @@ interface MicrosoftUserInfo {
   picture?: string | null
 }
 
+interface StoredOAuthState {
+  state?: string
+  redirectTo?: string
+}
+
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30
+
 export async function GET(request: NextRequest) {
+  const appOrigin = getAppOrigin(request)
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get('code')
+  const returnedState = searchParams.get('state')
   const error = searchParams.get('error')
   const errorDescription = searchParams.get('error_description')
 
+  const clearStateCookie = (res: NextResponse) => {
+    res.cookies.set(
+      'ms_oauth_state',
+      '',
+      getAuthCookieOptions({ maxAge: 0, expires: new Date(0) }, request),
+    )
+    res.headers.set('Cache-Control', 'no-store')
+    return res
+  }
+
   if (error) {
     const detail = errorDescription ? `&detail=${encodeURIComponent(errorDescription)}` : ''
-    return NextResponse.redirect(
-      `${process.env.NEXT_PUBLIC_APP_URL}/signin?error=microsoft_auth_failed${detail}`
+    return clearStateCookie(
+      NextResponse.redirect(
+        `${appOrigin}/signin?error=microsoft_auth_failed${detail}`,
+      ),
     )
   }
 
   if (!code) {
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/signin?error=no_code`)
+    return clearStateCookie(
+      NextResponse.redirect(`${appOrigin}/signin?error=no_code`),
+    )
   }
 
+  let cookieStateObj: StoredOAuthState | null = null
+  const rawStateCookie = request.cookies.get('ms_oauth_state')?.value
+  if (rawStateCookie) {
+    try {
+      cookieStateObj = JSON.parse(rawStateCookie) as StoredOAuthState
+    } catch {
+      cookieStateObj = { state: rawStateCookie }
+    }
+  }
+
+  let serverState: StoredOAuthState | null = null
+  if (returnedState) {
+    serverState = await getJson<StoredOAuthState>(`ms_oauth:${returnedState}`).catch(
+      () => null,
+    )
+    if (serverState) {
+      await delKey(`ms_oauth:${returnedState}`).catch(() => {})
+    }
+  }
+
+  if (cookieStateObj?.state && returnedState !== cookieStateObj.state) {
+    return clearStateCookie(
+      NextResponse.redirect(`${appOrigin}/signin?error=state_mismatch`),
+    )
+  }
+
+  const savedRedirect = cookieStateObj?.redirectTo ?? serverState?.redirectTo
   const tenant = process.env.MICROSOFT_TENANT_ID || 'common'
 
   try {
@@ -67,7 +119,7 @@ export async function GET(request: NextRequest) {
           code,
           client_id: process.env.MICROSOFT_CLIENT_ID!,
           client_secret: process.env.MICROSOFT_CLIENT_SECRET!,
-          redirect_uri: `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/microsoft/callback`,
+          redirect_uri: `${appOrigin}/api/auth/microsoft/callback`,
           grant_type: 'authorization_code',
           scope: 'openid profile email User.Read offline_access',
         }),
@@ -87,7 +139,9 @@ export async function GET(request: NextRequest) {
       const qs = new URLSearchParams({ error: 'token_exchange_failed' })
       if (reason) qs.set('reason', reason)
       if (detail) qs.set('detail', detail)
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/signin?${qs.toString()}`)
+      return clearStateCookie(
+        NextResponse.redirect(`${appOrigin}/signin?${qs.toString()}`),
+      )
     }
 
     const tokens: MicrosoftTokenResponse = await tokenResponse.json()
@@ -98,28 +152,21 @@ export async function GET(request: NextRequest) {
     })
 
     if (!userInfoResponse.ok) {
-      return NextResponse.redirect(
-        `${process.env.NEXT_PUBLIC_APP_URL}/signin?error=user_info_failed`
+      return clearStateCookie(
+        NextResponse.redirect(`${appOrigin}/signin?error=user_info_failed`),
       )
     }
 
     const msUser: MicrosoftUserInfo = await userInfoResponse.json()
 
-    // Microsoft Graph splits "real email" between `mail` (work/school,
-    // proxy addresses) and `userPrincipalName` (sign-in name, often the
-    // same as the email for personal accounts). Prefer `mail`, fall back
-    // to UPN, and bail if we somehow got neither — we can't safely create
-    // or match an account without an email.
     const email = (msUser.mail || msUser.userPrincipalName || '').toLowerCase().trim()
     if (!email) {
-      return NextResponse.redirect(
-        `${process.env.NEXT_PUBLIC_APP_URL}/signin?error=user_info_failed`
+      return clearStateCookie(
+        NextResponse.redirect(`${appOrigin}/signin?error=user_info_failed`),
       )
     }
 
-    // Best-effort avatar fetch. Many personal MS accounts don't have a
-    // photo, and Graph returns 404 — we just leave avatar_url null in
-    // that case instead of failing the whole sign-in.
+    // Best-effort avatar fetch.
     let avatarDataUrl: string | null = null
     try {
       const photoRes = await fetch('https://graph.microsoft.com/v1.0/me/photo/$value', {
@@ -128,8 +175,6 @@ export async function GET(request: NextRequest) {
       if (photoRes.ok) {
         const contentType = photoRes.headers.get('content-type') || 'image/jpeg'
         const buf = Buffer.from(await photoRes.arrayBuffer())
-        // Keep it cheap — only inline the photo if it's small enough to
-        // be reasonable as a data URL. Larger photos are skipped.
         if (buf.byteLength > 0 && buf.byteLength < 200_000) {
           avatarDataUrl = `data:${contentType};base64,${buf.toString('base64')}`
         }
@@ -138,9 +183,9 @@ export async function GET(request: NextRequest) {
       /* ignore — avatar is optional */
     }
 
-    // Check if user exists by microsoft_id or email (case-insensitive)
-    const existingUserResult = await query(
-      `SELECT id, email, first_name, microsoft_id, profile_complete, role, is_active
+    // Check if user exists by microsoft_id or email (case-insensitive, schema-safe SELECT *)
+    const existingUserResult = await query<Record<string, unknown>>(
+      `SELECT *
        FROM users
        WHERE microsoft_id = $1 OR LOWER(email) = LOWER($2)
        LIMIT 1`,
@@ -148,56 +193,53 @@ export async function GET(request: NextRequest) {
     )
 
     let userId: string
-    let profileComplete: boolean = false
-    let userRole: string = 'user'
+    let profileComplete = false
+    let userRole = 'user'
     let userEmail: string = email
     let userFirstName: string = msUser.givenName || msUser.displayName?.split(' ')[0] || 'there'
 
     if (existingUserResult.rows.length > 0) {
-      const existingUser = existingUserResult.rows[0] as {
-        id: string
-        email: string
-        first_name: string | null
-        microsoft_id: string | null
-        profile_complete: boolean | null
-        role: string
-        is_active: boolean
-      }
+      const existingUser = existingUserResult.rows[0]
 
-      if (!existingUser.is_active) {
-        const suspendedEmail = String(existingUser.email || email || '').trim().toLowerCase()
+      // Strict false check so legacy rows with NULL is_active are not falsely treated as suspended
+      if (existingUser.is_active === false) {
+        const suspendedEmail = String(existingUser.email || email).trim().toLowerCase()
         let appealToken: string | null = null
         try {
           if (suspendedEmail) {
             appealToken = createAppealToken({
               userId: String(existingUser.id),
               email: suspendedEmail,
-              role: existingUser.role || 'user',
+              role: typeof existingUser.role === 'string' ? existingUser.role : 'user',
             })
           }
         } catch (tokenErr) {
           console.error('[microsoft-auth] failed to create appeal token:', tokenErr)
         }
-        const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/+$/, '')
-        return NextResponse.redirect(
-          `${appOrigin}${buildSuspendedSignInPath({ token: appealToken, email: suspendedEmail })}`,
+        return clearStateCookie(
+          NextResponse.redirect(
+            `${appOrigin}${buildSuspendedSignInPath({ token: appealToken, email: suspendedEmail })}`,
+          ),
         )
       }
 
-      userId = existingUser.id
-      profileComplete = Boolean(existingUser.profile_complete)
-      userRole = existingUser.role || 'user'
-      userEmail = existingUser.email || email
-      userFirstName = existingUser.first_name || userFirstName
+      userId = String(existingUser.id)
+      profileComplete = existingUser.profile_complete === true
+      userRole = typeof existingUser.role === 'string' && existingUser.role ? existingUser.role : 'user'
+      userEmail = typeof existingUser.email === 'string' && existingUser.email ? existingUser.email : email
+      userFirstName =
+        typeof existingUser.first_name === 'string' && existingUser.first_name
+          ? existingUser.first_name
+          : userFirstName
 
-      // First time this account is signing in with Microsoft — link the
-      // microsoft_id and refresh the avatar if we got one. Mirrors the
-      // Google linking flow.
       if (!existingUser.microsoft_id) {
         if (avatarDataUrl) {
           await query(
             `UPDATE users
-             SET microsoft_id = $1, avatar_url = $2, email_verified = true, updated_at = NOW()
+             SET microsoft_id = $1,
+                 avatar_url = COALESCE(avatar_url, $2),
+                 email_verified = true,
+                 updated_at = NOW()
              WHERE id = $3`,
             [msUser.id, avatarDataUrl, userId]
           )
@@ -209,8 +251,6 @@ export async function GET(request: NextRequest) {
             [msUser.id, userId]
           )
         }
-        // Bust the /api/auth/me cache so the linked account / new avatar
-        // show up immediately on next request.
         invalidateUserMe(userId).catch(() => {})
       }
     } else {
@@ -219,14 +259,14 @@ export async function GET(request: NextRequest) {
       const firstName = msUser.givenName || msUser.displayName?.split(' ')[0] || ''
       const lastName = msUser.surname || msUser.displayName?.split(' ').slice(1).join(' ') || ''
 
-      const newUserResult = await query(
+      const newUserResult = await query<{ id: string }>(
         `INSERT INTO users (id, email, first_name, last_name, microsoft_id, avatar_url, email_verified, profile_complete, role)
          VALUES ($1, $2, $3, $4, $5, $6, true, false, 'user')
          RETURNING id`,
         [newUserId, email, firstName, lastName, msUser.id, avatarDataUrl]
       )
 
-      userId = (newUserResult.rows[0] as { id: string }).id
+      userId = String(newUserResult.rows[0]?.id || newUserId)
       profileComplete = false
 
       await invalidateAfterSignup().catch(() => {})
@@ -241,9 +281,6 @@ export async function GET(request: NextRequest) {
         push: false,
       }).catch(() => {})
 
-      // Microsoft has verified the email for us, so we skip our own
-      // verification email and go straight to the welcome email — same
-      // behaviour as the Google signup path.
       try {
         await sendWelcomeEmail({
           email,
@@ -259,11 +296,7 @@ export async function GET(request: NextRequest) {
     const isNewDevice = await checkNewDevice(userId, userAgent)
 
     // Create session
-    const sessionToken = await createSession(
-      userId,
-      userAgent,
-      ipAddress
-    )
+    const sessionToken = await createSession(userId, userAgent, ipAddress)
 
     if (isNewDevice && userEmail && !isPlaceholderEmail(userEmail)) {
       const alertEmail = userEmail
@@ -285,29 +318,39 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Session cookie is set below on `redirectResponse` with getAuthCookieOptions()
+    try {
+      await appendAuditEvent({
+        eventType: 'signin',
+        userId,
+        ipAddress,
+        userAgent,
+        eventData: { method: 'microsoft', newDevice: isNewDevice },
+      })
+    } catch (auditErr) {
+      console.error('microsoft signin audit append failed:', auditErr)
+    }
 
-    const needsProfile = shouldRequireProfileCompletion({
+    const targetPath = resolvePostAuthRedirect(savedRedirect, {
       role: userRole,
       profileComplete,
       hasSocialAuth: true,
       email: userEmail,
     })
 
-    const destination = needsProfile
-      ? `${process.env.NEXT_PUBLIC_APP_URL}/complete-profile`
-      : `${process.env.NEXT_PUBLIC_APP_URL}/dashboard`
-
-    const redirectResponse = NextResponse.redirect(destination)
+    const redirectResponse = clearStateCookie(
+      NextResponse.redirect(`${appOrigin}${targetPath}`),
+    )
     redirectResponse.cookies.set(
       'session_id',
       sessionToken,
-      getAuthCookieOptions({ maxAge: 60 * 60 * 24 * 7 }, request),
+      getAuthCookieOptions({ maxAge: SESSION_MAX_AGE }, request),
     )
-    applyAuthUidCookie(redirectResponse, userId, request, 60 * 60 * 24 * 7)
+    applyAuthUidCookie(redirectResponse, userId, request, SESSION_MAX_AGE)
     return redirectResponse
   } catch (err) {
     console.error('Microsoft auth error:', err)
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/signin?error=auth_failed`)
+    return clearStateCookie(
+      NextResponse.redirect(`${appOrigin}/signin?error=auth_failed`),
+    )
   }
 }

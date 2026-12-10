@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff, requireAdmin } from '@/lib/auth'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 // Treatment-room directory + live status feed.
 // Backed by scripts/600-treatment-rooms.sql.

@@ -15,12 +15,11 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { cookies } from 'next/headers'
 import { applyAuthUidCookie, clearAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAuthCookieOptions } from '@/lib/cookie-options'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function POST(_request: NextRequest) {
   try {
@@ -96,7 +95,6 @@ export async function POST(_request: NextRequest) {
       // Admin session expired during impersonation — clear cookie so
       // the admin gets redirected to /signin instead of a half-broken
       // state.
-      cookieStore.delete('session_id')
       const expiredRes = NextResponse.json(
         {
           success: true,
@@ -105,6 +103,11 @@ export async function POST(_request: NextRequest) {
             'Impersonation ended, but your admin session expired — please sign in again.',
         },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
+      )
+      expiredRes.cookies.set(
+        'session_id',
+        '',
+        getAuthCookieOptions({ maxAge: 0, expires: new Date(0) }, _request),
       )
       clearAuthUidCookie(expiredRes, _request)
       return expiredRes

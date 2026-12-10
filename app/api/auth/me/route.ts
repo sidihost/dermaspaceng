@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { sql } from '@/lib/db'
-import { cached, KEYS } from '@/lib/redis'
 import { isPlaceholderEmail, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
 import { getFestiveState } from '@/lib/feature-flags'
 import { buildSignedCelebrationPath } from '@/lib/celebration-tokens'
 import { applyAuthUidCookie, clearAuthUidCookie } from '@/lib/auth-cache-cookie'
+import { loadCachedUserMeRow } from '@/lib/server-auth-bootstrap'
 
 /*
  * /api/auth/me — hydrates the signed-in user for the client.
@@ -30,72 +30,6 @@ import { applyAuthUidCookie, clearAuthUidCookie } from '@/lib/auth-cache-cookie'
  * the previous ~250–400ms join-on-every-call. A 60s TTL bounds
  * staleness in case someone forgets to invalidate.
  */
-
-interface CachedUserRow {
-  user_id: string
-  email: string
-  first_name: string
-  last_name: string
-  phone: string | null
-  avatar_url: string | null
-  username: string | null
-  // Role + staff acknowledgement — used by the staff console to
-  // personalise the greeting and skip the policy gate when the
-  // user has already accepted the current version.
-  role: 'user' | 'staff' | 'admin' | null
-  is_active: boolean | null
-  // Developer / Sidihost super-admin flag. Surfaced so the client
-  // can gate platform-only routes (QStash schedules, feature
-  // flags) without an extra round-trip.
-  is_super_admin: boolean | null
-  staff_policy_accepted_version: string | null
-  staff_policy_accepted_at: string | null
-  // Forced password rotation flag — set on seeded admin/staff rows
-  // (Itunu, Franca) so the welcome gate knows to prompt for a new
-  // password + a real email on first sign-in.
-  must_change_password: boolean | null
-  email_verified: boolean | null
-  date_of_birth: string | null
-  bio: string | null
-  website: string | null
-  instagram: string | null
-  twitter: string | null
-  tiktok: string | null
-  facebook: string | null
-  linkedin: string | null
-  youtube: string | null
-  is_public: boolean | null
-  gender: string | null
-  cover_style: string | null
-  legal_accepted_version: string | null
-  legal_accepted_at: string | null
-  p_skin_type: string | null
-  p_concerns: unknown
-  p_preferred_services: unknown
-  p_preferred_location: string | null
-  p_notifications: boolean | null
-  p_welcome_dismissed: boolean | null
-  p_avatar_intro_dismissed: boolean | null
-  // Membership block — added by script 480. All columns are
-  // nullable / default-safe, so legacy customer rows simply read as
-  // "not a member" until an admin (or a future self-serve signup)
-  // flips them. Numeric columns come back from `pg` as either
-  // `string` or `number` depending on driver settings — we coerce
-  // to `number` at the response boundary below.
-  membership_tier: string | null
-  membership_status: string | null
-  membership_started_at: string | null
-  membership_expires_at: string | null
-  membership_funded_amount: string | number | null
-  membership_balance: string | number | null
-  // Glow Points balance — loyalty reward earned through any
-  // membership tier. Granted on signup + on future earn events.
-  // Not money: never goes near the wallet flow.
-  glow_points: string | number | null
-  profile_complete: boolean | null
-  x_username: string | null
-  has_social_auth: boolean | null
-}
 
 const NO_STORE = 'private, no-store, max-age=0'
 
@@ -137,88 +71,8 @@ export async function GET(request: Request) {
     }
     const userId = sessionRows[0].user_id as string
 
-    // STAGE 2 — heavy join, served from Redis when warm. Cache key is
-    // `user:me:<userId>`; 60s TTL; producer runs the JOIN against
-    // Postgres exactly the way it used to.
-    const session = await cached<CachedUserRow | null>(
-      `${KEYS.userMe}:${userId}`,
-      60,
-      async () => {
-        const rows = await sql`
-          SELECT
-            u.id          AS user_id,
-            u.email,
-            u.first_name,
-            u.last_name,
-            u.phone,
-            u.avatar_url,
-            u.username,
-            -- Role + staff policy acknowledgement, surfaced so the
-            -- header / staff console can personalise the experience
-            -- and skip the staff-policy gate once accepted.
-            u.role,
-            COALESCE(u.is_active, TRUE) AS is_active,
-            -- Super-admin flag (Sidihost developer dashboard). Coalesced
-            -- so legacy rows without the column populated read as FALSE
-            -- on the client.
-            COALESCE(u.is_super_admin, FALSE) AS is_super_admin,
-            u.staff_policy_accepted_version,
-            u.staff_policy_accepted_at,
-            -- First-sign-in flags. must_change_password drives the
-            -- admin / staff welcome gate (set new password + real
-            -- email); email_verified lets the same gate detect the
-            -- placeholder addresses we seed for new admin rows.
-            COALESCE(u.must_change_password, FALSE) AS must_change_password,
-            COALESCE(u.email_verified, FALSE)       AS email_verified,
-            /*
-             * DOB as a plain YYYY-MM-DD string so the client can compare
-             * month/day in the user's local timezone without Date-object
-             * timezone drift (matters for the birthday banner).
-             */
-            TO_CHAR(u.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
-            u.bio,
-            u.website,
-            u.instagram,
-            u.twitter,
-            u.tiktok,
-            u.facebook,
-            u.linkedin,
-            u.youtube,
-            u.is_public,
-            u.gender,
-            u.cover_style,
-            u.legal_accepted_version,
-            u.legal_accepted_at,
-            /* user_preferences (nullable — LEFT JOIN). */
-            p.skin_type            AS p_skin_type,
-            p.concerns             AS p_concerns,
-            p.preferred_services   AS p_preferred_services,
-            p.preferred_location   AS p_preferred_location,
-            p.notifications        AS p_notifications,
-            p.welcome_dismissed    AS p_welcome_dismissed,
-            p.avatar_intro_dismissed AS p_avatar_intro_dismissed,
-            /* Membership block (script 480). NULL on legacy rows. */
-            u.membership_tier,
-            u.membership_status,
-            u.membership_started_at,
-            u.membership_expires_at,
-            COALESCE(u.membership_funded_amount, 0) AS membership_funded_amount,
-            COALESCE(u.membership_balance, 0)        AS membership_balance,
-            -- Glow Points loyalty balance (script 620). Always
-            -- present; defaults to 0 for non-member rows so the
-            -- client can render the points pill without optional-chaining.
-            COALESCE(u.glow_points, 0)               AS glow_points,
-            COALESCE(u.profile_complete, FALSE)      AS profile_complete,
-            u.x_username,
-            (u.google_id IS NOT NULL OR u.microsoft_id IS NOT NULL OR u.x_id IS NOT NULL) AS has_social_auth
-          FROM users u
-          LEFT JOIN user_preferences p ON p.user_id = u.id
-          WHERE u.id = ${userId}
-          LIMIT 1
-        `
-        return (rows[0] as CachedUserRow | undefined) ?? null
-      },
-    )
+    // STAGE 2 — schema-safe user + preferences lookup, served from Redis when warm.
+    const session = await loadCachedUserMeRow(userId)
 
     if (!session) {
       // Defensive — session row pointed at a missing user. Treat as

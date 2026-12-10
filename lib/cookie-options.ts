@@ -44,57 +44,190 @@
 import type { ResponseCookie } from 'next/dist/compiled/@edge-runtime/cookies'
 
 export interface CookieRequestHint {
+  url?: string
   headers?: { get(name: string): string | null }
   nextUrl?: { protocol?: string; hostname?: string }
 }
 
-function isLocalHttpRequest(request?: CookieRequestHint): boolean {
+function parseRequestUrl(
+  request?: CookieRequestHint,
+): { protocol?: string; hostname?: string } {
+  if (!request) return {}
+  if (request.nextUrl?.protocol || request.nextUrl?.hostname) {
+    return {
+      protocol: request.nextUrl.protocol,
+      hostname: request.nextUrl.hostname,
+    }
+  }
+  if (typeof request.url === 'string' && request.url) {
+    try {
+      const parsed = new URL(request.url)
+      return { protocol: parsed.protocol, hostname: parsed.hostname }
+    } catch {
+      return {}
+    }
+  }
+  return {}
+}
+
+function stripPortFromHost(rawHost: string): string {
+  const trimmed = rawHost.split(',')[0]?.trim().toLowerCase() ?? ''
+  if (!trimmed) return ''
+  if (trimmed.startsWith('[')) {
+    const endIdx = trimmed.indexOf(']')
+    return endIdx !== -1 ? trimmed.slice(1, endIdx) : trimmed
+  }
+  const colonIdx = trimmed.indexOf(':')
+  return colonIdx !== -1 ? trimmed.slice(0, colonIdx) : trimmed
+}
+
+export function isLocalOrPrivateHostname(rawHost: string): boolean {
+  const hostname = stripPortFromHost(rawHost)
+  if (!hostname) return false
+  if (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '0.0.0.0' ||
+    hostname === '::1' ||
+    hostname.startsWith('127.') ||
+    hostname.startsWith('10.') ||
+    hostname.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+  ) {
+    return true
+  }
+  return !hostname.includes('.')
+}
+
+function extractForwardedProto(request?: CookieRequestHint): 'https' | 'http' | null {
+  if (!request?.headers) return null
+  const forwardedProto = request.headers
+    .get('x-forwarded-proto')
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase()
+  if (forwardedProto === 'https' || forwardedProto === 'http') {
+    return forwardedProto
+  }
+  const forwardedScheme = request.headers
+    .get('x-forwarded-scheme')
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase()
+  if (forwardedScheme === 'https' || forwardedScheme === 'http') {
+    return forwardedScheme
+  }
+  const cfVisitor = request.headers.get('cf-visitor')
+  if (cfVisitor) {
+    if (/"scheme"\s*:\s*"https"/i.test(cfVisitor)) return 'https'
+    if (/"scheme"\s*:\s*"http"/i.test(cfVisitor)) return 'http'
+  }
+  return null
+}
+
+function extractBrowserOriginProto(request?: CookieRequestHint): 'https' | 'http' | null {
+  if (!request?.headers) return null
+  for (const headerName of ['origin', 'referer'] as const) {
+    const val = request.headers.get(headerName)?.trim().toLowerCase()
+    if (!val) continue
+    if (val.startsWith('https://')) return 'https'
+    if (val.startsWith('http://')) return 'http'
+  }
+  return null
+}
+
+function isPlainHttpRequest(request?: CookieRequestHint): boolean {
   if (!request) return false
-  const forwardedProto = request.headers?.get('x-forwarded-proto')
+  const forwardedProto = extractForwardedProto(request)
   if (forwardedProto === 'https') return false
+  if (forwardedProto === 'http') return true
+
+  const browserProto = extractBrowserOriginProto(request)
+  if (browserProto === 'https') return false
+  if (browserProto === 'http') return true
+
+  const parsedUrl = parseRequestUrl(request)
+  if (parsedUrl.protocol === 'https:') return false
+
   const host =
     request.headers?.get('x-forwarded-host') ||
     request.headers?.get('host') ||
-    request.nextUrl?.hostname ||
+    parsedUrl.hostname ||
     ''
-  return host.startsWith('localhost') || host.startsWith('127.0.0.1') || host.startsWith('0.0.0.0')
+  if (isLocalOrPrivateHostname(host)) {
+    return true
+  }
+  return false
 }
 
-function isSecureContext(request?: CookieRequestHint): boolean {
+export function isSecureContext(request?: CookieRequestHint): boolean {
   if (request) {
-    if (request.headers?.get('x-forwarded-proto') === 'https') return true
-    if (request.nextUrl?.protocol === 'https:') return true
-    if (isLocalHttpRequest(request)) {
-      return process.env.NODE_ENV !== 'development'
-    }
+    if (extractForwardedProto(request) === 'https') return true
+    if (extractBrowserOriginProto(request) === 'https') return true
+    const parsedUrl = parseRequestUrl(request)
+    if (parsedUrl.protocol === 'https:') return true
+    if (isPlainHttpRequest(request)) return false
   }
-  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || ''
+  const configuredOrigin = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    ''
+  )
+    .trim()
+    .toLowerCase()
   if (configuredOrigin.startsWith('https://')) {
     return true
   }
   return process.env.NODE_ENV !== 'development'
 }
 
-function isCrossOriginIframeContext(request?: CookieRequestHint): boolean {
-  if (isLocalHttpRequest(request)) return false
-  return Boolean(process.env.APP_URL?.startsWith('https://')) && isSecureContext(request)
+export function isCrossOriginIframeContext(request?: CookieRequestHint): boolean {
+  if (isPlainHttpRequest(request)) return false
+  if (!isSecureContext(request)) return false
+
+  const secFetchDest = request?.headers?.get('sec-fetch-dest')?.trim().toLowerCase()
+  const secFetchSite = request?.headers?.get('sec-fetch-site')?.trim().toLowerCase()
+
+  if (secFetchDest === 'iframe') return true
+  if (secFetchSite === 'cross-site' && secFetchDest && secFetchDest !== 'document') {
+    return true
+  }
+
+  const hasConfiguredIframeAppUrl = Boolean(
+    process.env.APP_URL?.trim().toLowerCase().startsWith('https://'),
+  )
+  if (!hasConfiguredIframeAppUrl) return false
+
+  // When APP_URL is configured (e.g. AI Studio container), still use regular
+  // SameSite=Lax if the browser explicitly reports a top-level same-origin tab.
+  if (secFetchSite === 'same-origin' && secFetchDest && secFetchDest !== 'iframe') {
+    return false
+  }
+  return true
 }
 
 /**
  * Options for cookies that hold authentication state or other
  * server-only secrets. Sets HttpOnly + Secure + SameSite=Lax (or
- * SameSite=None in cross-origin HTTPS iframe preview contexts like
- * AI Studio) + path=/ as defaults.
+ * SameSite=None + Partitioned in cross-origin HTTPS iframe preview
+ * contexts like AI Studio) + path=/ as defaults.
  */
 export function getAuthCookieOptions(
   overrides: Partial<Omit<ResponseCookie, 'name' | 'value'>> = {},
   request?: CookieRequestHint,
 ): Omit<ResponseCookie, 'name' | 'value'> {
   const secure = isSecureContext(request)
-  const defaultSameSite = isCrossOriginIframeContext(request) ? 'none' : 'lax'
+  const crossOriginIframe = secure && isCrossOriginIframeContext(request)
+  const defaultSameSite = crossOriginIframe ? 'none' : 'lax'
+  const effectiveSameSite = overrides.sameSite ?? defaultSameSite
+  const partitioned =
+    secure && effectiveSameSite === 'none'
+      ? (overrides.partitioned ?? true)
+      : overrides.partitioned
   return {
     sameSite: defaultSameSite,
     path: '/',
+    ...(partitioned !== undefined ? { partitioned } : {}),
     ...overrides,
     httpOnly: true,
     secure,
@@ -103,18 +236,25 @@ export function getAuthCookieOptions(
 
 /**
  * Options for cookies whose VALUE the client legitimately needs to
- * read from JavaScript (e.g. geo hints surfaced in the UI).
+ * read from JavaScript (e.g. geo hints or non-sensitive UID cache sync).
  */
 export function getClientReadableCookieOptions(
   overrides: Partial<Omit<ResponseCookie, 'name' | 'value'>> = {},
   request?: CookieRequestHint,
 ): Omit<ResponseCookie, 'name' | 'value'> {
   const secure = isSecureContext(request)
-  const defaultSameSite = isCrossOriginIframeContext(request) ? 'none' : 'lax'
+  const crossOriginIframe = secure && isCrossOriginIframeContext(request)
+  const defaultSameSite = crossOriginIframe ? 'none' : 'lax'
+  const effectiveSameSite = overrides.sameSite ?? defaultSameSite
+  const partitioned =
+    secure && effectiveSameSite === 'none'
+      ? (overrides.partitioned ?? true)
+      : overrides.partitioned
   return {
     httpOnly: false,
     sameSite: defaultSameSite,
     path: '/',
+    ...(partitioned !== undefined ? { partitioned } : {}),
     ...overrides,
     secure,
   }

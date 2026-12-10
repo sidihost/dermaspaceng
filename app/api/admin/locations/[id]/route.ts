@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 // Time strings on this table are 24h "HH:MM". Stricter than ISO so
 // the admin can't accidentally save "9:0" or "9 PM" through the

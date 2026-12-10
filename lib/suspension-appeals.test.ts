@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { sign } from 'jsonwebtoken'
+import jwt from 'jsonwebtoken'
+
+const { sign } = jwt
 import {
   APPEAL_MAX_LENGTH,
   APPEAL_MIN_LENGTH,

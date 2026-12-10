@@ -136,8 +136,40 @@ export function sanitizeSafeInternalPath(
 }
 
 /**
- * Sanitize a relative post-auth redirect target and force `/complete-profile`
- * when onboarding is incomplete.
+ * Default landing destination for an authenticated user when no explicit
+ * `?redirect=` / `?next=` path was requested (or when the requested target
+ * is an auth/logout screen or incompatible with the user's role).
+ */
+export function getDefaultHomeForRole(role?: string | null): string {
+  if (role === 'admin') return '/admin'
+  if (role === 'staff') return '/staff'
+  return '/dashboard'
+}
+
+function isAuthOrTransientPathname(pathname: string): boolean {
+  return (
+    pathname === '/signin' ||
+    pathname.startsWith('/signin/') ||
+    pathname === '/signup' ||
+    pathname.startsWith('/signup/') ||
+    pathname === '/logout' ||
+    pathname.startsWith('/logout/') ||
+    pathname === '/forgot-password' ||
+    pathname.startsWith('/forgot-password/') ||
+    pathname === '/reset-password' ||
+    pathname.startsWith('/reset-password/') ||
+    pathname === '/verify-email' ||
+    pathname.startsWith('/verify-email/') ||
+    pathname === '/accept-invite' ||
+    pathname.startsWith('/accept-invite/')
+  )
+}
+
+/**
+ * Sanitize a relative post-auth redirect target, force `/complete-profile`
+ * when onboarding is incomplete, default to the role's console (`/admin`,
+ * `/staff`, or `/dashboard`), and prevent redirecting back to auth/logout
+ * routes or unauthorized operator consoles.
  */
 export function resolvePostAuthRedirect(
   requestedRedirect: string | null | undefined,
@@ -156,10 +188,30 @@ export function resolvePostAuthRedirect(
     return '/complete-profile'
   }
 
-  const safe = sanitizeSafeInternalPath(requestedRedirect, '/dashboard')
-  if (safe.startsWith('/signin') || safe.startsWith('/signup')) {
-    return '/dashboard'
+  const defaultDest = getDefaultHomeForRole(user?.role)
+  if (!requestedRedirect || typeof requestedRedirect !== 'string' || !requestedRedirect.trim()) {
+    return defaultDest
   }
+
+  const safe = sanitizeSafeInternalPath(requestedRedirect, defaultDest)
+  const safePath = safe.split('?')[0]?.split('#')[0] || '/'
+
+  if (isAuthOrTransientPathname(safePath) || safePath === '/complete-profile') {
+    return defaultDest
+  }
+
+  const role = user?.role || 'user'
+  if ((safePath === '/admin' || safePath.startsWith('/admin/')) && role !== 'admin') {
+    return defaultDest
+  }
+  if (
+    (safePath === '/staff' || safePath.startsWith('/staff/')) &&
+    role !== 'staff' &&
+    role !== 'admin'
+  ) {
+    return defaultDest
+  }
+
   return safe
 }
 

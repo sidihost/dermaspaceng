@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense, useRef } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight, ArrowLeft, Check, ChevronDown, Loader2 } from 'lucide-react'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -13,7 +13,7 @@ import Header from '@/components/layout/header'
 import { XAuthButton } from '@/components/auth/x-auth-button'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
-import { clearCachedUser, commitAuthenticatedUser, writeCachedUser } from '@/lib/auth-cache'
+import { commitAuthenticatedUser } from '@/lib/auth-cache'
 
 const COUNTRY_CODES = [
   { code: 'NG', dial: '+234', flag: '🇳🇬', name: 'Nigeria' },
@@ -31,14 +31,13 @@ const COUNTRY_CODES = [
 ]
 
 function SignUpForm() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectTo = sanitizeSafeInternalPath(
-    searchParams.get('redirect') || searchParams.get('next'),
-    '/dashboard',
-  )
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
   const captchaRef = useRef<HCaptchaRef>(null)
-  
+
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
@@ -56,74 +55,63 @@ function SignUpForm() {
   //       fire the actual /api/auth/signup call. Captcha lives here
   //       too, since it's the last thing before submission.
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  // Whether the user has tapped "I accept" on step 3. We hold off
-  // on submitting until they actively accept; the modal itself
-  // also POSTs /api/legal/accept after submit succeeds (skipped
-  // because we record the acceptance directly via the signup
-  // API), so we use the modal in `inline` mode here and let the
-  // wizard own the final submit button.
   const [legalAccepted, setLegalAccepted] = useState(false)
-  // Spotify-style Terms & Conditions step preferences. Both are
-  // optional opt-ins/opt-outs and default to the privacy-friendly
-  // choice (no extra marketing, no data sharing).
   const [optOutMarketing, setOptOutMarketing] = useState(false)
   const [shareDataForMarketing, setShareDataForMarketing] = useState(false)
 
   // ── Email-verification OTP step ───────────────────────────────────
-  // After a successful /api/auth/signup we no longer show a static
-  // "check your inbox" card. Instead the wizard advances to an inline
-  // code-entry screen: the user types the 6-digit code we emailed,
-  // we POST it to /api/auth/verify-email, and on success they're
-  // auto-logged-in and pushed straight to the dashboard.
   const [otp, setOtp] = useState('')
   const [otpError, setOtpError] = useState('')
   const [otpVerifying, setOtpVerifying] = useState(false)
   const [emailVerified, setEmailVerified] = useState(false)
+  const [verifiedTarget, setVerifiedTarget] = useState(explicitRedirect || '/dashboard')
   const [resending, setResending] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
   const [resendNotice, setResendNotice] = useState('')
-  
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
     email: '',
     phone: '',
-    // ISO date (YYYY-MM-DD) from the native date input. Optional — used for
-    // the birthday wish email + celebration banner.
     dateOfBirth: '',
-    // Gender is required — we use it to pick a matching default
-    // avatar and to filter the avatar picker later. '' means
-    // "not chosen yet" and blocks submit.
     gender: '' as '' | 'male' | 'female',
     password: '',
     confirmPassword: ''
   })
 
   useEffect(() => {
+    let cancelled = false
     const checkAuth = async () => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' })
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        if (cancelled) return
         if (res.ok) {
           const data = await res.json()
           if (data.user) {
-            writeCachedUser(data.user)
-            const target = resolvePostAuthRedirect(redirectTo, data.user)
+            commitAuthenticatedUser(data.user)
+            const target = resolvePostAuthRedirect(explicitRedirect || null, data.user)
             setShowToast(true)
-            setTimeout(() => {
-              router.replace(target)
-            }, 600)
-          } else {
             setIsCheckingAuth(false)
+            setTimeout(() => {
+              window.location.replace(target)
+            }, 350)
+            return
           }
-        } else {
-          setIsCheckingAuth(false)
         }
+        if (!cancelled) setIsCheckingAuth(false)
       } catch {
-        setIsCheckingAuth(false)
+        if (!cancelled) setIsCheckingAuth(false)
       }
     }
-    checkAuth()
-  }, [router, redirectTo])
+    void checkAuth()
+    return () => {
+      cancelled = true
+    }
+  }, [explicitRedirect])
 
   useEffect(() => {
     if (!isCheckingAuth && !showToast) {
@@ -200,8 +188,6 @@ function SignUpForm() {
     }
 
     setStep(2)
-    // Scroll to top so the gender step is the first thing the
-    // user sees — especially important on mobile.
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
@@ -214,9 +200,6 @@ function SignUpForm() {
     e.preventDefault()
     setError('')
 
-    // On the Spotify-style Terms step, tapping "Sign up" *is* the
-    // acceptance — we pass `{ accepted: true }` so we don't have to
-    // wait for the async `setLegalAccepted` state flush.
     const accepted = opts?.accepted ?? legalAccepted
 
     if (formData.password !== formData.confirmPassword) {
@@ -249,17 +232,13 @@ function SignUpForm() {
     try {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
           phone: formData.phone ? `${selectedCountry.dial}${formData.phone}` : '',
           countryCode: selectedCountry.code,
           captchaToken,
-          // Stamp of which legal-pack version the user accepted on
-          // step 3. The server compares this against
-          // CURRENT_LEGAL_VERSION and rejects mismatches, so the
-          // acceptance audit trail can never carry a value the
-          // user didn't actually see.
           acceptedLegalVersion: CURRENT_LEGAL_VERSION,
         })
       })
@@ -268,19 +247,15 @@ function SignUpForm() {
 
       if (!res.ok) {
         setError(data.error || 'Something went wrong')
-        // Reset captcha so user can try again
         setCaptchaToken('')
         captchaRef.current?.reset()
         return
       }
 
       setSuccess(true)
-      // Start the resend cooldown so the user can't hammer the resend
-      // button the instant they land on the code screen.
       setResendCooldown(30)
     } catch {
       setError('Something went wrong. Please try again.')
-      // Reset captcha on error
       setCaptchaToken('')
       captchaRef.current?.reset()
     } finally {
@@ -288,9 +263,6 @@ function SignUpForm() {
     }
   }
 
-  // Submit the typed code. On success the server creates a session +
-  // sets the cookie, so we just push to the dashboard (or the original
-  // redirect target).
   const handleVerifyOtp = async (codeOverride?: string) => {
     const code = (codeOverride ?? otp).trim()
     setOtpError('')
@@ -304,6 +276,7 @@ function SignUpForm() {
     try {
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email, code }),
       })
@@ -316,8 +289,7 @@ function SignUpForm() {
       }
 
       commitAuthenticatedUser(data.user)
-
-      // Verified + auto-logged-in — confirm email verification before continuing.
+      setVerifiedTarget(resolvePostAuthRedirect(explicitRedirect || null, data.user))
       setEmailVerified(true)
     } catch {
       setOtpError('Something went wrong. Please try again.')
@@ -334,6 +306,7 @@ function SignUpForm() {
     try {
       const res = await fetch('/api/auth/resend-otp', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email }),
       })
@@ -371,13 +344,13 @@ function SignUpForm() {
             <p className="text-gray-600 mb-8">
               <strong>{formData.email}</strong> has been confirmed. Your account is ready.
             </p>
-            <Link
-              href={redirectTo}
+            <a
+              href={verifiedTarget}
               className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors flex items-center justify-center gap-2"
             >
               Continue to dashboard
               <ArrowRight className="w-4 h-4" />
-            </Link>
+            </a>
           </div>
         </div>
       )
@@ -606,8 +579,11 @@ function SignUpForm() {
         <>
         <div className="space-y-3">
           <a
-            href="/api/auth/google"
-            onClick={() => clearCachedUser()}
+            href={
+              explicitRedirect
+                ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/google'
+            }
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -632,13 +608,20 @@ function SignUpForm() {
           </a>
 
           {/* Sign up with X — opens X OAuth 2.0 PKCE popup via /api/auth/x. */}
-          <XAuthButton mode="signup" redirectTo={redirectTo} onError={setError} />
+          <XAuthButton
+            mode="signup"
+            redirectTo={explicitRedirect || undefined}
+            onError={setError}
+          />
 
           {/* Sign up with Microsoft — same OAuth flow as Google/X,
               handled by /api/auth/microsoft → /api/auth/microsoft/callback. */}
           <a
-            href="/api/auth/microsoft"
-            onClick={() => clearCachedUser()}
+            href={
+              explicitRedirect
+                ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/microsoft'
+            }
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
@@ -1032,7 +1015,12 @@ function SignUpForm() {
               <p>We may occasionally send you service-based messages.</p>
             </div>
 
-            <HCaptcha ref={captchaRef} onVerify={setCaptchaToken} />
+            <HCaptcha
+              ref={captchaRef}
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
 
             <button
               type="button"
@@ -1066,7 +1054,14 @@ function SignUpForm() {
             the sign-up action itself. */}
         <p className="mt-5 sm:mt-6 text-center text-sm text-gray-600">
           Already have an account?{' '}
-          <Link href="/signin" className="text-[#7B2D8E] font-medium hover:underline">
+          <Link
+            href={
+              explicitRedirect
+                ? `/signin?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/signin'
+            }
+            className="text-[#7B2D8E] font-medium hover:underline"
+          >
             Sign in
           </Link>
         </p>

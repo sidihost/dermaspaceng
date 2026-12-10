@@ -98,6 +98,21 @@ describe('shouldRevalidateAuthOnMount', () => {
       true,
     )
   })
+
+  it('revalidates when a new ds_auth_uid cookie appeared after an initial guest SSR load (cross-tab or popup login)', () => {
+    assert.equal(
+      shouldRevalidateAuthOnMount({
+        initialResolved: true,
+        hasInitialUser: false,
+        hasSessionCookie: false,
+        hasCookieUid: true,
+        cookieUidMismatch: false,
+        clientAuthChanged: false,
+        newCookieUidSinceLoad: true,
+      }),
+      true,
+    )
+  })
 })
 
 describe('parsePgStringArray', () => {

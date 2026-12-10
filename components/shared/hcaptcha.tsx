@@ -53,6 +53,10 @@ const HCaptcha = forwardRef<HCaptchaRef, HCaptchaProps>(function HCaptcha(
     ref,
     () => ({
       reset: () => {
+        if (isDevBypass) {
+          callbacksRef.current.onVerify('dev-token')
+          return
+        }
         if (widgetIdRef.current && typeof window !== 'undefined' && window.hcaptcha) {
           try {
             window.hcaptcha.reset(widgetIdRef.current)
@@ -62,7 +66,7 @@ const HCaptcha = forwardRef<HCaptchaRef, HCaptchaProps>(function HCaptcha(
         }
       },
     }),
-    [],
+    [isDevBypass],
   )
 
   const renderCaptcha = useCallback(() => {

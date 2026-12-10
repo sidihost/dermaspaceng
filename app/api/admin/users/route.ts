@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 import { invalidateUserMe } from '@/lib/redis'
 import {
@@ -11,7 +11,6 @@ import { isPlaceholderEmail } from '@/lib/auth-onboarding'
 import { ensureStaffProfile } from '@/lib/live-chat'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(request: NextRequest) {
   try {

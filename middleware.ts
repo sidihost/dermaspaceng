@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { neon } from '@neondatabase/serverless'
+import { isDatabaseConfigured } from '@/lib/db'
+import { getClientReadableCookieOptions } from '@/lib/cookie-options'
 import { aliasFor } from '@/lib/reserved-usernames'
 import { inspectRequest } from '@/lib/firewall'
 import { isOnboardingGatedPath, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
@@ -49,12 +51,12 @@ async function isMaintenanceEnabled(): Promise<boolean> {
   // production database, so without this a dev preview would be
   // locked out whenever the live site is under maintenance.
   if (process.env.NODE_ENV === 'development') return false
-  if (!process.env.DATABASE_URL) return false
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return false
   if (maintenanceCache && maintenanceCache.expiresAt > Date.now()) {
     return maintenanceCache.enabled
   }
   try {
-    const sql = neon(process.env.DATABASE_URL)
+    const sql = neon(process.env.DATABASE_URL!)
     const rows = await sql`SELECT value FROM app_settings WHERE key = 'maintenance' LIMIT 1`
     const value = rows[0]?.value as { enabled?: boolean } | undefined
     const enabled = value?.enabled === true
@@ -84,13 +86,13 @@ const roleCache = new Map<string, RoleCacheEntry>()
 const ROLE_CACHE_TTL_MS = 30_000
 
 async function getSessionRole(sessionId: string): Promise<string | null> {
-  if (!process.env.DATABASE_URL) return null
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return null
   const cached = roleCache.get(sessionId)
   if (cached && cached.expiresAt > Date.now()) {
     return cached.role
   }
   try {
-    const sql = neon(process.env.DATABASE_URL)
+    const sql = neon(process.env.DATABASE_URL!)
     const rows = await sql`
       SELECT u.role
       FROM sessions s
@@ -110,36 +112,29 @@ async function getSessionRole(sessionId: string): Promise<string | null> {
 }
 
 async function needsOnboardingCompletion(sessionId: string): Promise<boolean> {
-  if (!process.env.DATABASE_URL) return false
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return false
   try {
-    const sql = neon(process.env.DATABASE_URL)
+    const sql = neon(process.env.DATABASE_URL!)
     const rows = await sql`
-      SELECT
-        u.role,
-        u.email,
-        COALESCE(u.profile_complete, FALSE) AS profile_complete,
-        (u.google_id IS NOT NULL OR u.microsoft_id IS NOT NULL OR u.x_id IS NOT NULL) AS has_social_auth,
-        COALESCE(u.is_active, TRUE) AS is_active
+      SELECT to_jsonb(u) AS u_json
       FROM sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.id = ${sessionId} AND s.expires_at > NOW()
       LIMIT 1
     `
-    const row = rows[0] as
-      | {
-          role?: string | null
-          email?: string | null
-          profile_complete?: boolean | null
-          has_social_auth?: boolean | null
-          is_active?: boolean | null
-        }
-      | undefined
-    if (!row || row.is_active === false) return false
+    const rawJson = rows[0]?.u_json
+    const u =
+      typeof rawJson === 'string'
+        ? (JSON.parse(rawJson) as Record<string, unknown>)
+        : rawJson && typeof rawJson === 'object'
+          ? (rawJson as Record<string, unknown>)
+          : null
+    if (!u || u.is_active === false) return false
     return shouldRequireProfileCompletion({
-      role: row.role,
-      profileComplete: row.profile_complete === true,
-      hasSocialAuth: row.has_social_auth === true,
-      email: row.email,
+      role: typeof u.role === 'string' ? u.role : null,
+      profileComplete: u.profile_complete === true,
+      hasSocialAuth: Boolean(u.google_id || u.microsoft_id || u.x_id),
+      email: typeof u.email === 'string' ? u.email : null,
     })
   } catch (err) {
     console.warn('[middleware] onboarding lookup failed:', err)
@@ -179,7 +174,7 @@ export async function middleware(request: NextRequest) {
   // so even legitimate hot paths only pay ~µs in regex evaluation.
   // -----------------------------------------------------------------
   const verdict = inspectRequest(request)
-  if (!verdict.allow) {
+  if (!verdict.allow && 'reason' in verdict) {
     // Fire-and-forget record into the firewall_blocks log so the
     // admin Security Log section has something to render. We
     // intentionally don't AWAIT this — the 403 response should
@@ -187,15 +182,16 @@ export async function middleware(request: NextRequest) {
     // adding 50ms of latency to a request we're already rejecting.
     // The dedupe trigger in 610-firewall-blocks.sql keeps repeat
     // probes from the same IP from filling the table.
-    if (process.env.DATABASE_URL) {
+    if (isDatabaseConfigured(process.env.DATABASE_URL)) {
       const ip =
         request.headers.get('x-real-ip') ||
         request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
         '0.0.0.0'
       const ua = (request.headers.get('user-agent') || '').slice(0, 500)
       const path = pathname.slice(0, 500)
+      const reqGeo = (request as NextRequest & { geo?: { country?: string } }).geo?.country
       try {
-        const sql = neon(process.env.DATABASE_URL)
+        const sql = neon(process.env.DATABASE_URL!)
         // Column names match scripts/610-firewall-blocks.sql:
         // ip (TEXT), reason (TEXT), path, method, user_agent,
         // status_code, country, blocked_at (defaults to NOW()).
@@ -209,7 +205,7 @@ export async function middleware(request: NextRequest) {
             ${path},
             ${verdict.reason},
             ${verdict.status},
-            ${request.geo?.country || request.headers.get('x-vercel-ip-country') || null}
+            ${reqGeo || request.headers.get('x-vercel-ip-country') || null}
           )
         `.catch((err) => console.warn('[middleware] firewall log insert failed:', err))
       } catch (err) {
@@ -347,16 +343,10 @@ export async function middleware(request: NextRequest) {
   const response = NextResponse.next()
 
   const countryData = SUPPORTED_COUNTRIES[country] || SUPPORTED_COUNTRIES['NG']
-  const isHttps =
-    request.nextUrl.protocol === 'https:' ||
-    request.headers.get('x-forwarded-proto') === 'https'
-  const cookieOpts = {
-    httpOnly: false,
-    secure: isHttps,
-    sameSite: (isHttps ? 'none' : 'lax') as 'none' | 'lax',
-    maxAge: 60 * 60 * 24, // 24 hours
-    path: '/',
-  }
+  const cookieOpts = getClientReadableCookieOptions(
+    { maxAge: 60 * 60 * 24 },
+    request,
+  )
 
   response.cookies.set('geo_country', country, cookieOpts)
   response.cookies.set('geo_currency', countryData.currency, cookieOpts)

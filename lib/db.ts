@@ -1,4 +1,4 @@
-import { neon, NeonQueryFunction } from '@neondatabase/serverless'
+import { neon, type NeonQueryFunction } from '@neondatabase/serverless'
 import { buildNeonTemplate } from './db-params'
 
 // Create a lazy-loaded SQL client that only connects when DATABASE_URL is available
@@ -48,8 +48,14 @@ function createSqlProxy(): NeonQueryFunction<false, false> {
   const handler = (strings: TemplateStringsArray, ...values: unknown[]) => {
     return getSql()(strings, ...values)
   }
-  
-  return handler as NeonQueryFunction<false, false>
+
+  return new Proxy(handler, {
+    get(_target, prop) {
+      const client = getSql() as unknown as Record<PropertyKey, unknown>
+      const val = client[prop]
+      return typeof val === 'function' ? val.bind(client) : val
+    },
+  }) as NeonQueryFunction<false, false>
 }
 
 export const sql = createSqlProxy()

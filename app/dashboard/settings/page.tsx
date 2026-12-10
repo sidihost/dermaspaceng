@@ -515,6 +515,7 @@ function SettingsPageContent() {
 
     const init = async () => {
       try {
+        const reqOpts: RequestInit = { credentials: 'include', cache: 'no-store' }
         const [
           authRes,
           passRes,
@@ -523,30 +524,36 @@ function SettingsPageContent() {
           walletRes,
           settingsRes,
         ] = await Promise.all([
-          fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }),
-          fetch('/api/auth/password').catch(() => null),
-          fetch('/api/auth/passkey/list').catch(() => null),
-          fetch('/api/auth/2fa/status').catch(() => null),
-          fetch('/api/wallet').catch(() => null),
-          fetch('/api/wallet/settings').catch(() => null),
+          fetch('/api/auth/me', reqOpts),
+          fetch('/api/auth/password', reqOpts).catch(() => null),
+          fetch('/api/auth/passkey/list', reqOpts).catch(() => null),
+          fetch('/api/auth/2fa/status', reqOpts).catch(() => null),
+          fetch('/api/wallet', reqOpts).catch(() => null),
+          fetch('/api/wallet/settings', reqOpts).catch(() => null),
         ])
 
-        if (!authRes.ok) {
+        if (authRes.status === 401) {
           clearCachedUser()
-          router.push('/signin')
+          router.replace('/signin?redirect=/dashboard/settings')
+          return
+        }
+        if (!authRes.ok) {
           return
         }
         const authData = await authRes.json()
-        if (authData.user) {
-          const changed =
-            !cached ||
-            cached.id !== authData.user.id ||
-            cached.avatarUrl !== authData.user.avatarUrl ||
-            cached.role !== authData.user.role
-          writeCachedUser(authData.user)
-          if (changed) {
-            broadcastUserUpdated()
-          }
+        if (!authData?.user) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/settings')
+          return
+        }
+        const changed =
+          !cached ||
+          cached.id !== authData.user.id ||
+          cached.avatarUrl !== authData.user.avatarUrl ||
+          cached.role !== authData.user.role
+        writeCachedUser(authData.user)
+        if (changed) {
+          broadcastUserUpdated()
         }
         setUser(authData.user)
         // Initialize profile edit fields
@@ -597,10 +604,8 @@ function SettingsPageContent() {
             setWalletSettings(prev => ({ ...prev, ...persisted }))
           }
         }
-      } catch {
-        if (!cached) {
-          router.push('/signin')
-        }
+      } catch (err) {
+        console.error('[settings] init error:', err)
       } finally {
         setIsLoading(false)
       }

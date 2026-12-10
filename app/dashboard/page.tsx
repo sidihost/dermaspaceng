@@ -162,30 +162,36 @@ export default function DashboardPage() {
       try {
         const [res, ticketsRes, dermaSessionsRes] = await Promise.all([
           fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }),
-          fetch('/api/tickets').catch(() => null),
+          fetch('/api/tickets', { credentials: 'include', cache: 'no-store' }).catch(() => null),
           fetch('/api/derma/sessions', { credentials: 'include', cache: 'no-store' }).catch(() => null),
         ])
+        if (res.status === 401) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard')
+          return
+        }
         if (res.ok) {
           const data = await res.json()
+          if (!data?.user) {
+            clearCachedUser()
+            router.replace('/signin?redirect=/dashboard')
+            return
+          }
           if (
-            data.user &&
-            (data.user.needsProfileCompletion || shouldRequireProfileCompletion(data.user))
+            data.user.needsProfileCompletion ||
+            shouldRequireProfileCompletion(data.user)
           ) {
             router.replace('/complete-profile')
             return
           }
-          if (data.user) {
-            const changed =
-              !cached ||
-              cached.id !== data.user.id ||
-              cached.avatarUrl !== data.user.avatarUrl ||
-              cached.role !== data.user.role
-            writeCachedUser(data.user)
-            if (changed) {
-              broadcastUserUpdated()
-            }
-          } else {
-            clearCachedUser()
+          const changed =
+            !cached ||
+            cached.id !== data.user.id ||
+            cached.avatarUrl !== data.user.avatarUrl ||
+            cached.role !== data.user.role
+          writeCachedUser(data.user)
+          if (changed) {
+            broadcastUserUpdated()
           }
           setUser(data.user)
           setCelebrationLinks(data.celebrationLinks ?? {})
@@ -229,14 +235,9 @@ export default function DashboardPage() {
               /* non-blocking */
             }
           }
-        } else {
-          clearCachedUser()
-          router.push('/signin')
         }
-      } catch {
-        if (!cached) {
-          router.push('/signin')
-        }
+      } catch (err) {
+        console.error('[dashboard] auth check error:', err)
       } finally {
         setIsLoading(false)
       }

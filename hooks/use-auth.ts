@@ -8,6 +8,7 @@ import {
   clearCachedUser,
   getCookieAuthUid,
   hasClientAuthChangedSinceLoad,
+  hasNewAuthCookieSinceLoad,
 } from '@/lib/auth-cache'
 import { useAuthBootstrap } from '@/components/auth/auth-provider'
 import {
@@ -66,7 +67,7 @@ const fetcher = async (url: string): Promise<AuthMePayload> => {
  *   so signed-in users immediately see their name, avatar, role badge, and
  *   personalized sections at 0ms with zero loading flash or hydration mismatch.
  * - For confirmed signed-out guests: skips redundant `/api/auth/me` mount calls.
- * - On login, logout, profile edits, cross-tab storage updates, or bfcache
+ * - On login, logout, profile edits, cross-tab storage/focus updates, or bfcache
  *   restores: immediately updates and revalidates across every consumer.
  */
 export function useAuth(): AuthState {
@@ -95,6 +96,7 @@ export function useAuth(): AuthState {
   )
 
   const clientAuthChanged = hasMounted ? hasClientAuthChangedSinceLoad() : false
+  const newCookieUidSinceLoad = hasMounted ? hasNewAuthCookieSinceLoad(cookieUid) : false
   const isConfirmedSsrGuest =
     bootstrap.resolved && !bootstrap.user && !bootstrap.hasSessionCookie
 
@@ -105,6 +107,7 @@ export function useAuth(): AuthState {
     hasCookieUid: Boolean(cookieUid),
     cookieUidMismatch: initialUidMismatch,
     clientAuthChanged,
+    newCookieUidSinceLoad,
   })
 
   const { data, isLoading, mutate } = useSWR<AuthMePayload>(
@@ -126,13 +129,18 @@ export function useAuth(): AuthState {
   const hasUidMismatch = Boolean(
     hasMounted && cookieUid && swrUser?.id && swrUser.id !== cookieUid,
   )
-  // Only treat `cookieUid` without `swrUser` as a newly-established session
-  // when SSR didn't already confirm the visitor is signed out on this load
-  // (or an explicit in-tab sign-in occurred since page load). Otherwise the
-  // cookie is a stale leftover from an expired/logged-out session and must be
-  // purged silently without ever flashing a logged-in profile state.
+  // Only purge `cookieUid` as a stale leftover when SSR already confirmed the
+  // visitor was signed out AT PAGE LOAD and `cookieUid` has NOT changed since
+  // page load (nor has any in-tab sign-in occurred). If `newCookieUidSinceLoad`
+  // is true (e.g. user signed in via another tab, popup, or `/verify-email`),
+  // it is a brand-new live session that must be revalidated, never wiped!
   const hasStaleCookieForConfirmedGuest = Boolean(
-    hasMounted && cookieUid && isConfirmedSsrGuest && !clientAuthChanged && !swrUser,
+    hasMounted &&
+      cookieUid &&
+      isConfirmedSsrGuest &&
+      !clientAuthChanged &&
+      !newCookieUidSinceLoad &&
+      !swrUser,
   )
   const hasNewSessionMissingFromSwr = Boolean(
     hasMounted &&
@@ -188,8 +196,24 @@ export function useAuth(): AuthState {
     }
     const onStorage = (e: StorageEvent) => {
       if (e.key !== null && !e.key.startsWith('dermaspace.auth.user')) return
-      if (!readCachedUser()) onLogout()
+      if (!readCachedUser() && !getCookieAuthUid()) onLogout()
       else onUpdate()
+    }
+    const syncCookieChangeOnFocus = () => {
+      const liveCookieUid = getCookieAuthUid()
+      if (!liveCookieUid && swrUser) {
+        clearCachedUser()
+        onLogout()
+      } else if (liveCookieUid && (!swrUser || swrUser.id !== liveCookieUid)) {
+        if (!isConfirmedSsrGuest || hasClientAuthChangedSinceLoad() || hasNewAuthCookieSinceLoad(liveCookieUid)) {
+          onUpdate()
+        }
+      }
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncCookieChangeOnFocus()
+      }
     }
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return
@@ -203,14 +227,18 @@ export function useAuth(): AuthState {
     window.addEventListener('user-updated', onUpdate)
     window.addEventListener('auth-logout', onLogout)
     window.addEventListener('storage', onStorage)
+    window.addEventListener('focus', syncCookieChangeOnFocus)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('pageshow', onPageShow)
     return () => {
       window.removeEventListener('user-updated', onUpdate)
       window.removeEventListener('auth-logout', onLogout)
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener('focus', syncCookieChangeOnFocus)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [mutate])
+  }, [mutate, swrUser, isConfirmedSsrGuest])
 
   let user: UserData | null = swrUser
   if (hasUidMismatch || hasNewSessionMissingFromSwr) {

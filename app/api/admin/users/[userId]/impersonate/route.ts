@@ -27,14 +27,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { cookies } from 'next/headers'
 import { v4 as uuidv4 } from 'uuid'
 import { requireAdmin } from '@/lib/auth'
 import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAuthCookieOptions } from '@/lib/cookie-options'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function POST(
   request: NextRequest,
@@ -148,17 +147,6 @@ export async function POST(
     } catch (logErr) {
       console.error('Impersonation audit log insert failed:', logErr)
     }
-
-    // Swap the cookie. We deliberately reuse the same name + flags as
-    // the regular signin flow so the rest of the auth stack just
-    // works.
-    cookieStore.set('session_id', newSessionId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      expires: expiresAt,
-    })
 
     const response = NextResponse.json(
       {

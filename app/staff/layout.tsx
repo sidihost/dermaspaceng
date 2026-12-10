@@ -11,6 +11,8 @@ import { AdminWelcomeGate } from "@/components/admin/admin-welcome-gate"
 import { LiveChatRequestWatcher } from "@/components/shared/live-chat-request-watcher"
 import { resolveStaffAvatar } from "@/lib/admin-avatars"
 
+export const dynamic = "force-dynamic"
+
 export default async function StaffLayout({
   children,
 }: {
@@ -20,7 +22,7 @@ export default async function StaffLayout({
 
   // Check if user is authenticated and is staff or admin
   if (!user) {
-    redirect("/signin")
+    redirect("/signin?redirect=/staff")
   }
 
   if (user.role !== "staff" && user.role !== "admin") {

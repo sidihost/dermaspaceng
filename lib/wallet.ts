@@ -3,7 +3,7 @@ import { sql, query } from './db'
 // Types
 export interface Wallet {
   id: number
-  user_id: number
+  user_id: number | string
   balance: number
   currency: string
   created_at: string
@@ -12,7 +12,7 @@ export interface Wallet {
 
 export interface Transaction {
   id: number
-  user_id: number
+  user_id: number | string
   wallet_id: number | null
   type: 'credit' | 'debit' | 'refund'
   amount: number
@@ -30,7 +30,7 @@ export interface Transaction {
 
 export interface AbandonedPayment {
   id: number
-  user_id: number
+  user_id: number | string
   payment_type: 'booking' | 'gift_card' | 'wallet_funding' | 'service'
   amount: number
   currency: string
@@ -45,7 +45,7 @@ export interface AbandonedPayment {
 
 export interface Invoice {
   id: number
-  user_id: number
+  user_id: number | string
   transaction_id: number
   invoice_number: string
   amount: number
@@ -59,7 +59,7 @@ export interface Invoice {
 
 export interface WalletSettings {
   id: number
-  user_id: number
+  user_id: number | string
   monthly_budget: number | null
   budget_alert_threshold: number
   low_balance_alert: number
@@ -84,11 +84,11 @@ export async function getOrCreateWallet(userId: number | string): Promise<Wallet
     'SELECT * FROM wallets WHERE user_id = $1',
     [userId]
   )
-  
+
   if (result.rows.length > 0) {
     return result.rows[0]
   }
-  
+
   // Create new wallet
   const newWallet = await query<Wallet>(
     `INSERT INTO wallets (user_id, balance, currency)
@@ -96,17 +96,17 @@ export async function getOrCreateWallet(userId: number | string): Promise<Wallet
      RETURNING *`,
     [userId]
   )
-  
+
   return newWallet.rows[0]
 }
 
-export async function getWalletBalance(userId: number): Promise<number> {
+export async function getWalletBalance(userId: number | string): Promise<number> {
   const wallet = await getOrCreateWallet(userId)
   return wallet.balance
 }
 
 export async function creditWallet(
-  userId: number,
+  userId: number | string,
   amount: number,
   description: string,
   paymentReference?: string,
@@ -263,7 +263,7 @@ export async function creditWallet(
 }
 
 export async function debitWallet(
-  userId: number,
+  userId: number | string,
   amount: number,
   description: string,
   paymentReference?: string,
@@ -322,21 +322,44 @@ export async function debitWallet(
   }
 }
 
+export async function processWalletPayment(
+  userId: number | string,
+  amount: number,
+  itemType: string,
+  itemDetails?: Record<string, unknown>,
+): Promise<{ success: boolean; transactionId?: number; transaction?: Transaction; error?: string }> {
+  const description =
+    (typeof itemDetails?.description === 'string' && itemDetails.description.trim()) ||
+    `Recovered ${itemType || 'service'} payment`
+  const debit = await debitWallet(userId, Number(amount), description, undefined, {
+    item_type: itemType,
+    ...(itemDetails ?? {}),
+  })
+  if (!debit.success) {
+    return { success: false, error: debit.error }
+  }
+  return {
+    success: true,
+    transactionId: debit.transaction?.id,
+    transaction: debit.transaction,
+  }
+}
+
 export async function refundToWallet(
-  userId: number,
+  userId: number | string,
   amount: number,
   originalTransactionId: number,
   description: string
 ): Promise<{ success: boolean; transaction?: Transaction; error?: string }> {
   try {
     const wallet = await getOrCreateWallet(userId)
-    
+
     // Update wallet balance
     await query(
       'UPDATE wallets SET balance = COALESCE(balance, 0) + $1, updated_at = NOW() WHERE id = $2',
       [amount, wallet.id]
     )
-    
+
     // Create refund transaction. `reference` is NOT NULL, so generate one.
     const refundReference = `RFND_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
     const txResult = await query<Transaction>(
@@ -347,7 +370,7 @@ export async function refundToWallet(
       RETURNING *, reference AS payment_reference`,
       [userId, wallet.id, amount, refundReference, description, JSON.stringify({ original_transaction_id: originalTransactionId })]
     )
-    
+
     return { success: true, transaction: txResult.rows[0] }
   } catch (error) {
     console.error('Refund to wallet error:', error)
@@ -357,7 +380,7 @@ export async function refundToWallet(
 
 // Transaction functions
 export async function getUserTransactions(
-  userId: number,
+  userId: number | string,
   limit: number = 50,
   offset: number = 0
 ): Promise<Transaction[]> {
@@ -617,7 +640,7 @@ export async function getUnsentAbandonedPaymentReminders(): Promise<AbandonedPay
 
 // Invoice functions
 export async function createInvoice(
-  userId: number,
+  userId: number | string,
   transactionId: number,
   amount: number,
   items: Record<string, unknown>[],
@@ -662,7 +685,7 @@ export async function getInvoiceByNumber(invoiceNumber: string): Promise<Invoice
   return result.rows[0] || null
 }
 
-export async function getUserInvoices(userId: number): Promise<Invoice[]> {
+export async function getUserInvoices(userId: number | string): Promise<Invoice[]> {
   const result = await query<Invoice>(
     'SELECT *, total AS amount, items AS billing_details FROM invoices WHERE user_id = $1 ORDER BY created_at DESC',
     [userId]
@@ -671,7 +694,7 @@ export async function getUserInvoices(userId: number): Promise<Invoice[]> {
 }
 
 // Wallet settings functions
-export async function getOrCreateWalletSettings(userId: number): Promise<WalletSettings> {
+export async function getOrCreateWalletSettings(userId: number | string): Promise<WalletSettings> {
   // Alias `low_balance_threshold` (numeric column) → `low_balance_alert`
   // for the rest of the app; see updateWalletSettings for the matching
   // write-side mapping.
@@ -704,7 +727,7 @@ export async function getOrCreateWalletSettings(userId: number): Promise<WalletS
 }
 
 export async function updateWalletSettings(
-  userId: number,
+  userId: number | string,
   settings: Partial<Omit<WalletSettings, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
 ): Promise<WalletSettings | null> {
   try {

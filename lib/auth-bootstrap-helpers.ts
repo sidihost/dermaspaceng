@@ -91,9 +91,11 @@ export function shouldRevalidateAuthOnMount(opts: {
   hasCookieUid: boolean
   cookieUidMismatch?: boolean
   clientAuthChanged?: boolean
+  newCookieUidSinceLoad?: boolean
 }): boolean {
   if (!opts.initialResolved) return true
   if (opts.cookieUidMismatch) return true
+  if (opts.newCookieUidSinceLoad) return true
   if (opts.hasInitialUser) return false
   if (opts.hasSessionCookie) return true
   if (opts.hasCookieUid && opts.clientAuthChanged) return true

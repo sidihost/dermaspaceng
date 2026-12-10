@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { authenticateUser, createSession, checkNewDevice, verifyHCaptcha } from '@/lib/auth'
 import { sendNewDeviceAlert } from '@/lib/email'
 import { sql } from '@/lib/db'
-import { sign } from 'jsonwebtoken'
+import jwt from 'jsonwebtoken'
 import { appendAuditEvent } from '@/lib/auth-audit'
 import { rateLimit } from '@/lib/redis'
 import { shouldRequireProfileCompletion, isPlaceholderEmail } from '@/lib/auth-onboarding'
@@ -13,9 +13,12 @@ import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAuthCookieOptions } from '@/lib/cookie-options'
 import { createAppealToken } from '@/lib/suspension-appeals'
 
+const { sign } = jwt
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function POST(request: Request) {
   try {
-const body = await request.json()
+    const body = await request.json()
     const { email: identifier, password, captchaToken } = body
 
     // Validate input
@@ -35,7 +38,7 @@ const body = await request.json()
     //     attacker rotates IPs.
     // Both fail-open if Redis is unreachable so a transient outage
     // doesn't lock real users out.
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     const ipLimit = await rateLimit('signin:ip', ip, 20, 300)
     const idLimit = await rateLimit(
       'signin:id',
@@ -117,13 +120,22 @@ const body = await request.json()
       )
     }
 
-    // Check if user has 2FA enabled (cast to UUID since user_2fa_settings.user_id is UUID type)
-    const twoFAResult = await sql`
-      SELECT totp_enabled FROM user_2fa_settings 
-      WHERE user_id = ${user.id}::uuid AND totp_enabled = true
-    `
+    // Check if user has 2FA enabled (guard UUID cast and missing 2FA table)
+    let has2FA = false
+    if (UUID_RE.test(user.id)) {
+      try {
+        const twoFAResult = await sql`
+          SELECT totp_enabled FROM user_2fa_settings 
+          WHERE user_id = ${user.id}::uuid AND totp_enabled = true
+          LIMIT 1
+        `
+        has2FA = twoFAResult.length > 0
+      } catch (twoFAErr) {
+        console.warn('[signin] 2FA settings lookup skipped:', twoFAErr)
+      }
+    }
 
-    if (twoFAResult.length > 0) {
+    if (has2FA) {
       // User has 2FA enabled, return partial token
       const partialToken = sign(
         { userId: user.id, email: user.email, requires2FA: true },
@@ -142,7 +154,7 @@ const body = await request.json()
 
     // Check for new device
     const isNewDevice = await checkNewDevice(user.id, userAgent)
-    
+
     // Create session
     const sessionId = await createSession(user.id, userAgent, ipAddress)
 
@@ -184,19 +196,10 @@ const body = await request.json()
       console.error('signin audit append failed:', auditErr)
     }
 
-    const onboardingRows = await sql`
-      SELECT
-        COALESCE(profile_complete, FALSE) AS profile_complete,
-        (google_id IS NOT NULL OR microsoft_id IS NOT NULL OR x_id IS NOT NULL) AS has_social_auth
-      FROM users WHERE id = ${user.id} LIMIT 1
-    `
-    const ob = onboardingRows[0] as
-      | { profile_complete?: boolean; has_social_auth?: boolean }
-      | undefined
     const needsProfileCompletion = shouldRequireProfileCompletion({
       role: user.role,
-      profileComplete: ob?.profile_complete === true,
-      hasSocialAuth: ob?.has_social_auth === true,
+      profileComplete: user.profile_complete === true,
+      hasSocialAuth: user.has_social_auth === true,
       email: user.email,
     })
 
@@ -209,6 +212,7 @@ const body = await request.json()
           firstName: user.first_name,
           lastName: user.last_name,
           role: user.role,
+          isSuperAdmin: user.is_super_admin === true,
           avatarUrl: user.avatar_url ?? null,
           gender: user.gender ?? null,
           username: user.username ?? null,

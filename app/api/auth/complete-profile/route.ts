@@ -181,8 +181,23 @@ export async function POST(request: NextRequest) {
       }).catch((err) => console.error('[complete-profile] welcome email failed:', err))
     }
 
-    return NextResponse.json({ success: true, message: 'Profile completed successfully' })
-    
+    return NextResponse.json({
+      success: true,
+      message: 'Profile completed successfully',
+      user: {
+        id: user.id,
+        email: newRealEmail || user.email,
+        firstName: typeof firstName === 'string' && firstName.trim() ? firstName.trim() : user.first_name,
+        lastName: typeof lastName === 'string' && lastName.trim() ? lastName.trim() : user.last_name,
+        role: user.role,
+        isSuperAdmin: user.is_super_admin === true,
+        avatarUrl: typeof avatarUrl === 'string' && avatarUrl ? avatarUrl : (user.avatar_url ?? null),
+        gender: user.gender ?? null,
+        username: typeof username === 'string' && username.trim() ? username.trim().toLowerCase() : (user.username ?? null),
+        profileComplete: true,
+        needsProfileCompletion: false,
+      },
+    })
   } catch (error) {
     console.error('Complete profile error:', error)
     return NextResponse.json({ error: 'Failed to complete profile' }, { status: 500 })

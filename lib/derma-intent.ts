@@ -36,8 +36,10 @@
  * intent is probably stale.
  */
 
-import { sign, verify } from 'jsonwebtoken'
+import jwt from 'jsonwebtoken'
 import { getSigningSecret } from './server-secrets'
+
+const { sign, verify } = jwt
 
 /** HttpOnly cookie that carries the signed intent. */
 export const DERMA_INTENT_COOKIE = 'derma_intent'

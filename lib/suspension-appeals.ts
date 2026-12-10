@@ -1,7 +1,9 @@
-import { sign, verify } from 'jsonwebtoken'
+import jwt from 'jsonwebtoken'
 import { buildEmailUrl } from './email-url'
 import { getSigningSecret } from './server-secrets'
 import { APPEAL_MAX_LENGTH, APPEAL_MIN_LENGTH } from './suspension-appeal-constants'
+
+const { sign, verify } = jwt
 
 export { APPEAL_MAX_LENGTH, APPEAL_MIN_LENGTH }
 

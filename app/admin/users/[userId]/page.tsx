@@ -580,9 +580,11 @@ export default function AdminUserDetailPage() {
   const handleImpersonate = async () => {
     setActing(true)
     setImpersonateError('')
+    let navigating = false
     try {
       const res = await fetch(`/api/admin/users/${userId}/impersonate`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: impersonateReason || undefined }),
       })
@@ -591,20 +593,22 @@ export default function AdminUserDetailPage() {
         setImpersonateError(body?.error || 'Could not start impersonation.')
         return
       }
-      clearCachedUser()
       if (body?.target) {
         commitAuthenticatedUser(body.target)
       }
+      navigating = true
       // Hard navigation so every cookie/auth read picks up the new
       // session — including the global ImpersonationBanner which
       // mounts via ClientShell.
-      window.location.href = '/dashboard'
+      window.location.href = body?.target?.role === 'staff' ? '/staff' : '/dashboard'
     } catch (err) {
       setImpersonateError(
         err instanceof Error ? err.message : 'Could not start impersonation.',
       )
     } finally {
-      setActing(false)
+      if (!navigating) {
+        setActing(false)
+      }
     }
   }
 

@@ -10,7 +10,9 @@ export async function POST() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const options = await generatePasskeyRegistrationOptions(user.id, user.email, user.name || user.email)
+    const displayName =
+      [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.email
+    const options = await generatePasskeyRegistrationOptions(user.id, user.email, displayName)
     
     return NextResponse.json(options)
   } catch (error) {

@@ -9,12 +9,17 @@ import { getAuthCookieOptions } from '@/lib/cookie-options'
 import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAppOrigin, xPlaceholderEmail } from '@/lib/x-oauth'
 import { buildXCallbackHtml } from '@/lib/x-callback-html'
-import { isPlaceholderEmail, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
+import {
+  isPlaceholderEmail,
+  resolvePostAuthRedirect,
+  shouldRequireProfileCompletion,
+} from '@/lib/auth-onboarding'
 import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocation'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
 import { notifyAdmins } from '@/lib/notifications'
 import { createAppealToken } from '@/lib/suspension-appeals'
 import { normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
+import { appendAuditEvent } from '@/lib/auth-audit'
 
 /**
  * X (Twitter) OAuth 2.0 — step 2: exchange the authorization code,
@@ -243,7 +248,7 @@ export async function GET(request: NextRequest) {
     const lastName = rest.join(' ')
 
     const existing = await query(
-      `SELECT id, first_name, profile_complete, role, email, is_active, deleted_at FROM users WHERE x_id = $1 LIMIT 1`,
+      `SELECT * FROM users WHERE x_id = $1 LIMIT 1`,
       [xUser.id],
     )
 
@@ -256,12 +261,12 @@ export async function GET(request: NextRequest) {
     if (existing.rows.length > 0) {
       const row = existing.rows[0] as {
         id: string
-        first_name: string | null
-        profile_complete: boolean | null
-        role: string | null
-        email: string | null
-        is_active: boolean | null
-        deleted_at: string | null
+        first_name?: string | null
+        profile_complete?: boolean | null
+        role?: string | null
+        email?: string | null
+        is_active?: boolean | null
+        deleted_at?: string | null
       }
       if (row.is_active === false || row.deleted_at != null) {
         const suspendedEmail = normalizePrefillEmail(row.email)
@@ -309,7 +314,7 @@ export async function GET(request: NextRequest) {
          ON CONFLICT (x_id) DO UPDATE
            SET x_username = EXCLUDED.x_username,
                updated_at = NOW()
-         RETURNING id, profile_complete, role, email`,
+         RETURNING *`,
         [
           userId,
           xPlaceholderEmail(xUser.id),
@@ -322,9 +327,9 @@ export async function GET(request: NextRequest) {
       )
       const row = inserted.rows[0] as {
         id: string
-        profile_complete: boolean | null
-        role: string | null
-        email: string | null
+        profile_complete?: boolean | null
+        role?: string | null
+        email?: string | null
       }
       userId = row.id
       profileComplete = Boolean(row.profile_complete)
@@ -374,6 +379,18 @@ export async function GET(request: NextRequest) {
       })
     }
 
+    try {
+      await appendAuditEvent({
+        eventType: 'signin',
+        userId,
+        ipAddress,
+        userAgent,
+        eventData: { method: 'x', newDevice: isNewDevice },
+      })
+    } catch (auditErr) {
+      console.error('x signin audit append failed:', auditErr)
+    }
+
     const needsProfile = shouldRequireProfileCompletion({
       role: userRole,
       profileComplete,
@@ -381,9 +398,12 @@ export async function GET(request: NextRequest) {
       email: userEmail,
     })
 
-    const targetPath = needsProfile
-      ? '/complete-profile'
-      : serverState?.redirectTo || '/dashboard'
+    const targetPath = resolvePostAuthRedirect(serverState?.redirectTo, {
+      role: userRole,
+      profileComplete,
+      hasSocialAuth: true,
+      email: userEmail,
+    })
     const absoluteTarget = `${appUrl}${targetPath}`
 
     // Issue a short-lived, single-use handoff code so the iframe opener

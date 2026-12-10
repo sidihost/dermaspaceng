@@ -15,6 +15,8 @@ export const metadata = {
   description: 'Admin dashboard for managing Dermaspace operations',
 }
 
+export const dynamic = 'force-dynamic'
+
 export default async function AdminLayout({
   children,
 }: {

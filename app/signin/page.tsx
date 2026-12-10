@@ -10,15 +10,25 @@ import PageLoader from '@/components/shared/page-loader'
 import Header from '@/components/layout/header'
 import { XAuthButton } from '@/components/auth/x-auth-button'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
-import { clearCachedUser, commitAuthenticatedUser, writeCachedUser } from '@/lib/auth-cache'
+import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
 import { buildAppealHref, normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
+
+const SIGNIN_BOUNCE_KEY = 'ds.signinAutoRedirect'
+const SIGNIN_BOUNCE_WINDOW_MS = 4000
+
+function getRedirectSubtitle(target: string): string {
+  if (target === '/complete-profile') return 'Redirecting to finish your profile...'
+  if (target.startsWith('/admin')) return 'Redirecting to admin console...'
+  if (target.startsWith('/staff')) return 'Redirecting to staff portal...'
+  return 'Redirecting to your account...'
+}
 
 function SignInForm() {
   const searchParams = useSearchParams()
-  const redirectTo = sanitizeSafeInternalPath(
-    searchParams.get('redirect') || searchParams.get('next'),
-    '/dashboard',
-  )
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
   const captchaRef = useRef<HCaptchaRef>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -27,11 +37,11 @@ function SignInForm() {
   const [appealToken, setAppealToken] = useState('')
   const [suspendedEmail, setSuspendedEmail] = useState('')
   const [showToast, setShowToast] = useState(false)
-  const [toastSubtitle, setToastSubtitle] = useState('Redirecting to dashboard...')
+  const [toastSubtitle, setToastSubtitle] = useState('Redirecting to your account...')
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [showNoPasskeyModal, setShowNoPasskeyModal] = useState(false)
-  
+
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -57,6 +67,9 @@ function SignInForm() {
       x_auth_failed: "X declined the sign-in. Please try again.",
       x_cancelled: "You cancelled the X sign-in. Pick a method to continue.",
       x_not_configured: "X sign-in isn't configured yet — please use email or Google.",
+      google_auth_failed: "Google declined the sign-in. Please try again.",
+      google_not_configured:
+        "Google sign-in isn't configured yet — please use email or another method.",
       microsoft_auth_failed: "Microsoft declined the sign-in. Please try again.",
       microsoft_not_configured:
         "Microsoft sign-in isn't configured yet — please use email or Google.",
@@ -83,35 +96,75 @@ function SignInForm() {
   }, [searchParams])
 
   useEffect(() => {
+    let cancelled = false
     const checkAuth = async () => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' })
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        if (cancelled) return
         if (res.ok) {
           const data = await res.json()
           if (data.user) {
-            writeCachedUser(data.user)
-            const target = resolvePostAuthRedirect(redirectTo, data.user)
-            setToastSubtitle(
-              target === '/complete-profile'
-                ? 'Redirecting to finish your profile...'
-                : 'Redirecting to dashboard...',
-            )
+            commitAuthenticatedUser(data.user)
+            const target = resolvePostAuthRedirect(explicitRedirect || null, data.user)
+
+            // Circuit breaker: if we just auto-redirected to this exact target
+            // within the last few seconds and got bounced back to /signin (e.g.
+            // a destination route denied access), stop infinite-looping and let
+            // the user navigate or sign in cleanly.
+            try {
+              const rawBounce = window.sessionStorage.getItem(SIGNIN_BOUNCE_KEY)
+              if (rawBounce) {
+                const parsed = JSON.parse(rawBounce) as { target?: string; at?: number }
+                if (
+                  parsed.target === target &&
+                  typeof parsed.at === 'number' &&
+                  Date.now() - parsed.at < SIGNIN_BOUNCE_WINDOW_MS
+                ) {
+                  window.sessionStorage.removeItem(SIGNIN_BOUNCE_KEY)
+                  const fallbackTarget = resolvePostAuthRedirect(null, data.user)
+                  if (fallbackTarget !== target) {
+                    setToastSubtitle(getRedirectSubtitle(fallbackTarget))
+                    setShowToast(true)
+                    setIsCheckingAuth(false)
+                    setTimeout(() => {
+                      window.location.replace(fallbackTarget)
+                    }, 400)
+                    return
+                  }
+                  setIsCheckingAuth(false)
+                  return
+                }
+              }
+              window.sessionStorage.setItem(
+                SIGNIN_BOUNCE_KEY,
+                JSON.stringify({ target, at: Date.now() }),
+              )
+            } catch {
+              /* sessionStorage unavailable */
+            }
+
+            setToastSubtitle(getRedirectSubtitle(target))
             setShowToast(true)
+            setIsCheckingAuth(false)
             setTimeout(() => {
               window.location.replace(target)
-            }, 600)
-          } else {
-            setIsCheckingAuth(false)
+            }, 350)
+            return
           }
-        } else {
-          setIsCheckingAuth(false)
         }
+        if (!cancelled) setIsCheckingAuth(false)
       } catch {
-        setIsCheckingAuth(false)
+        if (!cancelled) setIsCheckingAuth(false)
       }
     }
-    checkAuth()
-  }, [redirectTo])
+    void checkAuth()
+    return () => {
+      cancelled = true
+    }
+  }, [explicitRedirect])
 
   if (isCheckingAuth) {
     return <PageLoader />
@@ -148,10 +201,12 @@ function SignInForm() {
     }
 
     setIsLoading(true)
+    let navigating = false
 
     try {
       const res = await fetch('/api/auth/signin', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
@@ -180,33 +235,47 @@ function SignInForm() {
         clearCachedUser()
         const params = new URLSearchParams({
           token: data.partialToken,
-          redirect: redirectTo
         })
-        window.location.href = `/signin/2fa?${params.toString()}`
+        if (explicitRedirect) {
+          params.set('redirect', explicitRedirect)
+        }
+        navigating = true
+        window.location.replace(`/signin/2fa?${params.toString()}`)
         return
       }
 
+      try {
+        window.sessionStorage.removeItem(SIGNIN_BOUNCE_KEY)
+      } catch {
+        /* ignore */
+      }
       commitAuthenticatedUser(data.user)
-      // Use window.location for a full page navigation to ensure cookies are recognized
-      window.location.href = resolvePostAuthRedirect(redirectTo, data.user)
+      navigating = true
+      // Use window.location.replace for a full page navigation so SSR RootLayout
+      // re-hydrates with the newly set session cookies and Back doesn't revisit /signin.
+      window.location.replace(resolvePostAuthRedirect(explicitRedirect || null, data.user))
     } catch {
       setError('Something went wrong. Please try again.')
       // Reset captcha on error
       setCaptchaToken('')
       captchaRef.current?.reset()
     } finally {
-      setIsLoading(false)
+      if (!navigating) {
+        setIsLoading(false)
+      }
     }
   }
 
   const handlePasskeySignIn = async () => {
     setPasskeyLoading(true)
     setError('')
+    let navigating = false
 
     try {
       // Get authentication options - email is optional for passkey auth
       const optionsRes = await fetch('/api/auth/passkey/authenticate/options', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email || undefined })
       })
@@ -216,7 +285,6 @@ function SignInForm() {
         // Show friendly modal instead of error if no passkeys found
         if (data.error?.includes('No passkeys') || optionsRes.status === 404) {
           setShowNoPasskeyModal(true)
-          setPasskeyLoading(false)
           return
         }
         throw new Error(data.error || 'Authentication failed')
@@ -224,18 +292,13 @@ function SignInForm() {
 
       const options = await optionsRes.json()
       const { challengeId, ...authOptions } = options
-      
-      console.log('Passkey auth - rpID from server:', authOptions.rpId)
-      console.log('Passkey auth - current origin:', window.location.origin)
-      console.log('Passkey auth - challengeId:', challengeId)
-      
+
       const credential = await startAuthentication({ optionsJSON: authOptions })
-      
-      console.log('Passkey auth - credential.id:', credential.id?.substring(0, 30) + '...')
 
       // Verify authentication
       const verifyRes = await fetch('/api/auth/passkey/authenticate/verify', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email || undefined, credential, challengeId })
       })
@@ -257,20 +320,29 @@ function SignInForm() {
         clearCachedUser()
         const params = new URLSearchParams({
           token: verifyData.partialToken,
-          redirect: redirectTo
         })
-        window.location.href = `/signin/2fa?${params.toString()}`
+        if (explicitRedirect) {
+          params.set('redirect', explicitRedirect)
+        }
+        navigating = true
+        window.location.replace(`/signin/2fa?${params.toString()}`)
         return
       }
 
+      try {
+        window.sessionStorage.removeItem(SIGNIN_BOUNCE_KEY)
+      } catch {
+        /* ignore */
+      }
       commitAuthenticatedUser(verifyData.user)
-      // Use window.location for a full page navigation to ensure cookies are recognized
-      window.location.href = resolvePostAuthRedirect(redirectTo, verifyData.user)
+      navigating = true
+      window.location.replace(
+        resolvePostAuthRedirect(explicitRedirect || null, verifyData.user),
+      )
     } catch (err) {
       // Convert technical WebAuthn errors to user-friendly messages
       const errorMessage = err instanceof Error ? err.message : 'Passkey authentication failed'
-      console.log('Passkey auth error:', errorMessage)
-      
+
       if (errorMessage.includes('timed out') || errorMessage.includes('not allowed')) {
         setError('Passkey authentication was cancelled or timed out. Please try again.')
       } else if (errorMessage.includes('not supported')) {
@@ -285,7 +357,9 @@ function SignInForm() {
         setError(errorMessage || 'Unable to sign in with passkey. Please try using your password instead.')
       }
     } finally {
-      setPasskeyLoading(false)
+      if (!navigating) {
+        setPasskeyLoading(false)
+      }
     }
   }
 
@@ -360,8 +434,11 @@ function SignInForm() {
             matches the ordering most users (and modern auth UX) expect. */}
         <div className="space-y-3">
           <a
-            href="/api/auth/google"
-            onClick={() => clearCachedUser()}
+            href={
+              explicitRedirect
+                ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/google'
+            }
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -389,7 +466,7 @@ function SignInForm() {
               /api/auth/x → /api/auth/x/callback → /api/auth/x/handoff. */}
           <XAuthButton
             mode="signin"
-            redirectTo={redirectTo}
+            redirectTo={explicitRedirect || undefined}
             onError={setError}
             onSuspended={({ appealToken: tok, email: mail }) => {
               if (tok) setAppealToken(tok)
@@ -402,8 +479,11 @@ function SignInForm() {
               personal Microsoft accounts and Azure AD work/school
               accounts via the "common" tenant. */}
           <a
-            href="/api/auth/microsoft"
-            onClick={() => clearCachedUser()}
+            href={
+              explicitRedirect
+                ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/microsoft'
+            }
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
@@ -482,7 +562,12 @@ function SignInForm() {
               </div>
             </div>
 
-            <HCaptcha ref={captchaRef} onVerify={setCaptchaToken} />
+            <HCaptcha
+              ref={captchaRef}
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
 
             <button
               type="submit"
@@ -527,7 +612,14 @@ function SignInForm() {
             navigation hint, not part of the sign-in action itself. */}
         <p className="mt-5 sm:mt-6 text-center text-sm text-gray-600">
           New here?{' '}
-          <Link href="/signup" className="text-[#7B2D8E] font-medium hover:underline">
+          <Link
+            href={
+              explicitRedirect
+                ? `/signup?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/signup'
+            }
+            className="text-[#7B2D8E] font-medium hover:underline"
+          >
             Create an account
           </Link>
         </p>

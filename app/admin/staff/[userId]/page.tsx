@@ -242,7 +242,6 @@ export default function StaffProfilePage() {
     } finally {
       setActing(false)
       setConfirmAction(null)
-      setSuspendReason('')
     }
   }
 

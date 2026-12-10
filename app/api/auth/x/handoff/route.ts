@@ -43,12 +43,7 @@ export async function POST(request: NextRequest) {
     const sessions = await sql`
       SELECT
         s.user_id,
-        u.first_name,
-        u.last_name,
-        u.role,
-        u.avatar_url,
-        u.gender,
-        u.username
+        to_jsonb(u) AS u_json
       FROM sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.id = ${payload.sessionToken} AND s.expires_at > NOW()
@@ -62,18 +57,19 @@ export async function POST(request: NextRequest) {
     }
 
     const row = sessions[0]
+    const u = (row.u_json ?? {}) as Record<string, unknown>
     const res = NextResponse.json(
       {
         success: true,
         redirectTo: payload.redirectTo || '/dashboard',
         user: {
           id: row.user_id,
-          firstName: row.first_name ?? '',
-          lastName: row.last_name ?? '',
-          role: row.role ?? 'user',
-          avatarUrl: row.avatar_url ?? null,
-          gender: row.gender ?? null,
-          username: row.username ?? null,
+          firstName: typeof u.first_name === 'string' ? u.first_name : '',
+          lastName: typeof u.last_name === 'string' ? u.last_name : '',
+          role: typeof u.role === 'string' ? u.role : 'user',
+          avatarUrl: typeof u.avatar_url === 'string' ? u.avatar_url : null,
+          gender: typeof u.gender === 'string' ? u.gender : null,
+          username: typeof u.username === 'string' ? u.username : null,
         },
       },
       { headers: { 'Cache-Control': 'no-store' } },

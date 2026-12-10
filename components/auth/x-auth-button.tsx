@@ -5,7 +5,6 @@ import { Loader2 } from 'lucide-react'
 import { formatXError, sanitizeRedirectPath } from '@/lib/x-oauth'
 import {
   broadcastUserUpdated,
-  clearCachedUser,
   commitAuthenticatedUser,
 } from '@/lib/auth-cache'
 
@@ -30,7 +29,7 @@ interface XCompletionPayload {
 
 export function XAuthButton({
   mode,
-  redirectTo = '/dashboard',
+  redirectTo,
   onError,
   onSuspended,
 }: XAuthButtonProps) {
@@ -195,7 +194,6 @@ export function XAuthButton({
 
   const handleClick = async () => {
     if (loading) return
-    clearCachedUser()
     onErrorRef.current('')
     setLoading(true)
     completingRef.current = false
@@ -220,8 +218,10 @@ export function XAuthButton({
     try {
       const qs = new URLSearchParams({
         format: 'json',
-        redirect: redirectTo,
       })
+      if (redirectTo) {
+        qs.set('redirect', redirectTo)
+      }
       const res = await fetch(`/api/auth/x?${qs.toString()}`, {
         credentials: 'include',
         cache: 'no-store',

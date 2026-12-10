@@ -31,6 +31,7 @@ import {
   formatWalletCurrency,
   formatWalletTransactionDate,
 } from '@/lib/wallet-ui'
+import { clearCachedUser } from '@/lib/auth-cache'
 
 interface Wallet {
   id: number
@@ -40,7 +41,7 @@ interface Wallet {
 }
 
 interface Transaction {
-  id: number
+  id: number | string
   type: 'credit' | 'debit' | 'refund'
   amount: number
   currency: string
@@ -126,47 +127,56 @@ function WalletDashboardContent() {
   useEffect(() => {
     const fetchWalletData = async () => {
       try {
+        const reqOpts: RequestInit = { credentials: 'include', cache: 'no-store' }
         // Fetch user data
-        const authRes = await fetch('/api/auth/me')
+        const authRes = await fetch('/api/auth/me', reqOpts)
+        if (authRes.status === 401) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/wallet')
+          return
+        }
         if (authRes.ok) {
           const authData = await authRes.json()
-          if (authData.user) {
-            setUserName(`${authData.user.firstName} ${authData.user.lastName}`)
+          if (!authData?.user) {
+            clearCachedUser()
+            router.replace('/signin?redirect=/dashboard/wallet')
+            return
           }
+          setUserName(`${authData.user.firstName} ${authData.user.lastName}`)
         }
-        
+
         // Check if user has already seen wallet onboarding from database
-        const onboardingRes = await fetch('/api/wallet/onboarding')
+        const onboardingRes = await fetch('/api/wallet/onboarding', reqOpts)
         const onboardingData = onboardingRes.ok ? await onboardingRes.json() : { hasSeenOnboarding: true }
-        
+
         if (!onboardingData.hasSeenOnboarding) {
           // Check if this is a new user (no wallet transactions)
-          const checkRes = await fetch('/api/wallet/transactions?limit=1')
+          const checkRes = await fetch('/api/wallet/transactions?limit=1', reqOpts)
           const checkData = checkRes.ok ? await checkRes.json() : { transactions: [] }
           const isFirstTime = !checkData.transactions || checkData.transactions.length === 0
-          
+
           if (isFirstTime) {
             // Show onboarding for new users
             setIsNewUser(true)
             setIsLoading(false)
-            
+
             // Progress through onboarding steps
             for (let i = 0; i < onboardingMessages.length; i++) {
               await new Promise(resolve => setTimeout(resolve, i === 0 ? 600 : 900))
               setOnboardingStep(i)
             }
-            
+
             // Wait a moment on the final step
             await new Promise(resolve => setTimeout(resolve, 1000))
             setIsNewUser(false)
-            
+
             // Mark onboarding as seen in database
-            await fetch('/api/wallet/onboarding', { method: 'POST' })
+            await fetch('/api/wallet/onboarding', { method: 'POST', credentials: 'include' })
           }
         }
-        
+
         // Fetch wallet data
-        const res = await fetch('/api/wallet')
+        const res = await fetch('/api/wallet', reqOpts)
         if (res.ok) {
           const data = await res.json()
           setWallet(data.wallet)
@@ -183,11 +193,11 @@ function WalletDashboardContent() {
             && data.transactions.some((t: Transaction) => t.status === 'pending')
           if (hasPending) {
             try {
-              const rec = await fetch('/api/wallet/reconcile')
+              const rec = await fetch('/api/wallet/reconcile', reqOpts)
               if (rec.ok) {
                 const recData = await rec.json()
                 if (recData.credited || recData.failed || recData.cancelled) {
-                  const refresh = await fetch('/api/wallet')
+                  const refresh = await fetch('/api/wallet', reqOpts)
                   if (refresh.ok) {
                     const fresh = await refresh.json()
                     setWallet(fresh.wallet)
@@ -207,7 +217,8 @@ function WalletDashboardContent() {
             }
           }
         } else if (res.status === 401) {
-          router.push('/signin')
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/wallet')
         }
       } catch (error) {
         console.error('Failed to fetch wallet data:', error)
@@ -215,7 +226,7 @@ function WalletDashboardContent() {
         setIsLoading(false)
       }
     }
-    
+
     fetchWalletData()
   }, [router])
 

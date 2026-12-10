@@ -8,12 +8,15 @@ import { appendAuditEvent } from '@/lib/auth-audit'
 import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAuthCookieOptions } from '@/lib/cookie-options'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
+import { invalidateUserMe } from '@/lib/redis'
+import { shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
+import { extractClientIpFromHeaders } from '@/lib/geolocation'
 
 // ---------------------------------------------------------------------------
 // Email verification — OTP flow.
 //
 // The signup wizard POSTs { email, code } here. We:
-//   1. validate the 6-digit code against the Redis-stored OTP (fails closed
+//   1. validate the 6-digit code against the stored OTP (fails closed
 //      on missing/expired/too-many-attempts)
 //   2. flip `email_verified = true` on the matching user row
 //   3. send the welcome email (best-effort, first verification only)
@@ -36,8 +39,8 @@ export async function POST(request: Request) {
     const normalizedEmail = String(email).toLowerCase().trim()
 
     // ── Verify the OTP ────────────────────────────────────────────
-    const result = await verifyOtp(normalizedEmail, String(code))
-    if (!result.ok) {
+    const result = await verifyOtp(normalizedEmail, String(code).trim())
+    if (result.ok === false) {
       const message =
         result.reason === 'expired'
           ? 'This code has expired. Request a new one to continue.'
@@ -47,28 +50,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: message, reason: result.reason }, { status: 400 })
     }
 
-    // Look up the user this email belongs to. The account was created
-    // by the signup route just moments ago (unverified). We grab the
-    // fields we need to flip verification, send the welcome mail, and
-    // mint a session.
-    const candidates = (await sql`
-      SELECT id, email, first_name, last_name, role, avatar_url, gender, username, email_verified, is_active
+    // Look up the user this email belongs to (case-insensitive & schema-safe SELECT *).
+    const candidates = await sql`
+      SELECT *
         FROM users
-       WHERE email = ${normalizedEmail}
+       WHERE LOWER(email) = ${normalizedEmail}
        LIMIT 1
-    `) as Array<{
-      id: string
-      email: string
-      first_name: string
-      last_name: string
-      role: 'user' | 'staff' | 'admin' | null
-      avatar_url: string | null
-      gender: 'male' | 'female' | null
-      username: string | null
-      email_verified: boolean
-      is_active: boolean | null
-    }>
-    const user = candidates[0] ?? null
+    `
+    const user = (candidates[0] as Record<string, unknown> | undefined) ?? null
 
     if (!user) {
       return NextResponse.json(
@@ -85,6 +74,14 @@ export async function POST(request: Request) {
       )
     }
 
+    const userId = String(user.id)
+    const userEmail = String(user.email || normalizedEmail)
+    const userFirstName = String(user.first_name || '')
+    const userLastName = String(user.last_name || '')
+    const userRole =
+      user.role === 'admin' || user.role === 'staff' || user.role === 'user'
+        ? user.role
+        : 'user'
     const wasAlreadyVerified = user.email_verified === true
 
     // Flip verification + clear the legacy link token. Idempotent — a
@@ -92,8 +89,9 @@ export async function POST(request: Request) {
     await sql`
       UPDATE users
          SET email_verified = true, verification_token = null
-       WHERE id = ${user.id}
+       WHERE id = ${userId}
     `
+    await invalidateUserMe(userId).catch(() => {})
 
     // Welcome email — best-effort, only on the FIRST verification so a
     // re-submitted code doesn't spam a duplicate.
@@ -101,8 +99,8 @@ export async function POST(request: Request) {
       await invalidateAfterSignup().catch(() => {})
       try {
         await sendWelcomeEmail({
-          email: user.email,
-          firstName: user.first_name,
+          email: userEmail,
+          firstName: userFirstName,
         })
       } catch (welcomeErr) {
         console.error('welcome email failed:', welcomeErr)
@@ -112,17 +110,16 @@ export async function POST(request: Request) {
     // ── Auto-login: create a session + set the cookie ─────────────
     const headersList = await headers()
     const userAgent = headersList.get('user-agent') || 'Unknown device'
-    const ipAddress =
-      headersList.get('x-forwarded-for')?.split(',')[0] || 'Unknown'
+    const ipAddress = extractClientIpFromHeaders(headersList) || 'Unknown'
 
-    const sessionId = await createSession(user.id, userAgent, ipAddress)
+    const sessionId = await createSession(userId, userAgent, ipAddress)
 
     // Audit ledger — record the verified signup as a sign-in event so
     // the tamper-evident chain captures the auto-login. Best-effort.
     try {
       await appendAuditEvent({
         eventType: 'signin',
-        userId: user.id,
+        userId,
         ipAddress,
         userAgent,
         eventData: { method: 'email_otp_signup', newDevice: true },
@@ -131,18 +128,29 @@ export async function POST(request: Request) {
       console.error('verify-email audit append failed:', auditErr)
     }
 
+    const needsProfileCompletion = shouldRequireProfileCompletion({
+      role: userRole,
+      profileComplete: user.profile_complete === true,
+      hasSocialAuth: Boolean(user.google_id || user.microsoft_id || user.x_id),
+      email: userEmail,
+    })
+
     const response = NextResponse.json(
       {
         success: true,
         user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.first_name,
-          lastName: user.last_name,
-          role: user.role || 'user',
-          avatarUrl: user.avatar_url ?? null,
-          gender: user.gender ?? null,
-          username: user.username ?? null,
+          id: userId,
+          email: userEmail,
+          firstName: userFirstName,
+          lastName: userLastName,
+          role: userRole,
+          isSuperAdmin: user.is_super_admin === true,
+          avatarUrl: typeof user.avatar_url === 'string' ? user.avatar_url : null,
+          gender:
+            user.gender === 'male' || user.gender === 'female' ? user.gender : null,
+          username: typeof user.username === 'string' ? user.username : null,
+          emailVerified: true,
+          needsProfileCompletion,
         },
       },
       { headers: { 'Cache-Control': 'no-store' } },
@@ -152,7 +160,7 @@ export async function POST(request: Request) {
       sessionId,
       getAuthCookieOptions({ maxAge: 30 * 24 * 60 * 60 }, request),
     )
-    applyAuthUidCookie(response, user.id, request)
+    applyAuthUidCookie(response, userId, request)
     return response
   } catch (error) {
     console.error('Email verification error:', error)

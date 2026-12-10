@@ -12,7 +12,8 @@ import {
   shouldAutoSendVerificationOtp,
   stripVerifySendParam,
 } from '@/lib/verify-email-guard'
-import { sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { commitAuthenticatedUser } from '@/lib/auth-cache'
 
 // ---------------------------------------------------------------------------
 // Standalone email-verification page.
@@ -38,10 +39,10 @@ function VerifyEmailInner() {
 
   // Seed the email from the query string. If it's absent the user enters it.
   const emailParam = (searchParams.get('email') || '').trim()
-  const redirectTo = sanitizeSafeInternalPath(
-    searchParams.get('redirect'),
-    '/dashboard',
-  )
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
   // Only auto-issue a fresh code when the link explicitly asks for it
   // (?send=1, used by the onboarding reminder email). Once handled we
   // immediately strip `send` from the browser URL and record a session
@@ -57,6 +58,7 @@ function VerifyEmailInner() {
   const [otpError, setOtpError] = useState('')
   const [verifying, setVerifying] = useState(false)
   const [verified, setVerified] = useState(false)
+  const [verifiedTarget, setVerifiedTarget] = useState(explicitRedirect || '/dashboard')
 
   const [resending, setResending] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
@@ -146,6 +148,7 @@ function VerifyEmailInner() {
     try {
       const res = await fetch('/api/auth/resend-otp', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: targetEmail }),
       })
@@ -191,6 +194,7 @@ function VerifyEmailInner() {
     try {
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code }),
       })
@@ -209,8 +213,10 @@ function VerifyEmailInner() {
         } catch {
           // ignore storage failures
         }
-        window.dispatchEvent(new Event('user-updated'))
       }
+
+      commitAuthenticatedUser(data.user)
+      setVerifiedTarget(resolvePostAuthRedirect(explicitRedirect || null, data.user))
 
       // Verified + auto-logged-in by the API — show explicit confirmation
       // before continuing to the dashboard.
@@ -240,13 +246,13 @@ function VerifyEmailInner() {
           <p className="text-gray-600 mb-8">
             <strong>{email}</strong> has been confirmed. Your account is ready.
           </p>
-          <Link
-            href={redirectTo}
+          <a
+            href={verifiedTarget}
             className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors flex items-center justify-center gap-2"
           >
             Continue to dashboard
             <ArrowRight className="w-4 h-4" />
-          </Link>
+          </a>
         </div>
       </div>
     )

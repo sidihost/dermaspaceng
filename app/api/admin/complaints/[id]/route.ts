@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import { invalidateAfterQueueWrite } from '@/lib/stats-cache'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 /**
  * GET /api/admin/complaints/[id]?source=ticket|complaint
