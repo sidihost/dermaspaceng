@@ -43,7 +43,6 @@ import {
   User as UserIcon,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   FileText,
   Lock,
 } from 'lucide-react'
@@ -495,63 +494,39 @@ export default function LoginEventDetailPage() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#F5ECF8]">
-                      <Lock className="w-3 h-3 flex-shrink-0" />
-                      Auth Ledger Record
-                    </span>
-                    <span className="inline-flex items-center rounded-md bg-[#5A1D6A] border border-white/20 px-2 py-0.5 font-mono text-[10.5px] text-white">
-                      #{event.id}
-                    </span>
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold border',
-                        integrity.chainLinkIntact
-                          ? 'bg-white text-[#7B2D8E] border-white'
-                          : 'bg-[#5A1D6A] text-white border-white/40',
-                      )}
-                    >
-                      {integrity.chainLinkIntact ? (
-                        <CheckCircle2 className="w-3 h-3" />
-                      ) : (
-                        <ShieldAlert className="w-3 h-3" />
-                      )}
-                      {integrity.isGenesis
-                        ? 'Genesis record'
-                        : integrity.chainLinkIntact
-                          ? 'Chain verified'
-                          : 'Chain mismatch'}
-                    </span>
-                  </div>
+                  <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#F5ECF8]">
+                    <Lock className="w-3 h-3 flex-shrink-0" />
+                    <span>Auth Ledger Record · #{event.id}</span>
+                  </p>
 
-                  <h1 className="mt-2 text-xl sm:text-2xl font-semibold text-white tracking-tight leading-snug break-words">
+                  <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-white tracking-tight leading-snug break-words">
                     {event.userName}
                   </h1>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5A1D6A] border border-white/25 px-2.5 py-1 text-[11px] font-semibold text-white">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/85">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-white">
                       {eventIcon}
                       {formatLabel(event.eventType)}
                     </span>
                     {event.userRole && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#5A1D6A] border border-white/20 px-2.5 py-1 text-[11px] font-medium capitalize text-[#F5ECF8]">
-                        <UserIcon className="w-3 h-3" />
-                        {event.userRole}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-white/40">·</span>
+                        <span className="capitalize">{event.userRole}</span>
+                      </>
                     )}
                     {methodLabel && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#5A1D6A] border border-white/20 px-2.5 py-1 text-[11px] font-medium text-[#F5ECF8]">
-                        <KeyRound className="w-3 h-3" />
-                        {methodLabel}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-white/40">·</span>
+                        <span>{methodLabel}</span>
+                      </>
                     )}
                     {newDevice && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white text-[#7B2D8E] px-2.5 py-1 text-[11px] font-semibold">
-                        <Fingerprint className="w-3 h-3" />
-                        New device
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-white/40">·</span>
+                        <span className="font-medium text-white">New device</span>
+                      </>
                     )}
-                  </div>
+                  </p>
                 </div>
               </div>
 
@@ -660,15 +635,12 @@ export default function LoginEventDetailPage() {
         <div className="space-y-5 min-w-0">
           {/* Device, Network & IP Signal */}
           <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <div className="border-b border-gray-100 px-5 py-4 sm:px-6 flex items-center justify-between gap-3">
+            <div className="border-b border-gray-100 px-5 py-4 sm:px-6">
               <SectionHeader
                 icon={<Monitor className="w-3.5 h-3.5" />}
                 label="Device & network fingerprint"
                 noMargin
               />
-              <span className="rounded-full bg-[#FAF6FB] border border-[#7B2D8E]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#7B2D8E]">
-                {newDevice ? 'First-seen signature' : 'Known signature'}
-              </span>
             </div>
 
             <div className="p-5 sm:p-6 space-y-4">
@@ -843,7 +815,7 @@ export default function LoginEventDetailPage() {
                             {tIcon}
                           </span>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span className="text-sm font-semibold text-gray-900">
                                 {formatLabel(t.eventType)}
                               </span>
@@ -851,13 +823,13 @@ export default function LoginEventDetailPage() {
                                 #{t.id}
                               </span>
                               {tMethod && (
-                                <span className="rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-gray-600">
-                                  {tMethod}
+                                <span className="text-xs text-gray-500">
+                                  · {tMethod}
                                 </span>
                               )}
                               {isCurrent && (
-                                <span className="rounded-full bg-[#7B2D8E] px-2 py-0.5 text-[10px] font-semibold text-white">
-                                  Current
+                                <span className="text-[11px] font-semibold text-[#7B2D8E]">
+                                  · Viewing
                                 </span>
                               )}
                             </div>
@@ -911,22 +883,12 @@ export default function LoginEventDetailPage() {
                   : 'border-gray-200 bg-white',
             )}
           >
-            <div className="border-b border-gray-200/70 px-5 py-3.5 flex items-center justify-between gap-2">
+            <div className="border-b border-gray-200/70 px-5 py-3.5">
               <SectionHeader
                 icon={<ShieldCheck className="w-3.5 h-3.5" />}
                 label="Security assessment"
                 noMargin
               />
-              <span
-                className={cn(
-                  'rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold border',
-                  assessment.level === 'ok'
-                    ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
-                    : 'bg-white text-[#5A1D6A] border-[#5A1D6A]/35',
-                )}
-              >
-                {assessment.badge}
-              </span>
             </div>
 
             <div className="p-5 space-y-4">
@@ -983,15 +945,12 @@ export default function LoginEventDetailPage() {
 
           {/* Tamper-Evident Cryptographic Hash Chain Showcase */}
           <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <div className="border-b border-gray-100 px-5 py-3.5 flex items-center justify-between gap-2">
+            <div className="border-b border-gray-100 px-5 py-3.5">
               <SectionHeader
                 icon={<Fingerprint className="w-3.5 h-3.5" />}
                 label="Tamper-evident chain"
                 noMargin
               />
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E] bg-[#FAF6FB] border border-[#7B2D8E]/20 rounded px-1.5 py-0.5">
-                SHA-256
-              </span>
             </div>
 
             <div className="p-5">
@@ -1128,12 +1087,12 @@ function SectionHeader({
       <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] shrink-0">
         {icon}
       </span>
-      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-700">{label}</h2>
-      {typeof count === 'number' && (
-        <span className="rounded-full bg-[#FAF6FB] border border-[#7B2D8E]/20 px-2 py-0.5 text-[10.5px] font-semibold text-[#7B2D8E] tabular-nums">
-          {count}
-        </span>
-      )}
+      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-700">
+        {label}
+        {typeof count === 'number' && (
+          <span className="ml-1.5 font-normal text-gray-400 tabular-nums">({count})</span>
+        )}
+      </h2>
     </div>
   )
 }
