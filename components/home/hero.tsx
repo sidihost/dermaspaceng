@@ -370,22 +370,21 @@ export default function Hero() {
                 className="relative mb-3 sm:mb-4 flex items-center gap-2.5 sm:gap-3"
               >
                 {active.festive ? (
-                  <div
-                    className="inline-flex items-center gap-2 rounded-full border border-[#E9D5FF]/35 bg-[#5A1D6A] px-3.5 py-1.5"
-                    style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
-                  >
+                  <>
                     <Snowflake
                       aria-hidden="true"
                       className="w-3.5 h-3.5 text-[#E9D5FF] shrink-0"
+                      style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
                     />
-                    <span className="text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.22em] text-white">
+                    <span
+                      className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.28em] text-[#F5ECF8]"
+                      style={{
+                        animation: 'hero-char-in 520ms ease-out 100ms both',
+                      }}
+                    >
                       {active.eyebrow}
                     </span>
-                    <span aria-hidden="true" className="hidden sm:inline-block h-3 w-px bg-[#E9D5FF]/30" />
-                    <span className="hidden sm:inline text-[10px] font-medium uppercase tracking-[0.18em] text-[#E9D5FF]">
-                      Festive Edition
-                    </span>
-                  </div>
+                  </>
                 ) : (
                   <>
                     <span

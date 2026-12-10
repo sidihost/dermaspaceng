@@ -66,7 +66,7 @@ export function ChristmasToggleCard() {
     currentVisibility === 'on'
       ? { label: 'Everyone', className: 'text-[#7B2D8E]' }
       : currentVisibility === 'preview'
-        ? { label: 'Admins only', className: 'text-[#5A1D6A]' }
+        ? { label: 'Admins only', className: 'text-amber-600' }
         : { label: 'Off', className: 'text-gray-400' }
 
   return (
@@ -94,7 +94,7 @@ export function ChristmasToggleCard() {
             </span>
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            Subtle holiday snowfall, festive bells, and seasonal holiday flyer accents across Dermaspace.
+            Subtle holiday snowfall, festive bells, and Santa hat accent on the Dermaspace logo.
           </p>
         </div>
       </div>
@@ -129,7 +129,7 @@ export function ChristmasToggleCard() {
                     ? opt.value === 'off'
                       ? 'bg-white text-gray-700'
                       : opt.value === 'preview'
-                        ? 'bg-white text-[#5A1D6A]'
+                        ? 'bg-white text-amber-600'
                         : 'bg-white text-[#7B2D8E]'
                     : 'text-gray-500 hover:text-gray-900'
                 }`}

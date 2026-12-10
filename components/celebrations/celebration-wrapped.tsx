@@ -739,35 +739,19 @@ function StoryBackdropLines({ occasion }: { occasion: CelebrationOccasion }) {
       />
 
       {occasion === 'christmas' && (
-        <g stroke="rgba(255,255,255,0.11)" strokeWidth="1.1" fill="none">
-          {/* Architectural sanctuary arches flanking the stage */}
-          <path d="M96 900 V340 C96 196 196 112 310 112" stroke="rgba(233,213,255,0.14)" />
-          <path d="M1104 900 V340 C1104 196 1004 112 890 112" stroke="rgba(233,213,255,0.14)" />
-          {/* Left suspended bauble with bow & snow crystal */}
-          <line x1="190" y1="0" x2="190" y2="146" />
-          <path d="M190 146 C180 136, 170 142, 182 148 Z" fill="rgba(233,213,255,0.16)" />
-          <path d="M190 146 C200 136, 210 142, 198 148 Z" fill="rgba(233,213,255,0.16)" />
-          <circle cx="190" cy="182" r="34" fill="rgba(90,29,106,0.45)" />
-          <circle cx="190" cy="182" r="24" />
-          <line x1="190" y1="168" x2="190" y2="196" />
-          <line x1="178" y1="175" x2="202" y2="189" />
-          <line x1="202" y1="175" x2="178" y2="189" />
-          {/* Right suspended holiday bauble with bow */}
-          <line x1="1010" y1="0" x2="1010" y2="176" />
-          <path d="M1010 176 C1000 166, 990 172, 1002 178 Z" fill="rgba(233,213,255,0.16)" />
-          <path d="M1010 176 C1020 166, 1030 172, 1018 178 Z" fill="rgba(233,213,255,0.16)" />
-          <circle cx="1010" cy="214" r="36" fill="rgba(90,29,106,0.45)" />
-          <circle cx="1010" cy="214" r="22" />
+        <g stroke="rgba(255,255,255,0.08)" strokeWidth="1" fill="none">
+          {/* Suspended geometric holiday ornaments flanking the stage */}
+          <line x1="190" y1="0" x2="190" y2="148" />
+          <circle cx="190" cy="180" r="32" />
+          <circle cx="190" cy="180" r="18" />
+          <line x1="1010" y1="0" x2="1010" y2="180" />
+          <circle cx="1010" cy="216" r="36" />
+          <circle cx="1010" cy="216" r="22" />
           {/* Architectural 8-point winter compass star above stage */}
-          <line x1="600" y1="64" x2="600" y2="114" stroke="rgba(255,255,255,0.18)" />
-          <line x1="575" y1="89" x2="625" y2="89" stroke="rgba(255,255,255,0.18)" />
-          <line x1="583" y1="72" x2="617" y2="106" stroke="rgba(233,213,255,0.16)" />
-          <line x1="617" y1="72" x2="583" y2="106" stroke="rgba(233,213,255,0.16)" />
-          {/* Subtle lower evergreen silhouettes */}
-          <path d="M168 740 L214 860 H122 Z" fill="rgba(62,16,75,0.35)" />
-          <path d="M168 700 L204 796 H132 Z" fill="rgba(90,29,106,0.35)" />
-          <path d="M1032 740 L1078 860 H986 Z" fill="rgba(62,16,75,0.35)" />
-          <path d="M1032 700 L1068 796 H996 Z" fill="rgba(90,29,106,0.35)" />
+          <line x1="600" y1="68" x2="600" y2="112" />
+          <line x1="578" y1="90" x2="622" y2="90" />
+          <line x1="585" y1="75" x2="615" y2="105" />
+          <line x1="615" y1="75" x2="585" y2="105" />
         </g>
       )}
 
@@ -797,25 +781,15 @@ function OccasionHaloMotif({ occasion }: { occasion: CelebrationOccasion }) {
         viewBox="0 0 320 156"
         className="pointer-events-none absolute inset-x-0 top-0 h-36 w-full"
       >
-        {/* Continuous sanctuary arch & concentric crown rings (zero dashes) */}
-        <circle cx="160" cy="48" r="54" fill="none" stroke="rgba(233,213,255,0.2)" strokeWidth="1" />
-        <circle cx="160" cy="48" r="82" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
-        {/* Suspended corner baubles */}
-        <line x1="46" y1="0" x2="46" y2="30" stroke="rgba(233,213,255,0.35)" strokeWidth="1" />
-        <circle cx="46" cy="42" r="11" fill="rgba(90,29,106,0.75)" stroke="rgba(233,213,255,0.45)" strokeWidth="1" />
-        <line x1="274" y1="0" x2="274" y2="24" stroke="rgba(233,213,255,0.35)" strokeWidth="1" />
-        <circle cx="274" cy="36" r="10" fill="rgba(245,236,248,0.16)" stroke="rgba(233,213,255,0.45)" strokeWidth="1" />
-        {/* 6-arm snow crystals */}
-        <g stroke="rgba(255,255,255,0.32)" strokeWidth="1.1" strokeLinecap="round">
-          <line x1="46" y1="36" x2="46" y2="48" />
-          <line x1="40.8" y1="39" x2="51.2" y2="45" />
-          <line x1="51.2" y1="39" x2="40.8" y2="45" />
-          <line x1="242" y1="54" x2="242" y2="68" />
-          <line x1="235.9" y1="57.5" x2="248.1" y2="64.5" />
-          <line x1="248.1" y1="57.5" x2="235.9" y2="64.5" />
-          <line x1="78" y1="54" x2="78" y2="68" />
-          <line x1="71.9" y1="57.5" x2="84.1" y2="64.5" />
-          <line x1="84.1" y1="57.5" x2="71.9" y2="64.5" />
+        <circle cx="160" cy="48" r="56" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <circle cx="160" cy="48" r="84" fill="none" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 5" strokeWidth="1" />
+        <g stroke="rgba(255,255,255,0.22)" strokeWidth="1.1" strokeLinecap="round">
+          <line x1="58" y1="38" x2="58" y2="58" />
+          <line x1="49.3" y1="43" x2="66.7" y2="53" />
+          <line x1="66.7" y1="43" x2="49.3" y2="53" />
+          <line x1="262" y1="38" x2="262" y2="58" />
+          <line x1="253.3" y1="43" x2="270.7" y2="53" />
+          <line x1="270.7" y1="43" x2="253.3" y2="53" />
         </g>
       </svg>
     )

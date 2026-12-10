@@ -224,8 +224,6 @@ export default function BirthdayCelebration() {
 
   if (isStoryRoute || !visible || !banner) return null
 
-  const isChristmas = banner.occasion === 'christmas'
-
   return (
     <div
       role="status"
@@ -237,97 +235,34 @@ export default function BirthdayCelebration() {
         onMouseLeave={() => setHoverPaused(false)}
         onFocusCapture={() => setHoverPaused(true)}
         onBlurCapture={() => setHoverPaused(false)}
-        className={`pointer-events-auto relative w-full max-w-2xl overflow-hidden rounded-2xl border animate-in fade-in slide-in-from-top-4 duration-300 ${
-          isChristmas
-            ? 'border-[#5A1D6A] bg-[#7B2D8E] text-white'
-            : 'border-[#7B2D8E]/20 bg-white'
-        }`}
+        className="pointer-events-auto relative w-full max-w-2xl overflow-hidden rounded-2xl border border-[#7B2D8E]/20 bg-white animate-in fade-in slide-in-from-top-4 duration-300"
       >
-        {isChristmas && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 220 130"
-            fill="none"
-            className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-95 hidden sm:block select-none"
-          >
-            <path
-              d="M54 130 V66 C54 28 94 8 134 8 C174 8 214 28 214 66 V130"
-              fill="#5A1D6A"
-              fillOpacity="0.45"
-              stroke="#E9D5FF"
-              strokeOpacity="0.32"
-              strokeWidth="1.1"
-            />
-            <line x1="96" y1="0" x2="96" y2="30" stroke="#E9D5FF" strokeOpacity="0.75" strokeWidth="1" />
-            <rect x="92.5" y="29" width="7" height="3" rx="1" fill="#F5ECF8" />
-            <circle cx="96" cy="44" r="12" fill="#3E104B" stroke="#E9D5FF" strokeWidth="1.1" />
-            <g stroke="#FFFFFF" strokeWidth="1" strokeLinecap="round">
-              <line x1="96" y1="37.5" x2="96" y2="50.5" />
-              <line x1="90.4" y1="40.8" x2="101.6" y2="47.2" />
-              <line x1="101.6" y1="40.8" x2="90.4" y2="47.2" />
-            </g>
-            <path d="M150 54 L172 114 H128 Z" fill="#3E104B" stroke="#D8B4FE" strokeOpacity="0.6" strokeWidth="1" />
-            <path d="M150 40 L166 84 H134 Z" fill="#5A1D6A" stroke="#E9D5FF" strokeOpacity="0.7" strokeWidth="1" />
-            <path d="M150 28 L161 56 H139 Z" fill="#9B4DB0" stroke="#F5ECF8" strokeOpacity="0.8" strokeWidth="1" />
-            <circle cx="150" cy="24" r="2.4" fill="#FFFFFF" />
-            <rect x="112" y="88" width="28" height="26" rx="2" fill="#FFFFFF" />
-            <rect x="123.5" y="85" width="5" height="29" fill="#7B2D8E" />
-            <rect x="112" y="99" width="28" height="4.5" fill="#7B2D8E" />
-            <rect x="110" y="84" width="32" height="4.5" rx="1.5" fill="#F5ECF8" />
-          </svg>
-        )}
-
-        <div className="relative flex items-stretch">
-          {!isChristmas && (
-            <div className="w-1.5 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
-          )}
+        <div className="flex items-stretch">
+          <div className="w-1.5 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
 
           <div className="flex flex-1 items-start gap-3.5 p-4 sm:items-center sm:p-5">
-            <div
-              className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl ${
-                isChristmas
-                  ? 'bg-[#5A1D6A] border border-white/25 text-[#F5ECF8]'
-                  : 'rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E]'
-              }`}
-            >
+            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
               {banner.occasion === 'christmas' ? (
-                <Snowflake className="h-5 w-5" aria-hidden="true" />
+                <Snowflake className="h-5 w-5 text-[#7B2D8E]" aria-hidden="true" />
               ) : banner.occasion === 'new-year' ? (
-                <Clock className="h-5 w-5" aria-hidden="true" />
+                <Clock className="h-5 w-5 text-[#7B2D8E]" aria-hidden="true" />
               ) : (
-                <Cake className="h-5 w-5" aria-hidden="true" />
+                <Cake className="h-5 w-5 text-[#7B2D8E]" aria-hidden="true" />
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              {isChristmas && (
-                <p className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#5A1D6A] px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#E9D5FF]">
-                  Christmas at Dermaspace
-                </p>
-              )}
-              <p
-                className={`truncate font-serif text-base font-bold sm:text-lg ${
-                  isChristmas ? 'text-white' : 'text-gray-900'
-                }`}
-              >
+              <p className="truncate font-serif text-base font-bold text-gray-900 sm:text-lg">
                 {banner.title}
               </p>
-              <p
-                className={`mt-0.5 text-xs leading-relaxed sm:text-sm ${
-                  isChristmas ? 'text-white/85' : 'text-gray-600'
-                }`}
-              >
+              <p className="mt-0.5 text-xs leading-relaxed text-gray-600 sm:text-sm">
                 {banner.subtitle}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 <Link
                   href={banner.primaryCtaHref}
                   onClick={() => setVisible(false)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors active:scale-[0.98] ${
-                    isChristmas
-                      ? 'bg-white text-[#7B2D8E] hover:bg-[#F5ECF8]'
-                      : 'bg-[#7B2D8E] text-white hover:bg-[#5A1D6A]'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#7B2D8E] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#5A1D6A] active:scale-[0.98]"
                 >
                   {banner.primaryCtaLabel}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -335,11 +270,7 @@ export default function BirthdayCelebration() {
                 <Link
                   href={banner.secondaryCtaHref}
                   onClick={() => setVisible(false)}
-                  className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    isChristmas
-                      ? 'border-white/30 bg-[#5A1D6A] text-white hover:bg-white hover:text-[#7B2D8E]'
-                      : 'border-gray-200 text-gray-700 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]'
-                  }`}
+                  className="inline-flex items-center rounded-full border border-gray-200 px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]"
                 >
                   {banner.secondaryCtaLabel}
                 </Link>
@@ -350,11 +281,7 @@ export default function BirthdayCelebration() {
               type="button"
               onClick={() => setVisible(false)}
               aria-label={banner.dismissAriaLabel}
-              className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-colors ${
-                isChristmas
-                  ? 'border border-white/20 bg-[#5A1D6A] text-white/80 hover:bg-white hover:text-[#7B2D8E]'
-                  : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'
-              }`}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
             >
               <X className="h-4 w-4" />
             </button>

@@ -908,85 +908,37 @@ export default function DashboardPage() {
   )}
 
   {showChristmasCard && celebrationLinks.christmas && (
-    <div className="relative overflow-hidden rounded-2xl border border-[#5A1D6A] bg-[#7B2D8E] text-white p-5 sm:p-6">
-      {/* Bespoke flat architectural Christmas flyer motif (zero gradients, zero shadows) */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 320 148"
-        fill="none"
-        className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-95 hidden sm:block select-none"
-      >
-        <path
-          d="M116 148 V78 C116 32 164 8 214 8 C264 8 312 32 312 78 V148"
-          fill="#5A1D6A"
-          fillOpacity="0.45"
-          stroke="#E9D5FF"
-          strokeOpacity="0.35"
-          strokeWidth="1.2"
-        />
-        {/* Suspended ornaments */}
-        <line x1="162" y1="0" x2="162" y2="38" stroke="#E9D5FF" strokeOpacity="0.75" strokeWidth="1.1" />
-        <rect x="158" y="37" width="8" height="3.5" rx="1.2" fill="#F5ECF8" />
-        <circle cx="162" cy="54" r="14" fill="#3E104B" stroke="#E9D5FF" strokeWidth="1.2" />
-        <g stroke="#FFFFFF" strokeWidth="1.1" strokeLinecap="round">
-          <line x1="162" y1="46" x2="162" y2="62" />
-          <line x1="155" y1="50" x2="169" y2="58" />
-          <line x1="169" y1="50" x2="155" y2="58" />
-        </g>
-
-        <line x1="274" y1="0" x2="274" y2="26" stroke="#F5ECF8" strokeOpacity="0.75" strokeWidth="1.1" />
-        <rect x="270" y="25" width="8" height="3.5" rx="1.2" fill="#3E104B" />
-        <circle cx="274" cy="42" r="13" fill="#F5ECF8" stroke="#FFFFFF" strokeWidth="1.1" />
-        <circle cx="274" cy="42" r="3" fill="#7B2D8E" />
-
-        {/* Mini 3-tier holiday evergreen & couture gift box */}
-        <path d="M226 68 L252 128 H200 Z" fill="#3E104B" stroke="#D8B4FE" strokeOpacity="0.6" strokeWidth="1" />
-        <path d="M226 52 L246 98 H206 Z" fill="#5A1D6A" stroke="#E9D5FF" strokeOpacity="0.7" strokeWidth="1" />
-        <path d="M226 38 L240 70 H212 Z" fill="#9B4DB0" stroke="#F5ECF8" strokeOpacity="0.8" strokeWidth="1" />
-        <circle cx="226" cy="34" r="2.8" fill="#FFFFFF" />
-
-        <rect x="176" y="98" width="34" height="30" rx="2.5" fill="#FFFFFF" />
-        <rect x="190" y="95" width="6" height="33" fill="#7B2D8E" />
-        <rect x="176" y="110" width="34" height="5" fill="#7B2D8E" />
-        <rect x="174" y="93" width="38" height="5.5" rx="1.8" fill="#F5ECF8" />
-        <rect x="144" y="128" width="144" height="6" rx="2" fill="#3E104B" />
-      </svg>
-
-      <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0 max-w-xl">
-          <div className="w-12 h-12 rounded-2xl bg-[#5A1D6A] border border-white/25 flex items-center justify-center flex-shrink-0">
-            <Snowflake className="w-5 h-5 text-[#F5ECF8]" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#5A1D6A] border border-white/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E9D5FF]">
-              <span>Christmas Edition</span>
-              <span aria-hidden="true">·</span>
-              <span>Dermaspace</span>
-            </div>
-            <p className="font-serif text-lg sm:text-xl font-semibold text-white mt-1.5 leading-snug">
-              Merry Christmas, {user?.firstName} — your Holiday Glow story is unwrapped
-            </p>
-            <p className="text-xs sm:text-[13px] text-white/85 mt-1 leading-relaxed">
-              Step inside your personal festive spa keepsake, reserve a restorative December ritual, or gift someone a Dermaspace card.
-            </p>
-          </div>
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Snowflake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-          <Link
-            href={celebrationLinks.christmas}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-[#7B2D8E] text-xs sm:text-sm font-semibold hover:bg-[#F5ECF8] transition-colors"
-          >
-            Open Holiday Story
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/gift-cards"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-white/30 bg-[#5A1D6A] text-white text-xs sm:text-sm font-semibold hover:bg-white hover:text-[#7B2D8E] transition-colors"
-          >
-            Send Gift Card
-          </Link>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Merry Christmas, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Christmas Glow story is unwrapped
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Revisit your festive spa keepsakes, treat yourself this December, or send a Dermaspace gift card.
+          </p>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.christmas}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open Holiday Story
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/gift-cards"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Gift Cards
+        </Link>
       </div>
     </div>
   )}
