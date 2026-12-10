@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { Suspense, useState, useEffect, useCallback } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   Activity,
   Search,
@@ -156,64 +157,90 @@ function formatLabel(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-export default function ActivityLogPage() {
-  const [tab, setTab] = useState<"actions" | "logins">("actions")
+function ActivityLogContent() {
+  const searchParams = useSearchParams()
+  const initialTab = searchParams.get("tab") === "logins" ? "logins" : "actions"
+  const initialRoleParam = searchParams.get("role")
+  const initialRole =
+    initialRoleParam === "staff" || initialRoleParam === "admin"
+      ? initialRoleParam
+      : "all"
+
+  const [tab, setTab] = useState<"actions" | "logins">(initialTab)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
             Activity Log
           </h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             Monitor staff and admin actions across the platform and every authentication event.
           </p>
         </div>
+
+        <div
+          className="inline-flex items-center rounded-lg border border-gray-200 bg-[#FAF6FB] p-0.5 w-fit shrink-0"
+          role="tablist"
+          aria-label="Activity views"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "actions"}
+            onClick={() => setTab("actions")}
+            className={cn(
+              "inline-flex items-center gap-1.5 h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
+              tab === "actions"
+                ? "bg-[#7B2D8E] text-white"
+                : "text-gray-600 hover:text-[#7B2D8E]",
+            )}
+          >
+            <Activity className="h-3 w-3 shrink-0" />
+            Staff activity
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "logins"}
+            onClick={() => setTab("logins")}
+            className={cn(
+              "inline-flex items-center gap-1.5 h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
+              tab === "logins"
+                ? "bg-[#7B2D8E] text-white"
+                : "text-gray-600 hover:text-[#7B2D8E]",
+            )}
+          >
+            <LogIn className="h-3 w-3 shrink-0" />
+            Login activity
+          </button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2" role="tablist">
-        <button
-          role="tab"
-          aria-selected={tab === "actions"}
-          onClick={() => setTab("actions")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-colors",
-            tab === "actions"
-              ? "bg-[#7B2D8E] text-white"
-              : "bg-white border border-gray-200 text-gray-600 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]",
-          )}
-        >
-          <Activity className="h-3.5 w-3.5" />
-          Staff &amp; team actions
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === "logins"}
-          onClick={() => setTab("logins")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-colors",
-            tab === "logins"
-              ? "bg-[#7B2D8E] text-white"
-              : "bg-white border border-gray-200 text-gray-600 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]",
-          )}
-        >
-          <LogIn className="h-3.5 w-3.5" />
-          Login activity
-        </button>
-      </div>
-
-      {tab === "actions" ? <ActionsPanel /> : <LoginsPanel />}
+      {tab === "actions" ? (
+        <ActionsPanel initialRole={initialRole} />
+      ) : (
+        <LoginsPanel />
+      )}
     </div>
   )
 }
 
-function ActionsPanel() {
+export default function ActivityLogPage() {
+  return (
+    <Suspense fallback={null}>
+      <ActivityLogContent />
+    </Suspense>
+  )
+}
+
+function ActionsPanel({ initialRole = "all" }: { initialRole?: string }) {
   const [activities, setActivities] = useState<ActivityItem[]>([])
   const [staffMembers, setStaffMembers] = useState<StaffMemberOption[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
-  const [filterRole, setFilterRole] = useState("all")
+  const [filterRole, setFilterRole] = useState(initialRole)
   const [filterStaff, setFilterStaff] = useState("all")
   const [filterAction, setFilterAction] = useState("all")
   const [filterEntity, setFilterEntity] = useState("all")
@@ -256,13 +283,13 @@ function ActionsPanel() {
   }, [fetchActivities, search])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5">
           {[
             { id: "all", label: "All team" },
-            { id: "staff", label: "Staff only" },
-            { id: "admin", label: "Admins only" },
+            { id: "staff", label: "Staff" },
+            { id: "admin", label: "Admins" },
           ].map((opt) => (
             <button
               key={opt.id}
@@ -272,20 +299,25 @@ function ActionsPanel() {
                 setPage(1)
               }}
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium border transition-colors",
+                "inline-flex items-center h-7 rounded-md px-2.5 text-[11.5px] font-medium transition-colors cursor-pointer",
                 filterRole === opt.id
-                  ? "bg-[#7B2D8E] text-white border-[#7B2D8E]"
-                  : "bg-white text-gray-600 border-gray-200 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]",
+                  ? "bg-white text-[#7B2D8E] ring-1 ring-gray-200/80"
+                  : "text-gray-600 hover:text-gray-900",
               )}
             >
               {opt.label}
             </button>
           ))}
         </div>
-        <Button variant="outline" onClick={() => void fetchActivities()} className="gap-2">
-          <RefreshCw className="h-4 w-4" />
+        <button
+          type="button"
+          onClick={() => void fetchActivities()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           Refresh
-        </Button>
+        </button>
       </div>
 
       <Card className="border-border/50">
@@ -622,17 +654,18 @@ function LoginsPanel() {
                   <SelectItem value="2fa_disabled">2FA disabled</SelectItem>
                 </SelectContent>
               </Select>
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 onClick={() => {
                   setPage(1)
                   void fetchLogins()
                 }}
-                className="gap-2"
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] disabled:opacity-50 transition-colors cursor-pointer"
               >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
                 Refresh
-              </Button>
+              </button>
             </div>
           </div>
         </CardContent>
