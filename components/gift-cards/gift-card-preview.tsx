@@ -86,171 +86,166 @@ function ChristmasCardArtwork({
         className="absolute inset-0 w-full h-full"
       >
         <EditorialFrame accentHex={accentHex} />
+
+        {/* Vertical satin gift ribbon band */}
         <rect
-          x="291"
-          y="9"
-          width="10"
-          height="207"
+          x="292"
+          y="7"
+          width="11"
+          height="211"
           fill={accentHex}
-          fillOpacity="0.45"
+          fillOpacity="0.52"
         />
         <line
-          x1="291"
-          y1="9"
-          x2="291"
-          y2="216"
-          stroke="#E9D5FF"
-          strokeOpacity="0.38"
-          strokeWidth="0.85"
+          x1="292"
+          y1="7"
+          x2="292"
+          y2="218"
+          stroke="#F5ECF8"
+          strokeOpacity="0.45"
+          strokeWidth="0.9"
         />
         <line
-          x1="301"
-          y1="9"
-          x2="301"
-          y2="216"
-          stroke="#E9D5FF"
-          strokeOpacity="0.38"
-          strokeWidth="0.85"
+          x1="303"
+          y1="7"
+          x2="303"
+          y2="218"
+          stroke="#F5ECF8"
+          strokeOpacity="0.45"
+          strokeWidth="0.9"
         />
-        <g transform="translate(0, 18)">
+
+        {/* Sweeping winter botanical bough in Dermaspace lavender & pearl */}
+        <g transform="translate(0, 16)">
           <path
-            d="M210 10 C248 22, 294 34, 350 28"
-            stroke="#1B4332"
-            strokeWidth="3.5"
+            d="M212 12 C250 24, 296 34, 348 26"
+            stroke="#E9D5FF"
+            strokeOpacity="0.82"
+            strokeWidth="2.2"
             strokeLinecap="round"
           />
-          <path
-            d="M226 15 L218 28 M236 18 L230 32 M248 21 L243 36 M260 23 L256 38 M273 25 L270 40 M286 27 L284 42 M300 28 L300 43 M314 29 L316 44 M328 29 L332 43 M340 28 L346 41"
-            stroke="#2D6A4F"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
-          <path
-            d="M232 16 L241 10 M252 21 L262 14 M272 25 L283 17 M294 27 L305 18 M316 28 L328 19 M336 28 L346 20"
-            stroke="#40916C"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M276 26 C264 20, 256 26, 255 34 C264 38, 273 35, 278 29 Z"
-            fill="#2D6A4F"
-          />
-          <path
-            d="M298 29 C305 20, 316 20, 321 28 C316 35, 305 36, 297 31 Z"
-            fill="#1B4332"
-          />
-          <path
-            d="M286 30 C282 40, 288 49, 296 51 C301 43, 298 34, 290 29 Z"
-            fill="#40916C"
-          />
-          <circle cx="284" cy="27" r="3.4" fill="#C63D3D" />
-          <circle cx="291" cy="26" r="3.1" fill="#D94E4E" />
-          <circle cx="288" cy="32.5" r="2.9" fill="#B22D2D" />
-          <circle cx="283" cy="26" r="0.9" fill="#FDE2E2" />
+          <ellipse cx="234" cy="22" rx="9" ry="3.8" transform="rotate(24 234 22)" fill="#D8B4FE" fillOpacity="0.8" />
+          <ellipse cx="254" cy="27" rx="9.5" ry="4" transform="rotate(20 254 27)" fill={medallionHex} stroke="#E9D5FF" strokeWidth="0.8" />
+          <ellipse cx="274" cy="18" rx="8.5" ry="3.6" transform="rotate(-18 274 18)" fill="#E9D5FF" fillOpacity="0.85" />
+          <ellipse cx="308" cy="23" rx="9" ry="3.8" transform="rotate(-20 308 23)" fill="#D8B4FE" fillOpacity="0.8" />
+          <ellipse cx="328" cy="33" rx="9" ry="3.8" transform="rotate(16 328 33)" fill={medallionHex} stroke="#E9D5FF" strokeWidth="0.8" />
+          {/* Winter pearl berry cluster */}
+          <circle cx="287" cy="27" r="3.4" fill="#FFFFFF" />
+          <circle cx="294" cy="25.5" r="3" fill="#E9D5FF" />
+          <circle cx="291" cy="32" r="2.8" fill="#F5ECF8" />
         </g>
+
+        {/* Primary Suspended Deep-Plum Couture Snowflake Bauble */}
         <g>
           <line
-            x1="262"
-            y1="42"
-            x2="262"
-            y2="68"
-            stroke="#E9D5FF"
-            strokeOpacity="0.85"
+            x1="258"
+            y1="40"
+            x2="258"
+            y2="67"
+            stroke="#F5ECF8"
+            strokeOpacity="0.9"
             strokeWidth="1.2"
           />
-          <rect x="256" y="67" width="12" height="5" rx="1.5" fill="#E9D5FF" />
-          <path d="M262 67 C254 60, 246 64, 255 69 Z" fill="#E9D5FF" />
-          <path d="M262 67 C270 60, 278 64, 269 69 Z" fill="#E9D5FF" />
+          <path d="M258 67 C250 60, 242 64, 251 69 Z" fill="#E9D5FF" />
+          <path d="M258 67 C266 60, 274 64, 265 69 Z" fill="#E9D5FF" />
+          <rect x="252" y="66" width="12" height="5" rx="1.6" fill="#FFFFFF" />
           <circle
-            cx="262"
-            cy="98"
+            cx="258"
+            cy="97"
             r="26"
             fill={medallionHex}
-            stroke="#E9D5FF"
+            stroke="#F5ECF8"
             strokeWidth="1.6"
           />
           <circle
-            cx="262"
-            cy="98"
-            r="21"
-            stroke="#F3E8FF"
-            strokeOpacity="0.35"
-            strokeWidth="0.9"
+            cx="258"
+            cy="97"
+            r="20.5"
+            stroke="#E9D5FF"
+            strokeOpacity="0.42"
+            strokeWidth="0.95"
           />
-          <g stroke="#F8F0FC" strokeWidth="1.35" strokeLinecap="round">
-            <line x1="262" y1="82" x2="262" y2="114" />
-            <line x1="248.1" y1="90" x2="275.9" y2="106" />
-            <line x1="275.9" y1="90" x2="248.1" y2="106" />
-            <polyline points="258.5,86 262,89.5 265.5,86" fill="none" />
-            <polyline points="258.5,110 262,106.5 265.5,110" fill="none" />
-            <polyline points="250.5,94.5 254.8,93.8 253.8,89.5" fill="none" />
-            <polyline points="273.5,101.5 269.2,102.2 270.2,106.5" fill="none" />
-            <polyline points="270.2,89.5 269.2,93.8 273.5,94.5" fill="none" />
-            <polyline points="253.8,106.5 254.8,102.2 250.5,101.5" fill="none" />
+          <g stroke="#FFFFFF" strokeWidth="1.35" strokeLinecap="round">
+            <line x1="258" y1="81" x2="258" y2="113" />
+            <line x1="244.1" y1="89" x2="271.9" y2="105" />
+            <line x1="271.9" y1="89" x2="244.1" y2="105" />
+            <polyline points="254.5,85 258,88.5 261.5,85" fill="none" />
+            <polyline points="254.5,109 258,105.5 261.5,109" fill="none" />
           </g>
-          <circle cx="262" cy="98" r="3" fill="#E9D5FF" />
+          <circle cx="258" cy="97" r="3" fill="#E9D5FF" />
         </g>
+
+        {/* Secondary Suspended Luminous Pearl Botanical Bauble */}
         <g>
           <line
-            x1="319"
-            y1="47"
-            x2="319"
-            y2="92"
-            stroke="#E9D5FF"
-            strokeOpacity="0.8"
+            x1="318"
+            y1="46"
+            x2="318"
+            y2="88"
+            stroke="#F5ECF8"
+            strokeOpacity="0.85"
             strokeWidth="1.15"
           />
-          <rect x="314" y="91" width="10" height="4.5" rx="1.5" fill="#E9D5FF" />
+          <path d="M318 88 C312 82, 305 85, 312 90 Z" fill="#D8B4FE" />
+          <path d="M318 88 C324 82, 331 85, 324 90 Z" fill="#D8B4FE" />
+          <rect x="313" y="87" width="10" height="4.5" rx="1.5" fill={medallionHex} stroke="#F5ECF8" strokeWidth="0.8" />
           <circle
-            cx="319"
-            cy="115"
-            r="19.5"
-            fill="#B8333A"
-            stroke="#E9D5FF"
-            strokeWidth="1.5"
+            cx="318"
+            cy="112"
+            r="20"
+            fill="#F5ECF8"
+            stroke="#FFFFFF"
+            strokeWidth="1.4"
           />
-          <path
-            d="M300.5 111 H337.5 M300.5 119 H337.5"
-            stroke="#E9D5FF"
-            strokeWidth="1.2"
+          <circle
+            cx="318"
+            cy="112"
+            r="15"
+            stroke="#D8B4FE"
+            strokeWidth="0.95"
           />
-          <path
-            d="M304 115 L311.5 111 L319 115 L326.5 111 L334 115 L326.5 119 L319 115 L311.5 119 Z"
-            fill="#F6E9D7"
-            fillOpacity="0.9"
-          />
-          <circle cx="319" cy="105" r="1.5" fill="#F6E9D7" fillOpacity="0.8" />
-          <circle cx="319" cy="125" r="1.5" fill="#F6E9D7" fillOpacity="0.8" />
+          {/* Dermaspace 4-petal orchid crest */}
+          <path d="M318 101 C321 106.5, 321 109.5, 318 112 C315 109.5, 315 106.5, 318 101 Z" fill="#7B2D8E" />
+          <path d="M318 123 C321 117.5, 321 114.5, 318 112 C315 114.5, 315 117.5, 318 123 Z" fill="#7B2D8E" />
+          <path d="M307 112 C312.5 109, 315.5 109, 318 112 C315.5 115, 312.5 115, 307 112 Z" fill="#9B4DB0" />
+          <path d="M329 112 C323.5 109, 320.5 109, 318 112 C320.5 115, 323.5 115, 329 112 Z" fill="#9B4DB0" />
+          <circle cx="318" cy="112" r="2.2" fill="#F5ECF8" />
         </g>
-        <g stroke="#F3E8FF" strokeOpacity="0.55" strokeWidth="1.15" strokeLinecap="round">
+
+        {/* Miniature Ribboned Dermaspace Couture Gift Box (lower right) */}
+        <g>
+          <rect x="270" y="148" width="38" height="28" rx="2.5" fill="#FFFFFF" />
+          <rect x="297" y="148" width="11" height="28" rx="1.5" fill="#E9D5FF" />
+          <rect x="268" y="143" width="42" height="6.5" rx="2" fill="#F5ECF8" />
+          <rect x="285.5" y="143" width="6.5" height="33" fill="#7B2D8E" />
+          <rect x="270" y="159" width="38" height="5" fill="#7B2D8E" />
+          <path d="M289 143 C281 134, 274 139, 282 143 Z" fill={medallionHex} />
+          <path d="M289 143 C297 134, 304 139, 296 143 Z" fill="#D8B4FE" />
+          <circle cx="289" cy="142.5" r="2.2" fill="#FFFFFF" />
+        </g>
+
+        {/* Delicate 6-arm snow crystals & winter constellation dots */}
+        <g stroke="#FFFFFF" strokeOpacity="0.65" strokeWidth="1.15" strokeLinecap="round">
           <g transform="translate(226, 62)">
-            <line x1="0" y1="-7" x2="0" y2="7" />
-            <line x1="-6.1" y1="-3.5" x2="6.1" y2="3.5" />
-            <line x1="6.1" y1="-3.5" x2="-6.1" y2="3.5" />
-            <circle cx="0" cy="0" r="1.4" fill="#E9D5FF" stroke="none" />
-          </g>
-          <g transform="translate(242, 140)">
-            <line x1="0" y1="-8.5" x2="0" y2="8.5" />
-            <line x1="-7.4" y1="-4.25" x2="7.4" y2="4.25" />
-            <line x1="7.4" y1="-4.25" x2="-7.4" y2="4.25" />
-            <circle cx="0" cy="0" r="1.6" fill="#F3E8FF" stroke="none" />
-          </g>
-          <g transform="translate(337, 68)">
-            <line x1="0" y1="-5.5" x2="0" y2="5.5" />
-            <line x1="-4.8" y1="-2.75" x2="4.8" y2="2.75" />
-            <line x1="4.8" y1="-2.75" x2="-4.8" y2="2.75" />
-          </g>
-          <g transform="translate(319, 152)">
-            <line x1="0" y1="-6" x2="0" y2="6" />
-            <line x1="-5.2" y1="-3" x2="5.2" y2="3" />
-            <line x1="5.2" y1="-3" x2="-5.2" y2="3" />
+            <line x1="0" y1="-6.5" x2="0" y2="6.5" />
+            <line x1="-5.6" y1="-3.25" x2="5.6" y2="3.25" />
+            <line x1="5.6" y1="-3.25" x2="-5.6" y2="3.25" />
             <circle cx="0" cy="0" r="1.3" fill="#E9D5FF" stroke="none" />
           </g>
+          <g transform="translate(236, 144)">
+            <line x1="0" y1="-7.5" x2="0" y2="7.5" />
+            <line x1="-6.5" y1="-3.75" x2="6.5" y2="3.75" />
+            <line x1="6.5" y1="-3.75" x2="-6.5" y2="3.75" />
+            <circle cx="0" cy="0" r="1.5" fill="#FFFFFF" stroke="none" />
+          </g>
+          <g transform="translate(336, 66)">
+            <line x1="0" y1="-5" x2="0" y2="5" />
+            <line x1="-4.3" y1="-2.5" x2="4.3" y2="2.5" />
+            <line x1="4.3" y1="-2.5" x2="-4.3" y2="2.5" />
+          </g>
         </g>
-        <circle cx="215" cy="118" r="1.4" fill="#E9D5FF" fillOpacity="0.45" />
-        <circle cx="282" cy="144" r="1.6" fill="#E9D5FF" fillOpacity="0.65" />
-        <circle cx="342" cy="138" r="1.3" fill="#E9D5FF" fillOpacity="0.4" />
-        <circle cx="268" cy="154" r="1.3" fill="#E9D5FF" fillOpacity="0.4" />
+        <circle cx="216" cy="116" r="1.5" fill="#FFFFFF" fillOpacity="0.55" />
+        <circle cx="332" cy="154" r="1.6" fill="#E9D5FF" fillOpacity="0.7" />
       </svg>
     </div>
   )

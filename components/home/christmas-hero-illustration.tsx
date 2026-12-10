@@ -9,9 +9,9 @@ interface ChristmasHeroIllustrationProps {
 }
 
 const TONE_FILL: Record<'white' | 'lilac' | 'orchid', string> = {
-  white: 'rgba(255, 255, 255, 0.86)',
-  lilac: 'rgba(233, 213, 255, 0.82)',
-  orchid: 'rgba(216, 180, 254, 0.72)',
+  white: 'rgba(255, 255, 255, 0.88)',
+  lilac: 'rgba(233, 213, 255, 0.84)',
+  orchid: 'rgba(216, 180, 254, 0.75)',
 }
 
 /**
@@ -40,10 +40,10 @@ function CrystalGlyph({ size, color }: { size: number; color: string }) {
 /**
  * ChristmasHeroIllustration
  * -------------------------
- * Clean, flat architectural Dermaspace Christmas Sanctuary illustration.
- * Uses Dermaspace's exact site palette (#7B2D8E, #5A1D6A, #9B4DB0, #D8B4FE,
- * #E9D5FF, #F5ECF8, #FFFFFF), zero gradients, zero shadows, zero dashed lines,
- * and zero Sparkles/Zap icons.
+ * Luxury editorial Dermaspace Christmas Sanctuary showcase.
+ * Strictly uses Dermaspace's signature brand palette (#7B2D8E, #5A1D6A, #3E104B,
+ * #9B4DB0, #D8B4FE, #E9D5FF, #F5ECF8, #FFFFFF), zero gradients, zero shadows,
+ * zero dashed lines, and zero Sparkles/Zap icons.
  */
 export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllustrationProps) {
   const snowflakes = useMemo(() => generateFestiveSnowflakes(8, 20261225), [])
@@ -54,325 +54,386 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
       aria-hidden="true"
       className="relative w-full h-full overflow-hidden bg-[#7B2D8E] select-none"
     >
-      {/* Desktop & Tablet Right-Side Architectural Sanctuary Tableau */}
-      <div className="hidden md:flex absolute inset-x-0 top-0 bottom-[74px] right-[6%] lg:right-[8%] xl:right-[9%] pt-4 pb-2 items-end justify-end pointer-events-none">
+      {/* Desktop & Tablet Right-Side Architectural Holiday Sanctuary Flyer Tableau */}
+      <div className="hidden md:flex absolute inset-x-0 top-0 bottom-[74px] right-[5%] lg:right-[7.5%] xl:right-[8.5%] pt-3 pb-2 items-end justify-end pointer-events-none">
         <svg
-          viewBox="0 0 420 450"
-          className="h-full max-h-[435px] w-auto block"
+          viewBox="0 0 460 456"
+          className="h-full max-h-[442px] w-auto block"
           fill="none"
         >
-          {/* Outer delicate sanctuary arch linework (keeps background uniform site purple #7B2D8E) */}
+          {/* Outer editorial framing card border with chamfered corner ticks */}
+          <rect
+            x="24"
+            y="14"
+            width="412"
+            height="426"
+            rx="20"
+            stroke="#E9D5FF"
+            strokeOpacity="0.24"
+            strokeWidth="1.2"
+          />
+          <path d="M40 30 H58 M40 30 V48" stroke="#F5ECF8" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M420 30 H402 M420 30 V48" stroke="#F5ECF8" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
+
+          {/* Grand Cathedral Sanctuary Double Arch */}
           <path
-            d="M44 450 V206 C44 96 122 24 210 24 C298 24 376 96 376 206 V450"
-            stroke="#D8B4FE"
-            strokeOpacity="0.6"
+            d="M52 440 V204 C52 94 134 24 230 24 C326 24 408 94 408 204 V440"
+            fill="#5A1D6A"
+            fillOpacity="0.34"
+            stroke="#E9D5FF"
+            strokeOpacity="0.68"
             strokeWidth="1.5"
           />
-
-          {/* Inner delicate framing arch */}
           <path
-            d="M64 450 V210 C64 114 130 46 210 46 C290 46 356 114 356 210 V450"
-            stroke="#5A1D6A"
-            strokeWidth="1.35"
+            d="M70 440 V208 C70 110 142 42 230 42 C318 42 390 110 390 208 V440"
+            stroke="#D8B4FE"
+            strokeOpacity="0.4"
+            strokeWidth="1.2"
           />
 
-          {/* Calm minimalist crescent & star constellation inside upper arch */}
-          <circle cx="114" cy="128" r="3" fill="#E9D5FF" fillOpacity="0.75" />
-          <circle cx="308" cy="118" r="2.5" fill="#FFFFFF" fillOpacity="0.8" />
-          <circle cx="286" cy="166" r="2" fill="#F5ECF8" fillOpacity="0.65" />
-
-          {/* Left Suspended Deep Plum Bauble */}
-          <g className={active ? 'christmas-sway-a' : undefined}>
-            <line x1="126" y1="68" x2="126" y2="162" stroke="#E9D5FF" strokeWidth="1.25" />
-            {/* Ribbon collar */}
-            <rect x="119" y="160" width="14" height="7" rx="2.5" fill="#E9D5FF" />
-            <path d="M126 160 C118 152, 110 156, 118 162 Z" fill="#D8B4FE" />
-            <path d="M126 160 C134 152, 142 156, 134 162 Z" fill="#D8B4FE" />
-            {/* Bauble sphere */}
-            <circle cx="126" cy="197" r="32" fill="#5A1D6A" stroke="#E9D5FF" strokeWidth="1.3" />
-            {/* Crisp snowflake line motif */}
-            <g stroke="#F5ECF8" strokeWidth="1.5" strokeLinecap="round">
-              <line x1="126" y1="181" x2="126" y2="213" />
-              <line x1="112" y1="189" x2="140" y2="205" />
-              <line x1="140" y1="189" x2="112" y2="205" />
-              <circle cx="126" cy="197" r="3.5" fill="#5A1D6A" stroke="#F5ECF8" strokeWidth="1.4" />
+          {/* Crown Winter Compass Star Medallion at Arch Apex */}
+          <g>
+            <circle cx="230" cy="42" r="14" fill="#5A1D6A" stroke="#F5ECF8" strokeWidth="1.3" />
+            <g stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round">
+              <line x1="230" y1="32" x2="230" y2="52" />
+              <line x1="220" y1="42" x2="240" y2="42" />
+              <line x1="223.5" y1="35.5" x2="236.5" y2="48.5" />
+              <line x1="236.5" y1="35.5" x2="223.5" y2="48.5" />
             </g>
+            <circle cx="230" cy="42" r="2.5" fill="#E9D5FF" />
           </g>
 
-          {/* Center High Luminous Pearl Bauble */}
+          {/* Calm Winter Constellation Pinpoints */}
+          <circle cx="118" cy="112" r="2.6" fill="#FFFFFF" fillOpacity="0.85" />
+          <circle cx="346" cy="108" r="2.6" fill="#E9D5FF" fillOpacity="0.85" />
+          <circle cx="168" cy="84" r="2" fill="#F5ECF8" fillOpacity="0.7" />
+          <circle cx="294" cy="88" r="2" fill="#FFFFFF" fillOpacity="0.7" />
+
+          {/* Left Suspended Deep-Plum Snowflake Bauble */}
+          <g className={active ? 'christmas-sway-a' : undefined}>
+            <line x1="120" y1="84" x2="120" y2="156" stroke="#E9D5FF" strokeWidth="1.25" />
+            <path d="M120 156 C112 148, 104 152, 112 158 Z" fill="#D8B4FE" />
+            <path d="M120 156 C128 148, 136 152, 128 158 Z" fill="#D8B4FE" />
+            <rect x="113" y="155" width="14" height="6.5" rx="2" fill="#F5ECF8" />
+            <circle cx="120" cy="189" r="28" fill="#3E104B" stroke="#E9D5FF" strokeWidth="1.4" />
+            <circle cx="120" cy="189" r="22" stroke="#9B4DB0" strokeWidth="1" />
+            <g stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round">
+              <line x1="120" y1="175" x2="120" y2="203" />
+              <line x1="107.9" y1="182" x2="132.1" y2="196" />
+              <line x1="132.1" y1="182" x2="107.9" y2="196" />
+              <polyline points="117,178 120,181 123,178" />
+              <polyline points="117,200 120,197 123,200" />
+            </g>
+            <circle cx="120" cy="189" r="3" fill="#E9D5FF" />
+          </g>
+
+          {/* Center-Left Luminous Pearl Botanical Bauble */}
           <g className={active ? 'christmas-sway-b' : undefined}>
-            <line x1="210" y1="24" x2="210" y2="108" stroke="#F5ECF8" strokeWidth="1.25" />
-            <rect x="202" y="106" width="16" height="8" rx="3" fill="#5A1D6A" />
-            <path d="M210 106 C201 97, 192 101, 201 108 Z" fill="#D8B4FE" />
-            <path d="M210 106 C219 97, 228 101, 219 108 Z" fill="#D8B4FE" />
-            <circle cx="210" cy="152" r="40" fill="#F5ECF8" />
-            <circle cx="210" cy="152" r="32" stroke="#D8B4FE" strokeWidth="1.2" />
-            {/* Minimalist 4-petal botanical orchid mark */}
-            <path
-              d="M210 132 C215 142, 215 148, 210 152 C205 148, 205 142, 210 132 Z"
-              fill="#7B2D8E"
-            />
-            <path
-              d="M210 172 C215 162, 215 156, 210 152 C205 156, 205 162, 210 172 Z"
-              fill="#7B2D8E"
-            />
-            <path
-              d="M190 152 C200 147, 206 147, 210 152 C206 157, 200 157, 190 152 Z"
-              fill="#9B4DB0"
-            />
-            <path
-              d="M230 152 C220 147, 214 147, 210 152 C214 157, 220 157, 230 152 Z"
-              fill="#9B4DB0"
-            />
-            <circle cx="210" cy="152" r="3.5" fill="#F5ECF8" />
+            <line x1="184" y1="54" x2="184" y2="114" stroke="#F5ECF8" strokeWidth="1.25" />
+            <path d="M184 114 C176 106, 167 110, 176 116 Z" fill="#E9D5FF" />
+            <path d="M184 114 C192 106, 201 110, 192 116 Z" fill="#E9D5FF" />
+            <rect x="177" y="113" width="14" height="7" rx="2.5" fill="#3E104B" />
+            <circle cx="184" cy="152" r="33" fill="#F5ECF8" stroke="#FFFFFF" strokeWidth="1.5" />
+            <circle cx="184" cy="152" r="26" stroke="#D8B4FE" strokeWidth="1.15" />
+            {/* 4-petal Dermaspace botanical crest */}
+            <path d="M184 134 C188.5 143, 188.5 148.5, 184 152 C179.5 148.5, 179.5 143, 184 134 Z" fill="#7B2D8E" />
+            <path d="M184 170 C188.5 161, 188.5 155.5, 184 152 C179.5 155.5, 179.5 161, 184 170 Z" fill="#7B2D8E" />
+            <path d="M166 152 C175 147.5, 180.5 147.5, 184 152 C180.5 156.5, 175 156.5, 166 152 Z" fill="#9B4DB0" />
+            <path d="M202 152 C193 147.5, 187.5 147.5, 184 152 C187.5 156.5, 193 156.5, 202 152 Z" fill="#9B4DB0" />
+            <circle cx="184" cy="152" r="3.2" fill="#F5ECF8" />
           </g>
 
-          {/* Right Finial Drop Ornament */}
-          <g className={active ? 'christmas-sway-a' : undefined} style={{ animationDelay: '0.8s' }}>
-            <line x1="294" y1="68" x2="294" y2="148" stroke="#E9D5FF" strokeWidth="1.25" />
-            <rect x="288" y="146" width="12" height="6" rx="2" fill="#FFFFFF" />
+          {/* Right Suspended Couture Holiday Bell Ornament */}
+          <g className={active ? 'christmas-sway-a' : undefined} style={{ animationDelay: '0.7s' }}>
+            <line x1="342" y1="88" x2="342" y2="152" stroke="#E9D5FF" strokeWidth="1.25" />
+            <path d="M342 152 C333 143, 324 148, 334 155 Z" fill="#F5ECF8" />
+            <path d="M342 152 C351 143, 360 148, 350 155 Z" fill="#F5ECF8" />
+            <circle cx="342" cy="152" r="3.5" fill="#3E104B" stroke="#E9D5FF" strokeWidth="1" />
+            {/* Flared Couture Bell */}
             <path
-              d="M294 152 C314 166, 318 192, 294 218 C270 192, 274 166, 294 152 Z"
-              fill="#5A1D6A"
-              stroke="#E9D5FF"
+              d="M332 157 C335 153, 349 153, 352 157 C355 172, 364 186, 368 194 H316 C320 186, 329 172, 332 157 Z"
+              fill="#F5ECF8"
+              stroke="#FFFFFF"
               strokeWidth="1.3"
             />
-            <path d="M279 182 H309" stroke="#F5ECF8" strokeWidth="1.4" />
-            <circle cx="294" cy="182" r="4" fill="#FFFFFF" />
+            <rect x="315" y="191" width="54" height="5" rx="2.5" fill="#D8B4FE" />
+            <line x1="326" y1="181" x2="358" y2="181" stroke="#7B2D8E" strokeWidth="1.5" />
+            <circle cx="342" cy="199" r="5" fill="#3E104B" stroke="#F5ECF8" strokeWidth="1.2" />
           </g>
 
-          {/* Winter Botanical Eucalyptus Sprigs behind plinth */}
+          {/* Sculptural 3-Tier Couture Evergreen Christmas Tree (Right-Center Focal Anchor) */}
+          <g>
+            {/* Tree Trunk */}
+            <rect x="271" y="366" width="18" height="22" rx="2" fill="#3E104B" />
+            {/* Bottom Evergreen Tier */}
+            <path
+              d="M280 270 L338 368 H222 Z"
+              fill="#3E104B"
+              stroke="#D8B4FE"
+              strokeOpacity="0.65"
+              strokeWidth="1.3"
+              strokeLinejoin="round"
+            />
+            {/* Middle Evergreen Tier */}
+            <path
+              d="M280 222 L326 312 H234 Z"
+              fill="#5A1D6A"
+              stroke="#E9D5FF"
+              strokeOpacity="0.75"
+              strokeWidth="1.3"
+              strokeLinejoin="round"
+            />
+            {/* Top Evergreen Tier */}
+            <path
+              d="M280 178 L314 254 H246 Z"
+              fill="#9B4DB0"
+              stroke="#F5ECF8"
+              strokeOpacity="0.85"
+              strokeWidth="1.3"
+              strokeLinejoin="round"
+            />
+            {/* Sweeping Pearl Garland Arcs */}
+            <path d="M255 240 Q280 252 305 238" stroke="#F5ECF8" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M242 296 Q280 312 318 294" stroke="#E9D5FF" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M230 350 Q280 368 330 348" stroke="#F5ECF8" strokeWidth="1.4" strokeLinecap="round" />
+            {/* Miniature Pearl Ornaments on Tree */}
+            <circle cx="268" cy="224" r="3.5" fill="#FFFFFF" />
+            <circle cx="292" cy="236" r="3.2" fill="#F5ECF8" />
+            <circle cx="256" cy="284" r="4" fill="#E9D5FF" />
+            <circle cx="298" cy="280" r="3.8" fill="#FFFFFF" />
+            <circle cx="276" cy="328" r="4.2" fill="#FFFFFF" />
+            <circle cx="312" cy="336" r="3.8" fill="#E9D5FF" />
+            <circle cx="248" cy="340" r="3.6" fill="#F5ECF8" />
+            {/* 8-Point Winter Star Tree Topper */}
+            <g stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round">
+              <line x1="280" y1="160" x2="280" y2="180" />
+              <line x1="270" y1="170" x2="290" y2="170" />
+              <line x1="274" y1="164" x2="286" y2="176" />
+              <line x1="286" y1="164" x2="274" y2="176" />
+            </g>
+            <circle cx="280" cy="170" r="3.2" fill="#F5ECF8" />
+          </g>
+
+          {/* Winter Botanical Eucalyptus Sprigs Framing Left & Right */}
           <g className={active ? 'christmas-botanical-breathe' : undefined}>
-            {/* Left sprig */}
-            <path d="M106 382 Q122 330 146 286" stroke="#D8B4FE" strokeOpacity="0.8" strokeWidth="2" strokeLinecap="round" />
-            <ellipse cx="115" cy="346" rx="14" ry="7" transform="rotate(-38 115 346)" fill="#5A1D6A" />
-            <ellipse cx="132" cy="332" rx="13" ry="6.5" transform="rotate(24 132 332)" fill="#9B4DB0" />
-            <ellipse cx="122" cy="312" rx="12" ry="6" transform="rotate(-32 122 312)" fill="#5A1D6A" />
-            <ellipse cx="142" cy="298" rx="11" ry="5.5" transform="rotate(28 142 298)" fill="#E9D5FF" />
-            <circle cx="148" cy="282" r="4.5" fill="#FFFFFF" />
+            <path d="M98 388 Q108 334 128 290" stroke="#E9D5FF" strokeOpacity="0.85" strokeWidth="1.8" strokeLinecap="round" />
+            <ellipse cx="104" cy="352" rx="13" ry="6" transform="rotate(-36 104 352)" fill="#3E104B" />
+            <ellipse cx="118" cy="336" rx="12" ry="5.8" transform="rotate(24 118 336)" fill="#9B4DB0" />
+            <ellipse cx="112" cy="314" rx="11" ry="5.2" transform="rotate(-30 112 314)" fill="#5A1D6A" />
+            <ellipse cx="126" cy="300" rx="10" ry="4.8" transform="rotate(26 126 300)" fill="#E9D5FF" />
+            <circle cx="130" cy="286" r="4" fill="#FFFFFF" />
 
-            {/* Right sprig */}
-            <path d="M314 382 Q296 334 276 292" stroke="#D8B4FE" strokeOpacity="0.8" strokeWidth="2" strokeLinecap="round" />
-            <ellipse cx="305" cy="346" rx="14" ry="7" transform="rotate(36 305 346)" fill="#5A1D6A" />
-            <ellipse cx="288" cy="334" rx="13" ry="6.5" transform="rotate(-24 288 334)" fill="#9B4DB0" />
-            <ellipse cx="296" cy="314" rx="12" ry="6" transform="rotate(30 296 314)" fill="#5A1D6A" />
-            <ellipse cx="279" cy="300" rx="10" ry="5" transform="rotate(-26 279 300)" fill="#E9D5FF" />
-            <circle cx="274" cy="288" r="4" fill="#FFFFFF" />
+            <path d="M366 388 Q356 340 340 302" stroke="#E9D5FF" strokeOpacity="0.85" strokeWidth="1.8" strokeLinecap="round" />
+            <ellipse cx="360" cy="354" rx="12" ry="5.8" transform="rotate(34 360 354)" fill="#3E104B" />
+            <ellipse cx="346" cy="338" rx="11.5" ry="5.5" transform="rotate(-24 346 338)" fill="#9B4DB0" />
+            <ellipse cx="352" cy="318" rx="10.5" ry="5" transform="rotate(28 352 318)" fill="#E9D5FF" />
+            <circle cx="338" cy="298" r="3.8" fill="#FFFFFF" />
           </g>
 
-          {/* Architectural Plinth Base (sits cleanly above bottom white bar) */}
-          <rect x="72" y="382" width="276" height="44" rx="6" fill="#5A1D6A" />
-          <rect x="72" y="382" width="276" height="6" rx="3" fill="#9B4DB0" />
-
-          {/* Apothecary Dropper Serum Bottle (Left on Plinth) */}
+          {/* Apothecary Serum Dropper Bottle (Left on Pedestal) */}
           <g>
-            <rect x="116" y="318" width="44" height="64" rx="10" fill="#F5ECF8" />
-            <rect x="122" y="336" width="32" height="28" rx="4" fill="#FFFFFF" stroke="#D8B4FE" strokeWidth="1" />
-            <line x1="129" y1="347" x2="147" y2="347" stroke="#7B2D8E" strokeWidth="2" strokeLinecap="round" />
-            <line x1="133" y1="354" x2="143" y2="354" stroke="#9B4DB0" strokeWidth="1.5" strokeLinecap="round" />
-            {/* Collar & Pipette */}
-            <rect x="129" y="307" width="18" height="11" rx="3" fill="#9B4DB0" />
-            <rect x="133" y="294" width="10" height="14" rx="5" fill="#5A1D6A" />
+            <rect x="114" y="330" width="40" height="58" rx="9" fill="#F5ECF8" stroke="#FFFFFF" strokeWidth="1" />
+            <rect x="120" y="346" width="28" height="25" rx="3.5" fill="#FFFFFF" stroke="#D8B4FE" strokeWidth="1" />
+            <line x1="126" y1="356" x2="142" y2="356" stroke="#7B2D8E" strokeWidth="2" strokeLinecap="round" />
+            <line x1="129" y1="363" x2="139" y2="363" stroke="#9B4DB0" strokeWidth="1.4" strokeLinecap="round" />
+            <rect x="126" y="320" width="16" height="10" rx="2.5" fill="#9B4DB0" />
+            <rect x="130" y="308" width="8" height="13" rx="4" fill="#3E104B" />
           </g>
 
-          {/* Signature Dermaspace Gift Box (Center on Plinth) */}
+          {/* Stacked Two-Tier Couture Dermaspace Gift Boxes (Center Focal Anchor) */}
           <g>
-            {/* Box body - crisp flat two-tone */}
-            <rect x="172" y="302" width="84" height="80" rx="4" fill="#FFFFFF" />
-            <rect x="234" y="302" width="22" height="80" rx="2" fill="#E9D5FF" />
-            {/* Lid */}
-            <rect x="167" y="290" width="94" height="16" rx="4" fill="#F5ECF8" />
-            <rect x="234" y="290" width="27" height="16" rx="2" fill="#D8B4FE" />
-            {/* Signature Purple Ribbon */}
-            <rect x="206" y="290" width="16" height="92" fill="#7B2D8E" />
-            <rect x="167" y="334" width="89" height="12" fill="#7B2D8E" />
-            <rect x="234" y="334" width="22" height="12" fill="#5A1D6A" />
-            {/* Ribbon Bow */}
-            <path d="M214 290 C196 266, 178 278, 198 290 Z" fill="#5A1D6A" />
-            <path d="M214 290 C232 266, 250 278, 230 290 Z" fill="#D8B4FE" />
-            <circle cx="214" cy="288" r="5.5" fill="#5A1D6A" />
+            {/* Base Couture Gift Box */}
+            <rect x="164" y="322" width="88" height="66" rx="4" fill="#FFFFFF" />
+            <rect x="228" y="322" width="24" height="66" rx="2" fill="#E9D5FF" />
+            <rect x="160" y="311" width="96" height="13" rx="3.5" fill="#F5ECF8" />
+            <rect x="228" y="311" width="28" height="13" rx="2" fill="#D8B4FE" />
+            {/* Base Satin Ribbon */}
+            <rect x="200" y="311" width="15" height="77" fill="#7B2D8E" />
+            <rect x="164" y="350" width="88" height="11" fill="#7B2D8E" />
+            <rect x="228" y="350" width="24" height="11" fill="#5A1D6A" />
+
+            {/* Upper Boutique Gift Box */}
+            <rect x="178" y="276" width="58" height="35" rx="3.5" fill="#F5ECF8" stroke="#FFFFFF" strokeWidth="1" />
+            <rect x="220" y="276" width="16" height="35" rx="2" fill="#D8B4FE" />
+            <rect x="175" y="267" width="64" height="10" rx="3" fill="#FFFFFF" />
+            <rect x="201" y="267" width="12" height="44" fill="#5A1D6A" />
+            {/* Sculpted Double-Loop Satin Bow */}
+            <path d="M207 267 C191 247, 174 258, 193 267 Z" fill="#3E104B" />
+            <path d="M207 267 C223 247, 240 258, 221 267 Z" fill="#E9D5FF" />
+            <circle cx="207" cy="265" r="5" fill="#5A1D6A" stroke="#FFFFFF" strokeWidth="1" />
+            {/* Gift Tag */}
+            <polygon points="214,274 226,280 222,290 210,284" fill="#FFFFFF" stroke="#7B2D8E" strokeWidth="1" />
           </g>
 
-          {/* Serene Botanical Candle (Right on Plinth) */}
+          {/* Serene Sanctuary Pillar Candle (Right on Pedestal) */}
           <g>
-            {/* Flat halo ring behind flame */}
             <circle
-              cx="288"
-              cy="318"
+              cx="336"
+              cy="322"
               r="18"
               fill="#FFFFFF"
-              fillOpacity="0.22"
+              fillOpacity="0.2"
               className={active ? 'christmas-flame-flicker' : undefined}
             />
-            <rect x="269" y="336" width="38" height="46" rx="6" fill="#E9D5FF" />
-            <rect x="275" y="346" width="26" height="4" rx="2" fill="#7B2D8E" />
-            <line x1="288" y1="330" x2="288" y2="336" stroke="#5A1D6A" strokeWidth="1.8" />
-            {/* Teardrop candle flame */}
+            <circle
+              cx="336"
+              cy="322"
+              r="11"
+              fill="#F5ECF8"
+              fillOpacity="0.28"
+              className={active ? 'christmas-flame-flicker' : undefined}
+            />
+            <rect x="318" y="340" width="36" height="48" rx="6" fill="#F5ECF8" stroke="#FFFFFF" strokeWidth="1" />
+            <rect x="324" y="352" width="24" height="4" rx="2" fill="#7B2D8E" />
+            <line x1="336" y1="333" x2="336" y2="340" stroke="#3E104B" strokeWidth="1.8" />
             <path
-              d="M288 308 C294 318, 294 328, 288 330 C282 328, 282 318, 288 308 Z"
+              d="M336 312 C341.5 321, 341.5 330, 336 332 C330.5 330, 330.5 321, 336 312 Z"
               fill="#FFFFFF"
               className={active ? 'christmas-flame-flicker' : undefined}
             />
           </g>
+
+          {/* Stepped Architectural Holiday Plinth Base */}
+          <rect x="64" y="388" width="332" height="10" rx="3" fill="#9B4DB0" />
+          <rect x="52" y="396" width="356" height="36" rx="6" fill="#3E104B" stroke="#D8B4FE" strokeOpacity="0.45" strokeWidth="1.1" />
+          <line x1="76" y1="414" x2="152" y2="414" stroke="#E9D5FF" strokeOpacity="0.35" strokeWidth="1" />
+          <circle cx="230" cy="414" r="3" fill="#E9D5FF" fillOpacity="0.7" />
+          <line x1="308" y1="414" x2="384" y2="414" stroke="#E9D5FF" strokeOpacity="0.35" strokeWidth="1" />
         </svg>
       </div>
 
-      {/* Mobile Architectural Sanctuary Showcase (Top-right arch garland + Lower-right self-contained dome plinth) */}
+      {/* Mobile Architectural Holiday Showcase (Top-right arch garland + Lower-right holiday tree & gift dome) */}
       <div className="md:hidden absolute inset-0 bottom-[74px] pointer-events-none overflow-hidden">
-        {/* Top-right Winter Arch Garland & Suspended Ornaments (strictly clear of eyebrow & headline) */}
+        {/* Top-right Winter Arch Garland & Suspended Ornaments */}
         <svg
-          viewBox="0 0 190 90"
-          className="absolute top-0 right-2 w-[176px] h-auto block"
+          viewBox="0 0 196 92"
+          className="absolute top-0 right-2 w-[180px] h-auto block"
           fill="none"
         >
-          {/* Sweeping sanctuary ceiling arch ribs */}
           <path
-            d="M12 10 C54 4, 126 12, 184 54"
-            stroke="#D8B4FE"
-            strokeOpacity="0.65"
+            d="M12 10 C56 4, 128 12, 188 56"
+            stroke="#E9D5FF"
+            strokeOpacity="0.7"
             strokeWidth="1.4"
             strokeLinecap="round"
           />
           <path
-            d="M36 22 C76 16, 134 24, 184 68"
-            stroke="#5A1D6A"
+            d="M36 22 C78 16, 136 24, 188 70"
+            stroke="#3E104B"
             strokeWidth="1.2"
             strokeLinecap="round"
           />
 
-          {/* Subtle eucalyptus leaf accents along arch crown */}
-          <ellipse cx="64" cy="14" rx="7" ry="3.2" transform="rotate(-14 64 14)" fill="#5A1D6A" />
-          <ellipse cx="78" cy="17" rx="6.5" ry="3" transform="rotate(18 78 17)" fill="#9B4DB0" />
-          <circle cx="90" cy="12" r="2.2" fill="#F5ECF8" fillOpacity="0.9" />
+          <ellipse cx="66" cy="14" rx="7" ry="3.2" transform="rotate(-14 66 14)" fill="#3E104B" />
+          <ellipse cx="80" cy="17" rx="6.5" ry="3" transform="rotate(18 80 17)" fill="#9B4DB0" />
+          <circle cx="92" cy="12" r="2.2" fill="#FFFFFF" />
 
-          {/* Far-left Mini Crescent Crystal Drop (sits strictly above eyebrow) */}
+          {/* Mini Faceted Diamond Drop */}
           <g className={active ? 'christmas-sway-a' : undefined}>
-            <line x1="36" y1="8" x2="36" y2="30" stroke="#E9D5FF" strokeWidth="1.1" />
+            <line x1="38" y1="8" x2="38" y2="28" stroke="#E9D5FF" strokeWidth="1.1" />
             <path
-              d="M36 30 L42 40 L36 52 L30 40 Z"
-              fill="#5A1D6A"
+              d="M38 28 L44 38 L38 50 L32 38 Z"
+              fill="#3E104B"
               stroke="#E9D5FF"
               strokeWidth="1.15"
             />
-            <circle cx="36" cy="40" r="2" fill="#FFFFFF" />
+            <circle cx="38" cy="38" r="2" fill="#FFFFFF" />
           </g>
 
-          {/* Luminous Pearl Orchid Bauble (clear right of eyebrow, above headline) */}
+          {/* Luminous Pearl Orchid Bauble */}
           <g className={active ? 'christmas-sway-b' : undefined}>
-            <line x1="112" y1="12" x2="112" y2="28" stroke="#F5ECF8" strokeWidth="1.15" />
-            <rect x="107" y="27" width="10" height="4.5" rx="1.8" fill="#5A1D6A" />
-            <path d="M112 27 C107 22, 102 25, 107 29 Z" fill="#D8B4FE" />
-            <path d="M112 27 C117 22, 122 25, 117 29 Z" fill="#D8B4FE" />
-            <circle cx="112" cy="50" r="19" fill="#F5ECF8" />
-            <circle cx="112" cy="50" r="15" stroke="#D8B4FE" strokeWidth="1" />
-            <path d="M112 40 C114.5 45, 114.5 47.5, 112 50 C109.5 47.5, 109.5 45, 112 40 Z" fill="#7B2D8E" />
-            <path d="M112 60 C114.5 55, 114.5 52.5, 112 50 C109.5 52.5, 109.5 55, 112 60 Z" fill="#7B2D8E" />
-            <path d="M102 50 C107 47.5, 109.5 47.5, 112 50 C109.5 52.5, 107 52.5, 102 50 Z" fill="#9B4DB0" />
-            <path d="M122 50 C117 47.5, 114.5 47.5, 112 50 C114.5 52.5, 117 52.5, 122 50 Z" fill="#9B4DB0" />
-            <circle cx="112" cy="50" r="2" fill="#F5ECF8" />
+            <line x1="114" y1="12" x2="114" y2="28" stroke="#F5ECF8" strokeWidth="1.15" />
+            <rect x="109" y="27" width="10" height="4.5" rx="1.8" fill="#3E104B" />
+            <path d="M114 27 C109 22, 104 25, 109 29 Z" fill="#D8B4FE" />
+            <path d="M114 27 C119 22, 124 25, 119 29 Z" fill="#D8B4FE" />
+            <circle cx="114" cy="50" r="19" fill="#F5ECF8" stroke="#FFFFFF" strokeWidth="1" />
+            <circle cx="114" cy="50" r="15" stroke="#D8B4FE" strokeWidth="1" />
+            <path d="M114 40 C116.5 45, 116.5 47.5, 114 50 C111.5 47.5, 111.5 45, 114 40 Z" fill="#7B2D8E" />
+            <path d="M114 60 C116.5 55, 116.5 52.5, 114 50 C111.5 52.5, 111.5 55, 114 60 Z" fill="#7B2D8E" />
+            <path d="M104 50 C109 47.5, 111.5 47.5, 114 50 C111.5 52.5, 109 52.5, 104 50 Z" fill="#9B4DB0" />
+            <path d="M124 50 C119 47.5, 116.5 47.5, 114 50 C116.5 52.5, 119 52.5, 124 50 Z" fill="#9B4DB0" />
+            <circle cx="114" cy="50" r="2" fill="#F5ECF8" />
           </g>
 
-          {/* Suspended Deep Plum Snowflake Bauble (far top-right) */}
+          {/* Suspended Deep Plum Snowflake Bauble */}
           <g className={active ? 'christmas-sway-a' : undefined} style={{ animationDelay: '0.6s' }}>
-            <line x1="160" y1="30" x2="160" y2="46" stroke="#E9D5FF" strokeWidth="1.1" />
-            <rect x="155.5" y="45" width="9" height="4" rx="1.6" fill="#E9D5FF" />
-            <circle cx="160" cy="65" r="16" fill="#5A1D6A" stroke="#E9D5FF" strokeWidth="1.2" />
-            <g stroke="#F5ECF8" strokeWidth="1.15" strokeLinecap="round">
-              <line x1="160" y1="56" x2="160" y2="74" />
-              <line x1="152.2" y1="60.5" x2="167.8" y2="69.5" />
-              <line x1="167.8" y1="60.5" x2="152.2" y2="69.5" />
-              <circle cx="160" cy="65" r="1.8" fill="#5A1D6A" stroke="#F5ECF8" strokeWidth="1" />
+            <line x1="164" y1="30" x2="164" y2="46" stroke="#E9D5FF" strokeWidth="1.1" />
+            <rect x="159.5" y="45" width="9" height="4" rx="1.6" fill="#E9D5FF" />
+            <circle cx="164" cy="65" r="16" fill="#3E104B" stroke="#E9D5FF" strokeWidth="1.2" />
+            <g stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round">
+              <line x1="164" y1="56" x2="164" y2="74" />
+              <line x1="156.2" y1="60.5" x2="171.8" y2="69.5" />
+              <line x1="171.8" y1="60.5" x2="156.2" y2="69.5" />
+              <circle cx="164" cy="65" r="1.8" fill="#3E104B" stroke="#FFFFFF" strokeWidth="1" />
             </g>
           </g>
-
-          {/* Delicate Constellation Dots */}
-          <circle cx="76" cy="40" r="1.8" fill="#E9D5FF" fillOpacity="0.75" />
-          <circle cx="142" cy="24" r="2" fill="#FFFFFF" fillOpacity="0.8" />
         </svg>
 
-        {/* Lower-right Self-Contained Sanctuary Dome & Winter Gift Plinth (clear beside stacked CTAs) */}
+        {/* Lower-right Self-Contained Holiday Evergreen & Gift Plinth */}
         <svg
-          viewBox="0 0 176 118"
-          className="absolute bottom-1.5 right-2.5 w-[152px] h-auto block"
+          viewBox="0 0 184 124"
+          className="absolute bottom-1.5 right-2.5 w-[158px] h-auto block"
           fill="none"
         >
-          {/* Complete miniature sanctuary dome halo behind plinth */}
           <path
-            d="M18 96 A70 70 0 0 1 158 96"
+            d="M16 100 A76 76 0 0 1 168 100"
+            fill="#5A1D6A"
+            fillOpacity="0.34"
+            stroke="#E9D5FF"
+            strokeOpacity="0.65"
+            strokeWidth="1.3"
+          />
+          <path
+            d="M26 100 A66 66 0 0 1 158 100"
             stroke="#D8B4FE"
-            strokeOpacity="0.6"
-            strokeWidth="1.35"
-          />
-          <path
-            d="M28 96 A60 60 0 0 1 148 96"
-            stroke="#5A1D6A"
-            strokeWidth="1.2"
+            strokeOpacity="0.4"
+            strokeWidth="1.1"
           />
 
-          {/* Subtle star dots inside dome */}
-          <circle cx="48" cy="44" r="1.8" fill="#E9D5FF" fillOpacity="0.8" />
-          <circle cx="132" cy="38" r="2" fill="#FFFFFF" fillOpacity="0.75" />
-
-          {/* Botanical Eucalyptus Sprigs */}
-          <g className={active ? 'christmas-botanical-breathe' : undefined}>
-            <path d="M26 96 Q36 68 50 46" stroke="#D8B4FE" strokeOpacity="0.8" strokeWidth="1.5" strokeLinecap="round" />
-            <ellipse cx="31" cy="76" rx="8" ry="4" transform="rotate(-38 31 76)" fill="#5A1D6A" />
-            <ellipse cx="42" cy="68" rx="7.5" ry="3.8" transform="rotate(24 42 68)" fill="#9B4DB0" />
-            <ellipse cx="38" cy="57" rx="6.5" ry="3.2" transform="rotate(-30 38 57)" fill="#E9D5FF" />
-            <circle cx="51" cy="43" r="2.8" fill="#FFFFFF" />
-
-            <path d="M150 96 Q140 70 128 50" stroke="#D8B4FE" strokeOpacity="0.8" strokeWidth="1.5" strokeLinecap="round" />
-            <ellipse cx="145" cy="77" rx="8" ry="4" transform="rotate(36 145 77)" fill="#5A1D6A" />
-            <ellipse cx="135" cy="69" rx="7" ry="3.6" transform="rotate(-24 135 69)" fill="#9B4DB0" />
-            <circle cx="127" cy="47" r="2.6" fill="#FFFFFF" />
-          </g>
-
-          {/* Architectural Plinth Base */}
-          <rect x="12" y="96" width="152" height="19" rx="4.5" fill="#5A1D6A" />
-          <rect x="12" y="96" width="152" height="3.5" rx="1.8" fill="#9B4DB0" />
-
-          {/* Mini Apothecary Serum Bottle */}
+          {/* Mini 3-tier Holiday Evergreen Tree */}
           <g>
-            <rect x="26" y="62" width="24" height="34" rx="5.5" fill="#F5ECF8" />
-            <rect x="29.5" y="71.5" width="17" height="14.5" rx="2" fill="#FFFFFF" stroke="#D8B4FE" strokeWidth="0.9" />
-            <line x1="33.5" y1="78.5" x2="42.5" y2="78.5" stroke="#7B2D8E" strokeWidth="1.4" strokeLinecap="round" />
-            <rect x="33.5" y="56" width="9" height="6" rx="2" fill="#9B4DB0" />
-            <rect x="35.5" y="48.5" width="5" height="8" rx="2.5" fill="#5A1D6A" />
+            <path d="M116 44 L144 100 H88 Z" fill="#3E104B" stroke="#D8B4FE" strokeOpacity="0.65" strokeWidth="1" />
+            <path d="M116 32 L138 78 H94 Z" fill="#5A1D6A" stroke="#E9D5FF" strokeOpacity="0.75" strokeWidth="1" />
+            <path d="M116 20 L132 54 H100 Z" fill="#9B4DB0" stroke="#F5ECF8" strokeOpacity="0.85" strokeWidth="1" />
+            <circle cx="116" cy="16" r="2.8" fill="#FFFFFF" />
+            <circle cx="110" cy="48" r="2.2" fill="#FFFFFF" />
+            <circle cx="123" cy="68" r="2.4" fill="#E9D5FF" />
+            <circle cx="106" cy="84" r="2.4" fill="#F5ECF8" />
           </g>
 
-          {/* Signature Dermaspace Gift Box */}
+          {/* Signature Dermaspace Couture Gift Box */}
           <g>
-            <rect x="57" y="48" width="52" height="48" rx="3" fill="#FFFFFF" />
-            <rect x="95" y="48" width="14" height="48" rx="2" fill="#E9D5FF" />
-            <rect x="54" y="40.5" width="58" height="10" rx="3" fill="#F5ECF8" />
-            <rect x="95" y="40.5" width="17" height="10" rx="2" fill="#D8B4FE" />
-            <rect x="78" y="40.5" width="9.5" height="55.5" fill="#7B2D8E" />
-            <rect x="54" y="69" width="55" height="7.5" fill="#7B2D8E" />
-            <rect x="95" y="69" width="14" height="7.5" fill="#5A1D6A" />
-            <path d="M83 40.5 C71.5 25.5, 61.5 33, 73 40.5 Z" fill="#5A1D6A" />
-            <path d="M83 40.5 C94.5 25.5, 104.5 33, 93 40.5 Z" fill="#D8B4FE" />
-            <circle cx="83" cy="39.5" r="3.5" fill="#5A1D6A" />
+            <rect x="42" y="56" width="52" height="44" rx="3" fill="#FFFFFF" />
+            <rect x="80" y="56" width="14" height="44" rx="2" fill="#E9D5FF" />
+            <rect x="39" y="48.5" width="58" height="9.5" rx="3" fill="#F5ECF8" />
+            <rect x="63" y="48.5" width="9.5" height="51.5" fill="#7B2D8E" />
+            <rect x="42" y="75" width="52" height="7" fill="#7B2D8E" />
+            <path d="M68 48.5 C57 34.5, 47 41.5, 58 48.5 Z" fill="#3E104B" />
+            <path d="M68 48.5 C79 34.5, 89 41.5, 78 48.5 Z" fill="#D8B4FE" />
+            <circle cx="68" cy="47.5" r="3.2" fill="#5A1D6A" />
           </g>
 
-          {/* Serene Botanical Candle */}
+          {/* Serene Candle */}
           <g>
             <circle
-              cx="132"
-              cy="56"
-              r="11"
+              cx="148"
+              cy="64"
+              r="9"
               fill="#FFFFFF"
               fillOpacity="0.22"
               className={active ? 'christmas-flame-flicker' : undefined}
             />
-            <rect x="119.5" y="67.5" width="25" height="28.5" rx="4" fill="#E9D5FF" />
-            <rect x="124" y="74" width="16" height="3" rx="1.5" fill="#7B2D8E" />
-            <line x1="132" y1="63.5" x2="132" y2="67.5" stroke="#5A1D6A" strokeWidth="1.4" />
+            <rect x="138" y="74" width="20" height="26" rx="3.5" fill="#F5ECF8" />
             <path
-              d="M132 49 C136 56, 136 62.5, 132 63.5 C128 62.5, 128 56, 132 49 Z"
+              d="M148 58 C151.5 64, 151.5 69.5, 148 70.5 C144.5 69.5, 144.5 64, 148 58 Z"
               fill="#FFFFFF"
               className={active ? 'christmas-flame-flicker' : undefined}
             />
           </g>
+
+          {/* Stepped Plinth */}
+          <rect x="16" y="100" width="152" height="4" rx="2" fill="#9B4DB0" />
+          <rect x="10" y="103" width="164" height="17" rx="4" fill="#3E104B" />
         </svg>
       </div>
 

@@ -108,10 +108,10 @@ export default function ChristmasAnimation() {
 
     window.addEventListener('resize', handleResize, { passive: true })
 
-    // Flat colors from Dermaspace palette:
+    // Flat colors from Dermaspace brand palette:
     // Visible against both pure white cards/sections and dark purple hero banners.
-    const FLAKE_COLORS = ['#7B2D8E', '#5A1D6A', '#D4AF37', '#9333EA', '#7B2D8E']
-    const BELL_COLORS = ['#7B2D8E', '#D4AF37', '#7B2D8E', '#5A1D6A']
+    const FLAKE_COLORS = ['#7B2D8E', '#5A1D6A', '#9B4DB0', '#D8B4FE', '#7B2D8E']
+    const BELL_COLORS = ['#7B2D8E', '#9B4DB0', '#7B2D8E', '#5A1D6A']
 
     // Lightweight particle count for low GPU/CPU overhead across devices
     const count = reducedMotion
@@ -218,7 +218,7 @@ export default function ChristmasAnimation() {
       const clapperX = Math.sin(swayOffset * 2.2) * (size * 0.25)
       context.beginPath()
       context.arc(clapperX, size * 0.74, size * 0.17, 0, Math.PI * 2)
-      context.fillStyle = color === '#7B2D8E' ? '#D4AF37' : '#7B2D8E'
+      context.fillStyle = color === '#7B2D8E' ? '#D8B4FE' : '#7B2D8E'
       context.fill()
 
       // 5. Tiny festive bow at the top loop (universal arcs)
