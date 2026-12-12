@@ -1,35 +1,35 @@
 import { NextResponse } from 'next/server'
 import { sendGiftCardRequestToAdmin, sendGiftCardConfirmation } from '@/lib/email'
-import { cookies } from 'next/headers'
-import { sql, query } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
+import { query } from '@/lib/db'
 import { getTransactionByReference } from '@/lib/wallet'
 import {
   recordWalletPaidGiftCard,
   upsertGiftCardRequest,
 } from '@/lib/gift-cards'
 
+export const dynamic = 'force-dynamic'
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store, max-age=0',
+}
+
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies()
-    const sessionId = cookieStore.get('session_id')?.value
-
-    if (!sessionId) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+    const currentUser = await getCurrentUser()
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: 'Not authenticated' },
+        { status: 401, headers: NO_STORE_HEADERS },
+      )
     }
 
-    // Verify session
-    const sessions = await sql`
-      SELECT s.*, u.email as user_email, u.first_name, u.last_name
-      FROM sessions s
-      JOIN users u ON s.user_id = u.id
-      WHERE s.id = ${sessionId} AND s.expires_at > NOW()
-    `
-
-    if (sessions.length === 0) {
-      return NextResponse.json({ error: 'Invalid session' }, { status: 401 })
+    const user = {
+      user_id: currentUser.id,
+      user_email: currentUser.email,
+      first_name: currentUser.first_name,
+      last_name: currentUser.last_name,
     }
-
-    const user = sessions[0]
     const data = await request.json()
 
     const {

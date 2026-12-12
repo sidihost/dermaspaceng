@@ -12,9 +12,31 @@ import { rateLimit } from '@/lib/redis'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
 import { notifyAdmins } from '@/lib/notifications'
+import { recordSignupJourneyEvent } from '@/lib/signup-journey'
 
 
 export async function POST(request: Request) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const userAgent = request.headers.get('user-agent') || null
+  let attemptId: string | null = null
+  let emailForLog: string | null = null
+  let fullNameForLog: string | null = null
+
+  const logSignupError = (errorCode: string, errorMessage: string, httpStatus: number) => {
+    void recordSignupJourneyEvent({
+      attemptId,
+      email: emailForLog,
+      fullName: fullNameForLog,
+      step: 'terms',
+      eventType: 'submit_error',
+      errorCode,
+      errorMessage,
+      metadata: { httpStatus },
+      ipAddress: ip !== 'unknown' ? ip : null,
+      userAgent,
+    })
+  }
+
   try {
     // Admin kill-switch — when "New account signups" is OFF in
     // /admin/features, every fresh registration request is rejected
@@ -23,10 +45,9 @@ export async function POST(request: Request) {
     // so the client UI can show a generic "temporarily unavailable"
     // message — the same shape we use for maintenance mode.
     if (!(await isFeatureEnabled('signups'))) {
-      return NextResponse.json(
-        { error: 'New signups are temporarily unavailable. Please check back soon.' },
-        { status: 503 },
-      )
+      const msg = 'New signups are temporarily unavailable. Please check back soon.'
+      logSignupError('signups_disabled', msg, 503)
+      return NextResponse.json({ error: msg }, { status: 503 })
     }
 
     // Per-IP signup throttle. Real households can legitimately create
@@ -35,13 +56,11 @@ export async function POST(request: Request) {
     // attack (probing whether emails are taken). 5 in 10 minutes is the
     // sweet spot — well above the typical "one account per device"
     // pattern, deeply below script-driven creation rates.
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'
     const rl = await rateLimit('signup:ip', ip, 5, 600)
     if (!rl.ok) {
-      return NextResponse.json(
-        { error: 'Too many signups from this network. Please try again later.' },
-        { status: 429 },
-      )
+      const msg = 'Too many signups from this network. Please try again later.'
+      logSignupError('rate_limited', msg, 429)
+      return NextResponse.json({ error: msg }, { status: 429 })
     }
 
     const body = await request.json()
@@ -61,14 +80,21 @@ export async function POST(request: Request) {
       // — older or future strings are rejected so the audit trail
       // can't be poisoned with values the user never actually saw.
       acceptedLegalVersion,
+      attemptId: rawAttemptId,
     } = body
+
+    attemptId = typeof rawAttemptId === 'string' ? rawAttemptId : null
+    emailForLog = typeof email === 'string' ? email.toLowerCase().trim() : null
+    fullNameForLog = [firstName, lastName]
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .join(' ')
+      .trim() || null
 
     // Validate input
     if (!firstName || !lastName || !email || !password) {
-      return NextResponse.json(
-        { error: 'All fields are required' },
-        { status: 400 }
-      )
+      const msg = 'All fields are required'
+      logSignupError('missing_fields', msg, 400)
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // Legal-pack acceptance is REQUIRED for new email signups. We
@@ -76,13 +102,10 @@ export async function POST(request: Request) {
     // even though the wizard's step 3 button click is the gate
     // that should make this impossible.
     if (acceptedLegalVersion !== CURRENT_LEGAL_VERSION) {
-      return NextResponse.json(
-        {
-          error:
-            'Please review and accept our Terms, Privacy Policy and Derma AI Terms to continue.',
-        },
-        { status: 400 },
-      )
+      const msg =
+        'Please review and accept our Terms, Privacy Policy and Derma AI Terms to continue.'
+      logSignupError('legal_not_accepted', msg, 400)
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // DOB is optional, but if supplied validate it: must be a real date, not
@@ -91,15 +114,21 @@ export async function POST(request: Request) {
     if (dateOfBirth && typeof dateOfBirth === 'string' && dateOfBirth.trim() !== '') {
       const d = new Date(dateOfBirth)
       if (Number.isNaN(d.getTime())) {
-        return NextResponse.json({ error: 'Invalid date of birth' }, { status: 400 })
+        const msg = 'Invalid date of birth'
+        logSignupError('invalid_dob', msg, 400)
+        return NextResponse.json({ error: msg }, { status: 400 })
       }
       const now = new Date()
       if (d > now) {
-        return NextResponse.json({ error: 'Date of birth cannot be in the future' }, { status: 400 })
+        const msg = 'Date of birth cannot be in the future'
+        logSignupError('dob_future', msg, 400)
+        return NextResponse.json({ error: msg }, { status: 400 })
       }
       const thirteenYearsAgo = new Date(now.getFullYear() - 13, now.getMonth(), now.getDate())
       if (d > thirteenYearsAgo) {
-        return NextResponse.json({ error: 'You must be at least 13 years old to sign up' }, { status: 400 })
+        const msg = 'You must be at least 13 years old to sign up'
+        logSignupError('underage', msg, 400)
+        return NextResponse.json({ error: msg }, { status: 400 })
       }
       normalizedDob = dateOfBirth
     }
@@ -114,11 +143,13 @@ export async function POST(request: Request) {
     const personalTerms = [firstName, lastName, String(email || '').split('@')[0]].filter(Boolean)
     const evaluation = evaluatePassword(String(password || ''), personalTerms)
     if (evaluation.score < 2 || evaluation.failedRequirements.length > 0) {
+      const msg =
+        evaluation.failedRequirements[0] ||
+        'Please choose a stronger password (at least Fair strength).'
+      logSignupError('weak_password', msg, 400)
       return NextResponse.json(
         {
-          error:
-            evaluation.failedRequirements[0] ||
-            'Please choose a stronger password (at least Fair strength).',
+          error: msg,
           strength: { score: evaluation.score, label: evaluation.label },
         },
         { status: 400 },
@@ -132,23 +163,19 @@ export async function POST(request: Request) {
     // signups — strength scoring already covers the floor.
     const pwned = await isPasswordPwned(String(password || ''))
     if (pwned.pwned && pwned.count >= 100) {
-      return NextResponse.json(
-        {
-          error:
-            'This password has appeared in known data breaches. Please choose a different one for your safety.',
-        },
-        { status: 400 },
-      )
+      const msg =
+        'This password has appeared in known data breaches. Please choose a different one for your safety.'
+      logSignupError('breached_password', msg, 400)
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // Verify hCaptcha
     if (process.env.HCAPTCHA_SECRET_KEY) {
       const captchaValid = await verifyHCaptcha(captchaToken)
       if (!captchaValid) {
-        return NextResponse.json(
-          { error: 'Captcha verification failed' },
-          { status: 400 }
-        )
+        const msg = 'Captcha verification failed'
+        logSignupError('captcha_failed', msg, 400)
+        return NextResponse.json({ error: msg }, { status: 400 })
       }
     }
 
@@ -156,10 +183,9 @@ export async function POST(request: Request) {
     // avatar. Only 'male' / 'female' are accepted — this is purely a
     // personalization signal for the avatar pool and nothing else.
     if (gender !== 'male' && gender !== 'female') {
-      return NextResponse.json(
-        { error: 'Please select your gender so we can personalize your profile.' },
-        { status: 400 },
-      )
+      const msg = 'Please select your gender so we can personalize your profile.'
+      logSignupError('missing_gender', msg, 400)
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // Create user
@@ -179,10 +205,9 @@ export async function POST(request: Request) {
     })
 
     if (error || !user) {
-      return NextResponse.json(
-        { error: error || 'Failed to create account' },
-        { status: 400 }
-      )
+      const msg = error || 'Failed to create account'
+      logSignupError('account_create_failed', msg, 400)
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // Bust admin & home stats caches immediately so new-user counts update
@@ -206,14 +231,14 @@ export async function POST(request: Request) {
     // happy. The audit log is for forensics, not authorization.
     try {
       const h = await headers()
-      const ip =
+      const headerIp =
         (h.get('x-forwarded-for') || '').split(',')[0]?.trim() || null
       const ua = h.get('user-agent') || null
       await sql`
         INSERT INTO legal_acceptance_log
           (user_id, version, surface, ip_address, user_agent)
         VALUES
-          (${user.id}, ${CURRENT_LEGAL_VERSION}, 'signup', ${ip}, ${ua})
+          (${user.id}, ${CURRENT_LEGAL_VERSION}, 'signup', ${headerIp}, ${ua})
         ON CONFLICT (user_id, version) DO NOTHING
       `
     } catch (legalAuditErr) {
@@ -227,15 +252,48 @@ export async function POST(request: Request) {
     // /api/auth/verify-email to flip `email_verified` AND create a
     // session — logging them straight in. Best-effort send: a mail
     // hiccup doesn't roll back the account (the user can resend).
+    let otpSentOk = true
     try {
       const otp = generateOtp()
       await storeOtp(email, otp)
       await sendSignupOtpEmail(email, firstName, otp)
     } catch (otpErr) {
+      otpSentOk = false
       console.error('signup OTP send failed:', otpErr)
+      void recordSignupJourneyEvent({
+        attemptId,
+        userId: user.id,
+        email: emailForLog,
+        fullName: fullNameForLog,
+        step: 'verify_email',
+        eventType: 'otp_send_failed',
+        errorCode: 'email_send_failed',
+        errorMessage: 'Verification email failed to send after account creation.',
+        ipAddress: ip !== 'unknown' ? ip : null,
+        userAgent,
+      })
     }
 
-    // ── Audit ledger: append the signup event ──────────────────────
+    if (otpSentOk) {
+      void recordSignupJourneyEvent({
+        attemptId,
+        userId: user.id,
+        email: emailForLog,
+        fullName: fullNameForLog,
+        step: 'verify_email',
+        eventType: 'account_created',
+        metadata: {
+          method: 'email',
+          strengthLabel: evaluation.label,
+          hasPhone: Boolean(phone),
+          hasDob: Boolean(normalizedDob),
+        },
+        ipAddress: ip !== 'unknown' ? ip : null,
+        userAgent,
+      })
+    }
+
+    // ── Security audit: append the signup event ────────────────────
     // We record IP and UA here so an admin can later investigate any
     // chain of events touching this account. `appendAuditEvent`
     // serialises through an advisory lock so the chain stays linear
@@ -263,6 +321,7 @@ export async function POST(request: Request) {
 
   } catch (error) {
     console.error('Signup error:', error)
+    logSignupError('server_error', 'Unexpected server error during signup.', 500)
     return NextResponse.json(
       { error: 'Something went wrong' },
       { status: 500 }

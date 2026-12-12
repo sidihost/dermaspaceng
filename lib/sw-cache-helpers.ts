@@ -85,6 +85,7 @@ export const PRIVATE_SW_ROUTE_PREFIXES = [
   '/dashboard',
   '/admin',
   '/staff',
+  '/gift-cards',
   '/signin',
   '/signup',
   '/logout',

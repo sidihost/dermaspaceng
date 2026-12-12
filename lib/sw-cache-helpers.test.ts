@@ -38,6 +38,8 @@ test('isPrivateOrAuthRoute identifies authenticated and auth-flow paths', () => 
   assert.equal(isPrivateOrAuthRoute('/staff'), true)
   assert.equal(isPrivateOrAuthRoute('/signin'), true)
   assert.equal(isPrivateOrAuthRoute('/booking/confirm'), true)
+  assert.equal(isPrivateOrAuthRoute('/gift-cards'), true)
+  assert.equal(isPrivateOrAuthRoute('/gift-cards/verify'), true)
   assert.equal(isPrivateOrAuthRoute('/services'), false)
   assert.equal(isPrivateOrAuthRoute('/'), false)
 })

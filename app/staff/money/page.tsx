@@ -304,7 +304,7 @@ export default function StaffMoneyPage() {
       </section>
 
       {error && !data ? (
-        <DataLoadError title="Could not load money ledger" error={error} onRetry={() => mutate()} />
+        <DataLoadError title="Could not load payment history" error={error} onRetry={() => mutate()} />
       ) : (
         <section className="rounded-2xl border border-gray-100 bg-white">
           {/* Column headers */}

@@ -57,7 +57,10 @@ export function PaymentMethodModal({
   const fetchWalletBalance = async () => {
     setIsLoadingWallet(true)
     try {
-      const res = await fetch('/api/wallet')
+      const res = await fetch('/api/wallet', {
+        credentials: 'include',
+        cache: 'no-store',
+      })
       if (res.ok) {
         const data = await res.json()
         setWalletBalance(Number(data.wallet?.balance ?? data.balance ?? 0))
@@ -88,6 +91,7 @@ export function PaymentMethodModal({
     try {
       const res = await fetch('/api/wallet/pay', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount,
@@ -130,6 +134,7 @@ export function PaymentMethodModal({
     try {
       const res = await fetch('/api/wallet/fund', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount,

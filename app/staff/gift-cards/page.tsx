@@ -167,7 +167,10 @@ export default function StaffGiftCardsPage() {
         params.set('status', statusFilter)
       }
       const qs = params.toString()
-      const res = await fetch(`/api/admin/gift-cards${qs ? `?${qs}` : ''}`, { cache: "no-store" })
+      const res = await fetch(`/api/admin/gift-cards${qs ? `?${qs}` : ''}`, {
+        cache: "no-store",
+        credentials: "include",
+      })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
         setError(j.error || `HTTP ${res.status} — could not load gift card requests`)
@@ -193,6 +196,7 @@ export default function StaffGiftCardsPage() {
     try {
       const res = await fetch("/api/admin/gift-cards", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           requestId: selected.id,
@@ -208,6 +212,7 @@ export default function StaffGiftCardsPage() {
       if (adminNote.trim() !== (selected.notes || "").trim()) {
         await fetch("/api/admin/gift-cards", {
           method: "PUT",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             requestId: selected.id,
@@ -244,6 +249,7 @@ export default function StaffGiftCardsPage() {
     try {
       const res = await fetch("/api/admin/gift-cards", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           requestId: req.id,
@@ -509,6 +515,7 @@ export default function StaffGiftCardsPage() {
                 personalMessage={selected.personal_message}
                 issuedAt={selected.created_at}
                 compact
+                verifyBasePath="/staff/gift-cards/verify"
               />
 
               <div className="rounded-lg border border-gray-200 bg-[#FBF9FC] p-3 grid grid-cols-3 gap-2 text-xs">

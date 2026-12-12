@@ -424,7 +424,7 @@ export default function ReceiptClient({
             className="inline-flex h-8 items-center justify-center gap-1.5 px-3.5 bg-white text-[#7B2D8E] border border-[#7B2D8E]/30 font-semibold rounded-lg text-xs hover:bg-[#F7F2FA] transition-colors"
           >
             <ReceiptIcon className="w-3.5 h-3.5" />
-            {isTeamViewer ? 'Money & Ledger' : 'All Transactions'}
+            {isTeamViewer ? 'Money & Payments' : 'All Transactions'}
           </Link>
         </div>
       </div>

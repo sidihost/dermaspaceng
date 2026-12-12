@@ -11,6 +11,12 @@ import {
   verifyGiftCardCodeSignature,
 } from '@/lib/gift-card-verification'
 
+export const dynamic = 'force-dynamic'
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store, max-age=0',
+}
+
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser()
@@ -23,7 +29,7 @@ export async function GET(req: NextRequest) {
           summary:
             'Only authorized Dermaspace administrators and reception staff can verify gift cards.',
         },
-        { status: 401 },
+        { status: 401, headers: NO_STORE_HEADERS },
       )
     }
 
@@ -36,7 +42,7 @@ export async function GET(req: NextRequest) {
           summary:
             'Gift card verification is restricted to authorized Dermaspace administrators and staff.',
         },
-        { status: 403 },
+        { status: 403, headers: NO_STORE_HEADERS },
       )
     }
 

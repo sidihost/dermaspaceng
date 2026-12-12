@@ -73,7 +73,10 @@ export default function GiftCardDetailPage() {
     if (!id) return
     setLoading(true)
     try {
-      const res = await fetch(`/api/admin/gift-cards/${id}`, { cache: 'no-store' })
+      const res = await fetch(`/api/admin/gift-cards/${id}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to load')
       setReq(data.request)
@@ -93,6 +96,7 @@ export default function GiftCardDetailPage() {
     try {
       const res = await fetch('/api/admin/gift-cards', {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ requestId: req.id, action: 'update_status', value: status }),
       })
@@ -125,6 +129,7 @@ export default function GiftCardDetailPage() {
     try {
       const res = await fetch('/api/admin/gift-cards', {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ requestId: req.id, action: 'send_to_recipient' }),
       })
@@ -240,6 +245,7 @@ export default function GiftCardDetailPage() {
             senderName={req.sender_name}
             personalMessage={req.personal_message}
             issuedAt={req.created_at}
+            verifyBasePath="/admin/gift-cards/verify"
           />
 
           {/* Chosen Style breakdown */}

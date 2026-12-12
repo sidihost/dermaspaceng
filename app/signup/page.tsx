@@ -14,6 +14,25 @@ import { XAuthButton } from '@/components/auth/x-auth-button'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { commitAuthenticatedUser } from '@/lib/auth-cache'
+import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
+
+const SIGNUP_ATTEMPT_STORAGE_KEY = 'dermaspace_signup_attempt_id'
+
+function getOrCreateSignupAttemptId(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const existing = window.sessionStorage.getItem(SIGNUP_ATTEMPT_STORAGE_KEY)
+    if (existing && /^[a-zA-Z0-9_-]{8,80}$/.test(existing)) return existing
+    const nextId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`
+    window.sessionStorage.setItem(SIGNUP_ATTEMPT_STORAGE_KEY, nextId)
+    return nextId
+  } catch {
+    return `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`
+  }
+}
 
 const COUNTRY_CODES = [
   { code: 'NG', dial: '+234', flag: '🇳🇬', name: 'Nigeria' },
@@ -80,6 +99,76 @@ function SignUpForm() {
     confirmPassword: ''
   })
 
+  // Lightweight signup journey tracking (never sends passwords, OTPs, or captcha tokens)
+  const attemptIdRef = useRef<string>('')
+  const openedTrackedRef = useRef(false)
+  const socialRedirectingRef = useRef(false)
+  const abandonSentRef = useRef(false)
+  const latestStateRef = useRef({
+    step: 1 as 1 | 2 | 3,
+    success: false,
+    emailVerified: false,
+    email: '',
+    fullName: '',
+  })
+
+  latestStateRef.current = {
+    step,
+    success,
+    emailVerified,
+    email: formData.email.trim(),
+    fullName: [formData.firstName.trim(), formData.lastName.trim()].filter(Boolean).join(' '),
+  }
+
+  const getAttemptId = () => {
+    if (!attemptIdRef.current) {
+      attemptIdRef.current = getOrCreateSignupAttemptId()
+    }
+    return attemptIdRef.current
+  }
+
+  const trackSignupEvent = (
+    payload: {
+      step: SignupStep
+      eventType: SignupEventType
+      errorCode?: string
+      errorMessage?: string
+      metadata?: Record<string, string | number | boolean>
+    },
+    opts?: { beacon?: boolean },
+  ) => {
+    if (typeof window === 'undefined') return
+    const attemptId = getAttemptId()
+    if (!attemptId) return
+    const body = JSON.stringify({
+      attemptId,
+      email: latestStateRef.current.email || undefined,
+      fullName: latestStateRef.current.fullName || undefined,
+      step: payload.step,
+      eventType: payload.eventType,
+      errorCode: payload.errorCode,
+      errorMessage: payload.errorMessage,
+      metadata: payload.metadata,
+    })
+    try {
+      if (opts?.beacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon(
+          '/api/auth/signup-journey',
+          new Blob([body], { type: 'application/json' }),
+        )
+        return
+      }
+      void fetch('/api/auth/signup-journey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      }).catch(() => {})
+    } catch {
+      // Never interfere with signup UI
+    }
+  }
+
   useEffect(() => {
     let cancelled = false
     const checkAuth = async () => {
@@ -138,6 +227,38 @@ function SignUpForm() {
     return () => clearTimeout(t)
   }, [resendCooldown])
 
+  // Track page open once auth check confirms visitor is signing up, and track drop-off on leave.
+  useEffect(() => {
+    if (isCheckingAuth || showToast) return
+    if (!openedTrackedRef.current) {
+      openedTrackedRef.current = true
+      trackSignupEvent({ step: 'details', eventType: 'page_opened' })
+    }
+
+    const handleLeave = () => {
+      const s = latestStateRef.current
+      if (s.emailVerified || socialRedirectingRef.current || abandonSentRef.current) return
+      abandonSentRef.current = true
+      const currentStep: SignupStep = s.success
+        ? 'verify_email'
+        : s.step === 3
+          ? 'terms'
+          : s.step === 2
+            ? 'gender'
+            : 'details'
+      trackSignupEvent(
+        { step: currentStep, eventType: 'abandoned' },
+        { beacon: true },
+      )
+    }
+
+    window.addEventListener('pagehide', handleLeave)
+    return () => {
+      window.removeEventListener('pagehide', handleLeave)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCheckingAuth, showToast])
+
   if (isCheckingAuth) {
     return <PageLoader />
   }
@@ -168,25 +289,68 @@ function SignUpForm() {
     setError('')
 
     if (!formData.firstName.trim() || !formData.lastName.trim()) {
-      setError('Please enter your first and last name.')
+      const msg = 'Please enter your first and last name.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'missing_name',
+        errorMessage: msg,
+        metadata: { field: 'name' },
+      })
       return
     }
 
     if (!formData.email.trim()) {
-      setError('Please enter your email.')
+      const msg = 'Please enter your email.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'missing_email',
+        errorMessage: msg,
+        metadata: { field: 'email' },
+      })
       return
     }
 
     if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters')
+      const msg = 'Password must be at least 8 characters'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'password_too_short',
+        errorMessage: msg,
+        metadata: { field: 'password' },
+      })
       return
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match')
+      const msg = 'Passwords do not match'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'password_mismatch',
+        errorMessage: msg,
+        metadata: { field: 'confirmPassword' },
+      })
       return
     }
 
+    trackSignupEvent({
+      step: 'gender',
+      eventType: 'step_completed',
+      metadata: {
+        fromStep: 'details',
+        toStep: 'gender',
+        countryCode: selectedCountry.code,
+        hasPhone: Boolean(formData.phone.trim()),
+        hasDob: Boolean(formData.dateOfBirth),
+      },
+    })
     setStep(2)
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -203,27 +367,62 @@ function SignUpForm() {
     const accepted = opts?.accepted ?? legalAccepted
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match')
+      const msg = 'Passwords do not match'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'password_mismatch',
+        errorMessage: msg,
+      })
       return
     }
 
     if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters')
+      const msg = 'Password must be at least 8 characters'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'password_too_short',
+        errorMessage: msg,
+      })
       return
     }
 
     if (formData.gender !== 'male' && formData.gender !== 'female') {
-      setError('Please select your gender so we can personalize your profile.')
+      const msg = 'Please select your gender so we can personalize your profile.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'missing_gender',
+        errorMessage: msg,
+      })
       return
     }
 
     if (!captchaToken) {
-      setError('Please complete the captcha')
+      const msg = 'Please complete the captcha'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'missing_captcha',
+        errorMessage: msg,
+      })
       return
     }
 
     if (!accepted) {
-      setError('Please review and accept our Terms, Privacy Policy and Derma AI Terms.')
+      const msg = 'Please review and accept our Terms, Privacy Policy and Derma AI Terms.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'legal_not_accepted',
+        errorMessage: msg,
+      })
       return
     }
 
@@ -240,6 +439,7 @@ function SignUpForm() {
           countryCode: selectedCountry.code,
           captchaToken,
           acceptedLegalVersion: CURRENT_LEGAL_VERSION,
+          attemptId: getAttemptId(),
         })
       })
 
@@ -255,7 +455,14 @@ function SignUpForm() {
       setSuccess(true)
       setResendCooldown(30)
     } catch {
-      setError('Something went wrong. Please try again.')
+      const msg = 'Something went wrong. Please try again.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'network_error',
+        errorMessage: 'Network error while submitting sign-up form.',
+      })
       setCaptchaToken('')
       captchaRef.current?.reset()
     } finally {
@@ -268,7 +475,14 @@ function SignUpForm() {
     setOtpError('')
 
     if (code.length !== 6) {
-      setOtpError('Enter the 6-digit code from your email.')
+      const msg = 'Enter the 6-digit code from your email.'
+      setOtpError(msg)
+      trackSignupEvent({
+        step: 'verify_email',
+        eventType: 'validation_error',
+        errorCode: 'otp_incomplete',
+        errorMessage: msg,
+      })
       return
     }
 
@@ -278,7 +492,11 @@ function SignUpForm() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formData.email, code }),
+        body: JSON.stringify({
+          email: formData.email,
+          code,
+          attemptId: getAttemptId(),
+        }),
       })
       const data = await res.json()
 
@@ -291,6 +509,11 @@ function SignUpForm() {
       commitAuthenticatedUser(data.user)
       setVerifiedTarget(resolvePostAuthRedirect(explicitRedirect || null, data.user))
       setEmailVerified(true)
+      try {
+        window.sessionStorage.removeItem(SIGNUP_ATTEMPT_STORAGE_KEY)
+      } catch {
+        // ignore
+      }
     } catch {
       setOtpError('Something went wrong. Please try again.')
     } finally {
@@ -308,7 +531,10 @@ function SignUpForm() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formData.email }),
+        body: JSON.stringify({
+          email: formData.email,
+          attemptId: getAttemptId(),
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -461,6 +687,11 @@ function SignUpForm() {
             <button
               type="button"
               onClick={() => {
+                trackSignupEvent({
+                  step: 'details',
+                  eventType: 'step_back',
+                  metadata: { fromStep: 'verify_email', toStep: 'details' },
+                })
                 setSuccess(false)
                 setOtp('')
                 setOtpError('')
@@ -584,6 +815,13 @@ function SignUpForm() {
                 ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
                 : '/api/auth/google'
             }
+            onClick={() => {
+              socialRedirectingRef.current = true
+              trackSignupEvent(
+                { step: 'social', eventType: 'social_started', metadata: { provider: 'Google' } },
+                { beacon: true },
+              )
+            }}
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -608,11 +846,30 @@ function SignUpForm() {
           </a>
 
           {/* Sign up with X — opens X OAuth 2.0 PKCE popup via /api/auth/x. */}
-          <XAuthButton
-            mode="signup"
-            redirectTo={explicitRedirect || undefined}
-            onError={setError}
-          />
+          <div
+            onClick={() => {
+              trackSignupEvent({
+                step: 'social',
+                eventType: 'social_started',
+                metadata: { provider: 'X' },
+              })
+            }}
+          >
+            <XAuthButton
+              mode="signup"
+              redirectTo={explicitRedirect || undefined}
+              onError={(msg) => {
+                setError(msg)
+                trackSignupEvent({
+                  step: 'social',
+                  eventType: 'validation_error',
+                  errorCode: 'x_oauth_error',
+                  errorMessage: msg,
+                  metadata: { provider: 'X' },
+                })
+              }}
+            />
+          </div>
 
           {/* Sign up with Microsoft — same OAuth flow as Google/X,
               handled by /api/auth/microsoft → /api/auth/microsoft/callback. */}
@@ -622,6 +879,13 @@ function SignUpForm() {
                 ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
                 : '/api/auth/microsoft'
             }
+            onClick={() => {
+              socialRedirectingRef.current = true
+              trackSignupEvent(
+                { step: 'social', eventType: 'social_started', metadata: { provider: 'Microsoft' } },
+                { beacon: true },
+              )
+            }}
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
@@ -840,9 +1104,21 @@ function SignUpForm() {
             e.preventDefault()
             setError('')
             if (formData.gender !== 'male' && formData.gender !== 'female') {
-              setError('Please select your gender so we can personalize your profile.')
+              const msg = 'Please select your gender so we can personalize your profile.'
+              setError(msg)
+              trackSignupEvent({
+                step: 'gender',
+                eventType: 'validation_error',
+                errorCode: 'missing_gender',
+                errorMessage: msg,
+              })
               return
             }
+            trackSignupEvent({
+              step: 'terms',
+              eventType: 'step_completed',
+              metadata: { fromStep: 'gender', toStep: 'terms' },
+            })
             setStep(3)
             if (typeof window !== 'undefined') {
               window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -903,6 +1179,11 @@ function SignUpForm() {
             <button
               type="button"
               onClick={() => {
+                trackSignupEvent({
+                  step: 'details',
+                  eventType: 'step_back',
+                  metadata: { fromStep: 'gender', toStep: 'details' },
+                })
                 setError('')
                 setStep(1)
               }}
@@ -1039,6 +1320,11 @@ function SignUpForm() {
             <button
               type="button"
               onClick={() => {
+                trackSignupEvent({
+                  step: 'gender',
+                  eventType: 'step_back',
+                  metadata: { fromStep: 'terms', toStep: 'gender' },
+                })
                 setError('')
                 setStep(2)
               }}

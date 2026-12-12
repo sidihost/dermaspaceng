@@ -11,6 +11,7 @@ import { invalidateAfterSignup } from '@/lib/stats-cache'
 import { invalidateUserMe } from '@/lib/redis'
 import { shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
 import { extractClientIpFromHeaders } from '@/lib/geolocation'
+import { recordSignupJourneyEvent } from '@/lib/signup-journey'
 
 // ---------------------------------------------------------------------------
 // Email verification — OTP flow.
@@ -26,8 +27,12 @@ import { extractClientIpFromHeaders } from '@/lib/geolocation'
 // dashboard immediately without a second /api/auth/me round-trip.
 // ---------------------------------------------------------------------------
 export async function POST(request: Request) {
+  const reqIp = extractClientIpFromHeaders(request.headers) || null
+  const reqUa = request.headers.get('user-agent') || null
+
   try {
-    const { email, code } = await request.json()
+    const { email, code, attemptId: rawAttemptId } = await request.json()
+    const attemptId = typeof rawAttemptId === 'string' ? rawAttemptId : null
 
     if (!email || !code) {
       return NextResponse.json(
@@ -47,6 +52,17 @@ export async function POST(request: Request) {
           : result.reason === 'too_many_attempts'
             ? 'Too many incorrect attempts. Request a new code to continue.'
             : 'That code is incorrect. Please check and try again.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_error',
+        errorCode: result.reason,
+        errorMessage: message,
+        metadata: { reason: result.reason, httpStatus: 400 },
+        ipAddress: reqIp,
+        userAgent: reqUa,
+      })
       return NextResponse.json({ error: message, reason: result.reason }, { status: 400 })
     }
 
@@ -60,18 +76,35 @@ export async function POST(request: Request) {
     const user = (candidates[0] as Record<string, unknown> | undefined) ?? null
 
     if (!user) {
-      return NextResponse.json(
-        { error: 'We could not find an account for this email.' },
-        { status: 400 },
-      )
+      const msg = 'We could not find an account for this email.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_error',
+        errorCode: 'account_not_found',
+        errorMessage: msg,
+        ipAddress: reqIp,
+        userAgent: reqUa,
+      })
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // Guard against a suspended account slipping through to a session.
     if (user.is_active === false) {
-      return NextResponse.json(
-        { error: 'This account has been suspended. Please contact support.' },
-        { status: 403 },
-      )
+      const msg = 'This account has been suspended. Please contact support.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        userId: String(user.id),
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_error',
+        errorCode: 'account_suspended',
+        errorMessage: msg,
+        ipAddress: reqIp,
+        userAgent: reqUa,
+      })
+      return NextResponse.json({ error: msg }, { status: 403 })
     }
 
     const userId = String(user.id)
@@ -114,7 +147,19 @@ export async function POST(request: Request) {
 
     const sessionId = await createSession(userId, userAgent, ipAddress)
 
-    // Audit ledger — record the verified signup as a sign-in event so
+    void recordSignupJourneyEvent({
+      attemptId,
+      userId,
+      email: userEmail,
+      fullName: [userFirstName, userLastName].filter(Boolean).join(' ') || null,
+      step: 'completed',
+      eventType: 'signup_completed',
+      metadata: { method: 'email_otp' },
+      ipAddress: ipAddress !== 'Unknown' ? ipAddress : reqIp,
+      userAgent,
+    })
+
+    // Security audit — record the verified signup as a sign-in event so
     // the tamper-evident chain captures the auto-login. Best-effort.
     try {
       await appendAuditEvent({

@@ -189,7 +189,7 @@ const MODULES: AddonModule[] = [
     category: 'customer',
     status: 'active',
     href: '/admin/transactions',
-    ctaLabel: 'View ledger',
+    ctaLabel: 'View transactions',
   },
   {
     key: 'reviews',
@@ -247,7 +247,7 @@ const MODULES: AddonModule[] = [
     key: 'tips',
     name: 'Therapist Tips',
     description:
-      'Optional tip step at checkout. Tips flow directly into the therapist commission ledger.',
+      'Optional tip step at checkout. Tips are tracked directly in therapist payouts.',
     icon: Ticket,
     category: 'revenue',
     status: 'coming-soon',

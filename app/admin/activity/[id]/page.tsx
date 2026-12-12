@@ -230,7 +230,7 @@ export default function LoginEventDetailPage() {
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#7B2D8E]/20 bg-[#FAF6FB]">
           <Loader2 className="w-5 h-5 text-[#7B2D8E] animate-spin" />
         </span>
-        <p className="text-xs font-medium text-gray-500">Verifying audit ledger record…</p>
+        <p className="text-xs font-medium text-gray-500">Loading security event…</p>
       </div>
     )
   }
@@ -296,8 +296,8 @@ export default function LoginEventDetailPage() {
       return {
         level: 'high' as const,
         badge: 'Integrity Alert',
-        title: 'Ledger hash mismatch',
-        note: 'The recorded predecessor hash does not match the preceding audit row. Review ledger history immediately.',
+        title: 'Integrity check mismatch',
+        note: 'This event link does not match the preceding security record. Review recent activity immediately.',
       }
     }
     if (isFailure && ipInsight.failed >= 3) {
@@ -496,7 +496,7 @@ export default function LoginEventDetailPage() {
                 <div className="min-w-0 flex-1">
                   <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#F5ECF8]">
                     <Lock className="w-3 h-3 flex-shrink-0" />
-                    <span>Auth Ledger Record · #{event.id}</span>
+                    <span>Security Activity · #{event.id}</span>
                   </p>
 
                   <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-white tracking-tight leading-snug break-words">
@@ -665,7 +665,7 @@ export default function LoginEventDetailPage() {
                 />
                 <InfoTile
                   icon={<Activity className="h-4 w-4" />}
-                  label="IP Ledger Volume"
+                  label="IP Activity Volume"
                   value={`${ipInsight.total} event${ipInsight.total === 1 ? '' : 's'}${
                     ipInsight.failed ? ` · ${ipInsight.failed} failed` : ' · 0 failed'
                   }`}
@@ -677,7 +677,7 @@ export default function LoginEventDetailPage() {
                 <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] px-4 py-3">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-gray-700">
-                      IP health across ledger ({ipCleanPct}% clean)
+                      IP success rate ({ipCleanPct}% clean)
                     </span>
                     <span className="font-mono text-[11px] text-gray-500 tabular-nums">
                       {ipCleanCount} ok / {ipInsight.failed} failed

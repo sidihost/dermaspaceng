@@ -565,7 +565,7 @@ export default function TransactionDetailContent({
           <div className="mx-5 rounded-xl border border-[#7B2D8E]/15 overflow-hidden">
             <div className="px-3.5 py-2 bg-[#F7F2FA] border-b border-[#7B2D8E]/15 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-[#7B2D8E]">
               <span>Transaction Details</span>
-              <span>Ledger</span>
+              <span>Summary</span>
             </div>
             <div className="px-3.5 divide-y divide-gray-100">
               {tx.customer && (

@@ -290,7 +290,6 @@ export function GiftCardPrintStudio({
 
             <Link
               href={verifyPath}
-              target="_blank"
               className="inline-flex items-center gap-1 font-semibold text-[#7B2D8E] hover:underline"
             >
               <span>Test Verification Page</span>

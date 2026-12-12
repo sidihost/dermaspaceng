@@ -80,7 +80,10 @@ export default function GiftCardsPage() {
       if (statusFilter) {
         params.set('status', statusFilter)
       }
-      const res = await fetch(`/api/admin/gift-cards?${params}`, { cache: 'no-store' })
+      const res = await fetch(`/api/admin/gift-cards?${params}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      })
       if (res.ok) {
         const data = await res.json()
         setRequests(data.requests || [])

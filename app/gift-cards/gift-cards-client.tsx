@@ -25,7 +25,13 @@ import {
   FlipHorizontal2,
 } from 'lucide-react'
 import { useGeo } from '@/lib/geo-context'
+import { useAuth } from '@/hooks/use-auth'
 import { PaymentMethodModal } from '@/components/wallet/payment-method-modal'
+import {
+  buildGiftCardAuthHref,
+  formatGiftCardSenderName,
+  resolveGiftCardAuthViewState,
+} from '@/lib/gift-card-auth-helpers'
 import {
   downloadGiftCardReceiptImage,
   downloadGiftCardReceiptPdf,
@@ -74,8 +80,12 @@ export default function GiftCardsClient() {
   })
   const festiveEnabled = festiveData ? festiveData.enabled !== false : true
 
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
+  const { user, isLoading: authLoading } = useAuth()
+  const authView = resolveGiftCardAuthViewState({
+    user,
+    isLoading: authLoading,
+  })
+  const isLoggedIn = authView.isAuthenticated
   const [selectedAmount, setSelectedAmount] = useState<number>(25000)
   const [customAmount, setCustomAmount] = useState('')
   const [selectedDesign, setSelectedDesign] = useState<GiftCardDesign>(() =>
@@ -160,8 +170,13 @@ export default function GiftCardsClient() {
   }
 
   useEffect(() => {
-    checkAuth()
+    const resolvedName = formatGiftCardSenderName(user)
+    if (resolvedName) {
+      setSenderName((prev) => prev || resolvedName)
+    }
+  }, [user])
 
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
       const paymentOutcome = params.get('payment')
@@ -232,23 +247,6 @@ export default function GiftCardsClient() {
     }
   }
 
-  const checkAuth = async () => {
-    try {
-      const res = await fetch('/api/auth/me')
-      if (res.ok) {
-        const data = await res.json()
-        if (data.user) {
-          setIsLoggedIn(true)
-          setSenderName(`${data.user.firstName || data.user.first_name || ''} ${data.user.lastName || data.user.last_name || ''}`.trim())
-        }
-      }
-    } catch {
-      setIsLoggedIn(false)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
   const finalAmount = customAmount ? parseInt(customAmount) : selectedAmount
 
   const handleProceedToPayment = () => {
@@ -280,6 +278,7 @@ export default function GiftCardsClient() {
       // Persist the paid gift card request after verified wallet debit
       const res = await fetch('/api/gift-card-request', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount: finalAmount,
@@ -347,14 +346,6 @@ export default function GiftCardsClient() {
     setPersonalMessage('')
     setDeliveryDate('')
     setPaymentError('')
-  }
-
-  if (isLoading) {
-    return (
-      <main className="min-h-screen bg-[#7B2D8E] flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-white border-t-transparent rounded-full" />
-      </main>
-    )
   }
 
   if (isSubmitted) {
@@ -624,8 +615,8 @@ export default function GiftCardsClient() {
         </section>
 
         {/* Login Required — compact inline notice */}
-        {!isLoggedIn && (
-          <section className="px-4 mt-4">
+        {authView.showSignInNotice && (
+          <section className="px-4 mt-4" data-testid="gift-cards-signin-notice">
             <div className="max-w-sm mx-auto">
               <div className="bg-white/10 backdrop-blur-md rounded-2xl px-4 py-3.5 border border-white/15 flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
@@ -636,11 +627,17 @@ export default function GiftCardsClient() {
                     Sign in to design your card
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-[12px] font-semibold">
-                    <Link href="/signin" className="text-white hover:underline">
+                    <Link
+                      href={buildGiftCardAuthHref('signin', '/gift-cards')}
+                      className="text-white hover:underline"
+                    >
                       Sign in
                     </Link>
                     <span className="text-white/40" aria-hidden>·</span>
-                    <Link href="/signup" className="text-white/80 hover:text-white hover:underline">
+                    <Link
+                      href={buildGiftCardAuthHref('signup', '/gift-cards')}
+                      className="text-white/80 hover:text-white hover:underline"
+                    >
                       Create account
                     </Link>
                   </div>
@@ -879,7 +876,11 @@ export default function GiftCardsClient() {
                 </div>
 
                 {/* Checkout / Recipient section (requires sign-in) */}
-                <div className={`space-y-4 ${!isLoggedIn ? 'opacity-60 pointer-events-none' : ''}`}>
+                <div
+                  data-testid="gift-cards-checkout-section"
+                  data-locked={authView.lockCheckout ? 'true' : 'false'}
+                  className={`space-y-4 ${authView.lockCheckout ? 'opacity-60 pointer-events-none' : ''}`}
+                >
 
                 {/* Recipient Details */}
                 <div className="bg-white rounded-xl p-4 border border-gray-200 relative overflow-hidden">

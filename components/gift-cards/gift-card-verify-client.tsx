@@ -26,6 +26,7 @@ import {
   findGiftCardDesignById,
   findGiftCardFontById,
 } from '@/lib/gift-card-templates'
+import { buildGiftCardAuthHref } from '@/lib/gift-card-auth-helpers'
 
 interface VerificationCardPayload {
   id: number
@@ -105,7 +106,7 @@ export function GiftCardVerifyClient({
     try {
       const res = await fetch(
         `/api/gift-cards/verify?code=${encodeURIComponent(extracted)}`,
-        { cache: 'no-store' },
+        { cache: 'no-store', credentials: 'include' },
       )
       const data = (await res.json()) as VerificationResult
       setResult(data)
@@ -357,6 +358,22 @@ export function GiftCardVerifyClient({
               <p className="text-sm text-gray-700 mt-1 leading-relaxed">
                 {result.summary}
               </p>
+              {result.state === 'unauthorized' && (
+                <div className="mt-3">
+                  <Link
+                    href={buildGiftCardAuthHref(
+                      'signin',
+                      typeof window !== 'undefined'
+                        ? `${window.location.pathname}${window.location.search}`
+                        : '/gift-cards',
+                    )}
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white text-xs font-semibold transition-colors"
+                  >
+                    <span>Sign in to continue</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
 
