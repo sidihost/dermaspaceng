@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, Clock, Check, User, Flower2 } from 'lucide-react'
+import { ArrowRight, Clock, User, Flower2 } from 'lucide-react'
 import SectionHeader from '@/components/shared/section-header'
 import { useGeo } from '@/lib/geo-context'
 import {
@@ -9,12 +9,17 @@ import {
   CardSnowflakeWatermark,
   PackageBookButton,
 } from '@/components/packages/christmas-package-accents'
+import {
+  DermaspaceFlowerBullet,
+  PackagePriceCompare,
+} from '@/components/packages/package-flyer-elements'
 
 const packages = [
   {
     name: 'Bronze Experience',
     type: 'Single',
-    price: 80000,
+    originalPrice: 96000,
+    price: 90000,
     duration: '2 Hours',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
@@ -26,14 +31,15 @@ const packages = [
   {
     name: 'Silver Experience',
     type: 'Single',
-    price: 110000,
+    originalPrice: 126000,
+    price: 120000,
     duration: '2 Hours 50 Mins',
     // Silver is a "pick one" between the massage OR the body scrub — not
     // both. Explicit OR wording matches the official marketing card.
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
       'Deep Cleansing Facial',
-      'ManiPedi or Wax treatment worth 25,000',
+      'ManiPedi or Wax treatment worth 30,000',
     ],
     popular: false,
     color: '#9CA3AF',
@@ -41,13 +47,14 @@ const packages = [
   {
     name: 'Gold Experience',
     type: 'Single',
-    price: 150000,
+    originalPrice: 176000,
+    price: 160000,
     duration: '3 Hours 30 Mins',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Detox Body Scrub (Salt/Sugar) + Steam',
       'Deep Cleansing Facial',
-      'ManiPedi or Wax treatment worth 25,000',
+      'ManiPedi or Wax treatment worth 30,000',
     ],
     popular: true,
     color: '#7B2D8E',
@@ -107,11 +114,11 @@ export default function PackagesSection() {
                   <h3 className="mt-2.5 text-base font-bold tracking-tight text-gray-900">{pkg.name}</h3>
 
                   {/* Price */}
-                  <div className="mt-2">
-                    <span className="text-2xl font-bold leading-none tracking-tight text-gray-900">
-                      {formatPrice(pkg.price)}
-                    </span>
-                  </div>
+                  <PackagePriceCompare
+                    price={pkg.price}
+                    originalPrice={pkg.originalPrice}
+                    formatPrice={formatPrice}
+                  />
 
                   {/* Meta chips: duration + treatment count */}
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -132,9 +139,7 @@ export default function PackagesSection() {
                   <ul className="space-y-2 mb-5 flex-1 relative z-[1]">
                     {pkg.features.map((feature, i) => (
                       <li key={i} className="flex items-start gap-2">
-                        <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
-                          <Check className="w-2.5 h-2.5 text-[#7B2D8E]" strokeWidth={3} />
-                        </span>
+                        <DermaspaceFlowerBullet />
                         <span className="text-xs leading-relaxed text-gray-600">{feature}</span>
                       </li>
                     ))}

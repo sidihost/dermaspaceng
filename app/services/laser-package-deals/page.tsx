@@ -26,7 +26,7 @@ const packageDeals = [
     name: 'Full Body Laser',
     female: '₦500,000',
     male: '₦600,000',
-    duration: '150 mins',
+    duration: '120 mins',
     badge: 'Popular',
     description:
       'Head-to-toe permanent laser hair removal in a single scheduled visit with full cooling aftercare.',
@@ -64,7 +64,7 @@ const packageDeals = [
   },
   {
     name: 'Full Arm + Underarm Laser',
-    female: '₦120,000',
+    female: '₦130,000',
     male: '₦145,000',
     duration: '75 mins',
     badge: 'Promo',
@@ -84,8 +84,8 @@ const packageDeals = [
   },
   {
     name: 'Underarm + Hollywood Laser',
-    female: '₦135,000',
-    male: '₦145,000',
+    female: '₦140,000',
+    male: '₦150,000',
     duration: '60 mins',
     badge: 'Promo',
     description:

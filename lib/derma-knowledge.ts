@@ -110,31 +110,31 @@ export const WEBSITE_FACTS = {
     {
       name: 'Gold Experience',
       type: 'Single',
-      priceNaira: 150000,
+      priceNaira: 160000,
       duration: '3 Hours 30 Mins',
       popular: true,
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage',
         'Detox Body Scrub (Salt/Sugar) + Steam',
         'Deep Cleansing Facial',
-        'ManiPedi or Wax treatment worth 25,000',
+        'ManiPedi or Wax treatment worth 30,000',
       ],
     },
     {
       name: 'Silver Experience',
       type: 'Single',
-      priceNaira: 110000,
+      priceNaira: 120000,
       duration: '2 Hours 50 Mins',
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
         'Deep Cleansing Facial',
-        'ManiPedi or Wax treatment worth 25,000',
+        'ManiPedi or Wax treatment worth 30,000',
       ],
     },
     {
       name: 'Bronze Experience',
       type: 'Single',
-      priceNaira: 80000,
+      priceNaira: 90000,
       duration: '2 Hours',
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage',
@@ -144,31 +144,31 @@ export const WEBSITE_FACTS = {
     {
       name: 'Gold Experience',
       type: 'Couple',
-      priceNaira: 290000,
+      priceNaira: 300000,
       duration: '3 Hours 30 Mins',
       popular: true,
       features: [
         'Couple 1 Hour Deep Tissue Massage/Swedish Massage',
         'Detox Body Scrub (Salt/Sugar) + Steam',
         'Deep Cleansing Facial',
-        'ManiPedi or Wax treatment worth 25,000',
+        'ManiPedi or Wax treatment worth 30,000',
       ],
     },
     {
       name: 'Silver Experience',
       type: 'Couple',
-      priceNaira: 210000,
+      priceNaira: 225000,
       duration: '2 Hours 50 Mins',
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
         'Deep Cleansing Facial',
-        'ManiPedi or Wax treatment worth 25,000',
+        'ManiPedi or Wax treatment worth 30,000',
       ],
     },
     {
       name: 'Bronze Experience',
       type: 'Couple',
-      priceNaira: 160000,
+      priceNaira: 170000,
       duration: '2 Hours',
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage',
@@ -197,8 +197,8 @@ export const WEBSITE_FACTS = {
 } as const
 
 export const LASER_TECH_HIGHLIGHTS = [
-  { name: 'Laser Hair Removal (22 zones, Female & Male pricing)', priceRange: '₦10,000 - ₦160,000', duration: '20-60 mins', link: '/laser-tech' },
-  { name: 'Carbon Peel / Acne Laser (9 treatments)', priceRange: '₦30,000 - ₦200,000', duration: 'varies', link: '/laser-tech' },
+  { name: 'Laser Hair Removal (22 zones, Female & Male pricing)', priceRange: '₦20,000 - ₦160,000', duration: '20-60 mins', link: '/laser-tech' },
+  { name: 'Carbon Peel / Hollywood Peel (9 treatments)', priceRange: '₦30,000 - ₦200,000', duration: 'varies', link: '/laser-tech' },
   { name: 'Laser Package Deals (Full Body, Half Body, Combos)', priceRange: '₦50,000 - ₦600,000', duration: 'up to 2 hrs', link: '/laser-tech' },
 ] as const
 

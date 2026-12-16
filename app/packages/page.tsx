@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
-import { Clock, Check, ArrowRight, Users, User, Heart, Gift, Flower2 } from 'lucide-react'
+import { Clock, ArrowRight, Users, User, Heart, Gift, Flower2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useGeo } from '@/lib/geo-context'
 import FavoriteButton from '@/components/favorite-button'
@@ -17,6 +17,10 @@ import {
   PackageBookButton,
   PackagesHeroFestiveArt,
 } from '@/components/packages/christmas-package-accents'
+import {
+  DermaspaceFlowerBullet,
+  PackagePriceCompare,
+} from '@/components/packages/package-flyer-elements'
 
 interface UserData {
   firstName: string
@@ -32,6 +36,7 @@ interface SpaPackage {
   name: string
   type: 'Single' | 'Couple'
   price: number
+  originalPrice?: number
   duration: string
   features: string[]
   popular: boolean
@@ -49,13 +54,14 @@ const singlePackages: SpaPackage[] = [
   {
     name: 'Gold Experience',
     type: 'Single',
-    price: 150000,
+    originalPrice: 176000,
+    price: 160000,
     duration: '3 Hours 30 Mins',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Detox Body Scrub (Salt/Sugar) + Steam',
       'Deep Cleansing Facial',
-      'ManiPedi or Wax treatment worth 25,000',
+      'ManiPedi or Wax treatment worth 30,000',
     ],
     popular: true,
     color: '#7B2D8E',
@@ -63,14 +69,15 @@ const singlePackages: SpaPackage[] = [
   {
     name: 'Silver Experience',
     type: 'Single',
-    price: 110000,
+    originalPrice: 126000,
+    price: 120000,
     duration: '2 Hours 50 Mins',
     // Silver is a "pick one" between the massage OR the body scrub — not
     // both. Explicit OR wording matches the official marketing card.
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
       'Deep Cleansing Facial',
-      'ManiPedi or Wax treatment worth 25,000',
+      'ManiPedi or Wax treatment worth 30,000',
     ],
     popular: false,
     color: '#9CA3AF',
@@ -78,7 +85,8 @@ const singlePackages: SpaPackage[] = [
   {
     name: 'Bronze Experience',
     type: 'Single',
-    price: 80000,
+    originalPrice: 96000,
+    price: 90000,
     duration: '2 Hours',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
@@ -93,13 +101,14 @@ const couplePackages: SpaPackage[] = [
   {
     name: 'Gold Experience',
     type: 'Couple',
-    price: 290000,
+    originalPrice: 335000,
+    price: 300000,
     duration: '3 Hours 30 Mins',
     features: [
       'Couple 1 Hour Deep Tissue Massage/Swedish Massage',
       'Detox Body Scrub (Salt/Sugar) + Steam',
       'Deep Cleansing Facial',
-      'ManiPedi or Wax treatment worth 25,000',
+      'ManiPedi or Wax treatment worth 30,000',
     ],
     popular: true,
     color: '#7B2D8E',
@@ -107,12 +116,13 @@ const couplePackages: SpaPackage[] = [
   {
     name: 'Silver Experience',
     type: 'Couple',
-    price: 210000,
+    originalPrice: 235000,
+    price: 225000,
     duration: '2 Hours 50 Mins',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
       'Deep Cleansing Facial',
-      'ManiPedi or Wax treatment worth 25,000',
+      'ManiPedi or Wax treatment worth 30,000',
     ],
     popular: false,
     color: '#9CA3AF',
@@ -120,7 +130,8 @@ const couplePackages: SpaPackage[] = [
   {
     name: 'Bronze Experience',
     type: 'Couple',
-    price: 160000,
+    originalPrice: 192000,
+    price: 170000,
     duration: '2 Hours',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
@@ -186,11 +197,11 @@ function PackageCard({ pkg, formatPrice }: { pkg: SpaPackage; formatPrice: (amou
         <h3 className="mt-2.5 text-base font-bold tracking-tight text-gray-900">{pkg.name}</h3>
 
         {/* Price */}
-        <div className="mt-2">
-          <span className="text-2xl font-bold leading-none tracking-tight text-gray-900">
-            {formatPrice(pkg.price)}
-          </span>
-        </div>
+        <PackagePriceCompare
+          price={pkg.price}
+          originalPrice={pkg.originalPrice}
+          formatPrice={formatPrice}
+        />
 
         {/* Meta chips: duration + treatment count */}
         <div className="mt-3 flex flex-wrap gap-2">
@@ -210,9 +221,7 @@ function PackageCard({ pkg, formatPrice }: { pkg: SpaPackage; formatPrice: (amou
         <ul className="space-y-2 mb-5 flex-1 relative z-[1]">
           {pkg.features.map((feature) => (
             <li key={feature} className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
-                <Check className="w-2.5 h-2.5 text-[#7B2D8E]" strokeWidth={3} />
-              </span>
+              <DermaspaceFlowerBullet />
               <span className="text-xs leading-relaxed text-gray-600">{feature}</span>
             </li>
           ))}
