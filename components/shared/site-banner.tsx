@@ -94,8 +94,12 @@ export function SiteBanner({ scope = 'site' }: { scope?: 'site' | 'dashboard' | 
     { revalidateOnFocus: false, refreshInterval: 5 * 60_000 },
   )
 
-  const [dismissed, setDismissed] = React.useState<Set<string>>(() => loadDismissed())
+  const [dismissed, setDismissed] = React.useState<Set<string>>(() => new Set())
   const [index, setIndex] = React.useState(0)
+
+  React.useEffect(() => {
+    setDismissed(loadDismissed())
+  }, [])
 
   const banners = (data?.banners ?? []).filter((b) => !dismissed.has(b.id))
 

@@ -136,21 +136,38 @@ export async function GET(request: Request) {
       festiveEnabled = false
     }
 
+    const safeCelebrationPath = (
+      params: Parameters<typeof buildSignedCelebrationPath>[0],
+    ): string | null => {
+      try {
+        return buildSignedCelebrationPath(params)
+      } catch (err) {
+        console.warn(`[auth-me] celebration link (${params.occasion}) skipped:`, err)
+        return null
+      }
+    }
+
+    const safeIso = (value: unknown): string | null => {
+      if (!value) return null
+      const d = value instanceof Date ? value : new Date(String(value))
+      return Number.isNaN(d.getTime()) ? null : d.toISOString()
+    }
+
     const now = new Date()
     const celebrationLinks = {
-      birthday: buildSignedCelebrationPath({
+      birthday: safeCelebrationPath({
         occasion: 'birthday',
         userId: session.user_id,
         dobIso: session.date_of_birth,
         now,
       }),
-      christmas: buildSignedCelebrationPath({
+      christmas: safeCelebrationPath({
         occasion: 'christmas',
         userId: session.user_id,
         festiveEnabled,
         now,
       }),
-      newYear: buildSignedCelebrationPath({
+      newYear: safeCelebrationPath({
         occasion: 'new-year',
         userId: session.user_id,
         now,
@@ -203,9 +220,7 @@ export async function GET(request: Request) {
           session.legal_accepted_version !== ''
             ? session.legal_accepted_version
             : null,
-        legalAcceptedAt: session.legal_accepted_at
-          ? new Date(session.legal_accepted_at).toISOString()
-          : null,
+        legalAcceptedAt: safeIso(session.legal_accepted_at),
         // Staff policy — only meaningful for operator roles, but
         // we always surface so the client doesn't have to guess.
         staffPolicyAcceptedVersion:
@@ -213,9 +228,7 @@ export async function GET(request: Request) {
           session.staff_policy_accepted_version !== ''
             ? session.staff_policy_accepted_version
             : null,
-        staffPolicyAcceptedAt: session.staff_policy_accepted_at
-          ? new Date(session.staff_policy_accepted_at).toISOString()
-          : null,
+        staffPolicyAcceptedAt: safeIso(session.staff_policy_accepted_at),
         // First-sign-in flags. Read by the AdminWelcomeGate to decide
         // whether to prompt for a new password / a real email address.
         // We treat any sentinel `pending+...@dermaspaceng.invalid`
@@ -242,12 +255,8 @@ export async function GET(request: Request) {
         membership: {
           tier: session.membership_tier ?? null,
           status: session.membership_status ?? null,
-          startedAt: session.membership_started_at
-            ? new Date(session.membership_started_at).toISOString()
-            : null,
-          expiresAt: session.membership_expires_at
-            ? new Date(session.membership_expires_at).toISOString()
-            : null,
+          startedAt: safeIso(session.membership_started_at),
+          expiresAt: safeIso(session.membership_expires_at),
           fundedAmount: Number(session.membership_funded_amount ?? 0) || 0,
           balance: Number(session.membership_balance ?? 0) || 0,
           // Glow Points loyalty balance. Always a number; safe for
@@ -271,7 +280,11 @@ export async function GET(request: Request) {
     // would keep showing the signed-in user after logout (and the previous
     // user after switching accounts) until a hard refresh.
     response.headers.set('Cache-Control', NO_STORE)
-    applyAuthUidCookie(response, session.user_id, request)
+    try {
+      applyAuthUidCookie(response, session.user_id, request)
+    } catch (cookieErr) {
+      console.warn('[auth-me] applyAuthUidCookie skipped:', cookieErr)
+    }
     return response
   } catch (error) {
     console.error('Auth check error:', error)

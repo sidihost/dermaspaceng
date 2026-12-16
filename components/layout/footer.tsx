@@ -306,7 +306,7 @@ export default function Footer() {
                 bar so they're discoverable from every page without
                 competing with the primary nav above. */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-              <p className="text-xs text-white/60">
+              <p className="text-xs text-white/60" suppressHydrationWarning>
                 © {new Date().getFullYear()} Dermaspace Esthetic & Wellness Centre. All rights reserved.
               </p>
               <ul className="flex items-center gap-4 sm:gap-5 text-xs">

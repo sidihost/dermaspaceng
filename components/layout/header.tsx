@@ -198,9 +198,14 @@ export default function Header() {
   const [mobileExpandedMenu, setMobileExpandedMenu] = useState<string | null>(null)
   const [showCartTooltip, setShowCartTooltip] = useState(false)
   const [showProfileDropdown, setShowProfileDropdown] = useState(false)
+  const [greeting, setGreeting] = useState('Welcome')
   const dropdownRef = useRef<HTMLDivElement>(null)
   const profileDropdownRef = useRef<HTMLDivElement>(null)
   const mobileProfileDropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setGreeting(getGreeting())
+  }, [])
 
   useEffect(() => {
     const onAuthLogout = () => {
@@ -360,7 +365,7 @@ export default function Header() {
                   className="flex items-center gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#7B2D8E]/5 hover:bg-[#7B2D8E]/10 transition-colors flex-shrink-0"
                 >
                   <div className="flex flex-col items-end">
-                    <span className="text-[10px] text-[#7B2D8E] whitespace-nowrap leading-tight">{getGreeting()}</span>
+                    <span className="text-[10px] text-[#7B2D8E] whitespace-nowrap leading-tight">{greeting}</span>
                     <span className="text-xs font-semibold text-gray-900 whitespace-nowrap leading-tight">{user.firstName}</span>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-[#7B2D8E] flex items-center justify-center text-white text-xs font-bold overflow-hidden">
@@ -707,7 +712,7 @@ export default function Header() {
                       />
                     </div>
                     <div className="flex flex-col text-left">
-                      <span className="text-xs text-[#7B2D8E] font-medium">{getGreeting()},</span>
+                      <span className="text-xs text-[#7B2D8E] font-medium">{greeting},</span>
                       <span className="text-sm font-bold text-gray-900 group-hover:text-[#7B2D8E] transition-colors">{user.firstName}</span>
                     </div>
                     <ChevronDown className={cn(

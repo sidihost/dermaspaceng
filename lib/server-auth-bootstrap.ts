@@ -95,23 +95,37 @@ function normalizeDob(val: unknown): string | null {
   return null
 }
 
+function toSafeIsoString(val: unknown): string | null {
+  if (!val) return null
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? null : val.toISOString()
+  }
+  if (typeof val === 'string' || typeof val === 'number') {
+    const parsed = new Date(val)
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
+  }
+  return null
+}
+
 /**
  * Schema-resilient loader for `${KEYS.userMe}:${userId}` shared by both
  * `RootLayout` SSR bootstrap and `GET /api/auth/me`.
  *
- * Uses `to_jsonb(u)` / `to_jsonb(p)` instead of enumerating 45 optional
- * migration columns in SQL, so missing optional columns (or a missing
- * `user_preferences` table in partial environments) never trigger 500s
- * or auth redirect loops.
+ * Uses `to_jsonb(u)` / `to_jsonb(p)` (with a `SELECT * FROM users` fallback)
+ * instead of enumerating 45 optional migration columns in SQL, so missing
+ * optional columns (or a missing `user_preferences` table in partial
+ * environments) never trigger 500s or auth redirect loops.
  */
 export async function loadCachedUserMeRow(
   userId: string,
 ): Promise<SharedCachedUserMeRow | null> {
-  return cached<SharedCachedUserMeRow | null>(
+  const row = await cached<SharedCachedUserMeRow | null>(
     `${KEYS.userMe}:${userId}`,
     60,
     async () => {
-      let rawRow: Record<string, unknown> | undefined
+      let u: Record<string, unknown> | null = null
+      let p: Record<string, unknown> | null = null
+
       try {
         const rows = await sql`
           SELECT
@@ -122,24 +136,39 @@ export async function loadCachedUserMeRow(
           WHERE u.id = ${userId}
           LIMIT 1
         `
-        rawRow = rows[0] as Record<string, unknown> | undefined
+        const rawRow = rows[0] as Record<string, unknown> | undefined
+        u = asRecord(rawRow?.u_json)
+        p = asRecord(rawRow?.p_json)
       } catch (joinErr) {
         console.warn(
           '[auth-me] user_preferences join failed, falling back to users table:',
           joinErr,
         )
-        const rows = await sql`
-          SELECT to_jsonb(u) AS u_json
-          FROM users u
-          WHERE u.id = ${userId}
-          LIMIT 1
-        `
-        rawRow = rows[0] as Record<string, unknown> | undefined
+        try {
+          const rows = await sql`
+            SELECT to_jsonb(u) AS u_json
+            FROM users u
+            WHERE u.id = ${userId}
+            LIMIT 1
+          `
+          const rawRow = rows[0] as Record<string, unknown> | undefined
+          u = asRecord(rawRow?.u_json)
+        } catch (jsonbErr) {
+          console.warn(
+            '[auth-me] to_jsonb(u) failed, falling back to SELECT * FROM users:',
+            jsonbErr,
+          )
+        }
       }
 
-      const u = asRecord(rawRow?.u_json)
+      if (!u || !u.id) {
+        const fallbackRows = await sql`
+          SELECT * FROM users WHERE id = ${userId} LIMIT 1
+        `
+        u = asRecord(fallbackRows[0])
+      }
+
       if (!u || !u.id) return null
-      const p = asRecord(rawRow?.p_json)
 
       const role =
         u.role === 'admin' || u.role === 'staff' || u.role === 'user'
@@ -208,6 +237,11 @@ export async function loadCachedUserMeRow(
       }
     },
   )
+
+  if (row && typeof row === 'object' && typeof row.user_id === 'string' && row.user_id.length > 0) {
+    return row
+  }
+  return null
 }
 
 /**
@@ -294,17 +328,13 @@ export async function getServerInitialAuth(): Promise<InitialAuthState> {
         row.legal_accepted_version !== ''
           ? row.legal_accepted_version
           : null,
-      legalAcceptedAt: row.legal_accepted_at
-        ? new Date(row.legal_accepted_at).toISOString()
-        : null,
+      legalAcceptedAt: toSafeIsoString(row.legal_accepted_at),
       staffPolicyAcceptedVersion:
         typeof row.staff_policy_accepted_version === 'string' &&
         row.staff_policy_accepted_version !== ''
           ? row.staff_policy_accepted_version
           : null,
-      staffPolicyAcceptedAt: row.staff_policy_accepted_at
-        ? new Date(row.staff_policy_accepted_at).toISOString()
-        : null,
+      staffPolicyAcceptedAt: toSafeIsoString(row.staff_policy_accepted_at),
       mustChangePassword: row.must_change_password === true,
       emailVerified: row.email_verified === true,
       emailIsPlaceholder: isPlaceholderEmail(row.email),
@@ -320,12 +350,8 @@ export async function getServerInitialAuth(): Promise<InitialAuthState> {
       membership: {
         tier: row.membership_tier ?? null,
         status: row.membership_status ?? null,
-        startedAt: row.membership_started_at
-          ? new Date(row.membership_started_at).toISOString()
-          : null,
-        expiresAt: row.membership_expires_at
-          ? new Date(row.membership_expires_at).toISOString()
-          : null,
+        startedAt: toSafeIsoString(row.membership_started_at),
+        expiresAt: toSafeIsoString(row.membership_expires_at),
         fundedAmount: Number(row.membership_funded_amount ?? 0) || 0,
         balance: Number(row.membership_balance ?? 0) || 0,
         glowPoints: Number(row.glow_points ?? 0) || 0,

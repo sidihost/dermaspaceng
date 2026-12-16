@@ -41,13 +41,10 @@ export async function GET(
 
     // 1. Identity. Only staff/admin rows allowed — regular users
     //    shouldn't open as a "staff profile" by URL guessing.
+    //    Use SELECT * + explicit safe projection so partially migrated
+    //    databases never fail with missing optional column errors.
     const userRows = await sql`
-      SELECT
-        id, email, username, first_name, last_name, phone,
-        role, is_active, email_verified, created_at,
-        COALESCE(must_change_password, FALSE) AS must_change_password,
-        COALESCE(is_super_admin, FALSE) AS is_super_admin,
-        COALESCE(can_manage_services, FALSE) AS can_manage_services
+      SELECT *
       FROM users
       WHERE id = ${userId}
       LIMIT 1
@@ -55,20 +52,29 @@ export async function GET(
     if (userRows.length === 0) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
     }
-    const user = userRows[0] as Record<string, unknown>
-    if (!['admin', 'staff'].includes(String(user.role))) {
+    const rawUser = userRows[0] as Record<string, unknown>
+    if (!['admin', 'staff'].includes(String(rawUser.role))) {
       return NextResponse.json(
         { error: 'This account is not a staff member' },
         { status: 400 },
       )
     }
 
-    // Optional avatar url (present once the avatar migration ran).
-    try {
-      const extra = await sql`SELECT avatar_url FROM users WHERE id = ${userId} LIMIT 1`
-      user.avatar_url = extra[0]?.avatar_url ?? null
-    } catch {
-      user.avatar_url = null
+    const user: Record<string, unknown> = {
+      id: String(rawUser.id),
+      email: typeof rawUser.email === 'string' ? rawUser.email : null,
+      username: typeof rawUser.username === 'string' ? rawUser.username : null,
+      first_name: String(rawUser.first_name ?? ''),
+      last_name: String(rawUser.last_name ?? ''),
+      phone: typeof rawUser.phone === 'string' ? rawUser.phone : null,
+      role: String(rawUser.role),
+      is_active: rawUser.is_active === false ? false : true,
+      email_verified: rawUser.email_verified === true,
+      created_at: rawUser.created_at ?? null,
+      must_change_password: rawUser.must_change_password === true,
+      is_super_admin: rawUser.is_super_admin === true,
+      can_manage_services: rawUser.can_manage_services === true,
+      avatar_url: typeof rawUser.avatar_url === 'string' ? rawUser.avatar_url : null,
     }
 
     // 2. Counters & ratings — best-effort.

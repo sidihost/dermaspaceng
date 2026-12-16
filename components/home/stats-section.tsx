@@ -60,7 +60,7 @@ function AnimatedNumber({ value, suffix, decimal }: { value: number; suffix: str
 
   return (
     <div ref={ref} className="text-2xl md:text-3xl font-bold text-white">
-      {decimal ? count.toFixed(1) : Math.floor(count).toLocaleString()}{suffix}
+      {decimal ? count.toFixed(1) : Math.floor(count).toLocaleString('en-US')}{suffix}
     </div>
   )
 }

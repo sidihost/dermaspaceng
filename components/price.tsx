@@ -17,7 +17,7 @@ export function Price({ amount, className = '', showOriginal = false }: PricePro
     return (
       <span className={className}>
         {formattedPrice}
-        <span className="text-gray-400 text-sm ml-1">(₦{amount.toLocaleString()})</span>
+        <span className="text-gray-400 text-sm ml-1">(₦{amount.toLocaleString('en-US')})</span>
       </span>
     )
   }
@@ -27,5 +27,5 @@ export function Price({ amount, className = '', showOriginal = false }: PricePro
 
 // Server component compatible version - uses NGN by default
 export function StaticPrice({ amount, className = '' }: { amount: number; className?: string }) {
-  return <span className={className}>₦{amount.toLocaleString()}</span>
+  return <span className={className}>₦{amount.toLocaleString('en-US')}</span>
 }

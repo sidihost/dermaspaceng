@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { getPersonalizedTips, getPersonalizedLaserTips, type SkinTip } from '@/lib/skin-tips'
 import { useAuth } from '@/hooks/use-auth'
@@ -83,6 +84,15 @@ export function useUserPersonalization() {
     },
   )
 
+  const [greetingWord, setGreetingWord] = useState('Hello')
+
+  useEffect(() => {
+    const hour = new Date().getHours()
+    if (hour < 12) setGreetingWord('Good morning')
+    else if (hour < 17) setGreetingWord('Good afternoon')
+    else setGreetingWord('Good evening')
+  }, [])
+
   const isLoggedIn = isAuthenticated && !!authUser
   const user: User | null = authUser
     ? {
@@ -133,14 +143,7 @@ export function useUserPersonalization() {
   // Generate personalized greeting message
   const getGreetingMessage = (): string => {
     if (!user) return ''
-    
-    const hour = new Date().getHours()
-    let greeting = 'Hello'
-    if (hour < 12) greeting = 'Good morning'
-    else if (hour < 17) greeting = 'Good afternoon'
-    else greeting = 'Good evening'
-    
-    return `${greeting}, ${user.firstName}!`
+    return `${greetingWord}, ${user.firstName}!`
   }
 
   // Generate personalized subtitle based on preferences

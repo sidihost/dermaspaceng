@@ -253,12 +253,13 @@ export function GeoProvider({ children }: { children: ReactNode }) {
   const formatPrice = (priceInNGN: number): string => {
     const converted = convertPrice(priceInNGN)
 
-    // Format based on currency
+    // Format based on currency with an explicit locale so SSR and client
+    // hydration always produce identical text regardless of visitor locale.
     if (country.currency === 'NGN') {
-      return `₦${converted.toLocaleString()}`
+      return `₦${converted.toLocaleString('en-US')}`
     }
 
-    return `${country.symbol}${converted.toLocaleString(undefined, {
+    return `${country.symbol}${converted.toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`

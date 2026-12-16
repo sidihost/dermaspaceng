@@ -172,12 +172,16 @@ export default function StaffProfilePage() {
 
   const fetchProfile = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/staff/${userId}`, { cache: 'no-store' })
+      const res = await fetch(`/api/admin/staff/${userId}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      })
       if (!res.ok) {
         const text = await res.json().catch(() => ({}))
         throw new Error(text.error || `Failed (${res.status})`)
       }
       const body = (await res.json()) as ApiResponse
+      setError(null)
       setData(body)
     } catch (err: any) {
       setError(err?.message || 'Failed to load profile')
@@ -198,6 +202,7 @@ export default function StaffProfilePage() {
     try {
       const res = await fetch('/api/admin/users', {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
@@ -253,6 +258,7 @@ export default function StaffProfilePage() {
     try {
       const res = await fetch(`/api/admin/staff/${userId}/permissions`, {
         method: 'PATCH',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ canManageServices: next }),
       })

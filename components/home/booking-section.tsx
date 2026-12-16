@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import Image from 'next/image'
 import SectionHeader from '@/components/shared/section-header'
+import { useGeo } from '@/lib/geo-context'
 
 const BRAND = '#7B2D8E'
 
@@ -171,6 +172,9 @@ export default function BookingSection() {
 /*    content reads clearly instead of squinting at 9-11px text.      */
 /* ------------------------------------------------------------------ */
 function AppPreview({ stage }: { stage: Stage }) {
+  const { formatPrice } = useGeo()
+  const previewPrice = formatPrice(70000)
+
   return (
     <div className="w-full max-w-sm">
       <div
@@ -205,10 +209,10 @@ function AppPreview({ stage }: { stage: Stage }) {
         {/* Stage body */}
         <div className="relative h-[420px] px-5 py-5">
           <DemoStage active={stage === 0}>
-            <TreatmentStage />
+            <TreatmentStage priceLabel={previewPrice} />
           </DemoStage>
           <DemoStage active={stage === 1}>
-            <SlotStage />
+            <SlotStage priceLabel={previewPrice} />
           </DemoStage>
           <DemoStage active={stage === 2}>
             <ConfirmedStage />
@@ -254,7 +258,7 @@ function DemoStage({
 }
 
 /* ---------- Stage 1 ---------- */
-function TreatmentStage() {
+function TreatmentStage({ priceLabel }: { priceLabel: string }) {
   return (
     <div className="flex h-full flex-col">
       {/* Flat brand surface, no gradient. */}
@@ -263,7 +267,7 @@ function TreatmentStage() {
           Selected Treatment
         </p>
         <h4 className="text-lg font-bold mt-1.5 leading-tight tracking-tight">
-          Signature Glow Facial
+          Signature Facial Rejuvenation
         </h4>
         <div className="mt-4 flex items-end justify-between">
           <div className="flex items-center gap-2.5 text-xs text-white/80">
@@ -278,7 +282,7 @@ function TreatmentStage() {
             </span>
           </div>
           <span className="text-lg font-bold tabular-nums leading-none">
-            ₦45,000
+            {priceLabel}
           </span>
         </div>
       </div>
@@ -321,7 +325,7 @@ function TreatmentStage() {
 }
 
 /* ---------- Stage 2 ---------- */
-function SlotStage() {
+function SlotStage({ priceLabel }: { priceLabel: string }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between mb-3">
@@ -368,7 +372,7 @@ function SlotStage() {
         <div className="flex items-center justify-between">
           <span className="text-xs text-gray-500 font-medium">Treatment</span>
           <span className="text-xs font-semibold text-gray-900">
-            Signature Glow Facial
+            Signature Facial Rejuvenation
           </span>
         </div>
         <div className="flex items-center justify-between">
@@ -381,7 +385,7 @@ function SlotStage() {
         <div className="flex items-center justify-between">
           <span className="text-xs text-gray-500 font-medium">Total</span>
           <span className="text-sm font-bold text-gray-900 tabular-nums">
-            ₦45,000
+            {priceLabel}
           </span>
         </div>
       </div>
@@ -412,7 +416,7 @@ function ConfirmedStage() {
         <div className="flex items-center justify-between">
           <span className="text-xs text-gray-500 font-medium">Treatment</span>
           <span className="text-xs font-semibold text-gray-900">
-            Signature Glow Facial
+            Signature Facial Rejuvenation
           </span>
         </div>
         <div className="flex items-center justify-between">

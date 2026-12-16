@@ -22,10 +22,10 @@ const laserTreatments: Array<{
     price: 20000,
   },
   {
-    title: 'Skin Rejuvenation',
-    desc: 'Even tone, fewer marks, brighter overall',
+    title: 'Laser Package Deals',
+    desc: 'Bundle areas and save on every session',
     thumbVariant: 'rejuvenation',
-    price: 20000,
+    price: 50000,
   },
   {
     title: 'Carbon Peel',
@@ -52,7 +52,7 @@ export default function LaserSection() {
           badge="Laser"
           title="Laser"
           highlight="technology"
-          description="Hair removal, skin resurfacing, and the Hollywood Carbon Peel — all run by certified therapists."
+          description="Hair removal, package deals, and the Hollywood Carbon Peel — all run by certified therapists."
         />
 
         {/* Main Content */}
