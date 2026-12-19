@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Required by OpenNext too; also preserves standalone Node deployments.
   output: 'standalone',
   typescript: {
     ignoreBuildErrors: true,

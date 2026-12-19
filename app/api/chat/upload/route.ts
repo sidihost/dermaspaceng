@@ -1,8 +1,8 @@
-import { put } from '@vercel/blob'
+import { uploadToR2 } from '@/lib/r2-upload'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 
-// Images attached to chat messages live in Vercel Blob so the multimodal model
+// Images attached to chat messages live in public R2 storage so the multimodal model
 // (openai/gpt-5-mini) can read them by URL. We keep them public-read because
 // OpenAI needs to fetch the URL server-to-server; a long random suffix makes
 // the URL unguessable.
@@ -36,17 +36,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Image too large (max 8 MB).' }, { status: 400 })
     }
 
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-    const key = `derma-ai/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
+    const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic' } as Record<string, string>)[file.type]
+    const key = `derma-ai/${crypto.randomUUID()}.${ext}`
 
-    const blob = await put(key, file, {
-      access: 'public',
-      contentType: file.type,
-      addRandomSuffix: false,
-    })
+    const url = await uploadToR2(key, file)
 
     return NextResponse.json({
-      url: blob.url,
+      url,
       contentType: file.type,
       name: file.name,
       size: file.size,

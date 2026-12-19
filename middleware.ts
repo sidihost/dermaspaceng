@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { neon } from '@neondatabase/serverless'
+import { getCloudflareGeo } from '@/lib/request-geo'
+
+// Keep Edge middleware (not Next 16's Node proxy): Neon `neon()` uses HTTP,
+// not Pool/WebSocket sockets. OpenNext bundles this middleware with the Worker.
 import { isDatabaseConfigured } from '@/lib/db'
 import { getClientReadableCookieOptions } from '@/lib/cookie-options'
 import { aliasFor } from '@/lib/reserved-usernames'
@@ -205,7 +209,7 @@ export async function middleware(request: NextRequest) {
             ${path},
             ${verdict.reason},
             ${verdict.status},
-            ${reqGeo || request.headers.get('x-vercel-ip-country') || null}
+            ${resolveRequestCountry(request.headers, getCloudflareGeo(request)?.country || reqGeo)}
           )
         `.catch((err) => console.warn('[middleware] firewall log insert failed:', err))
       } catch (err) {
@@ -233,7 +237,7 @@ export async function middleware(request: NextRequest) {
   // VPN switches and geo-blocking work accurately on every host.
   const requestGeoCountry = (request as NextRequest & { geo?: { country?: string } }).geo?.country
   const clientIp = extractPublicClientIp(request.headers)
-  let detectedCountry = resolveRequestCountry(request.headers, requestGeoCountry)
+  let detectedCountry = resolveRequestCountry(request.headers, getCloudflareGeo(request)?.country || requestGeoCountry)
 
   if (!detectedCountry && clientIp) {
     const cookieIp = request.cookies.get('geo_ip')?.value?.trim()

@@ -78,8 +78,8 @@ function getReceiver(): Receiver {
 // Public base URL
 // ---------------------------------------------------------------------------
 // QStash needs a publicly reachable URL to call back to. We prefer an
-// explicit NEXT_PUBLIC_SITE_URL (so localhost devs can use a tunnel /
-// staging URL) and fall back to the Vercel-provided VERCEL_URL.
+// explicit NEXT_PUBLIC_APP_URL / NEXT_PUBLIC_SITE_URL / APP_URL, then the
+// canonical production domain. No Vercel environment variable is required.
 
 export function getCanonicalQStashOrigin(): string {
   return getCanonicalAppOrigin()

@@ -1,3 +1,4 @@
+import { normalizeCountryCode } from './geo-blocking'
 // ---------------------------------------------------------------------------
 // Geolocation helper
 // ---------------------------------------------------------------------------
@@ -104,23 +105,18 @@ function safeDecodeGeoHeader(val: string | null): string | null {
  * Reads edge-provided location headers (Vercel & Cloudflare) synchronously.
  */
 export function extractBestGeoFromHeaders(headers: Headers): GeoLocation {
-  const countryCodeRaw =
-    headers.get('x-vercel-ip-country') ||
-    headers.get('cf-ipcountry') ||
-    null
   const countryCode =
-    countryCodeRaw && countryCodeRaw.toUpperCase() !== 'XX' && countryCodeRaw.toUpperCase() !== 'T1'
-      ? countryCodeRaw.trim().toUpperCase()
-      : null
+    normalizeCountryCode(headers.get('cf-ipcountry')) ||
+    normalizeCountryCode(headers.get('x-vercel-ip-country'))
 
   const city =
-    safeDecodeGeoHeader(headers.get('x-vercel-ip-city')) ||
     safeDecodeGeoHeader(headers.get('cf-ipcity')) ||
+    safeDecodeGeoHeader(headers.get('x-vercel-ip-city')) ||
     null
 
   const region =
-    safeDecodeGeoHeader(headers.get('x-vercel-ip-country-region')) ||
     safeDecodeGeoHeader(headers.get('cf-region')) ||
+    safeDecodeGeoHeader(headers.get('x-vercel-ip-country-region')) ||
     safeDecodeGeoHeader(headers.get('x-region')) ||
     null
 

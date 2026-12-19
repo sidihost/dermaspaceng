@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { uploadToR2 } from '@/lib/r2-upload'
 import { getCurrentUser } from '@/lib/auth'
 
 /**
@@ -11,14 +11,7 @@ import { getCurrentUser } from '@/lib/auth'
  * common image types plus PDF. Files land in Cloudflare R2 under support/.
  */
 
-const R2 = new S3Client({
-  region: 'auto',
-  endpoint: `https://${process.env.CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: process.env.CLOUDFLARE_R2_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY!,
-  },
-})
+
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -68,21 +61,7 @@ export async function POST(req: NextRequest) {
     const randomId = Math.random().toString(36).substring(2, 10)
     const fileName = `${safeFolder}/${timestamp}-${randomId}.${ext}`
 
-    const buffer = Buffer.from(await file.arrayBuffer())
-
-    await R2.send(
-      new PutObjectCommand({
-        Bucket: process.env.CLOUDFLARE_R2_BUCKET_NAME!,
-        Key: fileName,
-        Body: buffer,
-        ContentType: file.type,
-        CacheControl: 'public, max-age=31536000, immutable',
-      })
-    )
-
-    const publicUrl = process.env.CLOUDFLARE_R2_PUBLIC_URL
-      ? `${process.env.CLOUDFLARE_R2_PUBLIC_URL}/${fileName}`
-      : `https://${process.env.CLOUDFLARE_R2_BUCKET_NAME}.${process.env.CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${fileName}`
+    const publicUrl = await uploadToR2(fileName, file)
 
     return NextResponse.json({
       success: true,

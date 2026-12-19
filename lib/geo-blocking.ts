@@ -95,8 +95,8 @@ export function resolveRequestCountry(
 ): string | null {
   const candidates = [
     geoCountry,
-    headers.get('x-vercel-ip-country'),
     headers.get('cf-ipcountry'),
+    headers.get('x-vercel-ip-country'),
     headers.get('cloudfront-viewer-country'),
     headers.get('x-client-geo-country'),
     headers.get('x-appengine-country'),
