@@ -31,6 +31,8 @@ import {
 
 interface ChristmasHeroIllustrationProps {
   active?: boolean
+  /** Fades the artwork out (the 3D centrepiece has taken over); the slide's purple stays. */
+  artHidden?: boolean
 }
 
 const PLUM = '#5A1D6A'
@@ -162,7 +164,10 @@ function Bauble({
   )
 }
 
-export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllustrationProps) {
+export function ChristmasHeroIllustration({
+  active = true,
+  artHidden = false,
+}: ChristmasHeroIllustrationProps) {
   const snow = useMemo(() => generateArchSnow(16, 20261225), [])
 
   return (
@@ -188,7 +193,11 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
       </svg>
 
       {/* Desktop and tablet: the arched window tableau */}
-      <div className="pointer-events-none absolute inset-y-0 right-[4%] hidden items-end justify-end pb-[74px] md:flex lg:right-[7%] xl:right-[9%]">
+      <div
+        className={`pointer-events-none absolute inset-y-0 right-[4%] hidden items-end justify-end pb-[74px] transition-opacity duration-700 md:flex lg:right-[7%] xl:right-[9%] ${
+          artHidden ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
         <svg viewBox="0 0 480 426" className="block h-full w-auto" fill="none">
           <defs>
             <clipPath id="xmas-arch-clip">
@@ -298,7 +307,11 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
       </div>
 
       {/* Mobile: ornaments across the top right, a small window bottom right beside the buttons */}
-      <div className="pointer-events-none absolute inset-0 bottom-[74px] overflow-hidden md:hidden">
+      <div
+        className={`pointer-events-none absolute inset-0 bottom-[74px] overflow-hidden transition-opacity duration-700 md:hidden ${
+          artHidden ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
         <svg viewBox="0 0 180 64" className="absolute right-0 top-0 block h-auto w-[180px]" fill="none">
           <path d="M0 6 C50 22, 120 22, 180 4" stroke={LILAC} strokeOpacity="0.7" strokeWidth={1} />
           {[18, 44, 70, 96, 122, 148, 172].map((x, i) => {

@@ -4,7 +4,8 @@
  * Homepage hero slider.
  *
  * Three photo slides plus, while the festive flag is on (GET /api/festive),
- * a leading Christmas slide drawn by ChristmasHeroIllustration. With the
+ * a leading Christmas slide drawn by ChristmasHero3D (a three.js centrepiece
+ * over the flat ChristmasHeroIllustration, which stays as its fallback). With the
  * flag off the Christmas slide is removed from the slider entirely.
  *
  * Strict Dermaspace visual language:
@@ -18,7 +19,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
 import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Snowflake, Star } from 'lucide-react'
-import { ChristmasHeroIllustration } from './christmas-hero-illustration'
+import { ChristmasHero3D } from './christmas-hero-3d'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
 const CHRISTMAS_HERO_SLIDE_ENABLED = true
@@ -262,7 +263,10 @@ export default function Hero() {
                 }`}
               >
                 {slide.festive ? (
-                  <ChristmasHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
+                  <ChristmasHero3D
+                    active={isActiveSlide && isInView && !isDocHidden}
+                    allow3D={festiveData != null}
+                  />
                 ) : shouldMountPhoto ? (
                   <Image
                     src={slide.image}
