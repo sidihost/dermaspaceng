@@ -14,9 +14,11 @@
  * Layout (2026-12 redesign):
  *   1. Toolbar: back to the list, newer/older navigation, Copy JSON,
  *      and the person's profile.
- *   2. Summary card: a verdict ribbon, then who did what (Playfair
- *      headline), when (Africa/Lagos time), and a four-fact strip
- *      (device, browser, IP, outcome) with copyable identifiers.
+ *   2. Summary card: who did what (Playfair headline and a plain
+ *      sentence), when (Africa/Lagos time), and a four-fact strip
+ *      (device, browser, IP, risk verdict) with copyable identifiers.
+ *      No badges, pills or chips here (owner's request, 2026-12-21):
+ *      facts are plain text; the risk verdict lives in the fact strip.
  *   3. Main column: grouped session details (device, network, sign-in),
  *      the session chart, and the account's recent auth timeline.
  *   4. Right rail: security signals, the hash chain, record metadata.
@@ -56,7 +58,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  Lock,
   Network,
   Loader2,
 } from 'lucide-react'
@@ -304,8 +305,6 @@ export default function LoginEventDetailPage() {
   const identifier = (event.eventData as Record<string, unknown>)?.identifier as
     | string
     | undefined
-  const eventIcon = EVENT_ICONS[event.eventType] || <Activity className="h-3.5 w-3.5" />
-  const eventTone = EVENT_COLORS[event.eventType] || 'bg-gray-50 text-gray-600 border-gray-200'
   const verb = EVENT_VERBS[event.eventType] || formatLabel(event.eventType).toLowerCase()
 
   const isStaff = event.userRole === 'staff' || event.userRole === 'admin'
@@ -386,13 +385,6 @@ export default function LoginEventDetailPage() {
     null,
     2,
   )
-
-  const ribbon =
-    assessment.level === 'high'
-      ? 'bg-[#5A1D6A] text-white border-[#5A1D6A]'
-      : assessment.level === 'watch'
-        ? 'bg-[#FAF6FB] text-[#5A1D6A] border-[#5A1D6A]/15'
-        : 'bg-[#FAF6FB] text-[#7B2D8E] border-[#7B2D8E]/10'
 
   const enter = 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:fill-mode-both'
 
@@ -480,44 +472,10 @@ export default function LoginEventDetailPage() {
         aria-labelledby="event-headline"
         className={cn('overflow-hidden rounded-2xl border border-gray-200 bg-white', enter)}
       >
-        {/* Verdict ribbon */}
-        <div
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-5 py-2.5 sm:px-8',
-            ribbon,
-          )}
-        >
-          <span className="inline-flex items-center gap-2 text-[13px] font-semibold">
-            {assessment.level === 'ok' ? (
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-            ) : (
-              <ShieldAlert className="h-4 w-4 shrink-0" />
-            )}
-            {assessment.badge}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'h-1 w-1 rounded-full',
-                assessment.level === 'high' ? 'bg-white/50' : 'bg-current opacity-40',
-              )}
-            />
-            <span className="font-normal opacity-90">{assessment.title}</span>
-          </span>
-          <span
-            className={cn(
-              'hidden items-center gap-1.5 text-xs sm:inline-flex',
-              assessment.level === 'high' ? 'text-white/80' : 'text-gray-500',
-            )}
-          >
-            <Lock className="h-3 w-3" />
-            Security activity
-          </span>
-        </div>
-
         {/* Headline */}
         <div className="grid gap-6 px-5 pt-6 pb-6 sm:px-8 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
-          <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:gap-5">
-            <div className="relative shrink-0">
+          <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <div className="shrink-0">
               <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-[#7B2D8E]/15 bg-[#FAF6FB] text-lg font-semibold text-[#7B2D8E] sm:h-16 sm:w-16 sm:text-xl">
                 {event.userAvatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -531,49 +489,12 @@ export default function LoginEventDetailPage() {
                   <span>{initials}</span>
                 )}
               </div>
-              <span
-                className={cn(
-                  'absolute -right-1.5 -bottom-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white',
-                  isFailure ? 'bg-[#5A1D6A] text-white' : 'bg-[#7B2D8E] text-white',
-                )}
-                aria-hidden="true"
-              >
-                {eventIcon}
-              </span>
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
-                    eventTone,
-                  )}
-                >
-                  {eventIcon}
-                  {formatLabel(event.eventType)}
-                </span>
-                {event.userRole && (
-                  <span className="inline-flex items-center rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-600 capitalize">
-                    {event.userRole}
-                  </span>
-                )}
-                {methodLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-600">
-                    <KeyRound className="h-3 w-3 text-[#7B2D8E]" />
-                    {methodLabel}
-                  </span>
-                )}
-                {newDevice && (
-                  <span className="inline-flex items-center rounded-full border border-[#7B2D8E]/25 bg-[#FAF6FB] px-2.5 py-0.5 text-xs font-semibold text-[#7B2D8E]">
-                    New device
-                  </span>
-                )}
-              </div>
-
               <h1
                 id="event-headline"
-                className="mt-3 font-serif text-[26px] leading-[1.15] font-semibold tracking-tight break-words text-gray-900 sm:text-[34px]"
+                className="font-serif text-[26px] leading-[1.15] font-semibold tracking-tight break-words text-gray-900 sm:text-[34px]"
               >
                 {event.userName}
               </h1>
@@ -594,21 +515,19 @@ export default function LoginEventDetailPage() {
           </div>
 
           {/* When */}
-          <div className="flex items-end justify-between gap-4 border-t border-gray-100 pt-5 lg:block lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8 lg:text-right">
-            <div>
-              <p className="text-[11px] font-medium tracking-wide text-gray-400 uppercase">
-                Recorded
-              </p>
-              <p className="mt-1 text-[28px] leading-none font-semibold text-gray-900 tabular-nums sm:text-[32px]">
-                {createdTime}
-                <span className="ml-1.5 text-sm font-medium text-gray-400">WAT</span>
-              </p>
-              <p className="mt-1.5 text-sm text-gray-500">{createdDate}</p>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#7B2D8E]/[0.08] px-2.5 py-1 text-xs font-semibold text-[#7B2D8E] tabular-nums lg:mt-3">
-              <Clock className="h-3.5 w-3.5" />
-              {formatRelative(event.createdAt)}
-            </span>
+          <div className="border-t border-gray-100 pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8 lg:text-right">
+            <p className="text-[11px] font-medium tracking-wide text-gray-400 uppercase">
+              Recorded
+            </p>
+            <p className="mt-1 text-[28px] leading-none font-semibold text-gray-900 tabular-nums sm:text-[32px]">
+              {createdTime}
+              <span className="ml-1.5 text-sm font-medium text-gray-400">WAT</span>
+            </p>
+            <p className="mt-1.5 text-sm text-gray-500">
+              {createdDate}
+              <span aria-hidden="true" className="mx-1.5 text-gray-300">·</span>
+              <span className="tabular-nums text-gray-400">{formatRelative(event.createdAt)}</span>
+            </p>
           </div>
         </div>
 
@@ -854,11 +773,6 @@ export default function LoginEventDetailPage() {
                               {formatLabel(t.eventType)}
                             </span>
                             {tMethod && <span className="text-xs text-gray-500">{tMethod}</span>}
-                            {isCurrent && (
-                              <span className="inline-flex items-center rounded-full bg-[#7B2D8E] px-2 py-0.5 text-[10.5px] font-semibold text-white">
-                                Viewing
-                              </span>
-                            )}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500">
                             <span className="inline-flex items-center gap-1">
@@ -1045,6 +959,7 @@ export default function LoginEventDetailPage() {
             <dl className="divide-y divide-gray-100 px-5 py-1">
               <DataRow label="Record ID" value={`#${event.id}`} mono />
               <DataRow label="Event key" value={event.eventType} mono />
+              {event.userRole && <DataRow label="Account role" value={formatLabel(event.userRole)} />}
               <DataRow
                 label="Lagos time (WAT)"
                 value={lagos(created, {
