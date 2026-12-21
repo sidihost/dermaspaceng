@@ -1493,8 +1493,30 @@ input[type='search']::-ms-reveal {
   animation: christmas-flake-fall var(--flake-dur, 14s) linear var(--flake-delay, 0s) infinite;
 }
 
+/* Snow inside the arched window of the Christmas hero slide. */
+@keyframes christmas-arch-snow {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  8%   { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate3d(var(--snow-drift, 12px), 380px, 0); opacity: 0; }
+}
+
+.christmas-arch-snow {
+  animation-name: christmas-arch-snow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Freeze (not reset) every Christmas scene animation while the slide is
+   hidden, the hero is off screen or the tab is in the background. */
+.christmas-scene[data-paused] *,
+.christmas-scene[data-paused] {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .christmas-sway-a,
+  .christmas-arch-snow,
   .christmas-sway-b,
   .christmas-botanical-breathe,
   .christmas-flame-flicker,
