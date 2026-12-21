@@ -1,47 +1,99 @@
 'use client'
 
 /**
- * Christmas / Festive Snowfall & Bells Animation
+ * Christmas / Festive snowfall
  * ---------------------------------------------------------------
- * Luxury winter holiday animation designed specifically for Dermaspace.
+ * Site-wide festive snow for Dermaspace, drawn on one fixed canvas.
+ * Controlled from the Admin dashboard via `/api/festive`: when the
+ * festive flag is off this renders nothing at all.
  *
- * Design constraints strictly enforced:
- *   - Brand color palette: Pure White (#FFFFFF), Signature Purple (#7B2D8E),
- *     Deep Plum (#5A1D6A), and warm Holiday Champagne Gold (#D4AF37).
- *   - Flat design: ZERO gradients (no linear-gradient, no radial-gradient).
- *   - ZERO drop-shadows or box-shadows.
- *   - ZERO Zap or Sparkles icons.
- *   - Pure canvas animation only — zero added UI, badges, or overlays.
- *   - 100% Cross-Browser: Standard Canvas 2D paths only (ZERO ctx.ellipse calls
- *     to prevent crashes on iOS Safari, Android WebViews, and older browsers).
- *   - Retina / High-DPI crisp: Scales with window.devicePixelRatio.
- *   - Non-blocking: `pointer-events-none` full-screen canvas so every button,
- *     input, and link remains 100% clickable.
- *   - Controlled from Admin Dashboard via `/api/festive`.
+ * Look: three depths of snow. Far flakes are small and slow, near
+ * flakes are larger, and a few six-arm crystals turn slowly. Every
+ * flake is a lilac (#E9D5FF) fill with a 1px brand purple (#7B2D8E)
+ * hairline, so it reads as snow on the purple hero and as a fine
+ * pearl on white sections.
+ *
+ * Strict Dermaspace visual language:
+ *   • Brand purple (#7B2D8E), deep plum (#5A1D6A), soft lilac (#FAF6FB)
+ *     and the hero's lilac tint #E9D5FF. Flat fills, 1px hairlines.
+ *   • ZERO gradients, ZERO shadows or glows, ZERO Sparkles or Zap
+ *     icons (and no four-point star shapes).
+ *
+ * Performance:
+ *   • One requestAnimationFrame loop, capped near 30fps, no React state
+ *     per frame. Standard Canvas 2D paths only (no ctx.ellipse, which
+ *     crashes some iOS Safari and Android WebViews).
+ *   • Pauses while the tab is hidden; backing store capped at 1.5x DPR.
+ *   • prefers-reduced-motion: no snowfall at all.
+ *   • `pointer-events-none`, so every button and link stays clickable.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import useSWR from 'swr'
 import { isCelebrationStoryRoute } from '@/lib/celebrations'
 
-interface SnowflakeParticle {
+interface Flake {
   x: number
   y: number
-  radius: number
+  r: number
   speedY: number
-  speedX: number
+  sway: number
   swaySpeed: number
-  swayOffset: number
+  swayAmp: number
   rotation: number
   rotationSpeed: number
-  opacity: number
-  color: string
-  type: 'bell' | 'crystal' | 'star' | 'circle'
+  alpha: number
+  crystal: boolean
 }
+
+const FILL = '#E9D5FF'
+const LINE = '#7B2D8E'
+const CORE = '#FAF6FB'
 
 const fetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((r) => r.json())
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReduced(mq.matches)
+    update()
+    mq.addEventListener?.('change', update)
+    return () => mq.removeEventListener?.('change', update)
+  }, [])
+  return reduced
+}
+
+function makeFlake(width: number, height: number, fromTop: boolean): Flake {
+  const depth = Math.random()
+  // 0 to 0.55 far, 0.55 to 0.88 mid, rest near
+  const far = depth < 0.55
+  const near = depth >= 0.88
+  const crystal = near && Math.random() < 0.45
+  const r = crystal
+    ? 7 + Math.random() * 3
+    : far
+      ? 1.2 + Math.random() * 0.9
+      : near
+        ? 3 + Math.random() * 1.2
+        : 2 + Math.random() * 0.8
+  return {
+    x: Math.random() * width,
+    y: fromTop ? -10 - Math.random() * 40 : Math.random() * height,
+    r,
+    speedY: far ? 0.28 + Math.random() * 0.18 : near ? 0.7 + Math.random() * 0.3 : 0.45 + Math.random() * 0.2,
+    sway: Math.random() * Math.PI * 2,
+    swaySpeed: 0.008 + Math.random() * 0.012,
+    swayAmp: far ? 0.18 : near ? 0.45 : 0.3,
+    rotation: Math.random() * Math.PI,
+    rotationSpeed: (Math.random() - 0.5) * 0.012,
+    alpha: far ? 0.55 : near ? 0.95 : 0.75,
+    crystal,
+  }
+}
 
 export default function ChristmasAnimation() {
   const pathname = usePathname()
@@ -64,8 +116,12 @@ export default function ChristmasAnimation() {
     },
   )
 
+  const reducedMotion = usePrefersReducedMotion()
+
   // Respect admin switch. If data isn't loaded yet, default to true.
-  const isEnabled = !isSuppressedRoute && (data ? data.enabled !== false : true)
+  const isEnabled =
+    !isSuppressedRoute && !reducedMotion && (data ? data.enabled !== false : true)
+  const intensity = data?.intensity === 'festive' ? 'festive' : 'gentle'
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
@@ -77,333 +133,141 @@ export default function ChristmasAnimation() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    let animationFrameId = 0
-    let isRunning = true
+    let frameId = 0
+    let alive = true
+    let width = 0
+    let height = 0
 
-    // Check prefers-reduced-motion for a gentle, slow drift
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    let cssWidth = window.innerWidth || document.documentElement.clientWidth || 1024
-    let cssHeight = window.innerHeight || document.documentElement.clientHeight || 768
-
-    const setupCanvasSize = () => {
-      if (!canvas || !ctx) return
-      cssWidth = window.innerWidth || document.documentElement.clientWidth || 1024
-      cssHeight = window.innerHeight || document.documentElement.clientHeight || 768
-      // Cap backing store to 1x CSS pixels: cuts GPU texture RAM by 75% on
-      // Retina/HiDPI displays while soft falling snow remains visually crisp.
-      canvas.width = cssWidth
-      canvas.height = cssHeight
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
+    const resize = () => {
+      width = window.innerWidth || document.documentElement.clientWidth || 1024
+      height = window.innerHeight || document.documentElement.clientHeight || 768
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
+    resize()
+    window.addEventListener('resize', resize, { passive: true })
 
-    setupCanvasSize()
+    const base = width < 640 ? 18 : 34
+    const count = intensity === 'festive' ? Math.round(base * 1.5) : base
+    const flakes: Flake[] = Array.from({ length: count }, () => makeFlake(width, height, false))
 
-    const handleResize = () => {
-      setupCanvasSize()
-    }
-
-    window.addEventListener('resize', handleResize, { passive: true })
-
-    // Flat colors from Dermaspace palette:
-    // Visible against both pure white cards/sections and dark purple hero banners.
-    const FLAKE_COLORS = ['#7B2D8E', '#5A1D6A', '#D4AF37', '#9333EA', '#7B2D8E']
-    const BELL_COLORS = ['#7B2D8E', '#D4AF37', '#7B2D8E', '#5A1D6A']
-
-    // Lightweight particle count for low GPU/CPU overhead across devices
-    const count = reducedMotion
-      ? 8
-      : cssWidth < 640
-        ? 14
-        : 24
-
-    const particles: SnowflakeParticle[] = []
-
-    for (let i = 0; i < count; i++) {
-      const typeChoice = Math.random()
-      // ~20% Christmas bells, 30% 6-arm crystals, 25% stars, 25% circular snow
-      const type: SnowflakeParticle['type'] =
-        typeChoice < 0.20
-          ? 'bell'
-          : typeChoice < 0.50
-            ? 'crystal'
-            : typeChoice < 0.75
-              ? 'star'
-              : 'circle'
-
-      const radius =
-        type === 'bell'
-          ? Math.random() * 2.5 + 7
-          : Math.random() * 3.5 + 3.5
-
-      particles.push({
-        x: Math.random() * cssWidth,
-        y: Math.random() * cssHeight,
-        radius,
-        speedY: reducedMotion
-          ? 0.25
-          : type === 'bell'
-            ? Math.random() * 0.55 + 0.35
-            : Math.random() * 0.75 + 0.45,
-        speedX: (Math.random() - 0.5) * 0.3,
-        swaySpeed: Math.random() * 0.02 + 0.012,
-        swayOffset: Math.random() * Math.PI * 2,
-        rotation: (Math.random() - 0.5) * 0.3,
-        rotationSpeed: (Math.random() - 0.5) * 0.01,
-        opacity: Math.random() * 0.4 + 0.55,
-        color:
-          type === 'bell'
-            ? BELL_COLORS[Math.floor(Math.random() * BELL_COLORS.length)]
-            : FLAKE_COLORS[Math.floor(Math.random() * FLAKE_COLORS.length)],
-        type,
-      })
-    }
-
-    /**
-     * Draw Christmas Bell with swinging clapper & ribbon.
-     * Uses 100% universal Canvas 2D methods (arc, bezierCurveTo, lineTo)
-     * with ZERO ctx.ellipse to guarantee compatibility in all browsers.
-     */
-    function drawBell(
-      context: CanvasRenderingContext2D,
-      x: number,
-      y: number,
-      size: number,
-      rotation: number,
-      color: string,
-      opacity: number,
-      swayOffset: number,
-    ) {
-      context.save()
-      context.translate(x, y)
-      // Gentle swing angle
-      const chimeAngle = rotation + Math.sin(swayOffset * 1.5) * 0.2
-      context.rotate(chimeAngle)
-      context.globalAlpha = opacity
-
-      // 1. Top hanging ring
-      context.strokeStyle = color
-      context.lineWidth = 1.3
-      context.beginPath()
-      context.arc(0, -size * 0.95, size * 0.22, 0, Math.PI * 2)
-      context.stroke()
-
-      // 2. Bell body (flared Christmas bell contour with solid flat fill)
-      context.beginPath()
-      context.moveTo(-size * 0.28, -size * 0.72)
-      // Top crown
-      context.quadraticCurveTo(0, -size * 0.88, size * 0.28, -size * 0.72)
-      // Right waist and flare
-      context.bezierCurveTo(size * 0.35, -size * 0.2, size * 0.72, size * 0.38, size * 0.85, size * 0.64)
-      // Bottom curved rim
-      context.quadraticCurveTo(0, size * 0.76, -size * 0.85, size * 0.64)
-      // Left waist and flare
-      context.bezierCurveTo(-size * 0.72, size * 0.38, -size * 0.35, -size * 0.2, -size * 0.28, -size * 0.72)
-      context.closePath()
-      context.fillStyle = color
-      context.fill()
-
-      // 3. Bottom rim contour accent (flat, non-gradient)
-      context.strokeStyle = '#FFFFFF'
-      context.lineWidth = 1.1
-      context.beginPath()
-      context.moveTo(-size * 0.78, size * 0.62)
-      context.quadraticCurveTo(0, size * 0.74, size * 0.78, size * 0.62)
-      context.stroke()
-
-      // 4. Swinging clapper ball
-      const clapperX = Math.sin(swayOffset * 2.2) * (size * 0.25)
-      context.beginPath()
-      context.arc(clapperX, size * 0.74, size * 0.17, 0, Math.PI * 2)
-      context.fillStyle = color === '#7B2D8E' ? '#D4AF37' : '#7B2D8E'
-      context.fill()
-
-      // 5. Tiny festive bow at the top loop (universal arcs)
-      context.strokeStyle = '#7B2D8E'
-      context.lineWidth = 1.2
-      context.beginPath()
-      context.arc(-size * 0.26, -size * 0.82, size * 0.16, 0, Math.PI * 2)
-      context.arc(size * 0.26, -size * 0.82, size * 0.16, 0, Math.PI * 2)
-      context.stroke()
-
-      context.restore()
-    }
-
-    /**
-     * Draw 6-point snowflake crystal with solid flat lines.
-     */
-    function drawCrystal(
-      context: CanvasRenderingContext2D,
-      x: number,
-      y: number,
-      radius: number,
-      rotation: number,
-      color: string,
-      opacity: number,
-    ) {
-      context.save()
-      context.translate(x, y)
-      context.rotate(rotation)
-      context.strokeStyle = color
-      context.globalAlpha = opacity
-      context.lineWidth = 1.3
-      context.lineCap = 'round'
-
-      for (let i = 0; i < 6; i++) {
-        context.beginPath()
-        context.moveTo(0, 0)
-        context.lineTo(0, radius)
-        const branchY = radius * 0.55
-        const branchLen = radius * 0.35
-        context.moveTo(0, branchY)
-        context.lineTo(branchLen, branchY + branchLen * 0.5)
-        context.moveTo(0, branchY)
-        context.lineTo(-branchLen, branchY + branchLen * 0.5)
-        context.stroke()
-        context.rotate(Math.PI / 3)
+    const drawDot = (f: Flake) => {
+      ctx.globalAlpha = f.alpha
+      ctx.beginPath()
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
+      ctx.fillStyle = FILL
+      ctx.fill()
+      if (f.r >= 1.8) {
+        ctx.globalAlpha = f.alpha * 0.5
+        ctx.lineWidth = 1
+        ctx.strokeStyle = LINE
+        ctx.stroke()
       }
-
-      context.restore()
     }
 
-    /**
-     * Draw 4-point star crystal.
-     */
-    function drawStar(
-      context: CanvasRenderingContext2D,
-      x: number,
-      y: number,
-      radius: number,
-      rotation: number,
-      color: string,
-      opacity: number,
-    ) {
-      context.save()
-      context.translate(x, y)
-      context.rotate(rotation)
-      context.strokeStyle = color
-      context.globalAlpha = opacity
-      context.lineWidth = 1.3
-      context.lineCap = 'round'
-
-      for (let i = 0; i < 4; i++) {
-        context.beginPath()
-        context.moveTo(0, 0)
-        context.lineTo(0, radius)
-        context.stroke()
-        context.rotate(Math.PI / 2)
+    const drawCrystal = (f: Flake) => {
+      ctx.save()
+      ctx.translate(f.x, f.y)
+      ctx.rotate(f.rotation)
+      ctx.lineCap = 'round'
+      // Two passes: a purple hairline body, then a lilac core line on top.
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.globalAlpha = pass === 0 ? f.alpha * 0.55 : f.alpha
+        ctx.strokeStyle = pass === 0 ? LINE : FILL
+        ctx.lineWidth = pass === 0 ? 2.4 : 1.1
+        ctx.beginPath()
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3
+          const cos = Math.cos(a)
+          const sin = Math.sin(a)
+          ctx.moveTo(0, 0)
+          ctx.lineTo(cos * f.r, sin * f.r)
+          // little side branches two thirds out
+          const bx = cos * f.r * 0.6
+          const by = sin * f.r * 0.6
+          const b = f.r * 0.3
+          ctx.moveTo(bx, by)
+          ctx.lineTo(bx + Math.cos(a + 0.7) * b, by + Math.sin(a + 0.7) * b)
+          ctx.moveTo(bx, by)
+          ctx.lineTo(bx + Math.cos(a - 0.7) * b, by + Math.sin(a - 0.7) * b)
+        }
+        ctx.stroke()
       }
-
-      // Center decorative pin
-      context.beginPath()
-      context.arc(0, 0, 1.2, 0, Math.PI * 2)
-      context.fillStyle = color
-      context.fill()
-
-      context.restore()
+      ctx.globalAlpha = f.alpha
+      ctx.beginPath()
+      ctx.arc(0, 0, 1.2, 0, Math.PI * 2)
+      ctx.fillStyle = CORE
+      ctx.fill()
+      ctx.restore()
     }
 
-    // Target ~30fps to cut GPU upload & draw overhead in half while
-    // keeping slow drifting snow smooth.
-    const FRAME_INTERVAL_MS = 33
-    let lastTime = performance.now()
+    const FRAME_MS = 33
+    let last = performance.now()
+    let wind = 0
 
-    const render = (time: number) => {
-      if (!isRunning || document.hidden) {
-        animationFrameId = 0
+    const render = (now: number) => {
+      if (!alive || document.hidden) {
+        frameId = 0
         return
       }
+      const elapsed = now - last
+      if (elapsed >= FRAME_MS) {
+        const dt = Math.min(Math.max(elapsed / 16.67, 0.5), 3)
+        last = now
+        wind += 0.0025 * dt
+        const gust = Math.sin(wind) * 0.25
 
-      const now = time || performance.now()
-      const elapsed = now - lastTime
-
-      if (elapsed >= FRAME_INTERVAL_MS) {
-        const delta = Math.min(Math.max(elapsed / 16.67, 0.5), 3)
-        lastTime = now
-
-        ctx.clearRect(0, 0, cssWidth, cssHeight)
-
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i]
-
-          // Physics update
-          p.swayOffset += p.swaySpeed * delta
-          p.y += p.speedY * delta
-          p.x += (p.speedX + Math.sin(p.swayOffset) * 0.45) * delta
-          p.rotation += p.rotationSpeed * delta
-
-          // Wrap boundaries
-          if (p.y > cssHeight + 25) {
-            p.y = -20
-            p.x = Math.random() * cssWidth
+        ctx.clearRect(0, 0, width, height)
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i]
+          f.sway += f.swaySpeed * dt
+          f.y += f.speedY * dt
+          f.x += (Math.sin(f.sway) * f.swayAmp + gust * (f.speedY + 0.2)) * dt
+          f.rotation += f.rotationSpeed * dt
+          if (f.y > height + 12) {
+            flakes[i] = makeFlake(width, height, true)
+            continue
           }
-          if (p.x > cssWidth + 20) p.x = -15
-          if (p.x < -20) p.x = cssWidth + 15
-
-          // Render particle
-          if (p.type === 'bell') {
-            drawBell(ctx, p.x, p.y, p.radius, p.rotation, p.color, p.opacity, p.swayOffset)
-          } else if (p.type === 'crystal') {
-            drawCrystal(ctx, p.x, p.y, p.radius, p.rotation, p.color, p.opacity)
-          } else if (p.type === 'star') {
-            drawStar(ctx, p.x, p.y, p.radius * 0.9, p.rotation, p.color, p.opacity)
-          } else {
-            // Soft solid circular snow flake with delicate brand outline
-            ctx.save()
-            ctx.beginPath()
-            ctx.arc(p.x, p.y, p.radius * 0.5, 0, Math.PI * 2)
-            ctx.fillStyle = p.color
-            ctx.globalAlpha = p.opacity * 0.65
-            ctx.fill()
-            // Hairline outline to guarantee visibility on pure white backgrounds
-            ctx.strokeStyle = '#7B2D8E'
-            ctx.lineWidth = 0.6
-            ctx.globalAlpha = p.opacity * 0.4
-            ctx.stroke()
-            ctx.restore()
-          }
+          if (f.x > width + 12) f.x = -12
+          else if (f.x < -12) f.x = width + 12
+          if (f.crystal) drawCrystal(f)
+          else drawDot(f)
         }
+        ctx.globalAlpha = 1
       }
-
-      animationFrameId = requestAnimationFrame(render)
+      frameId = requestAnimationFrame(render)
     }
 
-    const startLoop = () => {
-      if (!isRunning || document.hidden || animationFrameId) return
-      lastTime = performance.now()
-      animationFrameId = requestAnimationFrame(render)
+    const start = () => {
+      if (!alive || document.hidden || frameId) return
+      last = performance.now()
+      frameId = requestAnimationFrame(render)
     }
 
-    const handleVisibility = () => {
+    const onVisibility = () => {
       if (document.hidden) {
-        if (animationFrameId) {
-          cancelAnimationFrame(animationFrameId)
-          animationFrameId = 0
-        }
+        if (frameId) cancelAnimationFrame(frameId)
+        frameId = 0
       } else {
-        startLoop()
+        start()
       }
     }
-    document.addEventListener('visibilitychange', handleVisibility)
-
-    startLoop()
+    document.addEventListener('visibilitychange', onVisibility)
+    start()
 
     return () => {
-      isRunning = false
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId)
-        animationFrameId = 0
-      }
-      window.removeEventListener('resize', handleResize)
-      document.removeEventListener('visibilitychange', handleVisibility)
-      // Explicitly release GPU canvas backing store memory on unmount
+      alive = false
+      if (frameId) cancelAnimationFrame(frameId)
+      frameId = 0
+      window.removeEventListener('resize', resize)
+      document.removeEventListener('visibilitychange', onVisibility)
+      // Release the canvas backing store
       canvas.width = 0
       canvas.height = 0
     }
-  }, [isEnabled])
+  }, [isEnabled, intensity])
 
   if (!isEnabled) return null
 

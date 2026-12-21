@@ -139,3 +139,92 @@ export function computeLaserPulseRings(
 
   return rings
 }
+
+export interface WreathLeafSpec {
+  x: number
+  y: number
+  rx: number
+  ry: number
+  rotate: number
+  tone: 'back' | 'mid' | 'front'
+}
+
+/**
+ * Leaves for the flat Christmas wreath: five concentric rings (two
+ * back, two mid, one front) whose leaves tilt alternately off the tangent so the
+ * wreath reads as hand-built rather than stamped. Pure and deterministic,
+ * so server and client render the same SVG.
+ */
+export function generateWreathLeaves(
+  cx: number,
+  cy: number,
+  r: number,
+  scale = 1,
+): WreathLeafSpec[] {
+  const s = Math.max(0.2, scale)
+  const perRing = 30
+  const rings: Array<{ tone: WreathLeafSpec['tone']; offset: number; size: number; phase: number }> = [
+    { tone: 'back', offset: 10 * s, size: 1.15, phase: 0 },
+    { tone: 'back', offset: -10 * s, size: 1, phase: 0.5 },
+    { tone: 'mid', offset: 4 * s, size: 1.05, phase: 0.25 },
+    { tone: 'mid', offset: -4 * s, size: 0.95, phase: 0.75 },
+    { tone: 'front', offset: 0, size: 0.55, phase: 0.1 },
+  ]
+  const leaves: WreathLeafSpec[] = []
+  for (const ring of rings) {
+    for (let i = 0; i < perRing; i++) {
+      const t = (i + ring.phase) / perRing
+      const angle = t * Math.PI * 2
+      const radius = r + ring.offset
+      const tilt = i % 2 === 0 ? 32 : -32
+      leaves.push({
+        x: round2(cx + radius * Math.cos(angle)),
+        y: round2(cy + radius * Math.sin(angle)),
+        rx: round2(12 * s * ring.size),
+        ry: round2(5 * s * ring.size),
+        rotate: round2((angle * 180) / Math.PI + 90 + tilt),
+        tone: ring.tone,
+      })
+    }
+  }
+  return leaves
+}
+
+export interface ArchSnowSpec {
+  x: number
+  y: number
+  r: number
+  opacity: number
+  durationSec: number
+  delaySec: number
+  drift: number
+}
+
+/**
+ * Snow that falls inside the arched window of the Christmas hero slide
+ * (SVG user units of the 480 x 470 desktop scene). Deterministic.
+ */
+export function generateArchSnow(count: number, seed = 20261225): ArchSnowSpec[] {
+  const safeCount = Math.max(0, Math.min(40, Math.floor(count)))
+  const rand = createRng(seed)
+  const specs: ArchSnowSpec[] = []
+  for (let i = 0; i < safeCount; i++) {
+    const near = i % 3 === 0
+    specs.push({
+      x: round2(84 + rand() * 312),
+      y: round2(30 + rand() * 40),
+      r: round2(near ? 2.2 + rand() * 1.2 : 1 + rand() * 1),
+      opacity: round2(near ? 0.9 : 0.45 + rand() * 0.3),
+      durationSec: round2(near ? 9 + rand() * 3 : 13 + rand() * 6),
+      // Negative delays start each flake part-way through its fall, so the
+      // window is already snowing on the first frame.
+      delaySec: round2(-rand() * 18),
+      drift: round2((rand() - 0.5) * 36),
+    })
+  }
+  return specs
+}
+
+function round2(n: number) {
+  return Math.round(n * 100) / 100
+}
