@@ -1,15 +1,5 @@
 "use client"
 
-/*
- * Dashboard activity feed: the member's requests (gift cards, support,
- * consultations) and notifications from /api/user/activity, polled every
- * 30s, with a detail sheet per request.
- *
- * Strict Dermaspace visual language: brand purple (#7B2D8E), deep plum
- * (#5A1D6A), soft lilac (#FAF6FB), flat white, 1px hairlines.
- * ZERO gradients, ZERO shadows, ZERO Sparkles or Zap icons.
- */
-
 import { useState, useEffect, useRef } from "react"
 import { playSound } from "@/lib/notification-sound"
 import { 
@@ -133,28 +123,25 @@ export default function ActivityFeed() {
   }
 
   const getStatusColor = (status: string) => {
-    const done = { bg: "bg-[#7B2D8E]/10 border border-transparent", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> }
-    const closed = { bg: "bg-gray-100 border border-transparent", text: "text-gray-500", icon: <XCircle className="w-3 h-3" /> }
     const colors: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
-      pending: { bg: "bg-white border border-gray-200", text: "text-gray-600", icon: <Clock className="w-3 h-3" /> },
-      approved: done,
-      confirmed: done,
-      completed: done,
-      resolved: done,
-      rejected: closed,
-      cancelled: closed,
-      open: { bg: "bg-white border border-[#7B2D8E]/30", text: "text-[#7B2D8E]", icon: <AlertCircle className="w-3 h-3" /> },
-      in_progress: { bg: "bg-[#5A1D6A]/10 border border-transparent", text: "text-[#5A1D6A]", icon: <RefreshCw className="w-3 h-3" /> },
+      pending: { bg: "bg-amber-100", text: "text-amber-700", icon: <Clock className="w-3 h-3" /> },
+      approved: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      confirmed: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      completed: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      resolved: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      rejected: { bg: "bg-red-100", text: "text-red-700", icon: <XCircle className="w-3 h-3" /> },
+      cancelled: { bg: "bg-red-100", text: "text-red-700", icon: <XCircle className="w-3 h-3" /> },
+      open: { bg: "bg-orange-100", text: "text-orange-700", icon: <AlertCircle className="w-3 h-3" /> },
+      in_progress: { bg: "bg-purple-100", text: "text-purple-700", icon: <RefreshCw className="w-3 h-3" /> },
     }
     return colors[status] || colors.pending
   }
 
   const getTypeIcon = (type: string) => {
-    const tile = "text-[#7B2D8E] bg-[#FAF6FB] border border-[#7B2D8E]/10"
     const icons: Record<string, { icon: React.ReactNode; color: string }> = {
-      gift_card: { icon: <Gift className="w-[18px] h-[18px]" />, color: tile },
-      complaint: { icon: <MessageSquare className="w-[18px] h-[18px]" />, color: tile },
-      consultation: { icon: <Calendar className="w-[18px] h-[18px]" />, color: tile },
+      gift_card: { icon: <Gift className="w-5 h-5" />, color: "text-pink-600 bg-pink-100" },
+      complaint: { icon: <MessageSquare className="w-5 h-5" />, color: "text-orange-600 bg-orange-100" },
+      consultation: { icon: <Calendar className="w-5 h-5" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
     }
     return icons[type] || icons.complaint
   }
@@ -171,17 +158,17 @@ export default function ActivityFeed() {
     if (diffMins < 60) return `${diffMins}m ago`
     if (diffHours < 24) return `${diffHours}h ago`
     if (diffDays < 7) return `${diffDays}d ago`
-    return date.toLocaleDateString("en-NG", { month: "short", day: "numeric", timeZone: "Africa/Lagos" })
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
   }
 
   const getTitle = (item: ActivityItem) => {
     switch (item.type) {
       case "gift_card":
-        return `Gift card request · ₦${item.amount?.toLocaleString("en-NG")}`
+        return `Gift Card Request - ₦${item.amount?.toLocaleString()}`
       case "complaint":
         return item.subject || "Support Request"
       case "consultation":
-        return `Consultation · ${item.concern_type}`
+        return `Consultation - ${item.concern_type}`
       default:
         return "Request"
     }
@@ -196,183 +183,158 @@ export default function ActivityFeed() {
 
   if (loading) {
     return (
-      <section aria-label="Activity" aria-busy="true" className="bg-white rounded-2xl border border-gray-100 p-4 lg:p-5">
-        <div className="h-4 w-24 rounded bg-gray-100 motion-safe:animate-pulse" />
-        <div className="mt-4 space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FAF6FB] motion-safe:animate-pulse" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 w-2/3 rounded bg-gray-100 motion-safe:animate-pulse" />
-                <div className="h-3 w-1/3 rounded bg-gray-100 motion-safe:animate-pulse" />
-              </div>
-            </div>
-          ))}
+      <div className="bg-white rounded-2xl border border-gray-100 p-4">
+        <div className="flex items-center justify-center py-6">
+          <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
         </div>
-      </section>
+      </div>
     )
   }
 
-  const tabs = [
-    { id: "activity" as const, label: "My requests", count: 0 },
-    { id: "notifications" as const, label: "Notifications", count: unreadCount },
-  ]
-
   return (
     <>
-      <section
-        aria-labelledby="activity-feed-title"
-        className="bg-white rounded-2xl border border-gray-100 overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-200 motion-safe:fill-mode-both"
-      >
-        {/* Header: title + segmented control on a hairline track */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 lg:px-5 pt-4 lg:pt-5 pb-3">
-          <div>
-            <h2 id="activity-feed-title" className="text-[15px] font-semibold text-gray-900">Activity</h2>
-            <p className="text-[12px] text-gray-500 mt-0.5">Requests you have made and updates from our team</p>
-          </div>
-          <div role="tablist" aria-label="Activity view" className="inline-flex p-1 rounded-xl border border-gray-100 bg-[#FAF6FB] self-start sm:self-auto">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-colors ${
-                  activeTab === tab.id
-                    ? "bg-white border-[#7B2D8E]/15 text-[#7B2D8E]"
-                    : "border-transparent text-gray-500 hover:text-[#7B2D8E]"
-                }`}
-              >
-                {tab.label}
-                {tab.count > 0 && (
-                  <span
-                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
-                    aria-label={`${tab.count} unread`}
-                  >
-                    {tab.count > 9 ? "9+" : tab.count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+        {/* Tabs — trimmed py-3 → py-2.5 to match the tighter
+            dashboard rhythm. The 2px active underline keeps the
+            tab obvious even at the smaller height. */}
+        <div className="flex border-b border-gray-100">
+          <button
+            onClick={() => setActiveTab("activity")}
+            className={`flex-1 px-4 py-2.5 text-[13.5px] font-medium transition-colors ${
+              activeTab === "activity"
+                ? "text-[#7B2D8E] border-b-2 border-[#7B2D8E] bg-[#7B2D8E]/5"
+                : "text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            My Requests
+          </button>
+          <button
+            onClick={() => setActiveTab("notifications")}
+            className={`flex-1 px-4 py-2.5 text-[13.5px] font-medium transition-colors relative ${
+              activeTab === "notifications"
+                ? "text-[#7B2D8E] border-b-2 border-[#7B2D8E] bg-[#7B2D8E]/5"
+                : "text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            Notifications
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-3 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Content */}
-        <div className="px-2 lg:px-3 pb-2 lg:pb-3">
+        <div className="p-3">
           {activeTab === "activity" ? (
             allActivities.length === 0 ? (
-              <div className="mx-2 mb-2 rounded-xl border border-dashed border-[#7B2D8E]/20 bg-[#FAF6FB] text-center px-6 py-8">
-                <div className="w-11 h-11 rounded-2xl bg-white border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-3">
-                  <Calendar className="w-5 h-5 text-[#7B2D8E]" />
+              <div className="text-center py-6">
+                <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2.5">
+                  <Calendar className="w-5 h-5 text-gray-400" />
                 </div>
-                <p className="text-gray-900 text-[13.5px] font-semibold">No requests yet</p>
-                <p className="text-gray-500 text-[12px] mt-1 max-w-xs mx-auto">
+                <p className="text-gray-500 text-[13.5px]">No requests yet</p>
+                <p className="text-gray-400 text-[11.5px] mt-1">
                   Your gift card requests, complaints, and consultations will appear here
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-gray-100">
+              <div className="space-y-2">
                 {allActivities.slice(0, 5).map((item) => {
                   const typeConfig = getTypeIcon(item.type)
                   const statusConfig = getStatusColor(item.status)
                   const hasReplies = item.replies && item.replies.length > 0
 
                   return (
-                    <li key={`${item.type}-${item.id}`}>
-                      <button
-                        onClick={() => setSelectedItem(item)}
-                        className="group w-full flex items-center gap-3 px-2.5 py-3 rounded-xl hover:bg-[#FAF6FB] transition-colors text-left"
-                      >
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${typeConfig.color}`}>
-                          {typeConfig.icon}
+                    <button
+                      key={`${item.type}-${item.id}`}
+                      onClick={() => setSelectedItem(item)}
+                      className="w-full flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-gray-50 transition-colors text-left"
+                    >
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${typeConfig.color}`}>
+                        {typeConfig.icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-medium text-gray-900 text-sm truncate">
+                            {getTitle(item)}
+                          </p>
+                          <span className="text-xs text-gray-400 flex-shrink-0">
+                            {formatDate(item.created_at)}
+                          </span>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-baseline justify-between gap-3">
-                            <p className="font-medium text-gray-900 text-[13.5px] truncate first-letter:uppercase">
-                              {getTitle(item)}
-                            </p>
-                            <span className="text-[11.5px] text-gray-400 flex-shrink-0 tabular-nums">
-                              {formatDate(item.created_at)}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.text}`}>
+                            {statusConfig.icon}
+                            {item.status.replace(/_/g, " ")}
+                          </span>
+                          {hasReplies && (
+                            <span className="inline-flex items-center gap-1 text-xs text-[#7B2D8E]">
+                              <MessageSquare className="w-3 h-3" />
+                              {item.replies.length} reply
                             </span>
-                          </div>
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <span className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-semibold capitalize ${statusConfig.bg} ${statusConfig.text}`}>
-                              {statusConfig.icon}
-                              {item.status.replace(/_/g, " ")}
-                            </span>
-                            {hasReplies && (
-                              <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#7B2D8E]">
-                                <MessageSquare className="w-3 h-3" />
-                                {item.replies.length} {item.replies.length === 1 ? "reply" : "replies"}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
-                        <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-[#7B2D8E] flex-shrink-0 motion-safe:transition-transform group-hover:translate-x-0.5" />
-                      </button>
-                    </li>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-gray-300 flex-shrink-0 mt-1" />
+                    </button>
                   )
                 })}
-              </ul>
+              </div>
             )
           ) : (
             notifications.length === 0 ? (
-              <div className="mx-2 mb-2 rounded-xl border border-dashed border-[#7B2D8E]/20 bg-[#FAF6FB] text-center px-6 py-8">
-                <div className="w-11 h-11 rounded-2xl bg-white border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-3">
-                  <Bell className="w-5 h-5 text-[#7B2D8E]" />
+              <div className="text-center py-6">
+                <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2.5">
+                  <Bell className="w-5 h-5 text-gray-400" />
                 </div>
-                <p className="text-gray-900 text-[13.5px] font-semibold">No notifications</p>
-                <p className="text-gray-500 text-[12px] mt-1 max-w-xs mx-auto">
+                <p className="text-gray-500 text-[13.5px]">No notifications</p>
+                <p className="text-gray-400 text-[11.5px] mt-1">
                   You&apos;ll be notified when there are updates to your requests
                 </p>
               </div>
             ) : (
-              <div>
+              <div className="space-y-1.5">
                 {unreadCount > 0 && (
-                  <div className="flex justify-end px-2.5 pb-1">
-                    <button
-                      onClick={markNotificationsRead}
-                      className="text-[12px] text-[#7B2D8E] font-semibold hover:text-[#5A1D6A]"
-                    >
-                      Mark all as read
-                    </button>
-                  </div>
+                  <button
+                    onClick={markNotificationsRead}
+                    className="text-[11.5px] text-[#7B2D8E] font-medium hover:underline mb-1.5"
+                  >
+                    Mark all as read
+                  </button>
                 )}
-                <ul className="divide-y divide-gray-100">
-                  {notifications.slice(0, 10).map((notification) => (
-                    <li
-                      key={notification.id}
-                      className="flex items-start gap-3 px-2.5 py-3"
-                    >
-                      <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border ${
-                        notification.is_read ? "bg-white border-gray-100" : "bg-[#FAF6FB] border-[#7B2D8E]/15"
+                {notifications.slice(0, 10).map((notification) => (
+                  <div
+                    key={notification.id}
+                    className={`p-2.5 rounded-xl transition-colors ${
+                      notification.is_read ? "bg-white" : "bg-[#7B2D8E]/5"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                        notification.is_read ? "bg-gray-100" : "bg-[#7B2D8E]/10"
                       }`}>
-                        <Bell className={`w-[18px] h-[18px] ${notification.is_read ? "text-gray-400" : "text-[#7B2D8E]"}`} />
-                        {!notification.is_read && (
-                          <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#7B2D8E] border-2 border-white" aria-label="Unread" />
-                        )}
+                        <Bell className={`w-4 h-4 ${notification.is_read ? "text-gray-400" : "text-[#7B2D8E]"}`} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <p className={`text-[13.5px] truncate ${notification.is_read ? "text-gray-600" : "text-gray-900 font-semibold"}`}>
-                            {notification.title}
-                          </p>
-                          <span className="text-[11.5px] text-gray-400 flex-shrink-0 tabular-nums">
-                            {formatDate(notification.created_at)}
-                          </span>
-                        </div>
-                        <p className="text-[12.5px] text-gray-500 mt-0.5 line-clamp-2">
+                        <p className={`text-sm ${notification.is_read ? "text-gray-600" : "text-gray-900 font-medium"}`}>
+                          {notification.title}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
                           {notification.message}
                         </p>
+                        <p className="text-xs text-gray-400 mt-1">
+                          {formatDate(notification.created_at)}
+                        </p>
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                  </div>
+                ))}
               </div>
             )
           )}
         </div>
-      </section>
+      </div>
 
       {/* Detail Modal */}
       {/* z-[70] keeps the sheet ABOVE the mobile bottom nav (z-50),
@@ -404,7 +366,7 @@ export default function ActivityFeed() {
             >
               {/* Status */}
               <div className="flex items-center gap-3">
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium capitalize ${getStatusColor(selectedItem.status).bg} ${getStatusColor(selectedItem.status).text}`}>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium ${getStatusColor(selectedItem.status).bg} ${getStatusColor(selectedItem.status).text}`}>
                   {getStatusColor(selectedItem.status).icon}
                   {selectedItem.status.replace(/_/g, " ")}
                 </span>
@@ -417,7 +379,7 @@ export default function ActivityFeed() {
               {selectedItem.type === "gift_card" && (() => {
                 const designObj = findGiftCardDesignById(selectedItem.design || selectedItem.design_name)
                 return (
-                <div className="bg-[#FAF6FB] border border-[#7B2D8E]/10 rounded-xl p-4 space-y-2">
+                <div className="bg-gray-50 rounded-xl p-4 space-y-2">
                   <div className="flex justify-between gap-3">
                     <span className="text-sm text-gray-500 flex-shrink-0">Amount</span>
                     <span className="text-sm font-semibold text-gray-900 text-right min-w-0">
@@ -455,7 +417,7 @@ export default function ActivityFeed() {
               })()}
 
               {selectedItem.type === "complaint" && (
-                <div className="bg-[#FAF6FB] border border-[#7B2D8E]/10 rounded-xl p-4">
+                <div className="bg-gray-50 rounded-xl p-4">
                   <p className="text-sm text-gray-600 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     {selectedItem.message}
                   </p>
@@ -463,7 +425,7 @@ export default function ActivityFeed() {
               )}
 
               {selectedItem.type === "consultation" && (
-                <div className="bg-[#FAF6FB] border border-[#7B2D8E]/10 rounded-xl p-4 space-y-2">
+                <div className="bg-gray-50 rounded-xl p-4 space-y-2">
                   <div className="flex justify-between gap-3">
                     <span className="text-sm text-gray-500 flex-shrink-0">Concern</span>
                     <span className="text-sm text-gray-900 capitalize text-right min-w-0 break-words">{selectedItem.concern_type}</span>
@@ -471,7 +433,7 @@ export default function ActivityFeed() {
                   <div className="flex justify-between gap-3">
                     <span className="text-sm text-gray-500 flex-shrink-0">Preferred Date</span>
                     <span className="text-sm text-gray-900 text-right min-w-0">
-                      {new Date(selectedItem.preferred_date || "").toLocaleDateString("en-NG", { timeZone: "Africa/Lagos" })}
+                      {new Date(selectedItem.preferred_date || "").toLocaleDateString()}
                     </span>
                   </div>
                   <div className="flex justify-between gap-3">

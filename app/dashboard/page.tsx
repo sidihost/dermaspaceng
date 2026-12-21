@@ -1,20 +1,5 @@
 'use client'
 
-/*
- * Signed-in member dashboard (/dashboard).
- *
- * Strict Dermaspace visual language:
- *   - Brand purple (#7B2D8E), deep plum (#5A1D6A), soft lilac (#FAF6FB),
- *     flat white surfaces and 1px hairline borders.
- *   - ZERO gradients, ZERO shadows, ZERO Sparkles or Zap icons.
- *   - Lexend Deca for UI text, Playfair Display (font-serif) for the
- *     greeting, figures and seasonal headlines.
- *
- * Data: /api/auth/me (user, membership, celebration links), /api/tickets
- * (support unread), /api/derma/sessions (Derma AI history); favourites via
- * useFavorites; ActivityFeed and SecurityReminder fetch their own data.
- */
-
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -65,80 +50,6 @@ function ButterflyLogo({ className = "w-6 h-6" }: { className?: string }) {
     <svg className={className} viewBox="0 0 32 32" fill="currentColor">
       <path d="M16 4c-3.3 0-6 2.7-6 6 0 2 1 3.7 2.4 4.9-.8.4-1.7 1.1-2.4 1.7-2-1.6-4.7-2.6-7.3-2.6-.8 0-1.3.5-1.3 1.3s.5 1.3 1.3 1.3c1.9 0 3.6.7 5.1 1.7C6 20 5.3 22.3 5.3 24.7c0 .8.5 1.3 1.3 1.3s1.3-.5 1.3-1.3c0-1.9.5-3.6 1.5-5.1.7.4 1.5.8 2.3 1.1-.7 1.5-1.1 3.2-1.1 4.9 0 3.3 2.7 5.7 5.3 5.7s5.3-2.4 5.3-5.7c0-1.7-.4-3.5-1.1-4.9.8-.3 1.6-.7 2.3-1.1 1 1.5 1.5 3.2 1.5 5.1 0 .8.5 1.3 1.3 1.3s1.3-.5 1.3-1.3c0-2.4-.7-4.7-2.4-6.3 1.5-1 3.2-1.7 5.1-1.7.8 0 1.3-.5 1.3-1.3s-.5-1.3-1.3-1.3c-2.7 0-5.3 1.1-7.3 2.6-.7-.7-1.6-1.3-2.4-1.7C21 13.7 22 12 22 10c0-3.3-2.7-6-6-6zm0 2.7c1.9 0 3.3 1.5 3.3 3.3S17.9 13.3 16 13.3s-3.3-1.5-3.3-3.3S14.1 6.7 16 6.7z"/>
     </svg>
-  )
-}
-
-// Greeting and date in the spa's own timezone (Africa/Lagos), so a
-// member abroad still sees the day as the Lagos studios see it.
-function getLagosGreeting(now: Date = new Date()): { greeting: string; dateLabel: string } {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: 'numeric', hourCycle: 'h23' }).format(now),
-  )
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  const dateLabel = new Intl.DateTimeFormat('en-NG', {
-    timeZone: 'Africa/Lagos',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(now)
-  return { greeting, dateLabel }
-}
-
-// Seasonal edition card (birthday, Christmas, New Year). Flat soft
-// lilac surface, hairline brand border, serif headline, one primary
-// and one secondary action.
-function CelebrationCard({
-  icon: Icon,
-  eyebrow,
-  title,
-  body,
-  primary,
-  secondary,
-}: {
-  icon: typeof Gift
-  eyebrow: string
-  title: string
-  body: string
-  primary: { href: string; label: string }
-  secondary: { href: string; label: string }
-}) {
-  return (
-    <section className="relative overflow-hidden rounded-2xl border border-[#7B2D8E]/20 bg-[#FAF6FB] p-4 sm:p-5 lg:p-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
-      <Icon className="pointer-events-none absolute -right-4 -bottom-6 w-32 h-32 text-[#7B2D8E]/[0.06]" aria-hidden="true" />
-      <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 lg:gap-6">
-        <div className="flex items-start gap-3.5 lg:gap-4 min-w-0">
-          <span className="w-11 h-11 lg:w-12 lg:h-12 rounded-2xl border border-[#7B2D8E]/20 bg-white flex items-center justify-center flex-shrink-0">
-            <Icon className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[10.5px] lg:text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
-              {eyebrow}
-            </p>
-            <h2 className="mt-1 font-serif text-lg lg:text-xl font-semibold text-gray-900 leading-snug">
-              {title}
-            </h2>
-            <p className="text-[12.5px] lg:text-[13px] text-gray-600 mt-1 leading-relaxed max-w-xl">
-              {body}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-          <Link
-            href={primary.href}
-            className="group inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#7B2D8E] text-white text-[13px] font-semibold hover:bg-[#5A1D6A] transition-colors"
-          >
-            {primary.label}
-            <ArrowRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </Link>
-          <Link
-            href={secondary.href}
-            className="inline-flex items-center h-10 px-4 rounded-xl border border-[#7B2D8E]/20 bg-white text-[#7B2D8E] text-[13px] font-semibold hover:border-[#7B2D8E]/50 transition-colors"
-          >
-            {secondary.label}
-          </Link>
-        </div>
-      </div>
-    </section>
   )
 }
 
@@ -303,7 +214,7 @@ export default function DashboardPage() {
                 sessions.slice(0, 5).map((s: { id: string; title: string; createdAt?: string }) => ({
                   id: s.id,
                   title: s.title,
-                  date: s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' }) : '',
+                  date: s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '',
                 })),
               )
             } catch {
@@ -586,7 +497,7 @@ export default function DashboardPage() {
                 <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
                   <img src="/avatars/tour-1.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
-                <span className="w-24 h-24 rounded-full border-[3px] border-white overflow-hidden outline outline-2 outline-[#7B2D8E]/30 relative z-[1]">
+                <span className="w-24 h-24 rounded-full border-[3px] border-white overflow-hidden ring-2 ring-[#7B2D8E]/30 relative z-[1]">
                   <img src="/avatars/tour-2.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
                 <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
@@ -779,168 +690,112 @@ export default function DashboardPage() {
         </div>
       )}
       
-      {/* Dashboard layout (2026-12 redesign). One calm column of
-          flat white and soft-lilac surfaces with 1px hairlines:
-            1. Welcome hero: Lagos-time greeting, avatar, the primary
-               "Book appointment" action and a three-cell summary
-               strip (membership, Glow Points, bookings).
-            2. Sidebar menu (horizontal pills on phones).
-            3. Overview: security nudge, seasonal editions, the
-               membership/wallet card beside Quick actions, the
-               activity feed and the feature-requests invite.
-          Entrance motion uses tw-animate-css behind `motion-safe:` so
-          reduced-motion users get a static page. */}
-      <div className="px-3 pt-3 pb-28 md:px-5 md:pt-5 md:pb-12 lg:px-8 lg:pt-8 lg:pb-16">
+      {/* Dashboard outer rhythm — third pass after second user
+          review. Total vertical real-estate above the fold is what
+          matters here: every card was internally fine, but stacked
+          together they pushed Quick Actions / Activity Feed below
+          the fold on a Pixel 7. We've taken the page chrome down to
+          the bone:
+            - outer:           py-3 md:py-4 → py-2.5 md:py-3
+            - welcome card:    p-3 md:p-4   → p-2.5 md:p-3
+            - welcome margin:  mb-3         → mb-2.5
+            - sidebar↔main gap-4 lg:gap-5   → gap-3 lg:gap-4
+            - mobile book btn: mt-3 py-2.5  → mt-2.5 py-2
+          On desktop nothing important changes (the layout is wide,
+          not tall) but on mobile the user now sees stats AND quick
+          actions in a single viewport. */}
+      <div className="py-2.5 md:py-3 lg:py-6 px-3 md:px-4 lg:px-6 xl:px-8">
         <div className="max-w-7xl mx-auto">
-          {(() => {
-            const tier = user?.membership?.tier
-            const isActiveMember = !!tier && user?.membership?.status === 'active'
-            const tierLabel = isActiveMember && tier
-              ? tier.charAt(0).toUpperCase() + tier.slice(1)
-              : 'Standard'
-            const glowPoints = Math.max(0, Math.round(user?.membership?.glowPoints ?? 0))
-            const { greeting, dateLabel } = getLagosGreeting()
-            return (
-              <section
-                aria-labelledby="dashboard-welcome"
-                className="relative overflow-hidden rounded-3xl border border-[#7B2D8E]/10 bg-[#FAF6FB] p-4 sm:p-6 lg:p-8 mb-4 lg:mb-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500"
-              >
-
-                <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 lg:gap-8">
-                  <div className="flex items-center gap-3.5 lg:gap-5 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setShowAvatarPicker(true)}
-                      className="group relative w-14 h-14 lg:w-20 lg:h-20 rounded-2xl lg:rounded-3xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-base lg:text-xl flex-shrink-0 overflow-hidden outline outline-1 outline-offset-2 outline-[#7B2D8E]/15 focus-visible:outline-2 focus-visible:outline-[#7B2D8E]"
-                      aria-label="Change avatar"
-                    >
-                      <UserAvatar
-                        avatarUrl={user?.avatarUrl}
-                        firstName={user?.firstName}
-                        lastName={user?.lastName}
-                        role={user?.role}
-                        gender={user?.gender}
-                        sizePx={160}
-                        priority
-                        alt={user?.firstName ? `${user.firstName}'s avatar` : ''}
-                      />
-                      <span className="absolute inset-x-0 bottom-0 py-0.5 bg-[#5A1D6A]/85 text-[9px] lg:text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                        Edit
-                      </span>
-                    </button>
-                    <div className="min-w-0">
-                      <p className="text-[11px] lg:text-xs font-semibold uppercase tracking-[0.16em] text-[#7B2D8E]">
-                        {greeting}
-                        <span className="hidden sm:inline text-[#7B2D8E]/50"> · {dateLabel}</span>
-                      </p>
-                      <h1
-                        id="dashboard-welcome"
-                        className="mt-1 font-serif text-[26px] leading-[1.1] sm:text-3xl lg:text-[40px] lg:leading-[1.05] font-semibold tracking-tight text-gray-900 truncate"
+          {/* Welcome Header — bumped to a richer hero card on desktop
+              so the dashboard doesn't feel like a mobile page that
+              was inflated to fit a 1440px monitor. Mobile chrome is
+              untouched (p-2.5, small avatar, compact row). */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-2.5 md:p-3 lg:p-6 mb-2.5 lg:mb-5">
+            <div className="flex items-center justify-between gap-3 lg:gap-6">
+              <div className="flex items-center gap-2.5 lg:gap-4 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker(true)}
+                  className="w-10 h-10 md:w-11 md:h-11 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-sm lg:text-lg flex-shrink-0 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2"
+                  aria-label="Change avatar"
+                >
+                  <UserAvatar
+                    avatarUrl={user?.avatarUrl}
+                    firstName={user?.firstName}
+                    lastName={user?.lastName}
+                    role={user?.role}
+                    gender={user?.gender}
+                    sizePx={112}
+                    priority
+                    alt={user?.firstName ? `${user.firstName}'s avatar` : ''}
+                  />
+                </button>
+                <div className="min-w-0 leading-tight">
+                  <h1 className="text-[15px] md:text-base lg:text-2xl lg:font-bold lg:tracking-tight font-semibold text-gray-900 truncate">
+                    Welcome, {user?.firstName}!
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:mt-1">
+                    <p className="text-[11.5px] md:text-[13px] lg:text-sm text-gray-500 truncate">
+                      {formatAccountSubtitle(user)}
+                    </p>
+                    {shouldPromptEmailVerification(user) && (
+                      <Link
+                        href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
+                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold hover:bg-[#7B2D8E]/15 transition-colors shrink-0"
                       >
-                        Welcome back, <span className="text-[#7B2D8E]">{user?.firstName}</span>
-                      </h1>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <p className="text-[13px] lg:text-sm text-gray-500 truncate">
-                          {formatAccountSubtitle(user)}
-                        </p>
-                        {shouldPromptEmailVerification(user) && (
-                          <Link
-                            href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[#7B2D8E]/25 bg-white text-[#7B2D8E] text-[11px] font-semibold hover:border-[#7B2D8E]/50 transition-colors shrink-0"
-                          >
-                            Verify your email
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 lg:gap-2.5 flex-shrink-0">
-                    <Link
-                      href="/booking"
-                      className="flex-1 lg:flex-none inline-flex items-center justify-center gap-2 h-11 lg:h-12 px-5 lg:px-6 rounded-xl bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
-                    >
-                      <Calendar className="w-4 h-4" aria-hidden="true" />
-                      Book appointment
-                    </Link>
-                    <Link
-                      href="/gift-cards"
-                      className="inline-flex items-center justify-center gap-2 h-11 lg:h-12 px-4 lg:px-5 rounded-xl border border-[#7B2D8E]/20 bg-white text-[#7B2D8E] text-sm font-semibold hover:border-[#7B2D8E]/50 transition-colors"
-                    >
-                      <Gift className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">Send a gift</span>
-                      <span className="sm:hidden">Gift</span>
-                    </Link>
+                        Verify your email
+                      </Link>
+                    )}
                   </div>
                 </div>
+              </div>
+              <Link
+                href="/booking"
+                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 lg:px-5 lg:py-2.5 bg-[#7B2D8E] text-white text-[13px] lg:text-sm font-medium lg:font-semibold rounded-lg lg:rounded-xl hover:bg-[#6B2278] transition-colors flex-shrink-0"
+              >
+                <Calendar className="w-4 h-4" />
+                Book appointment
+              </Link>
+            </div>
+            <Link
+              href="/booking"
+              className="sm:hidden mt-2.5 flex items-center justify-center gap-2 w-full py-2 bg-[#7B2D8E] text-white text-[13px] font-medium rounded-lg"
+            >
+              <Calendar className="w-4 h-4" />
+              Book Appointment
+            </Link>
+          </div>
 
-                {/* Summary strip: three equal cells divided by hairlines. */}
-                <dl className="relative mt-5 lg:mt-7 grid grid-cols-3 rounded-2xl border border-[#7B2D8E]/10 bg-white divide-x divide-[#7B2D8E]/10">
-                  {[
-                    {
-                      label: 'Membership',
-                      short: 'Member',
-                      value: tierLabel,
-                      icon: isActiveMember ? Crown : Gift,
-                      href: isActiveMember ? '/dashboard/wallet' : '/membership',
-                      cta: isActiveMember ? 'View wallet' : 'Upgrade',
-                    },
-                    {
-                      label: 'Glow Points',
-                      short: 'Points',
-                      value: glowPoints.toLocaleString('en-NG'),
-                      icon: Star,
-                      href: '/membership',
-                      cta: 'Earn more',
-                    },
-                    {
-                      label: 'Bookings',
-                      short: 'Bookings',
-                      value: 'My visits',
-                      icon: Clock,
-                      href: '/dashboard/bookings',
-                      cta: 'View all',
-                    },
-                  ].map((stat) => (
-                    <div key={stat.label} className="min-w-0 p-3 sm:p-4 lg:px-6 lg:py-5">
-                      <dt className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
-                        <stat.icon className="hidden sm:block w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden="true" />
-                        <span className="sm:hidden">{stat.short}</span>
-                        <span className="hidden sm:inline">{stat.label}</span>
-                      </dt>
-                      <dd className="mt-1 lg:mt-1.5 font-serif text-lg sm:text-xl lg:text-2xl font-semibold text-gray-900 leading-tight truncate tabular-nums">
-                        {stat.value}
-                      </dd>
-                      <dd className="mt-1 lg:mt-2">
-                        <Link
-                          href={stat.href}
-                          className="group inline-flex items-center gap-0.5 text-[11.5px] lg:text-[12.5px] font-semibold text-[#7B2D8E] hover:text-[#5A1D6A]"
-                        >
-                          {stat.cta}
-                          <ChevronRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                        </Link>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            )
-          })()}
+          {/* Personalised membership panel. Renders the full brand-
+              purple card with wallet balance + renewal state for
+              active members; legacy/non-members see nothing here
+              (the Member stat tile below handles their CTA). */}
+          {user?.membership?.tier && user.membership.status === 'active' && (
+            <div className="mb-2.5">
+                <MembershipCard
+                  membership={user.membership}
+                  firstName={user.firstName}
+                  lastName={user.lastName}
+                  avatarUrl={user.avatarUrl ?? null}
+                />
+            </div>
+          )}
 
-          <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
+          <div className="flex flex-col lg:flex-row gap-3 lg:gap-5 xl:gap-6">
             {/* Sidebar */}
-            <nav aria-label="Dashboard" className="lg:w-60 xl:w-64 flex-shrink-0">
-              <div className="lg:bg-white lg:rounded-2xl lg:border lg:border-gray-100 lg:p-2 lg:sticky lg:top-24">
-                <p className="hidden lg:block px-3 pt-2 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gray-400">
-                  Your space
-                </p>
-                <div className="flex lg:flex-col gap-1.5 lg:gap-0.5 overflow-x-auto pb-1 lg:pb-0 -mx-3 px-3 lg:mx-0 lg:px-0 scrollbar-hide">
+            <div className="lg:w-60 xl:w-64 flex-shrink-0">
+              <div className="bg-white rounded-2xl border border-gray-100 p-1.5 lg:sticky lg:top-20">
+                <div className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1 lg:mx-0 lg:px-0 scrollbar-hide">
                   {[
                     { id: 'overview', label: 'Overview', icon: User },
                     { id: 'ai', label: 'Derma AI', icon: null, isAI: true },
                     // Bookings + Wallet + Transactions are full-page
-                    // history surfaces (`/dashboard/bookings`,
+                    // history surfaces now (`/dashboard/bookings`,
                     // `/dashboard/wallet`, `/dashboard/transactions`).
+                    // Booking flows live on the bottom mobile nav and
+                    // on the homepage CTA, so we don't need an inline
+                    // "Book" tab in the sidebar any more — it was
+                    // duplicating navigation that already exists.
                     { id: 'bookings', label: 'My Bookings', icon: Clock, href: '/dashboard/bookings' },
                     { id: 'consultations', label: 'Consultations', icon: Calendar, href: '/dashboard/consultations' },
                     { id: 'wallet', label: 'Wallet', icon: Wallet, href: '/dashboard/wallet' },
@@ -950,229 +805,322 @@ export default function DashboardPage() {
                     { id: 'support', label: 'Support', icon: Ticket, href: '/dashboard/support' },
                     { id: 'ideas', label: 'Feature Requests', icon: Lightbulb, href: '/feature-requests' },
                     { id: 'settings', label: 'Settings', icon: Settings, href: '/dashboard/settings' },
-                  ].map(item => {
-                    const itemClass =
-                      'flex items-center gap-2.5 h-9 lg:h-10 px-3.5 lg:px-3 rounded-full lg:rounded-xl border text-[13px] lg:text-[13.5px] font-medium transition-colors whitespace-nowrap flex-shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/50'
-                    const idle = 'border-gray-200 lg:border-transparent bg-white text-gray-600 hover:text-[#7B2D8E] hover:bg-[#FAF6FB]'
-                    const active = 'border-[#7B2D8E] lg:border-[#7B2D8E]/15 bg-[#7B2D8E] lg:bg-[#FAF6FB] text-white lg:text-[#7B2D8E] font-semibold'
-                    return item.href ? (
-                      <Link key={item.id} href={item.href} className={`${itemClass} ${idle}`}>
-                        {item.icon && <item.icon className="w-4 h-4" aria-hidden="true" />}
-                        <span className="flex-1">{item.label}</span>
-                        {item.id === 'support' && supportUnread > 0 && (
-                          <span
-                            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
-                            aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
-                          >
-                            {supportUnread > 9 ? '9+' : supportUnread}
-                          </span>
-                        )}
+                  ].map(item => (
+                    item.href ? (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors whitespace-nowrap flex-shrink-0 text-gray-600 hover:bg-gray-50"
+                      >
+                        {item.icon && <item.icon className="w-4 h-4" />}
+                        <span className="flex items-center gap-2">
+                          {item.label}
+                          {item.id === 'support' && supportUnread > 0 && (
+                            <span
+                              className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
+                              aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
+                            >
+                              {supportUnread > 9 ? '9+' : supportUnread}
+                            </span>
+                          )}
+                        </span>
                       </Link>
                     ) : (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                        aria-current={activeTab === item.id ? 'page' : undefined}
-                        className={`${itemClass} ${activeTab === item.id ? active : idle}`}
-                      >
-                        {item.isAI ? (
-                          <ButterflyLogo className="w-4 h-4" />
-                        ) : item.icon ? (
-                          <item.icon className="w-4 h-4" aria-hidden="true" />
-                        ) : null}
-                        <span className="flex-1 text-left">{item.label}</span>
-                      </button>
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
+                        activeTab === item.id
+                          ? 'bg-[#7B2D8E] text-white'
+                          : 'text-gray-600 hover:bg-gray-50'
+                      }`}
+                    >
+                      {item.isAI ? (
+                        <ButterflyLogo className="w-4 h-4" />
+                      ) : item.icon ? (
+                        <item.icon className="w-4 h-4" />
+                      ) : null}
+                      {item.label}
+                    </button>
                     )
-                  })}
-
+                  ))}
+                  
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-2.5 h-9 lg:h-10 px-3.5 lg:px-3 rounded-full lg:rounded-xl border border-gray-200 lg:border-transparent bg-white text-[13px] lg:text-[13.5px] font-medium text-gray-500 hover:text-[#7B2D8E] hover:bg-[#FAF6FB] transition-colors whitespace-nowrap flex-shrink-0 lg:mt-2 lg:relative lg:before:absolute lg:before:-top-1 lg:before:inset-x-3 lg:before:h-px lg:before:bg-gray-100"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-[13.5px] font-medium text-gray-600 hover:bg-gray-50 transition-colors whitespace-nowrap flex-shrink-0 lg:mt-1.5 lg:border-t lg:border-gray-100 lg:pt-2.5"
                   >
-                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                    <LogOut className="w-4 h-4" />
                     Sign Out
                   </button>
                 </div>
               </div>
-            </nav>
+            </div>
 
-            {/* Main content */}
-            <div className="flex-1 min-w-0 space-y-4 lg:space-y-5">
+            {/* Main Content — `space-y-2.5` (was 3, originally 6).
+                Dashboard cards already have generous internal padding;
+                10px between cards is the tightest rhythm that still
+                reads as "separate sections" rather than a wall of
+                white. Combined with the trimmed welcome header this
+                puts stats + Quick Actions + the top of Activity in a
+                single viewport on a 6.1" phone. */}
+            <div className="flex-1 min-w-0 space-y-2.5">
 {activeTab === 'overview' && (
   <>
   {/* Security Reminder */}
   <SecurityReminder />
 
-  {/* Seasonal editions: birthday Glow Year, Christmas Glow story and
-      the New Year wrap. Same links and gating as before, one shared
-      flat lilac layout. */}
+  {/* Birthday Glow Year card — stays accessible all day even after the
+      floating banner dismisses. Strictly flat white/purple hairline style. */}
   {showBirthdayCard && celebrationLinks.birthday && (
-    <CelebrationCard
-      icon={Cake}
-      eyebrow={`Happy Birthday, ${user?.firstName ?? ''}`}
-      title="Your Glow Year recap is ready to revisit"
-      body="Celebrate your self-care milestones and enjoy a complimentary birthday treat on your next visit this month."
-      primary={{ href: celebrationLinks.birthday, label: 'Open Glow Year' }}
-      secondary={{ href: '/booking', label: 'Book Visit' }}
-    />
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Cake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Happy Birthday, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Glow Year recap is ready to revisit
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Celebrate your self-care milestones and enjoy a complimentary birthday treat on your next visit this month.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.birthday}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open Glow Year
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/booking"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Book Visit
+        </Link>
+      </div>
+    </div>
   )}
 
   {showChristmasCard && celebrationLinks.christmas && (
-    <CelebrationCard
-      icon={Snowflake}
-      eyebrow={`Merry Christmas, ${user?.firstName ?? ''}`}
-      title="Your Christmas Glow story is unwrapped"
-      body="Revisit your festive spa keepsakes, treat yourself this December, or send a Dermaspace gift card."
-      primary={{ href: celebrationLinks.christmas, label: 'Open Holiday Story' }}
-      secondary={{ href: '/gift-cards', label: 'Gift Cards' }}
-    />
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Snowflake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Merry Christmas, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Christmas Glow story is unwrapped
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Revisit your festive spa keepsakes, treat yourself this December, or send a Dermaspace gift card.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.christmas}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open Holiday Story
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/gift-cards"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Gift Cards
+        </Link>
+      </div>
+    </div>
   )}
 
   {showNewYearCard && celebrationLinks.newYear && (
-    <CelebrationCard
-      icon={Clock}
-      eyebrow={`Happy New Year ${newYearEdition.targetYear}, ${user?.firstName ?? ''}`}
-      title={`Your ${newYearEdition.recapYear} Year in Review is ready`}
-      body={`Look back on every ritual and reserve your first restorative visit of ${newYearEdition.targetYear}.`}
-      primary={{ href: celebrationLinks.newYear, label: `Open ${newYearEdition.targetYear} Wrap` }}
-      secondary={{ href: '/booking', label: 'Book Visit' }}
-    />
-  )}
-
-  {(() => {
-    const showMembership = !!(user?.membership?.tier && user.membership.status === 'active')
-    const actions = [
-      { href: '/booking', label: 'Book', hint: 'Reserve a treatment', icon: Calendar },
-      { href: '/gift-cards', label: 'Gift Cards', hint: 'Send a spa moment', icon: Gift },
-      { href: '/dashboard/wallet', label: 'Wallet', hint: 'Balance and top-ups', icon: Wallet },
-      {
-        href: '/dashboard/support',
-        label: supportUnread > 0 ? 'New reply' : 'Support',
-        hint: supportUnread > 0 ? 'Our team replied' : 'We are here to help',
-        icon: Ticket,
-        badge: supportUnread,
-      },
-    ]
-    return (
-      <div className={showMembership ? 'grid gap-4 lg:gap-5 xl:grid-cols-5' : ''}>
-        {showMembership && user?.membership && (
-          <div className="xl:col-span-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-75 motion-safe:fill-mode-both">
-            <MembershipCard
-              membership={user.membership}
-              firstName={user.firstName}
-              lastName={user.lastName}
-              avatarUrl={user.avatarUrl ?? null}
-            />
-          </div>
-        )}
-
-        <div className={`${showMembership ? 'xl:col-span-2' : ''} flex flex-col gap-4 lg:gap-5`}>
-        {/* Quick Actions */}
-        <section
-          aria-labelledby="dashboard-quick-actions"
-          className={`bg-white rounded-2xl border border-gray-100 p-4 lg:p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-150 motion-safe:fill-mode-both`}
-        >
-          <div className="flex items-baseline justify-between mb-3 lg:mb-4">
-            <h2 id="dashboard-quick-actions" className="text-[15px] font-semibold text-gray-900">
-              Quick actions
-            </h2>
-            <span className="text-[11.5px] text-gray-400">One tap away</span>
-          </div>
-          <div className={`grid grid-cols-2 gap-2.5 ${showMembership ? '' : 'sm:grid-cols-4'}`}>
-            {actions.map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className={`group relative flex flex-col justify-between min-h-[104px] lg:min-h-[116px] p-3.5 rounded-xl border transition-colors ${
-                  action.badge
-                    ? 'border-[#7B2D8E]/35 bg-[#FAF6FB]'
-                    : 'border-gray-100 hover:border-[#7B2D8E]/30 hover:bg-[#FAF6FB]'
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <span className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E] group-hover:text-white transition-colors">
-                    <action.icon className="w-[18px] h-[18px]" aria-hidden="true" />
-                  </span>
-                  {action.badge ? (
-                    <span
-                      className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10.5px] font-bold"
-                      aria-label={`${action.badge} new admin ${action.badge === 1 ? 'reply' : 'replies'}`}
-                    >
-                      {action.badge > 9 ? '9+' : action.badge}
-                    </span>
-                  ) : (
-                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-[#7B2D8E] motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="mt-3">
-                  <p className="text-[13.5px] font-semibold text-gray-900 leading-tight">{action.label}</p>
-                  <p className="text-[11.5px] text-gray-500 leading-snug mt-0.5">{action.hint}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        {/* Derma AI invite: opens the global assistant, same event as
-            the Derma AI tab's "Start Chatting" button. */}
-        <section
-          aria-labelledby="dashboard-derma-ai"
-          className="flex-1 flex flex-col justify-between gap-4 rounded-2xl border border-[#5A1D6A] bg-[#5A1D6A] p-4 lg:p-5 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-200 motion-safe:fill-mode-both"
-        >
-          <div className="flex items-start gap-3">
-            <span className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
-              <ButterflyLogo className="w-5 h-5 text-white" />
-            </span>
-            <div className="min-w-0">
-              <h2 id="dashboard-derma-ai" className="font-serif text-lg font-semibold leading-tight">
-                Ask Derma AI
-              </h2>
-              <p className="text-[12.5px] text-white/75 mt-1 leading-relaxed">
-                Skincare advice, treatment ideas and booking help, any time of day.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent('openDermaAI'))}
-            className="group inline-flex items-center justify-center gap-2 h-10 w-full rounded-xl bg-white text-[#5A1D6A] text-[13px] font-semibold hover:bg-[#FAF6FB] transition-colors"
-          >
-            <MessageSquare className="w-4 h-4" aria-hidden="true" />
-            Start a chat
-          </button>
-        </section>
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Clock className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Happy New Year {newYearEdition.targetYear}, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your {newYearEdition.recapYear} Year in Review is ready
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Look back on every ritual and reserve your first restorative visit of {newYearEdition.targetYear}.
+          </p>
         </div>
       </div>
-    )
-  })()}
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.newYear}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open {newYearEdition.targetYear} Wrap
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/booking"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Book Visit
+        </Link>
+      </div>
+    </div>
+  )}
+  
+                  {/* Stats Grid — tighter padding + tighter inner
+                      gap so three small cards fit on a phone without
+                      pushing the rest of the dashboard down. */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-2.5">
+                    <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                          <Calendar className="w-4 h-4 text-[#7B2D8E]" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">0</p>
+                          <p className="text-[11px] text-gray-500 leading-tight">Upcoming</p>
+                        </div>
+                      </div>
+                      <Link href="/booking" className="text-[11px] text-[#7B2D8E] font-medium hover:underline">
+                        Book now
+                      </Link>
+                    </div>
+                    
+                    <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                          <Star className="w-4 h-4 text-[#7B2D8E]" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">0</p>
+                          <p className="text-[11px] text-gray-500 leading-tight">Points</p>
+                        </div>
+                      </div>
+                      <Link href="/membership" className="text-[11px] text-[#7B2D8E] font-medium hover:underline">
+                        Earn more
+                      </Link>
+                    </div>
+                    
+                    {(() => {
+                      const tier = user?.membership?.tier
+                      const status = user?.membership?.status
+                      const isActive = !!tier && status === 'active'
+                      const tierLabel = isActive && tier
+                        ? tier.charAt(0).toUpperCase() + tier.slice(1)
+                        : 'Standard'
+                      return (
+                        <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
+                          <div className="flex items-center gap-2 mb-1">
+                            <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                              {isActive ? (
+                                <Crown className="w-4 h-4 text-[#7B2D8E]" />
+                              ) : (
+                                <Gift className="w-4 h-4 text-[#7B2D8E]" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">
+                                {tierLabel}
+                              </p>
+                              <p className="text-[11px] text-gray-500 leading-tight">
+                                {isActive ? 'Active member' : 'Member'}
+                              </p>
+                            </div>
+                          </div>
+                          <Link
+                            href={isActive ? '/dashboard/wallet' : '/membership'}
+                            className="text-[11px] text-[#7B2D8E] font-medium hover:underline"
+                          >
+                            {isActive ? 'View wallet' : 'Upgrade'}
+                          </Link>
+                        </div>
+                      )
+                    })()}
+                  </div>
 
-  {/* Activity Feed - Requests, Notifications, Progress */}
-  <ActivityFeed />
+                  {/* Quick Actions — even tighter on the third pass.
+                      Heading + grid now share 8px of breathing room,
+                      and the card itself drops to 12/14px padding so
+                      the three CTA tiles sit just under the stats
+                      without an empty band beneath them. */}
+                  <div className="bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5">
+                    <h2 className="font-semibold text-gray-900 text-[14px] mb-2.5">Quick Actions</h2>
+                    <div className="grid grid-cols-3 gap-2">
+                      <Link href="/booking" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 transition-colors text-center">
+                        <Calendar className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
+                        <p className="text-xs md:text-[13px] font-medium text-gray-900">Book</p>
+                      </Link>
+                      <Link href="/gift-cards" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 transition-colors text-center">
+                        <Gift className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
+                        <p className="text-xs md:text-[13px] font-medium text-gray-900">Gift Cards</p>
+                      </Link>
+                      <Link
+                        href="/dashboard/support"
+                        className={`relative p-2.5 md:p-3 rounded-xl border transition-colors text-center ${
+                          supportUnread > 0
+                            ? 'border-[#7B2D8E]/40 bg-[#7B2D8E]/5 hover:bg-[#7B2D8E]/10'
+                            : 'border-gray-100 hover:border-[#7B2D8E]/30'
+                        }`}
+                      >
+                        {supportUnread > 0 && (
+                          <span
+                            className="absolute top-1.5 right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
+                            aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
+                          >
+                            {supportUnread > 9 ? '9+' : supportUnread}
+                          </span>
+                        )}
+                        <Ticket className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
+                        <p className="text-xs md:text-[13px] font-medium text-gray-900">
+                          {supportUnread > 0 ? 'New reply' : 'Support'}
+                        </p>
+                      </Link>
+                    </div>
+                  </div>
 
-  {/* Feature Requests invite: the signed-in entry point to the
-      public roadmap board. */}
-  <Link
-    href="/feature-requests"
-    className="group flex items-center gap-3.5 rounded-2xl border border-dashed border-[#7B2D8E]/25 bg-white p-4 lg:px-5 hover:border-[#7B2D8E]/50 hover:bg-[#FAF6FB] transition-colors"
-  >
-    <span className="w-10 h-10 rounded-xl border border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-center flex-shrink-0">
-      <Lightbulb className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
-    </span>
-    <span className="min-w-0 flex-1">
-      <span className="block text-[14px] font-semibold text-gray-900 leading-tight">
-        Have an idea for Dermaspace?
-      </span>
-      <span className="block text-[12px] text-gray-500 leading-snug mt-0.5">
-        Share it, upvote others, and follow it to launch.
-      </span>
-    </span>
-    <span className="hidden sm:inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#7B2D8E] flex-shrink-0">
-      Open board
-    </span>
-    <ArrowRight className="w-4 h-4 text-[#7B2D8E] flex-shrink-0 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-  </Link>
-  </>
-)}
+                  {/* Feature Requests promo — gives signed-in clients a
+                      clear, on-brand entry point to the product roadmap
+                      board (previously only linkable from the footer).
+                      Flat white card, hairline border, brand purple — no
+                      gradient or shadow, per house style. */}
+                  <Link
+                    href="/feature-requests"
+                    className="group flex items-center gap-3 bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5 hover:border-[#7B2D8E]/30 transition-colors"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                      <Lightbulb className="w-5 h-5 text-[#7B2D8E]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-semibold text-gray-900 leading-tight">
+                        Have an idea for Dermaspace?
+                      </p>
+                      <p className="text-[11.5px] text-gray-500 leading-snug mt-0.5">
+                        Share it, upvote others, and follow it to launch.
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#7B2D8E] flex-shrink-0">
+                      Open board
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </Link>
+
+                  {/* Activity Feed - Requests, Notifications, Progress */}
+                  <ActivityFeed />
+                </>
+              )}
+              
               {/* The "Book" tab was an inline duplicate of /booking
                   with a "coming soon" placeholder. Booking now has a
                   full real flow at /booking and a permanent CTA on the
