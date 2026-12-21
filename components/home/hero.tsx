@@ -1,25 +1,11 @@
 'use client'
 
-/**
- * Homepage hero slider.
- *
- * Three photo slides plus, while the festive flag is on (GET /api/festive),
- * a leading Christmas slide drawn by ChristmasHero3D (a three.js centrepiece
- * over the flat ChristmasHeroIllustration, which stays as its fallback). With the
- * flag off the Christmas slide is removed from the slider entirely.
- *
- * Strict Dermaspace visual language:
- *   • Brand purple (#7B2D8E), deep plum (#5A1D6A), soft lilac (#FAF6FB),
- *     flat white surfaces, and 1px hairline borders.
- *   • ZERO gradients, ZERO shadows, ZERO Sparkles or Zap icons.
- */
-
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
 import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Snowflake, Star } from 'lucide-react'
-import { ChristmasHero3D } from './christmas-hero-3d'
+import { ChristmasHeroIllustration } from './christmas-hero-illustration'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
 const CHRISTMAS_HERO_SLIDE_ENABLED = true
@@ -121,11 +107,7 @@ function AnimatedText({
                   aria-hidden="true"
                   className="inline-block overflow-hidden align-baseline -my-[0.08em]"
                   style={{
-                    // Wide side padding with matching negative margins keeps the
-                    // letter spacing while giving italic serif swashes (the "f"
-                    // in "gifted") room so the reveal mask no longer clips them.
-                    padding: '0.08em 0.16em 0.16em',
-                    margin: '-0.08em -0.13em',
+                    padding: '0.08em 0.03em 0.14em',
                     lineHeight: '1.08em',
                   }}
                 >
@@ -263,10 +245,7 @@ export default function Hero() {
                 }`}
               >
                 {slide.festive ? (
-                  <ChristmasHero3D
-                    active={isActiveSlide && isInView && !isDocHidden}
-                    allow3D={festiveData != null}
-                  />
+                  <ChristmasHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
                 ) : shouldMountPhoto ? (
                   <Image
                     src={slide.image}
@@ -392,26 +371,19 @@ export default function Hero() {
               >
                 {active.festive ? (
                   <>
-                    <span
+                    <Snowflake
                       aria-hidden="true"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/35 text-[#F5ECF8]"
+                      className="w-3.5 h-3.5 text-[#E9D5FF] shrink-0"
                       style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
-                    >
-                      <Snowflake className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    </span>
+                    />
                     <span
-                      className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.3em] text-white"
+                      className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.28em] text-[#F5ECF8]"
                       style={{
-                        animation: 'hero-char-in 520ms ease-out 120ms both',
+                        animation: 'hero-char-in 520ms ease-out 100ms both',
                       }}
                     >
                       {active.eyebrow}
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className="hidden sm:block h-px w-14 bg-white/25"
-                      style={{ animation: 'hero-char-in 520ms ease-out 220ms both' }}
-                    />
                   </>
                 ) : (
                   <>

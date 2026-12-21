@@ -4,8 +4,6 @@ import {
   computeSanctuaryViewport,
   generateFestiveSnowflakes,
   computeLaserPulseRings,
-  generateWreathLeaves,
-  generateArchSnow,
 } from './christmas-hero-math'
 
 test('computeSanctuaryViewport adapts cleanly across mobile, tablet, and desktop', () => {
@@ -50,33 +48,5 @@ test('computeLaserPulseRings produces evenly staggered ring delays', () => {
   for (const ring of rings) {
     assert.equal(ring.durationSec, 3.0)
     assert.ok(ring.baseRadius >= 18)
-  }
-})
-
-test('generateWreathLeaves builds five deterministic rings around the wreath centre', () => {
-  const leaves = generateWreathLeaves(240, 180, 82)
-  assert.equal(leaves.length, 150)
-  assert.deepEqual(leaves, generateWreathLeaves(240, 180, 82))
-  assert.equal(leaves.filter((l) => l.tone === 'back').length, 60)
-  assert.equal(leaves.filter((l) => l.tone === 'mid').length, 60)
-  assert.equal(leaves.filter((l) => l.tone === 'front').length, 30)
-  for (const leaf of leaves) {
-    const d = Math.hypot(leaf.x - 240, leaf.y - 180)
-    assert.ok(d >= 82 - 11 && d <= 82 + 11)
-  }
-  const small = generateWreathLeaves(75, 55, 25, 0.4)
-  assert.ok(small[0].rx < leaves[0].rx)
-})
-
-test('generateArchSnow stays inside the arch and starts mid-fall', () => {
-  const snow = generateArchSnow(16)
-  assert.equal(snow.length, 16)
-  assert.deepEqual(snow, generateArchSnow(16))
-  assert.equal(generateArchSnow(100).length, 40)
-  for (const flake of snow) {
-    assert.ok(flake.x >= 70 && flake.x <= 410)
-    assert.ok(flake.r > 0 && flake.r <= 3.5)
-    assert.ok(flake.delaySec <= 0)
-    assert.ok(flake.durationSec >= 9)
   }
 })

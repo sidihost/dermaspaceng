@@ -1,14 +1,5 @@
 'use client'
 
-/*
- * Dashboard security nudge: asks members without a passkey or 2FA to
- * add them. Dismissal lasts for the browser session.
- *
- * Strict Dermaspace visual language: brand purple (#7B2D8E), deep plum
- * (#5A1D6A), soft lilac (#FAF6FB), flat white, 1px hairlines.
- * ZERO gradients, ZERO shadows, ZERO Sparkles or Zap icons.
- */
-
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Shield, X, Fingerprint, Smartphone } from 'lucide-react'
@@ -76,43 +67,39 @@ export function SecurityReminder() {
   if (!status.has2FA) missingFeatures.push('two-factor authentication')
 
   return (
-    <section
-      aria-label="Account security"
-      className="rounded-2xl border border-[#7B2D8E]/15 bg-white p-4 lg:px-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
-    >
-      <div className="flex items-start sm:items-center gap-3.5">
-        <span className="w-10 h-10 rounded-xl border border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-center shrink-0">
-          <Shield className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
-        </span>
-
-        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[14px] font-semibold text-gray-900 leading-tight">
-              Strengthen your account security
-            </h3>
-            <p className="text-[12.5px] text-gray-500 mt-0.5 leading-snug">
-              {missingFeatures.length === 2
-                ? 'Add a passkey and enable two-factor authentication for better protection.'
-                : `Set up ${missingFeatures[0]} to enhance your account security.`}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2 shrink-0">
+    <div className="bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-2xl p-4 mb-6">
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center shrink-0">
+          <Shield className="w-5 h-5 text-[#7B2D8E]" />
+        </div>
+        
+        <div className="flex-1 min-w-0">
+          <h3 className="text-sm font-semibold text-gray-900 mb-1">
+            Strengthen Your Account Security
+          </h3>
+          <p className="text-sm text-gray-600 mb-3">
+            {missingFeatures.length === 2 
+              ? 'Add a passkey and enable two-factor authentication for better protection.'
+              : `Set up ${missingFeatures[0]} to enhance your account security.`
+            }
+          </p>
+          
+          <div className="flex flex-wrap gap-2">
             {!status.hasPasskey && (
               <Link
                 href="/dashboard/settings?section=security&action=passkey"
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#7B2D8E] text-white text-[12.5px] font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#7B2D8E] text-white text-xs font-medium rounded-lg hover:bg-[#6B2278] transition-colors"
               >
-                <Fingerprint className="w-3.5 h-3.5" aria-hidden="true" />
-                Add passkey
+                <Fingerprint className="w-3.5 h-3.5" />
+                Add Passkey
               </Link>
             )}
             {!status.has2FA && (
               <Link
                 href="/dashboard/settings?section=security&action=2fa"
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 border border-[#7B2D8E]/20 bg-white text-[#7B2D8E] text-[12.5px] font-semibold rounded-xl hover:border-[#7B2D8E]/50 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#7B2D8E] text-white text-xs font-medium rounded-lg hover:bg-[#6B2278] transition-colors"
               >
-                <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                <Smartphone className="w-3.5 h-3.5" />
                 Enable 2FA
               </Link>
             )}
@@ -121,12 +108,12 @@ export function SecurityReminder() {
 
         <button
           onClick={handleDismiss}
-          className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center text-gray-400 hover:text-[#7B2D8E] hover:bg-[#FAF6FB] transition-colors shrink-0"
+          className="p-1.5 text-gray-400 hover:text-gray-600 transition-colors shrink-0"
           aria-label="Dismiss"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
-    </section>
+    </div>
   )
 }
