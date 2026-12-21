@@ -158,9 +158,9 @@ export function SessionTimelineChart({
                   aria-selected={active}
                   onClick={() => setDurationMode(opt.key)}
                   className={cn(
-                    'rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30',
+                    'rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30',
                     active
-                      ? 'bg-white text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20'
+                      ? 'bg-white text-[#7B2D8E] outline outline-[#7B2D8E]/20'
                       : 'text-gray-500 hover:text-gray-800',
                   )}
                 >
@@ -186,7 +186,7 @@ export function SessionTimelineChart({
                   aria-selected={active}
                   onClick={() => setWindowDays(days)}
                   className={cn(
-                    'rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30',
+                    'rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30',
                     active
                       ? 'bg-[#7B2D8E] text-white'
                       : 'text-gray-500 hover:text-gray-800',

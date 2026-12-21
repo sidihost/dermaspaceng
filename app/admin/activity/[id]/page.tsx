@@ -274,7 +274,7 @@ export default function LoginEventDetailPage() {
         </p>
         <Link
           href="/admin/activity?tab=logins"
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/40 focus-visible:ring-offset-2"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/40 focus-visible:outline-offset-2"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Login Activity
@@ -408,7 +408,7 @@ export default function LoginEventDetailPage() {
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
           <Link
             href="/admin/activity?tab=logins"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 font-medium text-gray-700 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 font-medium text-gray-700 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30"
           >
             <ArrowLeft className="h-4 w-4" />
             Login activity
@@ -447,7 +447,7 @@ export default function LoginEventDetailPage() {
           <button
             type="button"
             onClick={() => copy('json', auditJsonPayload)}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30"
           >
             {copied === 'json' ? (
               <>
@@ -465,7 +465,7 @@ export default function LoginEventDetailPage() {
           {profileHref && (
             <Link
               href={profileHref}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-3.5 text-sm font-medium text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/40 focus-visible:ring-offset-2"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-3.5 text-sm font-medium text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/40 focus-visible:outline-offset-2"
             >
               <UserIcon className="h-4 w-4" />
               {isStaff ? 'Staff profile' : 'Client profile'}
@@ -824,7 +824,7 @@ export default function LoginEventDetailPage() {
                         href={`/admin/activity/${t.id}`}
                         aria-current={isCurrent ? 'page' : undefined}
                         className={cn(
-                          'group flex items-start gap-3 rounded-xl px-2 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30 sm:gap-4 sm:px-3',
+                          'group flex items-start gap-3 rounded-xl px-2 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30 sm:gap-4 sm:px-3',
                           isCurrent ? 'bg-[#FAF6FB]' : 'hover:bg-gray-50',
                         )}
                       >
@@ -842,7 +842,7 @@ export default function LoginEventDetailPage() {
                           className={cn(
                             'relative z-[1] mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border',
                             tTone,
-                            isCurrent && 'ring-4 ring-[#7B2D8E]/15',
+                            isCurrent && 'outline-4 outline-[#7B2D8E]/15',
                           )}
                         >
                           {tIcon}
@@ -1107,7 +1107,7 @@ function NavStep({
     <Link
       href={href}
       title={title}
-      className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-[#FAF6FB] hover:text-[#7B2D8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30"
+      className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-[#FAF6FB] hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30"
     >
       {content}
     </Link>
@@ -1207,7 +1207,7 @@ function CopyChip({
       onClick={onClick}
       title={title}
       aria-label={ariaLabel}
-      className="group inline-flex h-8 max-w-full cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-white px-3 text-xs transition-colors hover:border-[#7B2D8E]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30"
+      className="group inline-flex h-8 max-w-full cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-white px-3 text-xs transition-colors hover:border-[#7B2D8E]/40 focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30"
     >
       <span className="shrink-0 text-[#7B2D8E]">{icon}</span>
       <span className={cn('truncate font-medium text-gray-800', mono && cn(MONO, 'text-[11.5px] text-gray-600'))}>
@@ -1238,7 +1238,7 @@ function InlineCopy({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#7B2D8E] transition-colors hover:bg-[#FAF6FB] hover:text-[#5A1D6A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30"
+      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#7B2D8E] transition-colors hover:bg-[#FAF6FB] hover:text-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30"
     >
       {copied ? (
         <>
@@ -1316,7 +1316,7 @@ function DetailItem({
             type="button"
             onClick={onCopy}
             aria-label={`Copy ${label}`}
-            className="ml-auto inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-[#FAF6FB] hover:text-[#7B2D8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30"
+            className="ml-auto inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-[#FAF6FB] hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-[#7B2D8E]/30"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-[#7B2D8E]" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
