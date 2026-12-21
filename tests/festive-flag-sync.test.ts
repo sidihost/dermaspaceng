@@ -6,7 +6,11 @@ import {
   setFeatureEnabled,
   setFeatureVisibility,
 } from '../lib/feature-flags'
-import { getDefaultGiftCardDesign } from '../lib/gift-card-templates'
+import {
+  CHRISTMAS_OCCASION,
+  getDefaultGiftCardDesign,
+  getDefaultGiftCardOccasion,
+} from '../lib/gift-card-templates'
 
 test('isFestiveFlagKey recognizes both canonical festive and legacy christmas_animation keys', () => {
   assert.equal(isFestiveFlagKey('festive'), true)
@@ -28,8 +32,17 @@ test('turning festive feature flag off disables all Christmas state and reverts 
   const restored = await getFestiveState()
   assert.equal(restored.enabled, true)
   assert.equal(restored.visibility, 'on')
+  // Since a8b61597 the default colour stays Royal Purple; festive mode
+  // switches the default occasion to Christmas instead.
   assert.equal(
     getDefaultGiftCardDesign({ festiveEnabled: restored.enabled }).id,
-    'christmas',
+    'royal',
+  )
+  assert.equal(
+    getDefaultGiftCardOccasion({
+      festiveEnabled: restored.enabled,
+      userRemovedChristmas: false,
+    }),
+    CHRISTMAS_OCCASION,
   )
 })
