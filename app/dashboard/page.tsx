@@ -3,6 +3,9 @@
 /*
  * Signed-in member dashboard (/dashboard).
  *
+ * 2026-12 v2: member card with the moon and butterfly in 1px line art,
+ * figures in Playfair, statuses and tiers as plain text (no pills).
+ *
  * Strict Dermaspace visual language:
  *   - Brand purple (#7B2D8E), deep plum (#5A1D6A), soft lilac (#FAF6FB),
  *     flat white surfaces and 1px hairline borders.
@@ -22,11 +25,12 @@ import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
 import ActivityFeed from '@/components/dashboard/activity-feed'
 import { SecurityReminder } from '@/components/dashboard/security-reminder'
-// Personalised membership card. Renders the brand-purple panel for
-// active subscribers (Silver / Gold / Platinum) and short-circuits to
-// null otherwise — the dashboard's "Standard / Upgrade" stat tile
-// already covers that case. Source of truth is /api/auth/me.
+// Personalised member card + wallet ledger, rendered inside the
+// welcome hero for active subscribers (Silver / Gold / Platinum);
+// everyone else sees the "Standard / Upgrade" summary there instead.
+// Source of truth is /api/auth/me.
 import { MembershipCard, type MembershipBlock } from '@/components/dashboard/membership-card'
+import { DermaspaceLineMark } from '@/components/dashboard/dermaspace-line-mark'
 
 
 import { 
@@ -103,18 +107,18 @@ function CelebrationCard({
   secondary: { href: string; label: string }
 }) {
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-[#7B2D8E]/20 bg-[#FAF6FB] p-4 sm:p-5 lg:p-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
+    <section className="relative overflow-hidden rounded-[24px] border border-[#7B2D8E]/15 bg-[#FAF6FB] p-4 sm:p-5 lg:p-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
       <Icon className="pointer-events-none absolute -right-4 -bottom-6 w-32 h-32 text-[#7B2D8E]/[0.06]" aria-hidden="true" />
       <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 lg:gap-6">
         <div className="flex items-start gap-3.5 lg:gap-4 min-w-0">
-          <span className="w-11 h-11 lg:w-12 lg:h-12 rounded-2xl border border-[#7B2D8E]/20 bg-white flex items-center justify-center flex-shrink-0">
+          <span className="w-11 h-11 lg:w-12 lg:h-12 rounded-full border border-[#7B2D8E]/20 bg-white flex items-center justify-center flex-shrink-0">
             <Icon className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <p className="text-[10.5px] lg:text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
               {eyebrow}
             </p>
-            <h2 className="mt-1 font-serif text-lg lg:text-xl font-semibold text-gray-900 leading-snug">
+            <h2 className="mt-1 font-serif text-[20px] lg:text-[22px] font-semibold text-gray-900 leading-snug">
               {title}
             </h2>
             <p className="text-[12.5px] lg:text-[13px] text-gray-600 mt-1 leading-relaxed max-w-xl">
@@ -779,18 +783,23 @@ export default function DashboardPage() {
         </div>
       )}
       
-      {/* Dashboard layout (2026-12 redesign). One calm column of
-          flat white and soft-lilac surfaces with 1px hairlines:
+      {/* Dashboard layout (2026-12 redesign, v2). Same skeleton as
+          before: welcome, membership, then the sidebar menu beside the
+          overview. Flat white and soft-lilac surfaces with 1px
+          hairlines:
             1. Welcome hero: Lagos-time greeting, avatar, the primary
-               "Book appointment" action and a three-cell summary
-               strip (membership, Glow Points, bookings).
+               "Book appointment" action. Members see their member card
+               and wallet ledger inside it; everyone else sees a
+               three-cell summary (membership, Glow Points, bookings).
             2. Sidebar menu (horizontal pills on phones).
-            3. Overview: security nudge, seasonal editions, the
-               membership/wallet card beside Quick actions, the
-               activity feed and the feature-requests invite.
+            3. Overview: security nudge, seasonal editions, Quick
+               actions beside Ask Derma AI, the activity feed and the
+               feature-requests invite.
+          Type scale: 11/12.5/14 Lexend for UI, 20 Playfair for section
+          titles, 30-48 Playfair for the greeting and figures.
           Entrance motion uses tw-animate-css behind `motion-safe:` so
           reduced-motion users get a static page. */}
-      <div className="px-3 pt-3 pb-28 md:px-5 md:pt-5 md:pb-12 lg:px-8 lg:pt-8 lg:pb-16">
+      <div className="px-3 pt-3 pb-28 md:px-5 md:pt-5 md:pb-12 lg:px-8 lg:pt-8 lg:pb-20">
         <div className="max-w-7xl mx-auto">
           {(() => {
             const tier = user?.membership?.tier
@@ -803,15 +812,17 @@ export default function DashboardPage() {
             return (
               <section
                 aria-labelledby="dashboard-welcome"
-                className="relative overflow-hidden rounded-3xl border border-[#7B2D8E]/10 bg-[#FAF6FB] p-4 sm:p-6 lg:p-8 mb-4 lg:mb-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500"
+                className="relative overflow-hidden rounded-[28px] border border-[#7B2D8E]/10 bg-[#FAF6FB] p-3 sm:p-4 lg:p-5 mb-5 lg:mb-8 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700"
               >
+                {/* Quiet engraved crescent behind the greeting */}
+                <DermaspaceLineMark className="pointer-events-none absolute -top-24 -right-16 h-72 w-72 text-[#7B2D8E]/[0.07] hidden sm:block" />
 
-                <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 lg:gap-8">
-                  <div className="flex items-center gap-3.5 lg:gap-5 min-w-0">
+                <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 lg:gap-8 px-2 pt-2 pb-4 sm:px-3 sm:pt-3 sm:pb-5 lg:px-4 lg:pt-4 lg:pb-7">
+                  <div className="flex items-center gap-4 lg:gap-6 min-w-0">
                     <button
                       type="button"
                       onClick={() => setShowAvatarPicker(true)}
-                      className="group relative w-14 h-14 lg:w-20 lg:h-20 rounded-2xl lg:rounded-3xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-base lg:text-xl flex-shrink-0 overflow-hidden outline outline-1 outline-offset-2 outline-[#7B2D8E]/15 focus-visible:outline-2 focus-visible:outline-[#7B2D8E]"
+                      className="group relative w-16 h-16 lg:w-[88px] lg:h-[88px] rounded-full bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-base lg:text-xl flex-shrink-0 overflow-hidden outline outline-1 outline-offset-[3px] outline-[#7B2D8E]/25 focus-visible:outline-2 focus-visible:outline-[#7B2D8E]"
                       aria-label="Change avatar"
                     >
                       <UserAvatar
@@ -820,35 +831,37 @@ export default function DashboardPage() {
                         lastName={user?.lastName}
                         role={user?.role}
                         gender={user?.gender}
-                        sizePx={160}
+                        sizePx={176}
                         priority
                         alt={user?.firstName ? `${user.firstName}'s avatar` : ''}
                       />
-                      <span className="absolute inset-x-0 bottom-0 py-0.5 bg-[#5A1D6A]/85 text-[9px] lg:text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                      <span className="absolute inset-0 flex items-center justify-center bg-[#5A1D6A]/70 text-[11px] font-semibold text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                         Edit
                       </span>
                     </button>
                     <div className="min-w-0">
-                      <p className="text-[11px] lg:text-xs font-semibold uppercase tracking-[0.16em] text-[#7B2D8E]">
+                      <p className="text-[12.5px] lg:text-[13px] font-medium text-[#7B2D8E]">
                         {greeting}
-                        <span className="hidden sm:inline text-[#7B2D8E]/50"> · {dateLabel}</span>
+                        <span className="hidden sm:inline text-gray-400"> · {dateLabel}</span>
                       </p>
                       <h1
                         id="dashboard-welcome"
-                        className="mt-1 font-serif text-[26px] leading-[1.1] sm:text-3xl lg:text-[40px] lg:leading-[1.05] font-semibold tracking-tight text-gray-900 truncate"
+                        className="mt-1 font-serif text-[30px] leading-[1.08] sm:text-[38px] lg:text-[48px] lg:leading-[1.02] font-semibold tracking-[-0.015em] text-gray-900"
                       >
-                        Welcome back, <span className="text-[#7B2D8E]">{user?.firstName}</span>
+                        Welcome back,{' '}
+                        <span className="italic font-medium text-[#7B2D8E]">{user?.firstName}</span>
                       </h1>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                         <p className="text-[13px] lg:text-sm text-gray-500 truncate">
                           {formatAccountSubtitle(user)}
                         </p>
                         {shouldPromptEmailVerification(user) && (
                           <Link
                             href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[#7B2D8E]/25 bg-white text-[#7B2D8E] text-[11px] font-semibold hover:border-[#7B2D8E]/50 transition-colors shrink-0"
+                            className="group inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#7B2D8E] hover:text-[#5A1D6A] shrink-0"
                           >
                             Verify your email
+                            <ChevronRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                           </Link>
                         )}
                       </div>
@@ -858,14 +871,15 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-2 lg:gap-2.5 flex-shrink-0">
                     <Link
                       href="/booking"
-                      className="flex-1 lg:flex-none inline-flex items-center justify-center gap-2 h-11 lg:h-12 px-5 lg:px-6 rounded-xl bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+                      className="group flex-1 lg:flex-none inline-flex items-center justify-center gap-2 h-12 px-5 lg:px-6 rounded-2xl bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#5A1D6A] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/40"
                     >
                       <Calendar className="w-4 h-4" aria-hidden="true" />
                       Book appointment
+                      <ArrowRight className="hidden sm:block w-4 h-4 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     </Link>
                     <Link
                       href="/gift-cards"
-                      className="inline-flex items-center justify-center gap-2 h-11 lg:h-12 px-4 lg:px-5 rounded-xl border border-[#7B2D8E]/20 bg-white text-[#7B2D8E] text-sm font-semibold hover:border-[#7B2D8E]/50 transition-colors"
+                      className="inline-flex items-center justify-center gap-2 h-12 px-4 lg:px-5 rounded-2xl border border-[#7B2D8E]/20 bg-white text-[#7B2D8E] text-sm font-semibold hover:border-[#7B2D8E]/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/40"
                     >
                       <Gift className="w-4 h-4" aria-hidden="true" />
                       <span className="hidden sm:inline">Send a gift</span>
@@ -874,55 +888,59 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Summary strip: three equal cells divided by hairlines. */}
-                <dl className="relative mt-5 lg:mt-7 grid grid-cols-3 rounded-2xl border border-[#7B2D8E]/10 bg-white divide-x divide-[#7B2D8E]/10">
-                  {[
-                    {
-                      label: 'Membership',
-                      short: 'Member',
-                      value: tierLabel,
-                      icon: isActiveMember ? Crown : Gift,
-                      href: isActiveMember ? '/dashboard/wallet' : '/membership',
-                      cta: isActiveMember ? 'View wallet' : 'Upgrade',
-                    },
-                    {
-                      label: 'Glow Points',
-                      short: 'Points',
-                      value: glowPoints.toLocaleString('en-NG'),
-                      icon: Star,
-                      href: '/membership',
-                      cta: 'Earn more',
-                    },
-                    {
-                      label: 'Bookings',
-                      short: 'Bookings',
-                      value: 'My visits',
-                      icon: Clock,
-                      href: '/dashboard/bookings',
-                      cta: 'View all',
-                    },
-                  ].map((stat) => (
-                    <div key={stat.label} className="min-w-0 p-3 sm:p-4 lg:px-6 lg:py-5">
-                      <dt className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
-                        <stat.icon className="hidden sm:block w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden="true" />
-                        <span className="sm:hidden">{stat.short}</span>
-                        <span className="hidden sm:inline">{stat.label}</span>
-                      </dt>
-                      <dd className="mt-1 lg:mt-1.5 font-serif text-lg sm:text-xl lg:text-2xl font-semibold text-gray-900 leading-tight truncate tabular-nums">
-                        {stat.value}
-                      </dd>
-                      <dd className="mt-1 lg:mt-2">
-                        <Link
-                          href={stat.href}
-                          className="group inline-flex items-center gap-0.5 text-[11.5px] lg:text-[12.5px] font-semibold text-[#7B2D8E] hover:text-[#5A1D6A]"
-                        >
-                          {stat.cta}
-                          <ChevronRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                        </Link>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                {isActiveMember && user?.membership ? (
+                  <div className="relative">
+                    <MembershipCard
+                      membership={user.membership}
+                      firstName={user.firstName}
+                      lastName={user.lastName}
+                      avatarUrl={user.avatarUrl ?? null}
+                    />
+                  </div>
+                ) : (
+                  /* Summary for everyone without an active membership:
+                     three equal cells divided by hairlines. */
+                  <dl className="relative grid grid-cols-3 rounded-[22px] border border-[#7B2D8E]/10 bg-white divide-x divide-[#7B2D8E]/10">
+                    {[
+                      {
+                        label: 'Membership',
+                        value: tierLabel,
+                        href: isActiveMember ? '/dashboard/wallet' : '/membership',
+                        cta: isActiveMember ? 'View wallet' : 'Upgrade',
+                      },
+                      {
+                        label: 'Glow Points',
+                        value: glowPoints.toLocaleString('en-NG'),
+                        href: '/membership',
+                        cta: 'Earn more',
+                      },
+                      {
+                        label: 'Bookings',
+                        value: 'My visits',
+                        href: '/dashboard/bookings',
+                        cta: 'View all',
+                      },
+                    ].map((stat) => (
+                      <div key={stat.label} className="min-w-0 p-3.5 sm:p-5 lg:px-7 lg:py-6">
+                        <dt className="text-[11.5px] sm:text-[12.5px] font-medium text-gray-500 truncate">
+                          {stat.label}
+                        </dt>
+                        <dd className="mt-1.5 font-serif text-[20px] sm:text-[28px] lg:text-[34px] font-semibold text-gray-900 leading-none truncate lining-nums tabular-nums">
+                          {stat.value}
+                        </dd>
+                        <dd className="mt-3">
+                          <Link
+                            href={stat.href}
+                            className="group inline-flex items-center gap-0.5 text-[12px] lg:text-[12.5px] font-semibold text-[#7B2D8E] hover:text-[#5A1D6A]"
+                          >
+                            {stat.cta}
+                            <ChevronRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                          </Link>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </section>
             )
           })()}
@@ -930,8 +948,8 @@ export default function DashboardPage() {
           <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
             {/* Sidebar */}
             <nav aria-label="Dashboard" className="lg:w-60 xl:w-64 flex-shrink-0">
-              <div className="lg:bg-white lg:rounded-2xl lg:border lg:border-gray-100 lg:p-2 lg:sticky lg:top-24">
-                <p className="hidden lg:block px-3 pt-2 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gray-400">
+              <div className="lg:bg-white lg:rounded-[24px] lg:border lg:border-gray-100 lg:p-2.5 lg:sticky lg:top-24">
+                <p className="hidden lg:block px-3 pt-2.5 pb-3 font-serif text-[17px] font-semibold text-gray-900">
                   Your space
                 </p>
                 <div className="flex lg:flex-col gap-1.5 lg:gap-0.5 overflow-x-auto pb-1 lg:pb-0 -mx-3 px-3 lg:mx-0 lg:px-0 scrollbar-hide">
@@ -954,16 +972,17 @@ export default function DashboardPage() {
                     const itemClass =
                       'flex items-center gap-2.5 h-9 lg:h-10 px-3.5 lg:px-3 rounded-full lg:rounded-xl border text-[13px] lg:text-[13.5px] font-medium transition-colors whitespace-nowrap flex-shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/50'
                     const idle = 'border-gray-200 lg:border-transparent bg-white text-gray-600 hover:text-[#7B2D8E] hover:bg-[#FAF6FB]'
-                    const active = 'border-[#7B2D8E] lg:border-[#7B2D8E]/15 bg-[#7B2D8E] lg:bg-[#FAF6FB] text-white lg:text-[#7B2D8E] font-semibold'
+                    const active = 'border-[#7B2D8E] lg:border-[#7B2D8E]/15 bg-[#7B2D8E] lg:bg-[#FAF6FB] text-white lg:text-[#5A1D6A] font-semibold'
                     return item.href ? (
                       <Link key={item.id} href={item.href} className={`${itemClass} ${idle}`}>
                         {item.icon && <item.icon className="w-4 h-4" aria-hidden="true" />}
                         <span className="flex-1">{item.label}</span>
                         {item.id === 'support' && supportUnread > 0 && (
                           <span
-                            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
+                            className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#7B2D8E] tabular-nums"
                             aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
                           >
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]" aria-hidden="true" />
                             {supportUnread > 9 ? '9+' : supportUnread}
                           </span>
                         )}
@@ -1040,74 +1059,61 @@ export default function DashboardPage() {
   )}
 
   {(() => {
-    const showMembership = !!(user?.membership?.tier && user.membership.status === 'active')
+    const isMember = !!(user?.membership?.tier && user.membership.status === 'active')
+    // Members reach their wallet from the member card above, so their
+    // fourth tile is My bookings; everyone else keeps Wallet.
     const actions = [
-      { href: '/booking', label: 'Book', hint: 'Reserve a treatment', icon: Calendar },
-      { href: '/gift-cards', label: 'Gift Cards', hint: 'Send a spa moment', icon: Gift },
-      { href: '/dashboard/wallet', label: 'Wallet', hint: 'Balance and top-ups', icon: Wallet },
+      { href: '/booking', label: 'Book a visit', hint: 'Reserve a treatment', icon: Calendar },
+      isMember
+        ? { href: '/dashboard/bookings', label: 'My bookings', hint: 'Your visits', icon: Clock }
+        : { href: '/dashboard/wallet', label: 'Wallet', hint: 'Balance and top-ups', icon: Wallet },
+      { href: '/gift-cards', label: 'Gift cards', hint: 'Send a spa moment', icon: Gift },
       {
         href: '/dashboard/support',
-        label: supportUnread > 0 ? 'New reply' : 'Support',
-        hint: supportUnread > 0 ? 'Our team replied' : 'We are here to help',
+        label: 'Support',
+        hint: supportUnread > 0
+          ? `${supportUnread > 9 ? '9+' : supportUnread} new ${supportUnread === 1 ? 'reply' : 'replies'}`
+          : 'We are here to help',
         icon: Ticket,
         badge: supportUnread,
       },
     ]
     return (
-      <div className={showMembership ? 'grid gap-4 lg:gap-5 xl:grid-cols-5' : ''}>
-        {showMembership && user?.membership && (
-          <div className="xl:col-span-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-75 motion-safe:fill-mode-both">
-            <MembershipCard
-              membership={user.membership}
-              firstName={user.firstName}
-              lastName={user.lastName}
-              avatarUrl={user.avatarUrl ?? null}
-            />
-          </div>
-        )}
-
-        <div className={`${showMembership ? 'xl:col-span-2' : ''} flex flex-col gap-4 lg:gap-5`}>
+      <div className="grid gap-4 lg:gap-5 xl:grid-cols-5">
         {/* Quick Actions */}
         <section
           aria-labelledby="dashboard-quick-actions"
-          className={`bg-white rounded-2xl border border-gray-100 p-4 lg:p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-150 motion-safe:fill-mode-both`}
+          className="xl:col-span-3 bg-white rounded-[24px] border border-gray-100 p-4 sm:p-5 lg:p-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-150 motion-safe:fill-mode-both"
         >
-          <div className="flex items-baseline justify-between mb-3 lg:mb-4">
-            <h2 id="dashboard-quick-actions" className="text-[15px] font-semibold text-gray-900">
+          <div className="flex items-baseline justify-between mb-4 lg:mb-5">
+            <h2 id="dashboard-quick-actions" className="font-serif text-[20px] font-semibold text-gray-900 leading-tight">
               Quick actions
             </h2>
-            <span className="text-[11.5px] text-gray-400">One tap away</span>
+            <span className="text-[12px] text-gray-400">One tap away</span>
           </div>
-          <div className={`grid grid-cols-2 gap-2.5 ${showMembership ? '' : 'sm:grid-cols-4'}`}>
+          <div className="grid grid-cols-2 gap-px rounded-2xl border border-gray-100 bg-gray-100 overflow-hidden">
             {actions.map((action) => (
               <Link
                 key={action.href}
                 href={action.href}
-                className={`group relative flex flex-col justify-between min-h-[104px] lg:min-h-[116px] p-3.5 rounded-xl border transition-colors ${
-                  action.badge
-                    ? 'border-[#7B2D8E]/35 bg-[#FAF6FB]'
-                    : 'border-gray-100 hover:border-[#7B2D8E]/30 hover:bg-[#FAF6FB]'
-                }`}
+                className="group relative flex flex-col items-start sm:flex-row sm:items-center gap-3 sm:gap-3.5 bg-white p-4 lg:p-5 transition-colors hover:bg-[#FAF6FB] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7B2D8E]/40"
               >
-                <div className="flex items-start justify-between">
-                  <span className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E] group-hover:text-white transition-colors">
-                    <action.icon className="w-[18px] h-[18px]" aria-hidden="true" />
-                  </span>
+                <span className="relative w-10 h-10 lg:w-11 lg:h-11 rounded-full border border-[#7B2D8E]/15 bg-[#FAF6FB] text-[#7B2D8E] flex items-center justify-center flex-shrink-0 transition-colors group-hover:bg-[#7B2D8E] group-hover:border-[#7B2D8E] group-hover:text-white">
+                  <action.icon className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
                   {action.badge ? (
                     <span
-                      className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10.5px] font-bold"
-                      aria-label={`${action.badge} new admin ${action.badge === 1 ? 'reply' : 'replies'}`}
-                    >
-                      {action.badge > 9 ? '9+' : action.badge}
-                    </span>
-                  ) : (
-                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-[#7B2D8E] motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="mt-3">
-                  <p className="text-[13.5px] font-semibold text-gray-900 leading-tight">{action.label}</p>
-                  <p className="text-[11.5px] text-gray-500 leading-snug mt-0.5">{action.hint}</p>
-                </div>
+                      className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#7B2D8E] border-2 border-white"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </span>
+                <span className="min-w-0 flex-1 w-full">
+                  <span className="block text-[14px] font-semibold text-gray-900 leading-tight">{action.label}</span>
+                  <span className={`block text-[12px] leading-snug mt-0.5 truncate ${action.badge ? 'text-[#7B2D8E] font-medium' : 'text-gray-500'}`}>
+                    {action.hint}
+                  </span>
+                </span>
+                <ArrowRight className="hidden sm:block w-4 h-4 text-gray-300 group-hover:text-[#7B2D8E] flex-shrink-0 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
             ))}
           </div>
@@ -1117,31 +1123,30 @@ export default function DashboardPage() {
             the Derma AI tab's "Start Chatting" button. */}
         <section
           aria-labelledby="dashboard-derma-ai"
-          className="flex-1 flex flex-col justify-between gap-4 rounded-2xl border border-[#5A1D6A] bg-[#5A1D6A] p-4 lg:p-5 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-200 motion-safe:fill-mode-both"
+          className="xl:col-span-2 relative isolate overflow-hidden flex flex-col justify-between gap-6 rounded-[24px] border border-[#5A1D6A] bg-[#5A1D6A] p-5 lg:p-6 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-200 motion-safe:fill-mode-both"
         >
-          <div className="flex items-start gap-3">
-            <span className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
+          <DermaspaceLineMark className="pointer-events-none absolute -right-12 -bottom-16 h-60 w-60 text-white/[0.12]" />
+          <div className="relative">
+            <span className="w-11 h-11 rounded-full border border-white/20 flex items-center justify-center">
               <ButterflyLogo className="w-5 h-5 text-white" />
             </span>
-            <div className="min-w-0">
-              <h2 id="dashboard-derma-ai" className="font-serif text-lg font-semibold leading-tight">
-                Ask Derma AI
-              </h2>
-              <p className="text-[12.5px] text-white/75 mt-1 leading-relaxed">
-                Skincare advice, treatment ideas and booking help, any time of day.
-              </p>
-            </div>
+            <h2 id="dashboard-derma-ai" className="mt-5 font-serif text-[26px] font-semibold leading-[1.1]">
+              Ask <span className="italic font-medium">Derma AI</span>
+            </h2>
+            <p className="text-[13px] text-white/70 mt-2 leading-relaxed max-w-xs">
+              Skincare advice, treatment ideas and booking help, any time of day.
+            </p>
           </div>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('openDermaAI'))}
-            className="group inline-flex items-center justify-center gap-2 h-10 w-full rounded-xl bg-white text-[#5A1D6A] text-[13px] font-semibold hover:bg-[#FAF6FB] transition-colors"
+            className="relative group inline-flex items-center justify-center gap-2 h-11 w-full sm:w-auto sm:self-start sm:px-6 rounded-2xl bg-white text-[#5A1D6A] text-[13.5px] font-semibold hover:bg-[#FAF6FB] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
           >
             <MessageSquare className="w-4 h-4" aria-hidden="true" />
             Start a chat
+            <ArrowRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </button>
         </section>
-        </div>
       </div>
     )
   })()}
@@ -1153,16 +1158,16 @@ export default function DashboardPage() {
       public roadmap board. */}
   <Link
     href="/feature-requests"
-    className="group flex items-center gap-3.5 rounded-2xl border border-dashed border-[#7B2D8E]/25 bg-white p-4 lg:px-5 hover:border-[#7B2D8E]/50 hover:bg-[#FAF6FB] transition-colors"
+    className="group flex items-center gap-4 rounded-[24px] border border-gray-100 bg-white p-4 sm:p-5 lg:px-6 hover:border-[#7B2D8E]/30 hover:bg-[#FAF6FB] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/40"
   >
-    <span className="w-10 h-10 rounded-xl border border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-center flex-shrink-0">
-      <Lightbulb className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+    <span className="w-11 h-11 rounded-full border border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-center flex-shrink-0 transition-colors group-hover:bg-white">
+      <Lightbulb className="w-[18px] h-[18px] text-[#7B2D8E]" strokeWidth={1.75} aria-hidden="true" />
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block text-[14px] font-semibold text-gray-900 leading-tight">
+      <span className="block font-serif text-[17px] sm:text-[18px] font-semibold text-gray-900 leading-tight">
         Have an idea for Dermaspace?
       </span>
-      <span className="block text-[12px] text-gray-500 leading-snug mt-0.5">
+      <span className="block text-[12.5px] text-gray-500 leading-snug mt-1">
         Share it, upvote others, and follow it to launch.
       </span>
     </span>
@@ -1182,7 +1187,7 @@ export default function DashboardPage() {
               {activeTab === 'ai' && (
                 <div className="space-y-2.5">
                   {/* AI Assistant Card */}
-                  <div className="bg-white rounded-2xl border border-gray-100 p-4 md:p-5">
+                  <div className="bg-white rounded-[24px] border border-gray-100 p-4 md:p-5">
                     <div className="flex items-start gap-3 mb-4">
                       <div className="w-12 h-12 rounded-2xl bg-[#7B2D8E] flex items-center justify-center flex-shrink-0">
                         <ButterflyLogo className="w-6 h-6 text-white" />
@@ -1219,7 +1224,7 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Chat History */}
-                  <div className="bg-white rounded-2xl border border-gray-100 p-4 md:p-5">
+                  <div className="bg-white rounded-[24px] border border-gray-100 p-4 md:p-5">
                     <h3 className="font-semibold text-gray-900 text-[14px] mb-3">Chat History</h3>
                     {chatHistory.length === 0 ? (
                       <div className="text-center py-8">
@@ -1260,7 +1265,7 @@ export default function DashboardPage() {
                   component. The mobile bottom nav also points there. */}
 
               {activeTab === 'favorites' && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-3.5 md:p-5">
+                <div className="bg-white rounded-[24px] border border-gray-100 p-3.5 md:p-5">
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="font-semibold text-gray-900">Favorites</h2>
                     {favorites.length > 0 && (
@@ -1305,7 +1310,7 @@ export default function DashboardPage() {
               )}
 
               {activeTab === 'preferences' && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-3.5 md:p-5">
+                <div className="bg-white rounded-[24px] border border-gray-100 p-3.5 md:p-5">
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="font-semibold text-gray-900 text-[14px]">Preferences</h2>
                     <button 

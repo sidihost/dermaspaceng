@@ -19,11 +19,8 @@ import {
   Bell, 
   CheckCircle2, 
   Clock, 
-  AlertCircle,
   ChevronRight,
-  RefreshCw,
   X,
-  XCircle
 } from "lucide-react"
 import { findGiftCardDesignById } from "@/lib/gift-card-templates"
 
@@ -132,29 +129,41 @@ export default function ActivityFeed() {
     }
   }
 
+  // Statuses read as a small dot and plain text (no pills): brand
+  // purple when done, deep plum while in progress, grey otherwise.
   const getStatusColor = (status: string) => {
-    const done = { bg: "bg-[#7B2D8E]/10 border border-transparent", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> }
-    const closed = { bg: "bg-gray-100 border border-transparent", text: "text-gray-500", icon: <XCircle className="w-3 h-3" /> }
-    const colors: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
-      pending: { bg: "bg-white border border-gray-200", text: "text-gray-600", icon: <Clock className="w-3 h-3" /> },
+    const done = { dot: "bg-[#7B2D8E]", text: "text-[#7B2D8E]" }
+    const closed = { dot: "bg-gray-300", text: "text-gray-500" }
+    const colors: Record<string, { dot: string; text: string }> = {
+      pending: { dot: "bg-white border border-gray-400", text: "text-gray-600" },
       approved: done,
       confirmed: done,
       completed: done,
       resolved: done,
       rejected: closed,
       cancelled: closed,
-      open: { bg: "bg-white border border-[#7B2D8E]/30", text: "text-[#7B2D8E]", icon: <AlertCircle className="w-3 h-3" /> },
-      in_progress: { bg: "bg-[#5A1D6A]/10 border border-transparent", text: "text-[#5A1D6A]", icon: <RefreshCw className="w-3 h-3" /> },
+      open: { dot: "bg-white border border-[#7B2D8E]", text: "text-[#7B2D8E]" },
+      in_progress: { dot: "bg-[#5A1D6A]", text: "text-[#5A1D6A]" },
     }
     return colors[status] || colors.pending
   }
 
+  const StatusText = ({ status, className = "" }: { status: string; className?: string }) => {
+    const c = getStatusColor(status)
+    return (
+      <span className={`inline-flex items-center gap-1.5 font-medium capitalize ${c.text} ${className}`}>
+        <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${c.dot}`} aria-hidden="true" />
+        {status.replace(/_/g, " ")}
+      </span>
+    )
+  }
+
   const getTypeIcon = (type: string) => {
-    const tile = "text-[#7B2D8E] bg-[#FAF6FB] border border-[#7B2D8E]/10"
+    const tile = "text-[#7B2D8E] bg-[#FAF6FB] border border-[#7B2D8E]/15"
     const icons: Record<string, { icon: React.ReactNode; color: string }> = {
-      gift_card: { icon: <Gift className="w-[18px] h-[18px]" />, color: tile },
-      complaint: { icon: <MessageSquare className="w-[18px] h-[18px]" />, color: tile },
-      consultation: { icon: <Calendar className="w-[18px] h-[18px]" />, color: tile },
+      gift_card: { icon: <Gift className="w-[18px] h-[18px]" strokeWidth={1.75} />, color: tile },
+      complaint: { icon: <MessageSquare className="w-[18px] h-[18px]" strokeWidth={1.75} />, color: tile },
+      consultation: { icon: <Calendar className="w-[18px] h-[18px]" strokeWidth={1.75} />, color: tile },
     }
     return icons[type] || icons.complaint
   }
@@ -196,12 +205,13 @@ export default function ActivityFeed() {
 
   if (loading) {
     return (
-      <section aria-label="Activity" aria-busy="true" className="bg-white rounded-2xl border border-gray-100 p-4 lg:p-5">
-        <div className="h-4 w-24 rounded bg-gray-100 motion-safe:animate-pulse" />
-        <div className="mt-4 space-y-3">
+      <section aria-label="Activity" aria-busy="true" className="bg-white rounded-[24px] border border-gray-100 p-5 lg:p-6">
+        <div className="h-5 w-28 rounded-md bg-[#FAF6FB] motion-safe:animate-pulse" />
+        <div className="mt-2 h-3 w-56 max-w-full rounded bg-gray-100 motion-safe:animate-pulse" />
+        <div className="mt-6 divide-y divide-gray-100">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FAF6FB] motion-safe:animate-pulse" />
+            <div key={i} className="flex items-center gap-3.5 py-3.5">
+              <div className="w-11 h-11 rounded-full bg-[#FAF6FB] motion-safe:animate-pulse" />
               <div className="flex-1 space-y-2">
                 <div className="h-3 w-2/3 rounded bg-gray-100 motion-safe:animate-pulse" />
                 <div className="h-3 w-1/3 rounded bg-gray-100 motion-safe:animate-pulse" />
@@ -222,13 +232,13 @@ export default function ActivityFeed() {
     <>
       <section
         aria-labelledby="activity-feed-title"
-        className="bg-white rounded-2xl border border-gray-100 overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-200 motion-safe:fill-mode-both"
+        className="bg-white rounded-[24px] border border-gray-100 overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:delay-200 motion-safe:fill-mode-both"
       >
         {/* Header: title + segmented control on a hairline track */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 lg:px-5 pt-4 lg:pt-5 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 px-4 sm:px-5 lg:px-6 pt-5 lg:pt-6 pb-3">
           <div>
-            <h2 id="activity-feed-title" className="text-[15px] font-semibold text-gray-900">Activity</h2>
-            <p className="text-[12px] text-gray-500 mt-0.5">Requests you have made and updates from our team</p>
+            <h2 id="activity-feed-title" className="font-serif text-[20px] font-semibold text-gray-900 leading-tight">Activity</h2>
+            <p className="text-[12.5px] text-gray-500 mt-1">Requests you have made and updates from our team</p>
           </div>
           <div role="tablist" aria-label="Activity view" className="inline-flex p-1 rounded-xl border border-gray-100 bg-[#FAF6FB] self-start sm:self-auto">
             {tabs.map((tab) => (
@@ -246,7 +256,7 @@ export default function ActivityFeed() {
                 {tab.label}
                 {tab.count > 0 && (
                   <span
-                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
+                    className={`text-[11.5px] font-semibold tabular-nums ${activeTab === tab.id ? "text-[#7B2D8E]" : "text-[#7B2D8E]/80"}`}
                     aria-label={`${tab.count} unread`}
                   >
                     {tab.count > 9 ? "9+" : tab.count}
@@ -258,14 +268,14 @@ export default function ActivityFeed() {
         </div>
 
         {/* Content */}
-        <div className="px-2 lg:px-3 pb-2 lg:pb-3">
+        <div className="px-2 sm:px-3 lg:px-4 pb-2 lg:pb-3">
           {activeTab === "activity" ? (
             allActivities.length === 0 ? (
-              <div className="mx-2 mb-2 rounded-xl border border-dashed border-[#7B2D8E]/20 bg-[#FAF6FB] text-center px-6 py-8">
-                <div className="w-11 h-11 rounded-2xl bg-white border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-3">
-                  <Calendar className="w-5 h-5 text-[#7B2D8E]" />
+              <div className="mx-2 mb-2 rounded-2xl bg-[#FAF6FB] text-center px-6 py-10">
+                <div className="w-12 h-12 rounded-full bg-white border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-4">
+                  <Calendar className="w-5 h-5 text-[#7B2D8E]" strokeWidth={1.75} />
                 </div>
-                <p className="text-gray-900 text-[13.5px] font-semibold">No requests yet</p>
+                <p className="font-serif text-gray-900 text-[18px] font-semibold">No requests yet</p>
                 <p className="text-gray-500 text-[12px] mt-1 max-w-xs mx-auto">
                   Your gift card requests, complaints, and consultations will appear here
                 </p>
@@ -274,35 +284,31 @@ export default function ActivityFeed() {
               <ul className="divide-y divide-gray-100">
                 {allActivities.slice(0, 5).map((item) => {
                   const typeConfig = getTypeIcon(item.type)
-                  const statusConfig = getStatusColor(item.status)
-                  const hasReplies = item.replies && item.replies.length > 0
+                                    const hasReplies = item.replies && item.replies.length > 0
 
                   return (
                     <li key={`${item.type}-${item.id}`}>
                       <button
                         onClick={() => setSelectedItem(item)}
-                        className="group w-full flex items-center gap-3 px-2.5 py-3 rounded-xl hover:bg-[#FAF6FB] transition-colors text-left"
+                        className="group w-full flex items-center gap-3.5 px-2.5 py-3.5 rounded-2xl hover:bg-[#FAF6FB] transition-colors text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7B2D8E]/40"
                       >
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${typeConfig.color}`}>
+                        <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 ${typeConfig.color}`}>
                           {typeConfig.icon}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-baseline justify-between gap-3">
-                            <p className="font-medium text-gray-900 text-[13.5px] truncate first-letter:uppercase">
+                            <p className="font-medium text-gray-900 text-[14px] truncate first-letter:uppercase">
                               {getTitle(item)}
                             </p>
                             <span className="text-[11.5px] text-gray-400 flex-shrink-0 tabular-nums">
                               {formatDate(item.created_at)}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <span className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-semibold capitalize ${statusConfig.bg} ${statusConfig.text}`}>
-                              {statusConfig.icon}
-                              {item.status.replace(/_/g, " ")}
-                            </span>
+                          <div className="flex items-center gap-2.5 mt-1 text-[12px]">
+                            <StatusText status={item.status} />
                             {hasReplies && (
-                              <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#7B2D8E]">
-                                <MessageSquare className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1 text-gray-500">
+                                <span className="text-gray-300" aria-hidden="true">·</span>
                                 {item.replies.length} {item.replies.length === 1 ? "reply" : "replies"}
                               </span>
                             )}
@@ -317,11 +323,11 @@ export default function ActivityFeed() {
             )
           ) : (
             notifications.length === 0 ? (
-              <div className="mx-2 mb-2 rounded-xl border border-dashed border-[#7B2D8E]/20 bg-[#FAF6FB] text-center px-6 py-8">
-                <div className="w-11 h-11 rounded-2xl bg-white border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-3">
-                  <Bell className="w-5 h-5 text-[#7B2D8E]" />
+              <div className="mx-2 mb-2 rounded-2xl bg-[#FAF6FB] text-center px-6 py-10">
+                <div className="w-12 h-12 rounded-full bg-white border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-4">
+                  <Bell className="w-5 h-5 text-[#7B2D8E]" strokeWidth={1.75} />
                 </div>
-                <p className="text-gray-900 text-[13.5px] font-semibold">No notifications</p>
+                <p className="font-serif text-gray-900 text-[18px] font-semibold">All caught up</p>
                 <p className="text-gray-500 text-[12px] mt-1 max-w-xs mx-auto">
                   You&apos;ll be notified when there are updates to your requests
                 </p>
@@ -342,9 +348,9 @@ export default function ActivityFeed() {
                   {notifications.slice(0, 10).map((notification) => (
                     <li
                       key={notification.id}
-                      className="flex items-start gap-3 px-2.5 py-3"
+                      className="flex items-start gap-3.5 px-2.5 py-3.5"
                     >
-                      <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border ${
+                      <div className={`relative w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 border ${
                         notification.is_read ? "bg-white border-gray-100" : "bg-[#FAF6FB] border-[#7B2D8E]/15"
                       }`}>
                         <Bell className={`w-[18px] h-[18px] ${notification.is_read ? "text-gray-400" : "text-[#7B2D8E]"}`} />
@@ -382,7 +388,7 @@ export default function ActivityFeed() {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setSelectedItem(null)} />
           <div className="relative w-full md:max-w-lg bg-white md:rounded-2xl rounded-t-3xl max-h-[85vh] overflow-hidden">
             <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-gray-900 min-w-0 break-words flex-1">
+              <h2 className="font-serif text-[20px] font-semibold text-gray-900 min-w-0 break-words flex-1 first-letter:uppercase">
                 {getTitle(selectedItem)}
               </h2>
               <button 
@@ -404,10 +410,8 @@ export default function ActivityFeed() {
             >
               {/* Status */}
               <div className="flex items-center gap-3">
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium capitalize ${getStatusColor(selectedItem.status).bg} ${getStatusColor(selectedItem.status).text}`}>
-                  {getStatusColor(selectedItem.status).icon}
-                  {selectedItem.status.replace(/_/g, " ")}
-                </span>
+                <StatusText status={selectedItem.status} className="text-sm" />
+                <span className="text-gray-300" aria-hidden="true">·</span>
                 <span className="text-sm text-gray-400">
                   {formatDate(selectedItem.created_at)}
                 </span>

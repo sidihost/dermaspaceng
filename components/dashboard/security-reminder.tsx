@@ -78,19 +78,19 @@ export function SecurityReminder() {
   return (
     <section
       aria-label="Account security"
-      className="rounded-2xl border border-[#7B2D8E]/15 bg-white p-4 lg:px-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
+      className="rounded-[24px] border border-[#7B2D8E]/15 bg-white p-4 sm:p-5 lg:px-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
     >
       <div className="flex items-start sm:items-center gap-3.5">
-        <span className="w-10 h-10 rounded-xl border border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-center shrink-0">
-          <Shield className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        <span className="w-11 h-11 rounded-full border border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-center shrink-0">
+          <Shield className="w-[18px] h-[18px] text-[#7B2D8E]" strokeWidth={1.75} aria-hidden="true" />
         </span>
 
         <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
           <div className="min-w-0 flex-1">
-            <h3 className="text-[14px] font-semibold text-gray-900 leading-tight">
+            <h3 className="font-serif text-[17px] font-semibold text-gray-900 leading-tight">
               Strengthen your account security
             </h3>
-            <p className="text-[12.5px] text-gray-500 mt-0.5 leading-snug">
+            <p className="text-[12.5px] text-gray-500 mt-1 leading-snug">
               {missingFeatures.length === 2
                 ? 'Add a passkey and enable two-factor authentication for better protection.'
                 : `Set up ${missingFeatures[0]} to enhance your account security.`}
