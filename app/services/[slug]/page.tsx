@@ -41,7 +41,7 @@ const servicesData: Record<string, {
     title: 'Facial Treatments',
     tagline: 'Radiance Starts Here',
     description: 'Transform your skin with our expert facial treatments. From deep cleansing to advanced therapies, we offer solutions for every skin type and concern.',
-    image: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_6462-2048x1463.jpg-768x549-2-aOLyIQYjwEGezoOTEw78F0jLOjfkia.webp',
+    image: '/images/gallery/dermaspace-facial-treatment-2k.jpg',
     treatments: [
       { name: 'Deep Cleansing Facial', duration: '60 mins', price: '48,000', description: 'Thorough cleansing and extraction. Couple from N90,000', popular: true },
       { name: 'Acne Facial', duration: '60 mins', price: '55,000', description: 'Targeted treatment for acne-prone skin' },
@@ -65,7 +65,7 @@ const servicesData: Record<string, {
     title: 'Nail Care',
     tagline: 'Beauty at Your Fingertips',
     description: 'Pamper your hands and feet with our premium nail services. We use only the finest products for beautiful, healthy nails.',
-    image: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/young-woman-getting-her-nails-done-salon-scaled.jpg-768x512-1-dTT1qPz9fJm1tSGBMYraVrKPoDeTdC.webp',
+    image: '/images/gallery/dermaspace-nail-care-2k.jpg',
     treatments: [
       { name: 'Classic Manicure', duration: '30 mins', price: '8,000', description: 'Basic nail care and polish' },
       { name: 'Classic Pedicure', duration: '45 mins', price: '10,000', description: 'Foot care with polish' },
@@ -135,6 +135,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             src={service.image}
             alt={service.title}
             fill
+            quality={95}
             sizes="100vw"
             referrerPolicy="no-referrer"
             className="object-cover"

@@ -37,130 +37,144 @@ type Room = {
 const rooms: Room[] = [
   // Victoria Island
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2812%29-0e2hkjlXHNekO1q892JaoQdIUJgYqf.jpg',
+    src: '/images/gallery/vi-01-reception-area-2k.jpg',
     alt: 'Reception Area',
     category: 'Victoria Island',
     caption: 'Warm lighting and reception welcome at our VI studio.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%287%29-uPAMd1wS5LKr1CBsxxlm5KUOF1iMIh.jpg',
+    src: '/images/gallery/vi-02-main-lobby-2k.jpg',
     alt: 'Main Lobby',
     category: 'Victoria Island',
     caption: 'Calm arrival lounge where every appointment begins.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2813%29-3ARzEcEW2Bn2R4yMKrUaohoV3DaFct.jpg',
+    src: '/images/gallery/vi-03-lobby-lounge-2k.jpg',
     alt: 'Lobby Lounge',
     category: 'Victoria Island',
     caption: 'A quiet seating corner to settle in before treatment.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2814%29-Ah7kChqKLLYSIrv2k7TqmQ11E424mH.jpg',
+    src: '/images/gallery/vi-04-reception-desk-2k.jpg',
     alt: 'Reception Desk',
     category: 'Victoria Island',
     caption: 'Seamless check-in with our front-of-house team.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%288%29-7srs2qstY6dOLqJY5AtU5ZfiIrAHDS.jpg',
+    src: '/images/gallery/vi-05-nail-station-2k.jpg',
     alt: 'Nail Station',
     category: 'Victoria Island',
     caption: 'Dedicated manicure and pedicure treatment suite.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%289%29-Nt4ldllYbTN5lMVxwZYQ9Lb2vTgxB1.jpg',
+    src: '/images/gallery/vi-06-treatment-room-2k.jpg',
     alt: 'Treatment Room',
     category: 'Victoria Island',
     caption: 'Private facial and skincare treatment room.',
   },
   {
-    src: '/images/facial-treatment-hd.jpg',
+    src: '/images/gallery/dermaspace-facial-treatment-2k.jpg',
     alt: 'Ultrasonic Facial Session',
     category: 'Victoria Island',
     caption: 'Deep pore cleansing and exfoliation performed by our licensed estheticians.',
-    imagePosition: 'object-[center_22%]',
+    imagePosition: 'object-[center_55%]',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2810%29-ricU7Xkvb3qtQvdn6XRwTUFco8ZQWW.jpg',
+    src: '/images/gallery/dermaspace-hydrafacial-2k.jpg',
+    alt: 'HydraFacial Glow Session',
+    category: 'Victoria Island',
+    caption: 'Multi-step hydro-dermabrasion cleansing and serum infusion for radiant skin.',
+    imagePosition: 'object-[center_58%]',
+  },
+  {
+    src: '/images/gallery/vi-07-treatment-suite-2k.jpg',
     alt: 'Treatment Suite',
     category: 'Victoria Island',
     caption: 'Spacious flagship suite for restorative rituals.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2811%29-PxOYury3WDyxhPQkF5P1zxryCDeUzW.jpg',
+    src: '/images/gallery/vi-08-massage-room-2k.jpg',
     alt: 'Massage Room',
     category: 'Victoria Island',
     caption: 'Low-lit room built for unhurried massage therapy.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2815%29-YeaDpqhDMkIFkzfjMH2f60puI7CeFr.jpg',
+    src: '/images/gallery/vi-09-building-exterior-2k.jpg',
     alt: 'Building Exterior',
     category: 'Victoria Island',
     caption: '237B Muri Okunola Street, Victoria Island.',
   },
   // Ikoyi
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3360.JPG-bJ57ZV3Wl1GImeuHYSeNTlnS0GUCVs.jpeg',
+    src: '/images/gallery/ikoyi-01-reception-2k.jpg',
     alt: 'Reception',
     category: 'Ikoyi',
     caption: 'Welcome desk at Dermaspace Ikoyi.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3359.JPG-L2ErLSUMlWNQgHhioWe6yVPM9XVb6z.jpeg',
+    src: '/images/gallery/ikoyi-02-reception-lounge-2k.jpg',
     alt: 'Reception Lounge',
     category: 'Ikoyi',
     caption: 'Front desk and tranquil guest seating.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3358.JPG-v11vKVvcuEj7al4KIOnMq1wd8H5dic.jpeg',
+    src: '/images/gallery/ikoyi-03-lounge-area-2k.jpg',
     alt: 'Lounge Area',
     category: 'Ikoyi',
     caption: 'Soft seating and natural daylight.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3365.JPG-BaeXn9oZhcXvqPjAF7UXZ5xMoALDXx.jpeg',
+    src: '/images/gallery/ikoyi-04-waiting-area-2k.jpg',
     alt: 'Waiting Area',
     category: 'Ikoyi',
     caption: 'Designed to help you unwind the moment you arrive.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3366.JPG-OPbCFGtQYVb7tLU5XPfzg9RPXZ8Kzi.jpeg',
+    src: '/images/gallery/ikoyi-05-pedicure-lounge-2k.jpg',
     alt: 'Pedicure Lounge',
     category: 'Ikoyi',
     caption: 'Comfortable pedicure lounge for quiet relaxation.',
   },
   {
-    src: '/images/nail-care-hd.jpg',
+    src: '/images/gallery/dermaspace-nail-care-2k.jpg',
     alt: 'Spa Pedicure & Nail Care',
     category: 'Ikoyi',
     caption: 'Unhurried botanical foot soak and manicure-pedicure care by our nail specialists.',
-    imagePosition: 'object-[center_42%]',
+    imagePosition: 'object-[center_52%]',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3371.JPG-KIOf6sbksYGE8PoJuir8tfR9EQfobA.jpeg',
+    src: '/images/gallery/dermaspace-clinical-resurfacing-2k.jpg',
+    alt: 'Clinical Skin Resurfacing',
+    category: 'Ikoyi',
+    caption: 'Targeted clarifying extraction and ultrasonic resurfacing by our senior skin therapists.',
+    imagePosition: 'object-[center_58%]',
+  },
+  {
+    src: '/images/gallery/ikoyi-06-private-treatment-room-2k.jpg',
     alt: 'Private Treatment Room',
     category: 'Ikoyi',
     caption: 'Calm, serene private facial room.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3369.JPG-Tv3PEg3TqjOgEem6DAtDw5Pk4MrqA5.jpeg',
+    src: '/images/gallery/ikoyi-07-massage-suite-2k.jpg',
     alt: 'Massage Suite',
     category: 'Ikoyi',
     caption: 'Quiet massage suite with ambient lighting.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3363.JPG-xnBAz6JBg6O8ijVFoxk3dA3tPQHfSn.jpeg',
+    src: '/images/gallery/ikoyi-08-entrance-2k.jpg',
     alt: 'Ikoyi Entrance',
     category: 'Ikoyi',
     caption: 'Step off the street into calm.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3362.JPG-I2CGV9YYsnmZzBjUrAD51v0FdJe9yc.jpeg',
+    src: '/images/gallery/ikoyi-09-interior-details-2k.jpg',
     alt: 'Interior Details',
     category: 'Ikoyi',
     caption: 'Thoughtful touches throughout our Ikoyi studio.',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3367.JPG-IvWEKkKXQ7GZmRiUaLIUSeoLrPTLIo.jpeg',
+    src: '/images/gallery/ikoyi-10-studio-dispensary-2k.jpg',
     alt: 'Studio Dispensary',
     category: 'Ikoyi',
     caption: 'Skincare formulations organized for every session.',
@@ -507,9 +521,10 @@ export default function GalleryPage() {
                       src={room.src}
                       alt={room.alt}
                       fill
+                      quality={100}
                       priority={i < 3}
                       referrerPolicy="no-referrer"
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 60vw, 828px"
                       className={`object-cover ${room.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-105`}
                     />
                     <span className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm text-white border border-white/20 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
@@ -559,24 +574,11 @@ export default function GalleryPage() {
         {/* Full-Viewport Immersive Spatial Lightbox */}
         {activeLightboxRoom && lightboxIndex !== null && (
           <div
-            className="fixed inset-0 z-[100] bg-[#07030A] select-none overflow-hidden"
+            className="fixed inset-0 z-[100] bg-[#09060D] select-none overflow-hidden"
             role="dialog"
             aria-modal="true"
             aria-label={`${activeLightboxRoom.alt} — ${activeLightboxRoom.category}`}
           >
-            {/* Ambient room backdrop echo — wraps the whole screen in the room's own tone & lighting */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-              <Image
-                src={activeLightboxRoom.src}
-                alt=""
-                fill
-                referrerPolicy="no-referrer"
-                sizes="100vw"
-                className="object-cover scale-110 blur-2xl opacity-45"
-              />
-              <div className="absolute inset-0 bg-black/30" />
-            </div>
-
             {/* Full-Viewport Interactive Photo Stage */}
             <div
               className={`relative w-full h-full flex items-center justify-center touch-none ${
@@ -597,6 +599,7 @@ export default function GalleryPage() {
                   src={activeLightboxRoom.src}
                   alt={activeLightboxRoom.alt}
                   fill
+                  quality={100}
                   priority
                   referrerPolicy="no-referrer"
                   sizes="100vw"

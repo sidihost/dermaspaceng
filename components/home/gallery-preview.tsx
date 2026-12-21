@@ -25,44 +25,46 @@ const allGalleryItems: {
   imagePosition?: string
 }[] = [
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2812%29-0e2hkjlXHNekO1q892JaoQdIUJgYqf.jpg',
+    src: '/images/gallery/vi-01-reception-area-2k.jpg',
     alt: 'Reception Area',
     location: 'Victoria Island',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3360.JPG-bJ57ZV3Wl1GImeuHYSeNTlnS0GUCVs.jpeg',
+    src: '/images/gallery/dermaspace-facial-treatment-2k.jpg',
+    alt: 'Ultrasonic Facial Care',
+    location: 'Victoria Island',
+    imagePosition: 'object-center',
+  },
+  {
+    src: '/images/gallery/dermaspace-nail-care-2k.jpg',
+    alt: 'Spa Pedicure & Nail Care',
+    location: 'Ikoyi',
+    imagePosition: 'object-center',
+  },
+  {
+    src: '/images/gallery/dermaspace-hydrafacial-2k.jpg',
+    alt: 'HydraFacial Glow Session',
+    location: 'Victoria Island',
+    imagePosition: 'object-[center_52%]',
+  },
+  {
+    src: '/images/gallery/dermaspace-clinical-resurfacing-2k.jpg',
+    alt: 'Clinical Skin Resurfacing',
+    location: 'Ikoyi',
+    imagePosition: 'object-[center_50%]',
+  },
+  {
+    src: '/images/gallery/ikoyi-01-reception-2k.jpg',
     alt: 'Reception',
     location: 'Ikoyi',
   },
   {
-    src: '/images/facial-treatment-hd.jpg',
-    alt: 'Ultrasonic Facial Care',
-    location: 'Victoria Island',
-    imagePosition: 'object-[center_18%]',
-  },
-  {
-    src: '/images/nail-care-hd.jpg',
-    alt: 'Spa Pedicure & Nail Care',
-    location: 'Ikoyi',
-    imagePosition: 'object-[center_38%]',
-  },
-  {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%287%29-uPAMd1wS5LKr1CBsxxlm5KUOF1iMIh.jpg',
-    alt: 'Lobby',
-    location: 'Victoria Island',
-  },
-  {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3358.JPG-v11vKVvcuEj7al4KIOnMq1wd8H5dic.jpeg',
-    alt: 'Lounge Area',
-    location: 'Ikoyi',
-  },
-  {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2811%29-PxOYury3WDyxhPQkF5P1zxryCDeUzW.jpg',
+    src: '/images/gallery/vi-08-massage-room-2k.jpg',
     alt: 'Massage Room',
     location: 'Victoria Island',
   },
   {
-    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3369.JPG-Tv3PEg3TqjOgEem6DAtDw5Pk4MrqA5.jpeg',
+    src: '/images/gallery/ikoyi-07-massage-suite-2k.jpg',
     alt: 'Massage Suite',
     location: 'Ikoyi',
   },
@@ -255,16 +257,15 @@ export default function GalleryPreview() {
                     src={item.src}
                     alt={item.alt}
                     fill
+                    quality={100}
                     referrerPolicy="no-referrer"
                     className={`object-cover ${item.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-105`}
-                    sizes="(max-width: 640px) 85vw, (max-width: 768px) 70vw, (max-width: 1024px) 45vw, 30vw"
+                    sizes="(max-width: 640px) 95vw, (max-width: 1024px) 60vw, 828px"
                   />
                   
-                  {/* Hover Overlay */}
-                  <div className="absolute inset-0 bg-[#7B2D8E]/0 group-hover:bg-[#7B2D8E]/20 transition-colors duration-300 flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 shadow-lg">
-                      <ZoomIn className="w-5 h-5 text-[#7B2D8E]" />
-                    </div>
+                  {/* Clean Hover Zoom Indicator (no colored wash over photography) */}
+                  <div className="pointer-events-none absolute top-3 right-3 w-10 h-10 rounded-full bg-black/55 backdrop-blur-sm border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <ZoomIn className="w-4 h-4 text-white" />
                   </div>
                   
                   {/* Bottom Info Bar */}
@@ -375,6 +376,7 @@ export default function GalleryPreview() {
                 src={galleryItems[modalIndex].src}
                 alt={galleryItems[modalIndex].alt}
                 fill
+                quality={100}
                 referrerPolicy="no-referrer"
                 className="object-contain"
                 sizes="100vw"

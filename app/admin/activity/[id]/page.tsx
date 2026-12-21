@@ -3,13 +3,15 @@
 /**
  * Admin login-activity detail page.
  *
- * A single authentication event from the tamper-evident ledger, opened
- * from a row on /admin/activity (Login activity tab).
+ * Inspects a single authentication event from the tamper-evident ledger,
+ * opened from /admin/activity (Login activity tab).
  *
- * Strict Dermaspace visual language:
- *   • Brand purple (#7B2D8E), deep plum (#5A1D6A), soft lilac (#FAF6FB),
- *     flat white surfaces, and 1px hairline borders.
- *   • ZERO gradients, ZERO shadows, ZERO Sparkles or Zap icons.
+ * Design system:
+ *   • Crisp white architectural surfaces on gray-50 canvas, 1px hairline
+ *     dividers, high-contrast ink typography, and surgical Dermaspace
+ *     brand purple (#7B2D8E), deep plum (#5A1D6A), and soft lilac (#FAF6FB).
+ *   • Zero gradients, zero drop shadows, zero Sparkles/Zap icons, zero
+ *     decorative pill clutter, zero over-nested boxes.
  *
  * Read path: GET /api/admin/activity/logins/[id]
  */
@@ -20,7 +22,6 @@ import { useParams } from 'next/navigation'
 import {
   ArrowLeft,
   ArrowUpRight,
-  Loader2,
   AlertCircle,
   LogIn,
   LogOut,
@@ -39,12 +40,11 @@ import {
   Clock,
   Fingerprint,
   Link2,
-  CalendarDays,
   User as UserIcon,
   ChevronLeft,
   ChevronRight,
-  FileText,
-  Lock,
+  Code2,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SessionTimelineChart } from '@/components/charts/session-timeline-chart'
@@ -85,17 +85,7 @@ interface DetailResponse {
   sessionTimeline?: UserSessionTimelinePayload | null
 }
 
-const EVENT_COLORS: Record<string, string> = {
-  signin: 'bg-[#7B2D8E] text-white border-[#7B2D8E]',
-  signin_failed: 'bg-white text-[#5A1D6A] border-[#5A1D6A]/35',
-  signup: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25',
-  logout: 'bg-gray-50 text-gray-600 border-gray-200',
-  password_change: 'bg-[#7B2D8E]/[0.08] text-[#7B2D8E] border-[#7B2D8E]/20',
-  password_reset_requested: 'bg-[#7B2D8E]/[0.08] text-[#7B2D8E] border-[#7B2D8E]/20',
-  role_change: 'bg-[#7B2D8E]/[0.15] text-[#7B2D8E] border-[#7B2D8E]/30',
-  '2fa_enabled': 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25',
-  '2fa_disabled': 'bg-white text-[#5A1D6A] border-[#5A1D6A]/35',
-}
+type InspectorTab = 'details' | 'json'
 
 const EVENT_ICONS: Record<string, React.ReactNode> = {
   signin: <LogIn className="h-3.5 w-3.5" />,
@@ -110,7 +100,18 @@ const EVENT_ICONS: Record<string, React.ReactNode> = {
 }
 
 function formatLabel(s: string): string {
-  return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  const map: Record<string, string> = {
+    signin: 'Sign-in succeeded',
+    signin_failed: 'Failed sign-in attempt',
+    signup: 'Account created',
+    logout: 'Signed out',
+    password_change: 'Password changed',
+    password_reset_requested: 'Password reset requested',
+    role_change: 'Role updated',
+    '2fa_enabled': 'Two-factor enabled',
+    '2fa_disabled': 'Two-factor disabled',
+  }
+  return map[s] || s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
 function formatAuthMethod(raw: unknown): string | null {
@@ -121,18 +122,18 @@ function formatAuthMethod(raw: unknown): string | null {
     email: 'Email & Password',
     google: 'Google OAuth',
     microsoft: 'Microsoft OAuth',
-    x: 'X (Twitter) OAuth',
+    x: 'X OAuth',
     passkey: 'WebAuthn Passkey',
     totp: 'Authenticator 2FA',
     '2fa': 'Two-Factor Auth',
     backup_code: '2FA Backup Code',
     otp: 'Email Verification Code',
   }
-  return map[normalized] || formatLabel(normalized)
+  return map[normalized] || normalized.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
 function deviceFromUA(ua: string | null): { label: string; Icon: typeof Monitor } {
-  if (!ua) return { label: 'Unknown', Icon: Globe }
+  if (!ua) return { label: 'Unknown device', Icon: Globe }
   const lower = ua.toLowerCase()
   if (/ipad|tablet/.test(lower)) return { label: 'Tablet', Icon: Tablet }
   if (/iphone|android|mobile/.test(lower)) return { label: 'Mobile', Icon: Smartphone }
@@ -141,12 +142,12 @@ function deviceFromUA(ua: string | null): { label: string; Icon: typeof Monitor 
 
 function browserFromUA(ua: string | null): string {
   if (!ua) return 'Unknown browser'
-  if (/edg\//i.test(ua)) return 'Microsoft Edge'
+  if (/edg\//i.test(ua)) return 'Edge'
   if (/opr\/|opera/i.test(ua)) return 'Opera'
   if (/chrome|crios/i.test(ua) && !/edg\//i.test(ua)) return 'Chrome'
   if (/firefox|fxios/i.test(ua)) return 'Firefox'
   if (/safari/i.test(ua) && !/chrome|crios/i.test(ua)) return 'Safari'
-  return 'Web Browser'
+  return 'Browser'
 }
 
 function osFromUA(ua: string | null): string {
@@ -172,6 +173,12 @@ function formatRelative(dateString: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
+function shortenHash(hash: string | null): string {
+  if (!hash) return '—'
+  if (hash.length <= 24) return hash
+  return `${hash.slice(0, 14)}…${hash.slice(-10)}`
+}
+
 export default function LoginEventDetailPage() {
   const params = useParams<{ id: string }>()
   const id = params?.id
@@ -180,6 +187,7 @@ export default function LoginEventDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('details')
 
   useEffect(() => {
     if (!id) return
@@ -188,7 +196,10 @@ export default function LoginEventDetailPage() {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`/api/admin/activity/logins/${id}`, { cache: 'no-store' })
+        const res = await fetch(`/api/admin/activity/logins/${id}`, {
+          cache: 'no-store',
+          credentials: 'include',
+        })
         const body = await res.json().catch(() => ({}))
         if (!res.ok || !body.success) throw new Error(body?.error || `HTTP ${res.status}`)
         if (!cancelled) setData(body)
@@ -225,27 +236,20 @@ export default function LoginEventDetailPage() {
   }, [data])
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[52vh] gap-2.5">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#7B2D8E]/20 bg-[#FAF6FB]">
-          <Loader2 className="w-5 h-5 text-[#7B2D8E] animate-spin" />
-        </span>
-        <p className="text-xs font-medium text-gray-500">Loading security event…</p>
-      </div>
-    )
+    return <LoginDetailSkeleton />
   }
 
   if (error || !data) {
     return (
-      <div className="max-w-md mx-auto mt-14 rounded-2xl border border-gray-200 bg-white p-8 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-[#FAF6FB] border border-[#7B2D8E]/20 flex items-center justify-center mx-auto mb-3.5">
+      <div className="max-w-md mx-auto mt-14 rounded-2xl border border-gray-200/80 bg-white p-8 text-center">
+        <div className="w-11 h-11 rounded-xl bg-[#FAF6FB] border border-[#7B2D8E]/15 flex items-center justify-center mx-auto mb-3.5">
           <AlertCircle className="w-5 h-5 text-[#7B2D8E]" />
         </div>
-        <h2 className="text-base font-semibold text-gray-900 mb-1">Unable to load audit record</h2>
+        <h2 className="text-base font-semibold text-gray-900 mb-1">Unable to load event</h2>
         <p className="text-xs text-gray-500 mb-5 leading-relaxed">{error || 'Unknown error'}</p>
         <Link
           href="/admin/activity?tab=logins"
-          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors"
+          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Login Activity
@@ -295,40 +299,40 @@ export default function LoginEventDetailPage() {
     if (!integrity.chainLinkIntact) {
       return {
         level: 'high' as const,
-        badge: 'Integrity Alert',
-        title: 'Integrity check mismatch',
-        note: 'This event link does not match the preceding security record. Review recent activity immediately.',
+        label: 'Integrity mismatch',
+        summary: 'Chain link mismatch',
+        note: 'This record digest link does not match the preceding block in the security ledger. Audit surrounding events immediately.',
       }
     }
     if (isFailure && ipInsight.failed >= 3) {
       return {
         level: 'high' as const,
-        badge: 'Elevated Risk',
-        title: 'Repeated failed attempts',
-        note: `${ipInsight.failed} failed sign-in events share this IP address — monitor for credential stuffing or brute-force activity.`,
+        label: 'Elevated risk',
+        summary: `${ipInsight.failed} failed attempts on IP`,
+        note: `${ipInsight.failed} failed sign-in events originate from this IP address. Monitor for automated credential attempts.`,
       }
     }
     if (isFailure) {
       return {
         level: 'watch' as const,
-        badge: 'Watch',
-        title: 'Unsuccessful authentication',
-        note: 'This attempt did not establish a session. Check adjacent timeline entries to confirm the user recovered cleanly.',
+        label: 'Unsuccessful attempt',
+        summary: 'No session established',
+        note: 'Authentication did not complete. Check the timeline below to confirm whether the user signed in cleanly afterward.',
       }
     }
     if (newDevice) {
       return {
         level: 'watch' as const,
-        badge: 'First-Seen Device',
-        title: 'New device fingerprint',
-        note: 'First sign-in recorded from this browser/OS signature. A security notification is dispatched for verified accounts.',
+        label: 'First-seen device',
+        summary: 'New browser or OS signature',
+        note: 'First sign-in recorded from this client signature. Verified accounts receive an automatic device alert.',
       }
     }
     return {
       level: 'ok' as const,
-      badge: 'Verified',
-      title: 'Routine authentication',
-      note: 'Known account behavior with intact cryptographic hash link and no anomalous IP signals.',
+      label: 'Verified',
+      summary: 'Routine authentication',
+      note: 'Recognized client behavior with an intact SHA-256 ledger link and clean IP reputation.',
     }
   })()
 
@@ -357,54 +361,57 @@ export default function LoginEventDetailPage() {
     null,
     2,
   )
+  const jsonLines = auditJsonPayload.split('\n')
 
   return (
-    <div className="space-y-5 pb-12">
-      {/* ─────────────── Top Breadcrumb & Quick Actions Bar ─────────────── */}
+    <div className="max-w-6xl mx-auto space-y-5 pb-12">
+      {/* ─────────────── Top Navigation & Actions Bar ─────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs">
           <Link
             href="/admin/activity?tab=logins"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-gray-200 bg-white font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 -ml-2.5 rounded-lg font-medium text-gray-600 hover:bg-white hover:text-[#7B2D8E] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Login activity
+            <span>Login activity</span>
           </Link>
           <span className="text-gray-300 select-none">/</span>
-          <span className="font-mono text-gray-500">Record #{event.id}</span>
-        </div>
+          <span className="font-mono text-gray-900 font-medium tabular-nums">
+            Event #{event.id}
+          </span>
+        </nav>
 
         <div className="flex flex-wrap items-center gap-2">
           {(adjacentEvents.newerId || adjacentEvents.olderId) && (
-            <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white p-0.5">
+            <div className="inline-flex items-center rounded-xl border border-gray-200/80 bg-white p-0.5">
               {adjacentEvents.newerId ? (
                 <Link
                   href={`/admin/activity/${adjacentEvents.newerId}`}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium text-gray-700 hover:bg-[#FAF6FB] hover:text-[#7B2D8E] transition-colors"
-                  title={`Newer account event #${adjacentEvents.newerId}`}
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-xs font-medium text-gray-700 hover:bg-[#FAF6FB] hover:text-[#7B2D8E] transition-colors"
+                  title={`Newer event #${adjacentEvents.newerId}`}
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
-                  Newer
+                  <span>Newer</span>
                 </Link>
               ) : (
                 <span className="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-medium text-gray-300 select-none">
                   <ChevronLeft className="w-3.5 h-3.5" />
-                  Newer
+                  <span>Newer</span>
                 </span>
               )}
-              <span className="h-3.5 w-px bg-gray-200" aria-hidden="true" />
+              <span className="h-3.5 w-px bg-gray-100" aria-hidden="true" />
               {adjacentEvents.olderId ? (
                 <Link
                   href={`/admin/activity/${adjacentEvents.olderId}`}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium text-gray-700 hover:bg-[#FAF6FB] hover:text-[#7B2D8E] transition-colors"
-                  title={`Older account event #${adjacentEvents.olderId}`}
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-xs font-medium text-gray-700 hover:bg-[#FAF6FB] hover:text-[#7B2D8E] transition-colors"
+                  title={`Older event #${adjacentEvents.olderId}`}
                 >
-                  Older
+                  <span>Older</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               ) : (
                 <span className="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-medium text-gray-300 select-none">
-                  Older
+                  <span>Older</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </span>
               )}
@@ -414,7 +421,7 @@ export default function LoginEventDetailPage() {
           <button
             type="button"
             onClick={() => copy('json', auditJsonPayload)}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-gray-200/80 bg-white text-xs font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors cursor-pointer"
           >
             {copied === 'json' ? (
               <>
@@ -423,7 +430,7 @@ export default function LoginEventDetailPage() {
               </>
             ) : (
               <>
-                <FileText className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5" />
                 <span>Copy JSON</span>
               </>
             )}
@@ -432,54 +439,36 @@ export default function LoginEventDetailPage() {
           {profileHref && (
             <Link
               href={profileHref}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#7B2D8E] text-white text-xs font-medium hover:bg-[#5A1D6A] transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[#7B2D8E] text-white text-xs font-medium hover:bg-[#5A1D6A] transition-colors"
             >
               <UserIcon className="w-3.5 h-3.5" />
-              {event.userRole === 'staff' || event.userRole === 'admin'
-                ? 'Staff profile'
-                : 'Client profile'}
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <span>
+                {event.userRole === 'staff' || event.userRole === 'admin'
+                  ? 'Staff profile'
+                  : 'Client profile'}
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-85" />
             </Link>
           )}
         </div>
       </div>
 
-      {/* ─────────────── Editorial Architectural Hero Card ─────────────── */}
-      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        <div className="relative overflow-hidden bg-[#7B2D8E] px-5 py-6 sm:px-7 sm:py-7 text-white">
-          {/* Bespoke flat geometric ledger linework (zero gradients, zero shadows) */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 380 220"
-            fill="none"
-            className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-95 hidden sm:block select-none"
-          >
-            <circle cx="310" cy="86" r="118" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-            <circle cx="310" cy="86" r="82" stroke="rgba(255,255,255,0.11)" strokeWidth="1" />
-            <circle cx="310" cy="86" r="46" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-            <line x1="192" y1="86" x2="380" y2="86" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-            <line x1="310" y1="0" x2="310" y2="204" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-            <circle cx="228" cy="86" r="3" fill="#E9D5FF" fillOpacity="0.45" />
-            <circle cx="264" cy="86" r="3" fill="#FFFFFF" fillOpacity="0.6" />
-            <circle cx="310" cy="40" r="3" fill="#E9D5FF" fillOpacity="0.5" />
-            <circle cx="310" cy="132" r="3" fill="#E9D5FF" fillOpacity="0.45" />
-            <rect
-              x="298"
-              y="74"
-              width="24"
-              height="24"
-              rx="6"
-              fill="#5A1D6A"
-              stroke="rgba(255,255,255,0.28)"
-              strokeWidth="1"
-            />
-            <circle cx="310" cy="86" r="4" fill="#FFFFFF" fillOpacity="0.85" />
-          </svg>
+      {/* ─────────────── Crisp Architectural Overview Header ─────────────── */}
+      <section className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white">
+        {/* Top 2px solid brand accent rule */}
+        <div
+          className={cn(
+            'h-0.5 w-full',
+            assessment.level === 'ok' ? 'bg-[#7B2D8E]' : 'bg-[#5A1D6A]',
+          )}
+        />
 
-          <div className="relative flex flex-col gap-5">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
-                <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-2xl bg-[#5A1D6A] border border-white/25 flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
+        <div className="px-5 py-5 sm:px-7 sm:py-6">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            {/* Actor + Event Identity */}
+            <div className="flex items-start gap-4 min-w-0">
+              <div className="relative shrink-0">
+                <div className="h-13 w-13 sm:h-14 sm:w-14 rounded-2xl bg-[#FAF6FB] border border-[#7B2D8E]/15 flex items-center justify-center text-base font-semibold text-[#7B2D8E] overflow-hidden">
                   {event.userAvatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -492,372 +481,445 @@ export default function LoginEventDetailPage() {
                     <span>{initials}</span>
                   )}
                 </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#F5ECF8]">
-                    <Lock className="w-3 h-3 flex-shrink-0" />
-                    <span>Security Activity · #{event.id}</span>
-                  </p>
-
-                  <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-white tracking-tight leading-snug break-words">
-                    {event.userName}
-                  </h1>
-
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/85">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-white">
-                      {eventIcon}
-                      {formatLabel(event.eventType)}
-                    </span>
-                    {event.userRole && (
-                      <>
-                        <span aria-hidden="true" className="text-white/40">·</span>
-                        <span className="capitalize">{event.userRole}</span>
-                      </>
-                    )}
-                    {methodLabel && (
-                      <>
-                        <span aria-hidden="true" className="text-white/40">·</span>
-                        <span>{methodLabel}</span>
-                      </>
-                    )}
-                    {newDevice && (
-                      <>
-                        <span aria-hidden="true" className="text-white/40">·</span>
-                        <span className="font-medium text-white">New device</span>
-                      </>
-                    )}
-                  </p>
-                </div>
+                <span
+                  className={cn(
+                    'absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-lg ring-2 ring-white',
+                    isFailure
+                      ? 'bg-[#5A1D6A] text-white'
+                      : 'bg-[#7B2D8E] text-white',
+                  )}
+                  title={formatLabel(event.eventType)}
+                >
+                  {eventIcon}
+                </span>
               </div>
 
-              <div className="sm:text-right shrink-0 rounded-xl bg-[#5A1D6A] border border-white/15 px-3.5 py-2.5 w-fit">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E9D5FF]">
-                  Recorded
-                </p>
-                <p className="mt-0.5 text-sm font-semibold text-white tabular-nums">
-                  {formatRelative(event.createdAt)}
-                </p>
-                <p className="text-[11px] text-white/80 tabular-nums">
-                  {createdDate} · {createdTime}
-                </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7B2D8E]">
+                  <span>{formatLabel(event.eventType)}</span>
+                  <span className="text-gray-300 font-normal">·</span>
+                  <span className="font-mono text-gray-500 normal-case tracking-normal font-medium">
+                    #{event.id}
+                  </span>
+                </div>
+
+                <h1 className="mt-1 text-xl sm:text-[22px] font-semibold text-gray-950 tracking-tight leading-snug break-words">
+                  {event.userName}
+                </h1>
+
+                {/* Subtle inline identity bar — zero pill clutter */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                  {event.userRole && (
+                    <span className="capitalize font-medium text-gray-700">
+                      {event.userRole === 'user' ? 'Client' : event.userRole}
+                    </span>
+                  )}
+
+                  {event.userEmail && (
+                    <button
+                      type="button"
+                      onClick={() => copy('email', event.userEmail || '')}
+                      className="group inline-flex items-center gap-1.5 text-gray-600 hover:text-[#7B2D8E] transition-colors cursor-pointer max-w-full"
+                      title="Copy email address"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-gray-400 group-hover:text-[#7B2D8E] shrink-0" />
+                      <span className="truncate">{event.userEmail}</span>
+                      {copied === 'email' ? (
+                        <Check className="h-3 w-3 text-[#7B2D8E] shrink-0" />
+                      ) : (
+                        <Copy className="h-3 w-3 text-gray-300 group-hover:text-[#7B2D8E] shrink-0" />
+                      )}
+                    </button>
+                  )}
+
+                  {event.userId && (
+                    <button
+                      type="button"
+                      onClick={() => copy('uid', event.userId || '')}
+                      className="group inline-flex items-center gap-1 font-mono text-[11.5px] text-gray-500 hover:text-[#7B2D8E] transition-colors cursor-pointer"
+                      title={`Copy user ID (${event.userId})`}
+                    >
+                      <span>
+                        {event.userId.slice(0, 8)}…{event.userId.slice(-4)}
+                      </span>
+                      {copied === 'uid' ? (
+                        <Check className="h-3 w-3 text-[#7B2D8E] shrink-0" />
+                      ) : (
+                        <Copy className="h-3 w-3 text-gray-300 group-hover:text-[#7B2D8E] shrink-0" />
+                      )}
+                    </button>
+                  )}
+
+                  {event.userCreatedAt && (
+                    <span className="text-gray-400 hidden sm:inline">
+                      Joined{' '}
+                      {new Date(event.userCreatedAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* 4-Column Architectural Telemetry Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-white/15 rounded-xl bg-[#5A1D6A] border border-white/20 overflow-hidden">
-              <HeroStat
-                icon={<device.Icon className="h-3.5 w-3.5" />}
-                label="Platform"
-                value={`${device.label} · ${os}`}
-                className="border-r border-white/15"
-              />
-              <HeroStat
-                icon={<Globe className="h-3.5 w-3.5" />}
-                label="Browser"
-                value={browser}
-                className="sm:border-r sm:border-white/15"
-              />
-              <HeroStat
-                icon={<Globe className="h-3.5 w-3.5" />}
-                label="Network IP"
-                value={event.ipAddress || 'Unknown'}
-                mono
-                className="border-r border-white/15"
-              />
-              <HeroStat
-                icon={<ShieldCheck className="h-3.5 w-3.5" />}
-                label="Risk Verdict"
-                value={assessment.badge}
-              />
+            {/* Clean Right-Aligned Timestamp */}
+            <div className="sm:text-right shrink-0 pl-17 sm:pl-0">
+              <p className="text-sm font-semibold text-gray-950 tabular-nums">
+                {formatRelative(event.createdAt)}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
+                {createdDate} · {createdTime}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-gray-400 tabular-nums">
+                UTC {created.toISOString().slice(11, 19)}
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Lower Identity & Copyable Identifiers Strip */}
-        {(event.userEmail || event.userId) && (
-          <div className="bg-[#FAF6FB] border-t border-gray-200 px-5 py-3 sm:px-7 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-              {event.userEmail && (
-                <button
-                  type="button"
-                  onClick={() => copy('email', event.userEmail || '')}
-                  className="group inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs transition-colors hover:border-[#7B2D8E]/40 cursor-pointer max-w-full"
-                >
-                  <Mail className="h-3.5 w-3.5 text-[#7B2D8E] shrink-0" />
-                  <span className="truncate font-medium text-gray-800">{event.userEmail}</span>
-                  {copied === 'email' ? (
-                    <Check className="h-3.5 w-3.5 text-[#7B2D8E] shrink-0" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 text-gray-400 group-hover:text-[#7B2D8E] shrink-0" />
-                  )}
-                </button>
-              )}
+        {/* 4-Column Hairline Telemetry Strip (Zero Redundant Boxes Below) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-gray-100 border-t border-gray-100 bg-[#FAF6FB]/55">
+          <TelemetryCell
+            icon={
+              assessment.level === 'ok' ? (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5" />
+              )
+            }
+            label="Security Verdict"
+            value={assessment.label}
+            sub={assessment.summary}
+            dotTone={assessment.level === 'ok' ? 'purple' : 'plum'}
+            className="border-r border-gray-100"
+          />
 
-              {event.userId && (
-                <button
-                  type="button"
-                  onClick={() => copy('uid', event.userId || '')}
-                  className="group inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs transition-colors hover:border-[#7B2D8E]/40 cursor-pointer"
-                  title={event.userId}
-                >
-                  <Fingerprint className="h-3.5 w-3.5 text-[#7B2D8E] shrink-0" />
-                  <span className="font-mono text-[11.5px] text-gray-600">
-                    {event.userId.slice(0, 8)}…{event.userId.slice(-4)}
-                  </span>
-                  {copied === 'uid' ? (
-                    <Check className="h-3.5 w-3.5 text-[#7B2D8E] shrink-0" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 text-gray-400 group-hover:text-[#7B2D8E] shrink-0" />
-                  )}
-                </button>
-              )}
-            </div>
+          <TelemetryCell
+            icon={<device.Icon className="h-3.5 w-3.5" />}
+            label="Client & Platform"
+            value={`${browser} on ${os}`}
+            sub={`${device.label} · ${newDevice ? 'First-seen device' : 'Recognized device'}`}
+            className="lg:border-r lg:border-gray-100"
+          />
 
-            {event.userCreatedAt && (
-              <span className="text-[11.5px] text-gray-500">
-                Member since{' '}
-                <span className="font-medium text-gray-800">
-                  {new Date(event.userCreatedAt).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })}
-                </span>
-              </span>
-            )}
-          </div>
-        )}
+          <TelemetryCell
+            icon={<Globe className="h-3.5 w-3.5" />}
+            label="Origin IP"
+            value={event.ipAddress || 'Unknown'}
+            sub={
+              ipInsight.total > 0
+                ? `${ipCleanPct}% clean · ${ipInsight.total} event${ipInsight.total === 1 ? '' : 's'}`
+                : 'No prior IP history'
+            }
+            mono
+            onCopy={event.ipAddress ? () => copy('ip', event.ipAddress || '') : undefined}
+            copied={copied === 'ip'}
+            className="border-r border-gray-100"
+          />
+
+          <TelemetryCell
+            icon={<Fingerprint className="h-3.5 w-3.5" />}
+            label="Auth & Ledger"
+            value={methodLabel || formatLabel(event.eventType)}
+            sub={
+              integrity.isGenesis
+                ? 'Genesis block · Intact'
+                : integrity.chainLinkIntact
+                  ? 'SHA-256 link verified'
+                  : 'Chain link mismatch'
+            }
+          />
+        </div>
       </section>
 
-      {/* ─────────────── Main Two-Column Dossier Grid ─────────────── */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Left / Main Column */}
+      {/* ─────────────── Main Two-Column Inspection Workspace ─────────────── */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+        {/* Left / Primary Column */}
         <div className="space-y-5 min-w-0">
-          {/* Device, Network & IP Signal */}
-          <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <div className="border-b border-gray-100 px-5 py-4 sm:px-6">
-              <SectionHeader
-                icon={<Monitor className="w-3.5 h-3.5" />}
-                label="Device & network fingerprint"
-                noMargin
-              />
-            </div>
-
-            <div className="p-5 sm:p-6 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <InfoTile
-                  icon={<device.Icon className="h-4 w-4" />}
-                  label="Device & OS"
-                  value={`${device.label} · ${os}`}
-                />
-                <InfoTile
-                  icon={<Globe className="h-4 w-4" />}
-                  label="Client Browser"
-                  value={browser}
-                />
-                <InfoTile
-                  icon={<Globe className="h-4 w-4" />}
-                  label="Origin IP Address"
-                  value={event.ipAddress || 'Unknown'}
-                  mono
-                  onCopy={event.ipAddress ? () => copy('ip', event.ipAddress || '') : undefined}
-                  copied={copied === 'ip'}
-                />
-                <InfoTile
-                  icon={<Activity className="h-4 w-4" />}
-                  label="IP Activity Volume"
-                  value={`${ipInsight.total} event${ipInsight.total === 1 ? '' : 's'}${
-                    ipInsight.failed ? ` · ${ipInsight.failed} failed` : ' · 0 failed'
-                  }`}
-                />
-              </div>
-
-              {/* Flat IP reputation bar */}
-              {ipInsight.total > 0 && (
-                <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] px-4 py-3">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-gray-700">
-                      IP success rate ({ipCleanPct}% clean)
-                    </span>
-                    <span className="font-mono text-[11px] text-gray-500 tabular-nums">
-                      {ipCleanCount} ok / {ipInsight.failed} failed
-                    </span>
-                  </div>
-                  <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-gray-200">
-                    <div
-                      className="h-full bg-[#7B2D8E]"
-                      style={{ width: `${ipCleanPct}%` }}
-                    />
-                    {ipInsight.failed > 0 && (
-                      <div
-                        className="h-full bg-[#5A1D6A]/45"
-                        style={{ width: `${100 - ipCleanPct}%` }}
-                      />
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* User-Agent Signature Inspector */}
-              {event.userAgent && (
-                <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] p-3.5">
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-gray-500">
-                      Raw User-Agent String
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copy('ua', event.userAgent || '')}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7B2D8E] hover:text-[#5A1D6A] cursor-pointer"
-                    >
-                      {copied === 'ua' ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          Copy UA
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <p className="break-all font-mono text-[11.5px] leading-relaxed text-gray-700">
-                    {event.userAgent}
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Event Context & Payload */}
-          {(methodLabel || identifier || extraData.length > 0 || newDevice) && (
-            <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-              <div className="border-b border-gray-100 px-5 py-4 sm:px-6">
-                <SectionHeader
-                  icon={<Activity className="w-3.5 h-3.5" />}
-                  label="Authentication context & payload"
-                  noMargin
-                />
-              </div>
-              <div className="px-5 py-2 sm:px-6">
-                <dl className="divide-y divide-gray-100">
-                  {methodLabel && <DataRow label="Authentication method" value={methodLabel} />}
-                  {identifier && <DataRow label="Submitted identifier" value={identifier} mono />}
-                  <DataRow
-                    label="Device recognition"
-                    value={newDevice ? 'New / unrecognized device' : 'Previously seen device'}
-                  />
-                  {extraData.map(([k, v]) => (
-                    <DataRow
-                      key={k}
-                      label={formatLabel(k)}
-                      value={typeof v === 'object' ? JSON.stringify(v) : String(v)}
-                      mono={typeof v === 'object'}
-                    />
-                  ))}
-                </dl>
-              </div>
-            </section>
-          )}
-
-          {/* Session frequency & duration timeline chart (Recharts) */}
+          {/* Session Frequency & Duration Chart */}
           <SessionTimelineChart
             userId={event.userId}
             points={sessionTimeline?.points ?? []}
           />
 
-          {/* Interactive Account Auth Timeline */}
+          {/* Modern Tabbed Event & Payload Inspector */}
+          <section className="rounded-2xl border border-gray-200/80 bg-white overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 sm:px-6">
+              <div role="tablist" aria-label="Event inspector" className="flex items-center gap-5">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === 'details'}
+                  onClick={() => setInspectorTab('details')}
+                  className={cn(
+                    'relative inline-flex items-center gap-1.5 py-3.5 text-xs font-semibold transition-colors cursor-pointer',
+                    inspectorTab === 'details'
+                      ? 'text-[#7B2D8E]'
+                      : 'text-gray-500 hover:text-gray-900',
+                  )}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>Event Specifications</span>
+                  {inspectorTab === 'details' && (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#7B2D8E]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === 'json'}
+                  onClick={() => setInspectorTab('json')}
+                  className={cn(
+                    'relative inline-flex items-center gap-1.5 py-3.5 text-xs font-semibold transition-colors cursor-pointer',
+                    inspectorTab === 'json'
+                      ? 'text-[#7B2D8E]'
+                      : 'text-gray-500 hover:text-gray-900',
+                  )}
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  <span>Raw Audit JSON</span>
+                  {inspectorTab === 'json' && (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#7B2D8E]" />
+                  )}
+                </button>
+              </div>
+
+              {inspectorTab === 'json' && (
+                <button
+                  type="button"
+                  onClick={() => copy('json-tab', auditJsonPayload)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#7B2D8E] hover:text-[#5A1D6A] cursor-pointer py-2"
+                >
+                  {copied === 'json-tab' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy payload</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {inspectorTab === 'details' ? (
+              <div className="divide-y divide-gray-100">
+                <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+                  <SpecField label="Event key" value={event.eventType} mono />
+                  <SpecField
+                    label="Authentication method"
+                    value={methodLabel || 'Standard session'}
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+                  <SpecField
+                    label="Device recognition"
+                    value={newDevice ? 'First-seen client signature' : 'Previously recognized device'}
+                  />
+                  <SpecField
+                    label="Submitted identifier"
+                    value={identifier || event.userEmail || '—'}
+                    mono={Boolean(identifier)}
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+                  <SpecField label="Local timestamp" value={created.toLocaleString()} />
+                  <SpecField
+                    label="UTC ISO-8601"
+                    value={created.toISOString()}
+                    mono
+                    onCopy={() => copy('iso', created.toISOString())}
+                    copied={copied === 'iso'}
+                  />
+                </div>
+
+                {extraData.length > 0 && (
+                  <div className="divide-y divide-gray-100">
+                    {extraData.map(([k, v]) => (
+                      <SpecField
+                        key={k}
+                        label={k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                        value={typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                        mono={typeof v === 'object'}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {event.userAgent && (
+                  <div className="px-5 py-4 sm:px-6 bg-[#FAF6FB]/40">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] font-medium text-gray-500">
+                        User-Agent signature
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copy('ua', event.userAgent || '')}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7B2D8E] hover:text-[#5A1D6A] cursor-pointer"
+                      >
+                        {copied === 'ua' ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy UA</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <p className="break-all font-mono text-[11.5px] leading-relaxed text-gray-700">
+                      {event.userAgent}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="p-4 sm:p-5 bg-[#FAF6FB]/45 overflow-x-auto">
+                <pre className="font-mono text-[11.5px] leading-6 text-gray-800">
+                  {jsonLines.map((line, i) => (
+                    <div key={i} className="flex">
+                      <span className="w-8 shrink-0 select-none pr-3 text-right text-gray-400 tabular-nums">
+                        {i + 1}
+                      </span>
+                      <span className="whitespace-pre">{line}</span>
+                    </div>
+                  ))}
+                </pre>
+              </div>
+            )}
+          </section>
+
+          {/* Connected Vertical Account Activity Timeline */}
           {timeline.length > 0 && (
-            <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+            <section className="rounded-2xl border border-gray-200/80 bg-white overflow-hidden">
               <div className="border-b border-gray-100 px-5 py-4 sm:px-6 flex items-center justify-between gap-2">
-                <SectionHeader
-                  icon={<Clock className="w-3.5 h-3.5" />}
-                  label="Recent auth timeline for this account"
-                  count={timeline.length}
-                  noMargin
-                />
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#7B2D8E]" />
+                  <h2 className="text-sm font-semibold text-gray-900">
+                    Account authentication stream
+                  </h2>
+                  <span className="text-xs text-gray-400 tabular-nums">
+                    ({timeline.length})
+                  </span>
+                </div>
                 <span className="text-[11px] text-gray-400 hidden sm:inline">
-                  Select any event to inspect
+                  Click any entry to inspect
                 </span>
               </div>
 
-              <ul className="divide-y divide-gray-100">
-                {timeline.map((t) => {
-                  const tTone =
-                    EVENT_COLORS[t.eventType] || 'bg-gray-100 text-gray-600 border-gray-200'
-                  const tIcon = EVENT_ICONS[t.eventType] || <Activity className="h-3.5 w-3.5" />
+              <ol className="relative divide-y divide-gray-100">
+                {timeline.map((t, index) => {
                   const isCurrent = t.id === event.id
+                  const isLast = index === timeline.length - 1
+                  const tFailed =
+                    t.eventType === 'signin_failed' || t.eventType === '2fa_disabled'
+                  const tIcon = EVENT_ICONS[t.eventType] || <Activity className="h-3.5 w-3.5" />
                   const tDevice = deviceFromUA(t.userAgent)
+                  const tBrowser = browserFromUA(t.userAgent)
                   const tMethod = formatAuthMethod(
                     (t.eventData as Record<string, unknown>)?.method,
                   )
+
                   return (
-                    <li key={t.id}>
+                    <li key={t.id} className="relative">
+                      {/* Continuous vertical connector rail */}
+                      {!isLast && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-[33px] sm:left-[37px] top-10 -bottom-3 w-px bg-gray-200"
+                        />
+                      )}
+
                       <Link
                         href={`/admin/activity/${t.id}`}
                         aria-current={isCurrent ? 'page' : undefined}
                         className={cn(
-                          'flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6 transition-colors',
-                          isCurrent
-                            ? 'bg-[#FAF6FB]'
-                            : 'hover:bg-gray-50/80',
+                          'group relative flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6 transition-colors',
+                          isCurrent ? 'bg-[#FAF6FB]/85' : 'hover:bg-gray-50/75',
                         )}
                       >
-                        <div className="flex items-start gap-3 min-w-0">
+                        {isCurrent && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-0 left-0 w-0.5 bg-[#7B2D8E]"
+                          />
+                        )}
+
+                        <div className="flex items-start gap-3.5 min-w-0">
                           <span
                             className={cn(
-                              'flex h-8 w-8 items-center justify-center rounded-xl border flex-shrink-0 mt-0.5',
-                              tTone,
+                              'relative z-10 flex h-7 w-7 items-center justify-center rounded-lg border shrink-0 mt-0.5 transition-colors',
+                              isCurrent
+                                ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
+                                : tFailed
+                                  ? 'bg-white text-[#5A1D6A] border-[#5A1D6A]/35 group-hover:border-[#5A1D6A]'
+                                  : 'bg-white text-gray-600 border-gray-200 group-hover:border-[#7B2D8E]/40 group-hover:text-[#7B2D8E]',
                             )}
                           >
                             {tIcon}
                           </span>
+
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span className="text-sm font-semibold text-gray-900">
+                              <span
+                                className={cn(
+                                  'text-[13.5px] font-semibold',
+                                  isCurrent ? 'text-[#7B2D8E]' : 'text-gray-900',
+                                )}
+                              >
                                 {formatLabel(t.eventType)}
                               </span>
-                              <span className="font-mono text-[11px] text-gray-400">
+                              <span className="font-mono text-[11px] text-gray-400 tabular-nums">
                                 #{t.id}
                               </span>
                               {tMethod && (
-                                <span className="text-xs text-gray-500">
-                                  · {tMethod}
-                                </span>
-                              )}
-                              {isCurrent && (
-                                <span className="text-[11px] font-semibold text-[#7B2D8E]">
-                                  · Viewing
-                                </span>
+                                <span className="text-xs text-gray-500">· {tMethod}</span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-gray-500">
+
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
                               <span className="inline-flex items-center gap-1">
                                 <tDevice.Icon className="h-3 w-3 text-gray-400" />
-                                {tDevice.label}
+                                {tBrowser} · {tDevice.label}
                               </span>
                               {t.ipAddress && (
-                                <span className="font-mono text-[11px] text-gray-500">
-                                  · {t.ipAddress}
-                                </span>
+                                <>
+                                  <span className="text-gray-300">·</span>
+                                  <span className="font-mono text-[11px] text-gray-500">
+                                    {t.ipAddress}
+                                  </span>
+                                </>
                               )}
-                              <span>
-                                · {new Date(t.createdAt).toLocaleString()}
-                              </span>
                             </div>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-medium text-gray-500 tabular-nums hidden sm:inline">
-                            {formatRelative(t.createdAt)}
-                          </span>
+                          <div className="text-right hidden sm:block">
+                            <p className="text-xs font-medium text-gray-700 tabular-nums">
+                              {formatRelative(t.createdAt)}
+                            </p>
+                            <p className="text-[11px] text-gray-400 tabular-nums">
+                              {new Date(t.createdAt).toLocaleTimeString('en-US', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                            </p>
+                          </div>
                           <ChevronRight
                             className={cn(
-                              'h-4 w-4',
-                              isCurrent ? 'text-[#7B2D8E]' : 'text-gray-300',
+                              'h-4 w-4 transition-transform group-hover:translate-x-0.5',
+                              isCurrent ? 'text-[#7B2D8E]' : 'text-gray-300 group-hover:text-[#7B2D8E]',
                             )}
                           />
                         </div>
@@ -865,62 +927,45 @@ export default function LoginEventDetailPage() {
                     </li>
                   )
                 })}
-              </ul>
+              </ol>
             </section>
           )}
         </div>
 
-        {/* ─────────────── Right Rail ─────────────── */}
-        <div className="space-y-5">
-          {/* Security Verdict Card */}
-          <section
-            className={cn(
-              'rounded-2xl border overflow-hidden',
-              assessment.level === 'high'
-                ? 'border-[#5A1D6A]/40 bg-[#FAF6FB]'
-                : assessment.level === 'watch'
-                  ? 'border-[#7B2D8E]/30 bg-[#FAF6FB]'
-                  : 'border-gray-200 bg-white',
-            )}
-          >
-            <div className="border-b border-gray-200/70 px-5 py-3.5">
-              <SectionHeader
-                icon={<ShieldCheck className="w-3.5 h-3.5" />}
-                label="Security assessment"
-                noMargin
-              />
+        {/* ─────────────── Right Rail (Security & Cryptographic Proof) ─────────────── */}
+        <aside className="space-y-5">
+          {/* Security Assessment */}
+          <section className="rounded-2xl border border-gray-200/80 bg-white overflow-hidden">
+            <div className="border-b border-gray-100 px-5 py-4 flex items-center gap-2">
+              {assessment.level === 'ok' ? (
+                <ShieldCheck className="w-4 h-4 text-[#7B2D8E]" />
+              ) : (
+                <ShieldAlert className="w-4 h-4 text-[#5A1D6A]" />
+              )}
+              <h2 className="text-sm font-semibold text-gray-900">Security posture</h2>
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="flex items-start gap-3">
-                <span
-                  className={cn(
-                    'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border',
-                    assessment.level === 'ok'
-                      ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
-                      : 'bg-white text-[#5A1D6A] border-[#5A1D6A]/30',
-                  )}
-                >
-                  {assessment.level === 'ok' ? (
-                    <ShieldCheck className="h-5 w-5" />
-                  ) : (
-                    <ShieldAlert className="h-5 w-5" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">{assessment.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-600">{assessment.note}</p>
-                </div>
+              <div
+                className={cn(
+                  'rounded-xl border p-3.5',
+                  assessment.level === 'ok'
+                    ? 'border-[#7B2D8E]/15 bg-[#FAF6FB]/70'
+                    : 'border-[#5A1D6A]/25 bg-[#FAF6FB]',
+                )}
+              >
+                <p className="text-xs font-semibold text-gray-900">{assessment.summary}</p>
+                <p className="mt-1 text-xs leading-relaxed text-gray-600">{assessment.note}</p>
               </div>
 
-              <div className="rounded-xl border border-gray-200 bg-white divide-y divide-gray-100 text-xs">
+              <div className="divide-y divide-gray-100 text-xs">
                 <SignalRow
-                  label="Cryptographic link"
+                  label="Ledger chain"
                   value={
                     integrity.isGenesis
                       ? 'Genesis anchor'
                       : integrity.chainLinkIntact
-                        ? 'Verified intact'
+                        ? 'Intact'
                         : 'Mismatch'
                   }
                   ok={integrity.chainLinkIntact}
@@ -931,251 +976,217 @@ export default function LoginEventDetailPage() {
                   ok={!newDevice}
                 />
                 <SignalRow
-                  label="IP failure count"
+                  label="IP failures"
                   value={
                     ipInsight.failed === 0
-                      ? '0 failed attempts'
+                      ? '0 failed'
                       : `${ipInsight.failed} failed`
                   }
                   ok={ipInsight.failed < 3}
                 />
               </div>
+
+              {ipInsight.total > 0 && (
+                <div className="pt-1">
+                  <div className="flex items-center justify-between text-[11px] text-gray-500 mb-1.5">
+                    <span>IP success ratio</span>
+                    <span className="font-mono font-medium text-gray-700 tabular-nums">
+                      {ipCleanCount}/{ipInsight.total} ({ipCleanPct}%)
+                    </span>
+                  </div>
+                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className="h-full bg-[#7B2D8E]"
+                      style={{ width: `${ipCleanPct}%` }}
+                    />
+                    {ipInsight.failed > 0 && (
+                      <div
+                        className="h-full bg-[#5A1D6A]/40"
+                        style={{ width: `${100 - ipCleanPct}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
-          {/* Tamper-Evident Cryptographic Hash Chain Showcase */}
-          <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <div className="border-b border-gray-100 px-5 py-3.5">
-              <SectionHeader
-                icon={<Fingerprint className="w-3.5 h-3.5" />}
-                label="Tamper-evident chain"
-                noMargin
-              />
+          {/* Tamper-Evident Cryptographic Hash Chain */}
+          <section className="rounded-2xl border border-gray-200/80 bg-white overflow-hidden">
+            <div className="border-b border-gray-100 px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Fingerprint className="w-4 h-4 text-[#7B2D8E]" />
+                <h2 className="text-sm font-semibold text-gray-900">Cryptographic proof</h2>
+              </div>
+              <span className="font-mono text-[10.5px] text-gray-400">SHA-256</span>
             </div>
 
             <div className="p-5">
-              {/* Predecessor Hash Node */}
-              <HashBlock
+              <DigestNode
                 icon={<Link2 className="h-3.5 w-3.5" />}
-                label="Predecessor Hash (prev_hash)"
-                value={event.prevHash}
-                emptyLabel="GENESIS_BLOCK · Start of audit chain"
+                label="Parent block digest"
+                hash={event.prevHash}
+                fallback="GENESIS_ROOT"
                 onCopy={event.prevHash ? () => copy('prev', event.prevHash || '') : undefined}
                 copied={copied === 'prev'}
               />
 
-              {/* Visual Chain Connector */}
-              <div className="flex items-center gap-2.5 pl-4 py-2">
+              {/* Sleek vertical chain link connector */}
+              <div className="flex items-center gap-2.5 pl-3.5 py-2.5">
                 <div className="flex flex-col items-center">
-                  <span className="h-2.5 w-px bg-[#7B2D8E]/40" />
+                  <span className="h-2.5 w-px bg-gray-200" />
                   <span
                     className={cn(
-                      'flex h-5 w-5 items-center justify-center rounded-full border text-[10px]',
+                      'flex h-5 w-5 items-center justify-center rounded-full border',
                       integrity.chainLinkIntact
                         ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
                         : 'border-[#5A1D6A] bg-white text-[#5A1D6A]',
                     )}
                   >
                     {integrity.chainLinkIntact ? (
-                      <Check className="h-3 w-3" />
+                      <Check className="h-2.5 w-2.5" />
                     ) : (
-                      <AlertCircle className="h-3 w-3" />
+                      <AlertCircle className="h-2.5 w-2.5" />
                     )}
                   </span>
-                  <span className="h-2.5 w-px bg-[#7B2D8E]/40" />
+                  <span className="h-2.5 w-px bg-gray-200" />
                 </div>
-                <span className="text-[11px] font-medium text-gray-600">
+                <span className="text-[11px] font-medium text-gray-500">
                   {integrity.isGenesis
-                    ? 'Genesis root anchor verified'
+                    ? 'Genesis anchor verified'
                     : integrity.chainLinkIntact
-                      ? 'Matches preceding block digest'
+                      ? 'Parent digest link verified'
                       : 'Digest link broken'}
                 </span>
               </div>
 
-              {/* Current Hash Node */}
-              <HashBlock
+              <DigestNode
                 icon={<Fingerprint className="h-3.5 w-3.5" />}
-                label={`Record #${event.id} Digest (this_hash)`}
-                value={event.thisHash}
-                emptyLabel="Not computed"
-                highlight
+                label={`Block #${event.id} digest`}
+                hash={event.thisHash}
+                fallback="Uncomputed"
+                active
                 onCopy={event.thisHash ? () => copy('this', event.thisHash || '') : undefined}
                 copied={copied === 'this'}
               />
             </div>
           </section>
-
-          {/* Audit Record Metadata */}
-          <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <div className="border-b border-gray-100 px-5 py-3.5">
-              <SectionHeader
-                icon={<CalendarDays className="w-3.5 h-3.5" />}
-                label="Record metadata"
-                noMargin
-              />
-            </div>
-            <div className="px-5 py-2">
-              <dl className="divide-y divide-gray-100">
-                <DataRow label="Record ID" value={`#${event.id}`} mono />
-                <DataRow label="Event key" value={event.eventType} mono />
-                <DataRow label="Local timestamp" value={created.toLocaleString()} />
-                <DataRow label="UTC ISO-8601" value={created.toISOString()} mono />
-                {event.userCreatedAt && (
-                  <DataRow
-                    label="Account created"
-                    value={new Date(event.userCreatedAt).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  />
-                )}
-              </dl>
-            </div>
-          </section>
-        </div>
+        </aside>
       </div>
     </div>
   )
 }
 
-function HeroStat({
+function TelemetryCell({
   icon,
   label,
   value,
+  sub,
   mono,
+  dotTone,
+  onCopy,
+  copied,
   className,
 }: {
   icon: React.ReactNode
   label: string
   value: string
+  sub: string
   mono?: boolean
+  dotTone?: 'purple' | 'plum'
+  onCopy?: () => void
+  copied?: boolean
   className?: string
 }) {
   return (
-    <div className={cn('min-w-0 px-3.5 py-2.5 sm:px-4', className)}>
-      <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E9D5FF]">
-        {icon}
-        {label}
-      </span>
-      <span
-        className={cn(
-          'mt-1 block truncate text-xs sm:text-sm font-semibold text-white',
-          mono && 'font-mono text-xs',
+    <div className={cn('min-w-0 px-4 py-3.5 sm:px-6 sm:py-4', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
+          <span className="text-[#7B2D8E] shrink-0">{icon}</span>
+          <span className="truncate">{label}</span>
+        </span>
+        {onCopy && (
+          <button
+            type="button"
+            onClick={onCopy}
+            className="text-gray-400 hover:text-[#7B2D8E] transition-colors cursor-pointer"
+            aria-label={`Copy ${label}`}
+            title={`Copy ${value}`}
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-[#7B2D8E]" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </button>
         )}
-      >
-        {value}
-      </span>
+      </div>
+
+      <div className="mt-1 flex items-center gap-1.5 min-w-0">
+        {dotTone && (
+          <span
+            className={cn(
+              'h-2 w-2 rounded-full shrink-0',
+              dotTone === 'purple' ? 'bg-[#7B2D8E]' : 'bg-[#5A1D6A]',
+            )}
+          />
+        )}
+        <p
+          className={cn(
+            'truncate text-sm font-semibold text-gray-950',
+            mono && 'font-mono text-[13px]',
+          )}
+        >
+          {value}
+        </p>
+      </div>
+
+      <p className="mt-0.5 truncate text-[11.5px] text-gray-500">{sub}</p>
     </div>
   )
 }
 
-function SectionHeader({
-  icon,
-  label,
-  count,
-  noMargin,
-}: {
-  icon: React.ReactNode
-  label: string
-  count?: number
-  noMargin?: boolean
-}) {
-  return (
-    <div className={cn('flex items-center gap-2', !noMargin && 'mb-4')}>
-      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] shrink-0">
-        {icon}
-      </span>
-      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-700">
-        {label}
-        {typeof count === 'number' && (
-          <span className="ml-1.5 font-normal text-gray-400 tabular-nums">({count})</span>
-        )}
-      </h2>
-    </div>
-  )
-}
-
-function InfoTile({
-  icon,
+function SpecField({
   label,
   value,
   mono,
   onCopy,
   copied,
 }: {
-  icon: React.ReactNode
   label: string
   value: string
   mono?: boolean
   onCopy?: () => void
   copied?: boolean
 }) {
-  const body = (
-    <>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF6FB] border border-[#7B2D8E]/15 text-[#7B2D8E] flex-shrink-0">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-gray-400">
-          {label}
-        </span>
+  return (
+    <div className="px-5 py-3.5 sm:px-6 flex items-center justify-between gap-4 min-w-0">
+      <span className="text-xs text-gray-500 shrink-0">{label}</span>
+      <span className="inline-flex items-center gap-1.5 min-w-0">
         <span
           className={cn(
-            'mt-0.5 block truncate text-sm font-semibold text-gray-900',
-            mono && 'font-mono text-[12.5px]',
+            'truncate text-xs sm:text-[13px] font-medium text-gray-900',
+            mono && 'font-mono text-[12px] text-gray-800',
           )}
+          title={value}
         >
           {value}
         </span>
-      </span>
-      {onCopy &&
-        (copied ? (
-          <Check className="h-4 w-4 text-[#7B2D8E] shrink-0" />
-        ) : (
-          <Copy className="h-4 w-4 text-gray-300 group-hover:text-[#7B2D8E] shrink-0" />
-        ))}
-    </>
-  )
-  if (onCopy) {
-    return (
-      <button
-        type="button"
-        onClick={onCopy}
-        className="group flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3.5 py-3 text-left transition-colors hover:border-[#7B2D8E]/40 hover:bg-[#FAF6FB] cursor-pointer"
-      >
-        {body}
-      </button>
-    )
-  }
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3.5 py-3">
-      {body}
-    </div>
-  )
-}
-
-function DataRow({
-  label,
-  value,
-  mono,
-}: {
-  label: string
-  value: string
-  mono?: boolean
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-2.5">
-      <dt className="text-xs text-gray-500 flex-shrink-0">{label}</dt>
-      <dd
-        className={cn(
-          'text-xs sm:text-[13px] font-medium text-gray-900 text-right break-all min-w-0',
-          mono && 'font-mono text-[11.5px] text-gray-700',
+        {onCopy && (
+          <button
+            type="button"
+            onClick={onCopy}
+            className="text-gray-400 hover:text-[#7B2D8E] transition-colors cursor-pointer shrink-0"
+            aria-label={`Copy ${label}`}
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-[#7B2D8E]" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </button>
         )}
-      >
-        {value}
-      </dd>
+      </span>
     </div>
   )
 }
@@ -1190,12 +1201,12 @@ function SignalRow({
   ok: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+    <div className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
       <span className="text-gray-500">{label}</span>
       <span
         className={cn(
           'inline-flex items-center gap-1.5 font-semibold',
-          ok ? 'text-[#7B2D8E]' : 'text-[#5A1D6A]',
+          ok ? 'text-gray-900' : 'text-[#5A1D6A]',
         )}
       >
         <span
@@ -1210,36 +1221,36 @@ function SignalRow({
   )
 }
 
-function HashBlock({
+function DigestNode({
   icon,
   label,
-  value,
-  emptyLabel,
-  highlight,
+  hash,
+  fallback,
+  active,
   onCopy,
   copied,
 }: {
   icon: React.ReactNode
   label: string
-  value: string | null
-  emptyLabel: string
-  highlight?: boolean
+  hash: string | null
+  fallback: string
+  active?: boolean
   onCopy?: () => void
   copied?: boolean
 }) {
   return (
     <div
       className={cn(
-        'rounded-xl border p-3.5',
-        highlight
-          ? 'border-[#7B2D8E]/30 bg-[#FAF6FB]'
-          : 'border-gray-200 bg-gray-50/60',
+        'rounded-xl border px-3.5 py-3',
+        active
+          ? 'border-[#7B2D8E]/25 bg-[#FAF6FB]/75'
+          : 'border-gray-200/80 bg-white',
       )}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-gray-500">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
           <span className="text-[#7B2D8E]">{icon}</span>
-          {label}
+          <span>{label}</span>
         </span>
         {onCopy && (
           <button
@@ -1251,20 +1262,75 @@ function HashBlock({
             {copied ? (
               <>
                 <Check className="h-3 w-3" />
-                Copied
+                <span>Copied</span>
               </>
             ) : (
               <>
                 <Copy className="h-3 w-3" />
-                Copy
+                <span>Copy</span>
               </>
             )}
           </button>
         )}
       </div>
-      <p className="break-all font-mono text-[11px] leading-relaxed text-gray-700">
-        {value || emptyLabel}
+      <p
+        className="mt-1 font-mono text-xs font-medium text-gray-800 truncate"
+        title={hash || fallback}
+      >
+        {hash ? shortenHash(hash) : fallback}
       </p>
+    </div>
+  )
+}
+
+function LoginDetailSkeleton() {
+  return (
+    <div className="max-w-6xl mx-auto space-y-5 pb-12 animate-pulse">
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-7 w-40 rounded-lg bg-gray-200/70" />
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-28 rounded-xl bg-gray-200/70" />
+          <div className="h-8 w-28 rounded-xl bg-[#7B2D8E]/15" />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-gray-200/80 bg-white overflow-hidden">
+        <div className="h-0.5 w-full bg-[#7B2D8E]/30" />
+        <div className="p-6 flex items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="h-14 w-14 rounded-2xl bg-[#FAF6FB]" />
+            <div className="space-y-2 pt-0.5">
+              <div className="h-3 w-32 rounded bg-[#7B2D8E]/15" />
+              <div className="h-6 w-48 rounded bg-gray-200/80" />
+              <div className="h-3.5 w-64 rounded bg-gray-100" />
+            </div>
+          </div>
+          <div className="hidden sm:block space-y-1.5 text-right">
+            <div className="h-4 w-20 rounded bg-gray-200/80 ml-auto" />
+            <div className="h-3 w-36 rounded bg-gray-100" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-gray-100 bg-[#FAF6FB]/50 divide-x divide-gray-100">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="px-6 py-4 space-y-2">
+              <div className="h-3 w-24 rounded bg-gray-200/60" />
+              <div className="h-4 w-28 rounded bg-gray-200/90" />
+              <div className="h-3 w-20 rounded bg-gray-100" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-5">
+          <div className="h-72 rounded-2xl border border-gray-200/80 bg-white" />
+          <div className="h-56 rounded-2xl border border-gray-200/80 bg-white" />
+        </div>
+        <div className="space-y-5">
+          <div className="h-52 rounded-2xl border border-gray-200/80 bg-white" />
+          <div className="h-56 rounded-2xl border border-gray-200/80 bg-white" />
+        </div>
+      </div>
     </div>
   )
 }

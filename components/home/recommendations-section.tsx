@@ -118,10 +118,10 @@ function CarouselCard({
             alt={title}
             fill
             quality={95}
-            sizes="480px"
+            sizes="640px"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="object-cover object-[center_24%] transition-transform duration-500 group-hover:scale-[1.04] group-active:scale-[0.99]"
+            className="object-cover object-[center_36%] transition-transform duration-500 group-hover:scale-[1.04] group-active:scale-[0.99]"
           />
         )}
 
