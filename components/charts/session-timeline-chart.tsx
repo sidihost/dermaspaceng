@@ -6,10 +6,11 @@
  * Visualizes recent session frequency (bars, left axis) alongside session
  * duration in minutes (smooth line, right axis) for the inspected user ID.
  * Flat white surface, hairline borders, Dermaspace #7B2D8E palette, no gradients
- * or drop shadows.
+ * or drop shadows. Bars are brand purple, the duration line is deep plum
+ * (#5A1D6A); the header matches the detail page's card headers.
  */
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import {
   Bar,
   CartesianGrid,
@@ -28,6 +29,9 @@ import {
 } from '@/lib/activity-session-timeline'
 import { cn } from '@/lib/utils'
 
+const MONO = 'font-mono'
+const LINE = '#5A1D6A'
+
 type WindowDays = 14 | 30
 type DurationMode = 'avg' | 'total'
 
@@ -36,10 +40,29 @@ export interface SessionTimelineChartProps {
   points: SessionTimelinePoint[]
 }
 
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+
+function subscribeReducedMotion(onChange: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {}
+  const mql = window.matchMedia(REDUCED_MOTION_QUERY)
+  mql.addEventListener('change', onChange)
+  return () => mql.removeEventListener('change', onChange)
+}
+
+/** True when the visitor asked the OS for less motion; skips chart tweening. */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => typeof window !== 'undefined' && !!window.matchMedia?.(REDUCED_MOTION_QUERY).matches,
+    () => false,
+  )
+}
+
 export function SessionTimelineChart({
   userId,
   points,
 }: SessionTimelineChartProps) {
+  const reduceMotion = usePrefersReducedMotion()
   const [windowDays, setWindowDays] = useState<WindowDays>(14)
   const [durationMode, setDurationMode] = useState<DurationMode>('avg')
 
@@ -62,20 +85,30 @@ export function SessionTimelineChart({
     return (
       <section
         data-testid="session-timeline-chart"
-        className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+        className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
       >
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
+        <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-4 sm:px-6">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#7B2D8E]/15 bg-[#FAF6FB] text-[#7B2D8E]">
             <BarChart3 className="h-4 w-4" />
           </span>
-          <div>
-            <h2 className="text-sm font-semibold text-gray-900">
-              Session frequency &amp; duration
-            </h2>
-            <p className="text-xs text-gray-500">
-              No user ID is linked to this anonymous event, so session history is unavailable.
-            </p>
+          <h2 className="text-[15px] leading-tight font-semibold text-gray-900">
+            Session frequency &amp; duration
+          </h2>
+        </div>
+        <div className="flex flex-col items-center px-6 py-10 text-center">
+          <div className="flex h-16 items-end gap-1.5" aria-hidden="true">
+            {[28, 44, 20, 56, 36, 48, 24].map((h, i) => (
+              <span
+                key={i}
+                className="w-3 rounded-t-[4px] border border-dashed border-[#7B2D8E]/25 bg-[#FAF6FB]"
+                style={{ height: h }}
+              />
+            ))}
           </div>
+          <p className="mt-4 text-sm font-semibold text-gray-900">No session history</p>
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-gray-500">
+            No user ID is linked to this anonymous event, so session history is unavailable.
+          </p>
         </div>
       </section>
     )
@@ -87,18 +120,18 @@ export function SessionTimelineChart({
       className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
     >
       {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
+      <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-[#7B2D8E]/15 bg-[#FAF6FB] text-[#7B2D8E]">
             <BarChart3 className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-gray-900 leading-snug">
+            <h2 className="text-[15px] font-semibold text-gray-900 leading-tight">
               Session frequency &amp; duration
             </h2>
-            <p className="text-[11px] text-gray-500 truncate">
+            <p className="mt-0.5 text-xs text-gray-500 truncate">
               Last {windowDays} days for user{' '}
-              <span className="font-mono text-gray-600">{userId.slice(0, 8)}</span>
+              <span className={cn(MONO, 'text-[11px] text-gray-600')}>{userId.slice(0, 8)}</span>
             </p>
           </div>
         </div>
@@ -108,7 +141,7 @@ export function SessionTimelineChart({
           <div
             role="tablist"
             aria-label="Duration metric"
-            className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 p-0.5"
+            className="inline-flex items-center rounded-xl border border-gray-200 bg-[#FAF6FB] p-0.5"
           >
             {(
               [
@@ -125,9 +158,9 @@ export function SessionTimelineChart({
                   aria-selected={active}
                   onClick={() => setDurationMode(opt.key)}
                   className={cn(
-                    'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
+                    'rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30',
                     active
-                      ? 'bg-white text-[#7B2D8E]'
+                      ? 'bg-white text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20'
                       : 'text-gray-500 hover:text-gray-800',
                   )}
                 >
@@ -141,7 +174,7 @@ export function SessionTimelineChart({
           <div
             role="tablist"
             aria-label="Timeline window"
-            className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 p-0.5"
+            className="inline-flex items-center rounded-xl border border-gray-200 bg-[#FAF6FB] p-0.5"
           >
             {([14, 30] as const).map((days) => {
               const active = windowDays === days
@@ -153,7 +186,7 @@ export function SessionTimelineChart({
                   aria-selected={active}
                   onClick={() => setWindowDays(days)}
                   className={cn(
-                    'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
+                    'rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30',
                     active
                       ? 'bg-[#7B2D8E] text-white'
                       : 'text-gray-500 hover:text-gray-800',
@@ -186,7 +219,7 @@ export function SessionTimelineChart({
         <KpiCell
           icon={<CalendarDays className="h-3.5 w-3.5" />}
           label="Busiest day"
-          value={summary.peakDay ? summary.peakDay.label : '—'}
+          value={summary.peakDay ? summary.peakDay.label : 'None'}
           sub={
             summary.peakDay
               ? `${summary.peakDay.sessions} session${summary.peakDay.sessions === 1 ? '' : 's'}`
@@ -197,14 +230,14 @@ export function SessionTimelineChart({
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-1 sm:px-6 sm:pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-1 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-gray-500">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-[#7B2D8E] flex-shrink-0" aria-hidden="true" />
             Session frequency (count)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4 bg-[#1F1226] flex-shrink-0" aria-hidden="true" />
+            <span className="h-0.5 w-4 bg-[#5A1D6A] flex-shrink-0" aria-hidden="true" />
             {durationMode === 'avg' ? 'Avg session duration (min)' : 'Total duration (min)'}
           </span>
         </div>
@@ -216,14 +249,14 @@ export function SessionTimelineChart({
       </div>
 
       {/* Recharts ComposedChart */}
-      <div className="px-2 pt-2 pb-4 sm:px-4">
+      <div className="px-2 pt-2 pb-5 sm:px-4">
         <div className="h-[215px] sm:h-[235px] w-full">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <ComposedChart
               data={chartData}
               margin={{ top: 10, right: 6, bottom: 4, left: -14 }}
             >
-              <CartesianGrid vertical={false} stroke="#F3F4F6" strokeDasharray="0" />
+              <CartesianGrid vertical={false} stroke="#F1ECF3" strokeDasharray="0" />
               <XAxis
                 dataKey="label"
                 tickLine={false}
@@ -247,7 +280,7 @@ export function SessionTimelineChart({
                 domain={[0, (max: number) => Math.max(10, Math.ceil(max * 1.15))]}
                 tickLine={false}
                 axisLine={false}
-                tick={{ fill: '#4B5563', fontSize: 11 }}
+                tick={{ fill: '#5A1D6A', fontSize: 11 }}
                 width={44}
                 tickFormatter={(v: number) => formatDurationMins(v)}
               />
@@ -275,7 +308,7 @@ export function SessionTimelineChart({
                         </div>
                         <div className="flex items-center justify-between gap-4">
                           <span className="inline-flex items-center gap-1.5 text-gray-600">
-                            <span className="h-0.5 w-2.5 bg-[#1F1226]" />
+                            <span className="h-0.5 w-2.5 bg-[#5A1D6A]" />
                             Avg duration
                           </span>
                           <span className="font-semibold text-gray-900">
@@ -306,16 +339,18 @@ export function SessionTimelineChart({
                 fill="#7B2D8E"
                 radius={[5, 5, 0, 0]}
                 maxBarSize={windowDays === 30 ? 14 : 22}
+                isAnimationActive={!reduceMotion}
               />
               <Line
                 yAxisId="duration"
                 type="monotone"
                 dataKey="durationValue"
                 name={durationMode === 'avg' ? 'Avg duration' : 'Total duration'}
-                stroke="#1F1226"
+                stroke={LINE}
                 strokeWidth={2}
-                dot={{ r: 3, fill: '#FFFFFF', stroke: '#7B2D8E', strokeWidth: 2 }}
-                activeDot={{ r: 5, fill: '#7B2D8E', stroke: '#FFFFFF', strokeWidth: 2 }}
+                isAnimationActive={!reduceMotion}
+                dot={{ r: 3, fill: '#FFFFFF', stroke: LINE, strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: LINE, stroke: '#FFFFFF', strokeWidth: 2 }}
               />
             </ComposedChart>
           </ResponsiveContainer>
@@ -339,15 +374,15 @@ function KpiCell({
   className?: string
 }) {
   return (
-    <div className={cn('min-w-0 px-3.5 py-3 sm:px-5', className)}>
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400 leading-tight">
+    <div className={cn('min-w-0 px-5 py-4 sm:px-6', className)}>
+      <div className="flex items-center gap-1.5 text-xs text-gray-500 leading-tight">
         <span className="text-[#7B2D8E] flex-shrink-0">{icon}</span>
         <span>{label}</span>
       </div>
-      <p className="mt-1 text-base font-semibold text-gray-900 tabular-nums">
+      <p className="mt-1.5 font-serif text-[22px] leading-none font-semibold text-gray-900 tabular-nums">
         {value}
       </p>
-      <p className="text-[11px] text-gray-500 leading-snug">{sub}</p>
+      <p className="mt-1 text-[11px] text-gray-500 leading-snug">{sub}</p>
     </div>
   )
 }
