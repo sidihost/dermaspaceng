@@ -32,8 +32,8 @@ const serviceCategories = [
     title: 'Facial Treatments',
     preferenceKeys: ['Facials'], // Matches dashboard preferences
     description: 'Rejuvenate your skin with our expert facial therapies ranging from deep cleansing to advanced chemical peels.',
-    image: '/images/gallery/dermaspace-facial-treatment-2k.jpg',
-    imagePosition: 'object-center',
+    image: '/images/facial-treatment-hd.jpg',
+    imagePosition: 'object-[center_18%]',
     href: '/services/facial-treatments',
     treatments: ['Deep Cleansing Facial', 'Hydra Facial', 'Acne Facial', 'Microneedling', 'Chemical Peels', 'Signature Facial'],
     duration: 'From 45 mins',
@@ -43,8 +43,8 @@ const serviceCategories = [
     title: 'Nail Care',
     preferenceKeys: ['Manicure & Pedicure'], // Matches dashboard preferences
     description: 'Perfect manicures and pedicures for beautiful, healthy nails with premium products and expert techniques.',
-    image: '/images/gallery/dermaspace-nail-care-2k.jpg',
-    imagePosition: 'object-center',
+    image: '/images/nail-care-hd.jpg',
+    imagePosition: 'object-[center_38%]',
     href: '/services/nail-care',
     treatments: ['Hot Wax Mani-Pedi', 'Jelly Pedicure', 'Classic Manicure', 'Classic Pedicure', 'Gel Polish', 'Nail Art'],
     duration: 'From 30 mins',
@@ -164,7 +164,7 @@ export default function ServicesPageContent() {
                     alt={category.title}
                     fill
                     quality={95}
-                    sizes="(max-width: 640px) 100vw, 640px"
+                    sizes="(max-width: 640px) 100vw, 320px"
                     referrerPolicy="no-referrer"
                     className={`object-cover ${category.imagePosition} group-hover:scale-105 transition-transform duration-500`}
                   />

@@ -84,18 +84,20 @@ export function SessionTimelineChart({
   return (
     <section
       data-testid="session-timeline-chart"
-      className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white"
+      className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
     >
       {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <BarChart3 className="h-4 w-4 text-[#7B2D8E] shrink-0" />
+          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
+            <BarChart3 className="h-4 w-4" />
+          </span>
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-gray-900 leading-snug">
-              Session activity &amp; duration
+              Session frequency &amp; duration
             </h2>
             <p className="text-[11px] text-gray-500 truncate">
-              Rolling {windowDays}-day telemetry for{' '}
+              Last {windowDays} days for user{' '}
               <span className="font-mono text-gray-600">{userId.slice(0, 8)}</span>
             </p>
           </div>
@@ -106,7 +108,7 @@ export function SessionTimelineChart({
           <div
             role="tablist"
             aria-label="Duration metric"
-            className="inline-flex items-center rounded-xl border border-gray-200/80 bg-[#FAF6FB]/60 p-0.5"
+            className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 p-0.5"
           >
             {(
               [
@@ -125,7 +127,7 @@ export function SessionTimelineChart({
                   className={cn(
                     'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
                     active
-                      ? 'bg-white text-[#7B2D8E] ring-1 ring-gray-200/70'
+                      ? 'bg-white text-[#7B2D8E]'
                       : 'text-gray-500 hover:text-gray-800',
                   )}
                 >
@@ -139,7 +141,7 @@ export function SessionTimelineChart({
           <div
             role="tablist"
             aria-label="Timeline window"
-            className="inline-flex items-center rounded-xl border border-gray-200/80 bg-[#FAF6FB]/60 p-0.5"
+            className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 p-0.5"
           >
             {([14, 30] as const).map((days) => {
               const active = windowDays === days

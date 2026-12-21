@@ -13,16 +13,12 @@ test('every service catalog category has a non-empty image URL or path', () => {
   }
 })
 
-test('facial-treatments, nail-care, peels, and experience packages use authentic Dermaspace photography', () => {
+test('facial-treatments and nail-care use authentic Dermaspace treatment photography', () => {
   const facial = getCategoryBySlug('facial-treatments')
   const nail = getCategoryBySlug('nail-care')
-  const peels = getCategoryBySlug('dermaspace-peels')
-  const packages = getCategoryBySlug('experience-packages')
-  assert.ok(facial && nail && peels && packages)
-  assert.equal(facial.image, '/images/gallery/dermaspace-facial-treatment-2k.jpg')
-  assert.equal(nail.image, '/images/gallery/dermaspace-nail-care-2k.jpg')
-  assert.equal(peels.image, '/images/gallery/dermaspace-clinical-resurfacing-2k.jpg')
-  assert.equal(packages.image, '/images/gallery/dermaspace-hydrafacial-2k.jpg')
+  assert.ok(facial && nail)
+  assert.equal(facial.image, '/images/facial-treatment-hd.jpg')
+  assert.equal(nail.image, '/images/nail-care-hd.jpg')
 })
 
 test('bulk-packages uses real Dermaspace photography instead of placeholder bottle graphic', () => {

@@ -120,7 +120,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Radiance Starts Here",
     description:
       "Transform your skin with our expert facial treatments. From deep cleansing to advanced therapies, we offer solutions for every skin type and concern.",
-    image: "/images/gallery/dermaspace-facial-treatment-2k.jpg",
+    image: "/images/facial-treatment-hd.jpg",
     treatments: [
       {
         id: "deep-cleansing-facial",
@@ -276,7 +276,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Advanced Pigmentation Correction",
     description:
       "Professional-grade chemical peels for pigmentation, melasma and deep tone correction. Performed by trained therapists with full consultation.",
-    image: "/images/gallery/dermaspace-clinical-resurfacing-2k.jpg",
+    image: "/images/dermaspace-peels.png",
     treatments: [
       {
         id: "depigmentation-peel",
@@ -1240,7 +1240,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Beauty at Your Fingertips",
     description:
       "Pamper your hands and feet with our premium nail services. We use only the finest products for beautiful, healthy nails.",
-    image: "/images/gallery/dermaspace-nail-care-2k.jpg",
+    image: "/images/nail-care-hd.jpg",
     treatments: [
       {
         id: "classic-manicure",
@@ -1308,7 +1308,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Save With a Curated Day",
     description:
       "Pre-bundled multi-treatment experiences — Bronze, Silver and Gold — available as single or couple bookings.",
-    image: "/images/gallery/dermaspace-hydrafacial-2k.jpg",
+    image: "/images/experience-packages.png",
     treatments: [
       {
         id: "bronze-experience-single",
