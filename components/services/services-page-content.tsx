@@ -32,8 +32,8 @@ const serviceCategories = [
     title: 'Facial Treatments',
     preferenceKeys: ['Facials'], // Matches dashboard preferences
     description: 'Rejuvenate your skin with our expert facial therapies ranging from deep cleansing to advanced chemical peels.',
-    image: '/images/facial-treatment-hd.jpg',
-    imagePosition: 'object-[center_18%]',
+    image: '/images/dermaspace-facial-care.jpg',
+    imagePosition: 'object-[center_45%] sm:object-center',
     href: '/services/facial-treatments',
     treatments: ['Deep Cleansing Facial', 'Hydra Facial', 'Acne Facial', 'Microneedling', 'Chemical Peels', 'Signature Facial'],
     duration: 'From 45 mins',
@@ -43,8 +43,8 @@ const serviceCategories = [
     title: 'Nail Care',
     preferenceKeys: ['Manicure & Pedicure'], // Matches dashboard preferences
     description: 'Perfect manicures and pedicures for beautiful, healthy nails with premium products and expert techniques.',
-    image: '/images/nail-care-hd.jpg',
-    imagePosition: 'object-[center_38%]',
+    image: '/images/dermaspace-nail-care.jpg',
+    imagePosition: 'object-[center_62%]',
     href: '/services/nail-care',
     treatments: ['Hot Wax Mani-Pedi', 'Jelly Pedicure', 'Classic Manicure', 'Classic Pedicure', 'Gel Polish', 'Nail Art'],
     duration: 'From 30 mins',

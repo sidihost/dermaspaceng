@@ -117,24 +117,24 @@ export default function AboutPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="relative aspect-[3/4] rounded-xl overflow-hidden border border-gray-200">
                   <Image
-                    src="/images/nail-care-hd.jpg"
+                    src="/images/dermaspace-nail-care.jpg"
                     alt="Dermaspace Pedicure & Nail Care"
                     fill
                     quality={95}
                     sizes="(max-width: 1024px) 50vw, 380px"
                     referrerPolicy="no-referrer"
-                    className="object-cover object-[center_38%]"
+                    className="object-cover object-center"
                   />
                 </div>
                 <div className="relative aspect-[3/4] rounded-xl overflow-hidden border border-gray-200 mt-6">
                   <Image
-                    src="/images/facial-treatment-hd.jpg"
+                    src="/images/dermaspace-facial-care.jpg"
                     alt="Dermaspace Facial Treatment"
                     fill
                     quality={95}
                     sizes="(max-width: 1024px) 50vw, 380px"
                     referrerPolicy="no-referrer"
-                    className="object-cover object-[center_18%]"
+                    className="object-cover object-center"
                   />
                 </div>
               </div>
