@@ -51,7 +51,7 @@ interface FestiveResponse {
   enabled?: boolean
 }
 
-const BANNER_TTL_MS = 8000
+const BANNER_TTL_MS = 12000
 
 export default function BirthdayCelebration() {
   const pathname = usePathname()
@@ -158,13 +158,30 @@ export default function BirthdayCelebration() {
           const colors = [...getCelebrationConfettiColors(occasion)]
 
           confetti({
-            particleCount: 28,
-            spread: 48,
-            scalar: 0.75,
-            startVelocity: 20,
-            origin: { x: 0.85, y: 0.14 },
+            particleCount: 70,
+            spread: 68,
+            origin: { x: 0.15, y: 0.6 },
             colors,
           })
+          window.setTimeout(() => {
+            confetti({
+              particleCount: 70,
+              spread: 68,
+              origin: { x: 0.85, y: 0.6 },
+              colors,
+            })
+          }, 240)
+          window.setTimeout(() => {
+            confetti({
+              particleCount: 45,
+              angle: 270,
+              spread: 110,
+              startVelocity: 24,
+              gravity: 0.6,
+              origin: { x: 0.5, y: 0 },
+              colors,
+            })
+          }, 480)
         } catch {
           /* non-essential */
         }
@@ -211,49 +228,49 @@ export default function BirthdayCelebration() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-3 right-3 left-3 sm:left-auto z-[60] flex justify-center sm:justify-end pointer-events-none"
+      className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-3 pointer-events-none"
     >
       <div
         onMouseEnter={() => setHoverPaused(true)}
         onMouseLeave={() => setHoverPaused(false)}
         onFocusCapture={() => setHoverPaused(true)}
         onBlurCapture={() => setHoverPaused(false)}
-        className="pointer-events-auto relative w-full max-w-[328px] sm:w-[344px] overflow-hidden rounded-xl border border-[#7B2D8E]/25 bg-white animate-in fade-in slide-in-from-top-2 duration-200"
+        className="pointer-events-auto relative w-full max-w-2xl overflow-hidden rounded-2xl border border-[#7B2D8E]/20 bg-white animate-in fade-in slide-in-from-top-4 duration-300"
       >
         <div className="flex items-stretch">
-          <div className="w-1 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
+          <div className="w-1.5 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
 
-          <div className="flex flex-1 items-start gap-2.5 px-3 py-2.5">
-            <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
+          <div className="flex flex-1 items-start gap-3.5 p-4 sm:items-center sm:p-5">
+            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
               {banner.occasion === 'christmas' ? (
-                <Snowflake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
+                <Snowflake className="h-5 w-5 text-[#7B2D8E]" aria-hidden="true" />
               ) : banner.occasion === 'new-year' ? (
-                <Clock className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
+                <Clock className="h-5 w-5 text-[#7B2D8E]" aria-hidden="true" />
               ) : (
-                <Cake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
+                <Cake className="h-5 w-5 text-[#7B2D8E]" aria-hidden="true" />
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-gray-900 leading-tight">
+              <p className="truncate font-serif text-base font-bold text-gray-900 sm:text-lg">
                 {banner.title}
               </p>
-              <p className="mt-0.5 text-[11.5px] leading-snug text-gray-500 line-clamp-1">
+              <p className="mt-0.5 text-xs leading-relaxed text-gray-600 sm:text-sm">
                 {banner.subtitle}
               </p>
-              <div className="mt-1.5 flex items-center gap-2.5">
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 <Link
                   href={banner.primaryCtaHref}
                   onClick={() => setVisible(false)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#5A1D6A] active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#7B2D8E] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#5A1D6A] active:scale-[0.98]"
                 >
                   {banner.primaryCtaLabel}
-                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
                 <Link
                   href={banner.secondaryCtaHref}
                   onClick={() => setVisible(false)}
-                  className="text-[11px] font-medium text-gray-500 transition-colors hover:text-[#7B2D8E]"
+                  className="inline-flex items-center rounded-full border border-gray-200 px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]"
                 >
                   {banner.secondaryCtaLabel}
                 </Link>
@@ -264,9 +281,9 @@ export default function BirthdayCelebration() {
               type="button"
               onClick={() => setVisible(false)}
               aria-label={banner.dismissAriaLabel}
-              className="-mr-1 -mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
