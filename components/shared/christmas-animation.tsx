@@ -113,31 +113,31 @@ export default function ChristmasAnimation() {
     const FLAKE_COLORS = ['#7B2D8E', '#5A1D6A', '#D4AF37', '#9333EA', '#7B2D8E']
     const BELL_COLORS = ['#7B2D8E', '#D4AF37', '#7B2D8E', '#5A1D6A']
 
-    // Lightweight particle count for low GPU/CPU overhead across devices
+    // Subtle, delicate particle count for low visual clutter and low GPU/CPU overhead
     const count = reducedMotion
-      ? 8
+      ? 6
       : cssWidth < 640
-        ? 14
-        : 24
+        ? 10
+        : 16
 
     const particles: SnowflakeParticle[] = []
 
     for (let i = 0; i < count; i++) {
       const typeChoice = Math.random()
-      // ~20% Christmas bells, 30% 6-arm crystals, 25% stars, 25% circular snow
+      // ~15% delicate bells, 30% 6-arm crystals, 25% stars, 30% circular snow
       const type: SnowflakeParticle['type'] =
-        typeChoice < 0.20
+        typeChoice < 0.15
           ? 'bell'
-          : typeChoice < 0.50
+          : typeChoice < 0.45
             ? 'crystal'
-            : typeChoice < 0.75
+            : typeChoice < 0.70
               ? 'star'
               : 'circle'
 
       const radius =
         type === 'bell'
-          ? Math.random() * 2.5 + 7
-          : Math.random() * 3.5 + 3.5
+          ? Math.random() * 1.5 + 4.5
+          : Math.random() * 2 + 2.2
 
       particles.push({
         x: Math.random() * cssWidth,
@@ -146,14 +146,14 @@ export default function ChristmasAnimation() {
         speedY: reducedMotion
           ? 0.25
           : type === 'bell'
-            ? Math.random() * 0.55 + 0.35
-            : Math.random() * 0.75 + 0.45,
-        speedX: (Math.random() - 0.5) * 0.3,
-        swaySpeed: Math.random() * 0.02 + 0.012,
+            ? Math.random() * 0.45 + 0.3
+            : Math.random() * 0.65 + 0.35,
+        speedX: (Math.random() - 0.5) * 0.25,
+        swaySpeed: Math.random() * 0.018 + 0.01,
         swayOffset: Math.random() * Math.PI * 2,
-        rotation: (Math.random() - 0.5) * 0.3,
-        rotationSpeed: (Math.random() - 0.5) * 0.01,
-        opacity: Math.random() * 0.4 + 0.55,
+        rotation: (Math.random() - 0.5) * 0.25,
+        rotationSpeed: (Math.random() - 0.5) * 0.008,
+        opacity: Math.random() * 0.25 + 0.32,
         color:
           type === 'bell'
             ? BELL_COLORS[Math.floor(Math.random() * BELL_COLORS.length)]

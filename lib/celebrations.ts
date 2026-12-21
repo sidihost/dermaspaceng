@@ -580,11 +580,10 @@ export function getCelebrationBannerCopy(input: {
     return {
       occasion: 'christmas',
       title: `Merry Christmas, ${name}!`,
-      subtitle:
-        'Your Holiday Glow recap is unwrapped — revisit your year of calm and radiant skin at Dermaspace.',
-      primaryCtaLabel: 'Open Holiday Story',
+      subtitle: 'Your Holiday Glow story is ready to view.',
+      primaryCtaLabel: 'Open Story',
       primaryCtaHref: '/christmas',
-      secondaryCtaLabel: 'Send a gift card',
+      secondaryCtaLabel: 'Gift cards',
       secondaryCtaHref: '/gift-cards',
       dismissAriaLabel: 'Dismiss Christmas greeting',
     }
@@ -595,10 +594,10 @@ export function getCelebrationBannerCopy(input: {
     return {
       occasion: 'new-year',
       title: `Happy New Year ${ny.targetYear}, ${name}!`,
-      subtitle: `Your ${ny.recapYear} Year in Review is ready — celebrate your self-care milestones and start ${ny.targetYear} glowing.`,
+      subtitle: `Your ${ny.recapYear} Year in Review is ready.`,
       primaryCtaLabel: `Open ${ny.targetYear} Wrap`,
       primaryCtaHref: '/new-year',
-      secondaryCtaLabel: 'Book a New Year visit',
+      secondaryCtaLabel: 'Book visit',
       secondaryCtaHref: '/booking',
       dismissAriaLabel: 'Dismiss New Year greeting',
     }
@@ -607,11 +606,10 @@ export function getCelebrationBannerCopy(input: {
   return {
     occasion: 'birthday',
     title: `Happy Birthday, ${name}!`,
-    subtitle:
-      'Your Glow Year recap is ready — revisit your year of self-care at Dermaspace.',
+    subtitle: 'Your Glow Year recap is ready to view.',
     primaryCtaLabel: 'Open Glow Year',
     primaryCtaHref: '/birthday',
-    secondaryCtaLabel: 'Book a birthday visit',
+    secondaryCtaLabel: 'Book visit',
     secondaryCtaHref: '/booking',
     dismissAriaLabel: 'Dismiss birthday greeting',
   }
