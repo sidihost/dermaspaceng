@@ -9,7 +9,7 @@ This guide describes the current `main`; verify scripts before relying on newer 
 - `app/`: routes, server components by default; `app/api/`: route handlers.
 - `components/`: feature UI; `components/ui/`: shared Radix/shadcn-style primitives.
 - `hooks/`: reusable client hooks; `lib/`: database, auth, email, AI, and other helpers.
-- `scripts/`: numbered SQL migrations and `_runner.mjs`; `tests/` and `lib/*.test.ts`: tests.
+- `scripts/`: numbered SQL migrations and `_runner.mjs`.
 - `public/`: static assets and service worker; `app/globals.css`: theme variables.
 - Neon Postgres via `@neondatabase/serverless`, Upstash Redis/QStash/Vector,
   Vercel Blob, AI SDK, Nodemailer, Web Push, WebAuthn, and TOTP.
@@ -52,21 +52,17 @@ The README has additional service guidance; prefer the actual template names whe
 | Push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
 | Cloudflare | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_R2_ACCOUNT_ID`, `CLOUDFLARE_R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY`, `CLOUDFLARE_R2_BUCKET_NAME`, `CLOUDFLARE_R2_PUBLIC_URL` |
 
-## Tests and checks
+## Checks
 
-There is no `test` script on current main. A `pnpm test` script is coming in a separate PR;
-until it lands, run the tracked tests with tsx (plain Node cannot resolve these TS imports):
+The owner chose not to keep automated tests (PR #475 removes them). Before a PR, run:
 
 ```sh
-npx -y tsx@4 --test $(git ls-files '*.test.ts' '*.test.mjs' 'tests/*')
 pnpm lint
 pnpm exec tsc --noEmit
 pnpm build
 ```
 
-- Baseline at `12d6a18`: 334 tests, 333 pass, one existing failure:
-  "turning festive feature flag off disables all Christmas state and reverts homepage gift card preview to Royal Purple".
-  Do not fix that unrelated failure as part of another task.
+- Do not add test files or a test runner unless the owner asks for them.
 - `pnpm lint` is currently a no-op, not a real lint gate.
 - `next.config.mjs` sets `typescript.ignoreBuildErrors: true`; a successful build
   does not prove type safety. Run TypeScript separately and report existing errors.
@@ -100,8 +96,7 @@ pnpm migrate
 - Keep money in integer kobo and stored times in UTC; display in `Africa/Lagos`.
 - Inspect `middleware.ts` for firewall, geo blocking, redirects, maintenance, and onboarding
   gates. Its matcher includes API routes; API requests skip later page-only logic.
-- Keep PRs focused; update tests for behavior changes and describe verification, existing
-  failures, and untested integrations. Do not commit secrets or unrelated lockfile churn.
+- Keep PRs focused; describe verification, existing failures, and untested integrations. Do not commit secrets or unrelated lockfile churn.
 - Production deployment is Vercel: main deploys production and PRs get previews.
   `vercel.json` installs with pnpm and `--no-frozen-lockfile`.
 - Cloudflare Workers deployment is proposed in PR #472, not merged at the time of this guide.
