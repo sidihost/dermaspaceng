@@ -46,7 +46,16 @@ type Banner = {
   dismissible: boolean
 }
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
+const fetcher = async (url: string): Promise<{ banners: Banner[] }> => {
+  try {
+    const r = await fetch(url)
+    if (!r.ok) return { banners: [] }
+    const json = await r.json()
+    return json && Array.isArray(json.banners) ? json : { banners: [] }
+  } catch {
+    return { banners: [] }
+  }
+}
 const STORAGE_KEY = 'dermaspace-dismissed-banners'
 
 function loadDismissed(): Set<string> {
@@ -85,8 +94,12 @@ export function SiteBanner({ scope = 'site' }: { scope?: 'site' | 'dashboard' | 
     { revalidateOnFocus: false, refreshInterval: 5 * 60_000 },
   )
 
-  const [dismissed, setDismissed] = React.useState<Set<string>>(() => loadDismissed())
+  const [dismissed, setDismissed] = React.useState<Set<string>>(() => new Set())
   const [index, setIndex] = React.useState(0)
+
+  React.useEffect(() => {
+    setDismissed(loadDismissed())
+  }, [])
 
   const banners = (data?.banners ?? []).filter((b) => !dismissed.has(b.id))
 

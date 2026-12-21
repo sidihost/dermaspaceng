@@ -17,11 +17,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSuperAdmin } from '@/lib/auth'
 import {
+  getCanonicalQStashOrigin,
   listSchedules,
   upsertSchedule,
   deleteSchedule,
+  deleteSchedulesBatch,
 } from '@/lib/qstash'
 import { QSTASH_SCHEDULES } from '@/lib/qstash-schedules'
+import {
+  collectOrphanScheduleIds,
+  reconcileManifestWithLiveSchedules,
+} from '@/lib/qstash-reconcile'
+import { isPreviewDeploymentEnv } from '@/lib/push-origin'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,52 +41,16 @@ export async function GET() {
 
   try {
     const live = await listSchedules()
+    const { manifest, orphans } = reconcileManifestWithLiveSchedules(
+      QSTASH_SCHEDULES,
+      live,
+      getCanonicalQStashOrigin(),
+    )
 
-    // Build a path-keyed lookup off the live data so we can mark each
-    // manifest entry as registered/missing in O(n).
-    const livePathMap = new Map<string, (typeof live)[number]>()
-    for (const s of live) {
-      try {
-        const u = new URL(s.destination)
-        livePathMap.set(u.pathname, s)
-      } catch {
-        // Skip malformed destinations rather than crashing the page.
-      }
-    }
-
-    const manifest = QSTASH_SCHEDULES.map((cfg) => {
-      const live = livePathMap.get(cfg.path)
-      return {
-        ...cfg,
-        registered: !!live,
-        scheduleId: live?.scheduleId ?? null,
-        liveCron: live?.cron ?? null,
-        cronInSync: live?.cron === cfg.cron,
-        paused: live?.paused ?? false,
-        createdAt: live?.createdAt ?? null,
-      }
-    })
-
-    // Anything live that ISN'T in the manifest is stale (e.g. a path was
-    // renamed in code). Surface it so admins can prune via DELETE.
-    const known = new Set(QSTASH_SCHEDULES.map((c) => c.path))
-    const orphans = live
-      .filter((s) => {
-        try {
-          return !known.has(new URL(s.destination).pathname)
-        } catch {
-          return true
-        }
-      })
-      .map((s) => ({
-        scheduleId: s.scheduleId,
-        destination: s.destination,
-        cron: s.cron,
-        paused: s.paused,
-        createdAt: s.createdAt,
-      }))
-
-    return NextResponse.json({ manifest, orphans })
+    return NextResponse.json(
+      { manifest, orphans },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   } catch (err) {
     console.error('[admin/qstash] list failed:', err)
     return NextResponse.json(
@@ -99,12 +70,34 @@ export async function POST() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  if (isPreviewDeploymentEnv()) {
+    return NextResponse.json(
+      { error: 'Schedule sync is disabled on preview deployments.' },
+      { status: 400 },
+    )
+  }
+
+  const canonicalOrigin = getCanonicalQStashOrigin()
+  let existing
+  try {
+    existing = await listSchedules()
+  } catch (err) {
+    console.error('[admin/qstash] sync list failed:', err)
+    return NextResponse.json(
+      { error: 'Failed to reach QStash. Check QSTASH_TOKEN and try again.' },
+      { status: 500 },
+    )
+  }
+
+  // Step 1: Upsert every manifest schedule (wipes all stale/drifted/preview
+  // schedules sharing the same pathname before creating the canonical one).
   const results: Array<{ id: string; scheduleId?: string; error?: string }> = []
   for (const cfg of QSTASH_SCHEDULES) {
     try {
       const scheduleId = await upsertSchedule({
         path: cfg.path,
         cron: cfg.cron,
+        existingSchedules: existing,
       })
       results.push({ id: cfg.id, scheduleId })
     } catch (err: any) {
@@ -112,7 +105,31 @@ export async function POST() {
       results.push({ id: cfg.id, error: err?.message ?? 'unknown' })
     }
   }
-  return NextResponse.json({ results })
+
+  // Step 2: Automatically prune any remaining orphan/preview/duplicate
+  // schedules (such as legacy *.vercel.app schedules from older deploys).
+  let prunedOrphans = 0
+  let prunedFailed = 0
+  try {
+    const afterUpsert = await listSchedules()
+    const orphanIds = collectOrphanScheduleIds(
+      QSTASH_SCHEDULES,
+      afterUpsert,
+      canonicalOrigin,
+    )
+    if (orphanIds.length > 0) {
+      const pruneRes = await deleteSchedulesBatch(orphanIds)
+      prunedOrphans = pruneRes.deleted
+      prunedFailed = pruneRes.failed
+    }
+  } catch (err) {
+    console.warn('[admin/qstash] orphan prune after sync failed:', err)
+  }
+
+  return NextResponse.json(
+    { results, prunedOrphans, prunedFailed },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }
 
 export async function DELETE(req: NextRequest) {
@@ -121,10 +138,39 @@ export async function DELETE(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  const scheduleId = new URL(req.url).searchParams.get('scheduleId')
+
+  const params = new URL(req.url).searchParams
+  const allOrphans = params.get('allOrphans') === '1'
+
+  if (allOrphans) {
+    try {
+      const live = await listSchedules()
+      const orphanIds = collectOrphanScheduleIds(
+        QSTASH_SCHEDULES,
+        live,
+        getCanonicalQStashOrigin(),
+      )
+      const { deleted, failed } = await deleteSchedulesBatch(orphanIds)
+      return NextResponse.json(
+        { ok: true, deleted, failed },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    } catch (err) {
+      console.error('[admin/qstash] bulk orphan delete failed:', err)
+      return NextResponse.json(
+        { error: 'Failed to remove orphan schedules' },
+        { status: 500 },
+      )
+    }
+  }
+
+  const scheduleId = params.get('scheduleId')
   if (!scheduleId) {
     return NextResponse.json({ error: 'scheduleId is required' }, { status: 400 })
   }
   await deleteSchedule(scheduleId)
-  return NextResponse.json({ ok: true })
+  return NextResponse.json(
+    { ok: true },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }

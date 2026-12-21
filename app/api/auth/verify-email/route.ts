@@ -1,16 +1,23 @@
 import { NextResponse } from 'next/server'
-import { cookies, headers } from 'next/headers'
+import { headers } from 'next/headers'
 import { sql } from '@/lib/db'
 import { sendWelcomeEmail } from '@/lib/email'
 import { verifyOtp } from '@/lib/signup-otp'
 import { createSession } from '@/lib/auth'
 import { appendAuditEvent } from '@/lib/auth-audit'
+import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
+import { getAuthCookieOptions } from '@/lib/cookie-options'
+import { invalidateAfterSignup } from '@/lib/stats-cache'
+import { invalidateUserMe } from '@/lib/redis'
+import { shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
+import { extractClientIpFromHeaders } from '@/lib/geolocation'
+import { recordSignupJourneyEvent } from '@/lib/signup-journey'
 
 // ---------------------------------------------------------------------------
 // Email verification — OTP flow.
 //
 // The signup wizard POSTs { email, code } here. We:
-//   1. validate the 6-digit code against the Redis-stored OTP (fails closed
+//   1. validate the 6-digit code against the stored OTP (fails closed
 //      on missing/expired/too-many-attempts)
 //   2. flip `email_verified = true` on the matching user row
 //   3. send the welcome email (best-effort, first verification only)
@@ -20,8 +27,12 @@ import { appendAuditEvent } from '@/lib/auth-audit'
 // dashboard immediately without a second /api/auth/me round-trip.
 // ---------------------------------------------------------------------------
 export async function POST(request: Request) {
+  const reqIp = extractClientIpFromHeaders(request.headers) || null
+  const reqUa = request.headers.get('user-agent') || null
+
   try {
-    const { email, code } = await request.json()
+    const { email, code, attemptId: rawAttemptId } = await request.json()
+    const attemptId = typeof rawAttemptId === 'string' ? rawAttemptId : null
 
     if (!email || !code) {
       return NextResponse.json(
@@ -33,51 +44,77 @@ export async function POST(request: Request) {
     const normalizedEmail = String(email).toLowerCase().trim()
 
     // ── Verify the OTP ────────────────────────────────────────────
-    const result = await verifyOtp(normalizedEmail, String(code))
-    if (!result.ok) {
+    const result = await verifyOtp(normalizedEmail, String(code).trim())
+    if (result.ok === false) {
       const message =
         result.reason === 'expired'
           ? 'This code has expired. Request a new one to continue.'
           : result.reason === 'too_many_attempts'
             ? 'Too many incorrect attempts. Request a new code to continue.'
             : 'That code is incorrect. Please check and try again.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_error',
+        errorCode: result.reason,
+        errorMessage: message,
+        metadata: { reason: result.reason, httpStatus: 400 },
+        ipAddress: reqIp,
+        userAgent: reqUa,
+      })
       return NextResponse.json({ error: message, reason: result.reason }, { status: 400 })
     }
 
-    // Look up the user this email belongs to. The account was created
-    // by the signup route just moments ago (unverified). We grab the
-    // fields we need to flip verification, send the welcome mail, and
-    // mint a session.
-    const candidates = (await sql`
-      SELECT id, email, first_name, last_name, email_verified, is_active
+    // Look up the user this email belongs to (case-insensitive & schema-safe SELECT *).
+    const candidates = await sql`
+      SELECT *
         FROM users
-       WHERE email = ${normalizedEmail}
+       WHERE LOWER(email) = ${normalizedEmail}
        LIMIT 1
-    `) as Array<{
-      id: string
-      email: string
-      first_name: string
-      last_name: string
-      email_verified: boolean
-      is_active: boolean | null
-    }>
-    const user = candidates[0] ?? null
+    `
+    const user = (candidates[0] as Record<string, unknown> | undefined) ?? null
 
     if (!user) {
-      return NextResponse.json(
-        { error: 'We could not find an account for this email.' },
-        { status: 400 },
-      )
+      const msg = 'We could not find an account for this email.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_error',
+        errorCode: 'account_not_found',
+        errorMessage: msg,
+        ipAddress: reqIp,
+        userAgent: reqUa,
+      })
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     // Guard against a suspended account slipping through to a session.
     if (user.is_active === false) {
-      return NextResponse.json(
-        { error: 'This account has been suspended. Please contact support.' },
-        { status: 403 },
-      )
+      const msg = 'This account has been suspended. Please contact support.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        userId: String(user.id),
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_error',
+        errorCode: 'account_suspended',
+        errorMessage: msg,
+        ipAddress: reqIp,
+        userAgent: reqUa,
+      })
+      return NextResponse.json({ error: msg }, { status: 403 })
     }
 
+    const userId = String(user.id)
+    const userEmail = String(user.email || normalizedEmail)
+    const userFirstName = String(user.first_name || '')
+    const userLastName = String(user.last_name || '')
+    const userRole =
+      user.role === 'admin' || user.role === 'staff' || user.role === 'user'
+        ? user.role
+        : 'user'
     const wasAlreadyVerified = user.email_verified === true
 
     // Flip verification + clear the legacy link token. Idempotent — a
@@ -85,62 +122,91 @@ export async function POST(request: Request) {
     await sql`
       UPDATE users
          SET email_verified = true, verification_token = null
-       WHERE id = ${user.id}
+       WHERE id = ${userId}
     `
+    await invalidateUserMe(userId).catch(() => {})
 
     // Welcome email — best-effort, only on the FIRST verification so a
     // re-submitted code doesn't spam a duplicate.
     if (!wasAlreadyVerified) {
+      await invalidateAfterSignup().catch(() => {})
       try {
         await sendWelcomeEmail({
-          email: user.email,
-          firstName: user.first_name,
+          email: userEmail,
+          firstName: userFirstName,
         })
       } catch (welcomeErr) {
-        console.error('[v0] welcome email failed:', welcomeErr)
+        console.error('welcome email failed:', welcomeErr)
       }
     }
 
     // ── Auto-login: create a session + set the cookie ─────────────
     const headersList = await headers()
     const userAgent = headersList.get('user-agent') || 'Unknown device'
-    const ipAddress =
-      headersList.get('x-forwarded-for')?.split(',')[0] || 'Unknown'
+    const ipAddress = extractClientIpFromHeaders(headersList) || 'Unknown'
 
-    const sessionId = await createSession(user.id, userAgent, ipAddress)
+    const sessionId = await createSession(userId, userAgent, ipAddress)
 
-    const cookieStore = await cookies()
-    cookieStore.set('session_id', sessionId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60, // 30 days
-      path: '/',
+    void recordSignupJourneyEvent({
+      attemptId,
+      userId,
+      email: userEmail,
+      fullName: [userFirstName, userLastName].filter(Boolean).join(' ') || null,
+      step: 'completed',
+      eventType: 'signup_completed',
+      metadata: { method: 'email_otp' },
+      ipAddress: ipAddress !== 'Unknown' ? ipAddress : reqIp,
+      userAgent,
     })
 
-    // Audit ledger — record the verified signup as a sign-in event so
+    // Security audit — record the verified signup as a sign-in event so
     // the tamper-evident chain captures the auto-login. Best-effort.
     try {
       await appendAuditEvent({
         eventType: 'signin',
-        userId: user.id,
+        userId,
         ipAddress,
         userAgent,
         eventData: { method: 'email_otp_signup', newDevice: true },
       })
     } catch (auditErr) {
-      console.error('[v0] verify-email audit append failed:', auditErr)
+      console.error('verify-email audit append failed:', auditErr)
     }
 
-    return NextResponse.json({
-      success: true,
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name,
-      },
+    const needsProfileCompletion = shouldRequireProfileCompletion({
+      role: userRole,
+      profileComplete: user.profile_complete === true,
+      hasSocialAuth: Boolean(user.google_id || user.microsoft_id || user.x_id),
+      email: userEmail,
     })
+
+    const response = NextResponse.json(
+      {
+        success: true,
+        user: {
+          id: userId,
+          email: userEmail,
+          firstName: userFirstName,
+          lastName: userLastName,
+          role: userRole,
+          isSuperAdmin: user.is_super_admin === true,
+          avatarUrl: typeof user.avatar_url === 'string' ? user.avatar_url : null,
+          gender:
+            user.gender === 'male' || user.gender === 'female' ? user.gender : null,
+          username: typeof user.username === 'string' ? user.username : null,
+          emailVerified: true,
+          needsProfileCompletion,
+        },
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+    response.cookies.set(
+      'session_id',
+      sessionId,
+      getAuthCookieOptions({ maxAge: 30 * 24 * 60 * 60 }, request),
+    )
+    applyAuthUidCookie(response, userId, request)
+    return response
   } catch (error) {
     console.error('Email verification error:', error)
     return NextResponse.json(

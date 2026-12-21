@@ -9,6 +9,7 @@
 import { randomUUID } from 'crypto'
 import { sql, query } from './db'
 import { sendPushToUser, type PushPayload } from './push'
+import { getCanonicalAppOrigin } from './push-origin'
 import { isFeatureEnabled } from './feature-flags'
 import { resolveReadColumn, ensureNotificationsSchema } from './notifications-column'
 
@@ -87,11 +88,32 @@ export async function notifyUser(opts: NotifyOpts) {
     try {
       const pushOn = await isFeatureEnabled('push_notifs')
       if (!pushOn) return
-      // Respect per-user preference if present.
-      const pref = (await sql`
-        SELECT push_enabled FROM notification_preferences WHERE user_id = ${userId}
-      `) as unknown as { push_enabled: boolean }[]
-      if (pref.length && !pref[0].push_enabled) return
+
+      // Respect per-user preference if present (fail-soft if legacy table missing).
+      let allowPush = true
+      try {
+        const pref = (await sql`
+          SELECT push_enabled FROM notification_preferences WHERE user_id = ${userId}
+        `) as unknown as { push_enabled: boolean }[]
+        if (pref.length > 0) {
+          allowPush = Boolean(pref[0].push_enabled)
+        }
+      } catch {
+        // notification_preferences table may not exist on all setups; fall back to wallet_settings
+      }
+      if (allowPush) {
+        try {
+          const ws = (await sql`
+            SELECT push_notifications FROM wallet_settings WHERE user_id = ${userId}
+          `) as unknown as { push_notifications: boolean }[]
+          if (ws.length > 0 && ws[0].push_notifications === false) {
+            allowPush = false
+          }
+        } catch {
+          // wallet_settings optional
+        }
+      }
+      if (!allowPush) return
 
       const payload: PushPayload = {
         title,
@@ -103,6 +125,58 @@ export async function notifyUser(opts: NotifyOpts) {
     } catch (err) {
       console.error('[notify] push failed', err)
     }
+  }
+}
+
+/**
+ * Send a direct Web Push for an incoming live-chat message without creating
+ * noisy persistent bell entries for every single chat bubble.
+ * Still respects the global `push_notifs` flag and per-user preferences.
+ */
+export async function sendLiveChatReplyPush(opts: {
+  userId: string
+  senderName: string
+  body: string
+  sessionId: string
+  actionUrl?: string
+}) {
+  try {
+    const pushOn = await isFeatureEnabled('push_notifs')
+    if (!pushOn) return
+
+    let allowPush = true
+    try {
+      const pref = (await sql`
+        SELECT push_enabled FROM notification_preferences WHERE user_id = ${opts.userId}
+      `) as unknown as { push_enabled: boolean }[]
+      if (pref.length > 0) {
+        allowPush = Boolean(pref[0].push_enabled)
+      }
+    } catch {
+      /* optional table */
+    }
+    if (allowPush) {
+      try {
+        const ws = (await sql`
+          SELECT push_notifications FROM wallet_settings WHERE user_id = ${opts.userId}
+        `) as unknown as { push_notifications: boolean }[]
+        if (ws.length > 0 && ws[0].push_notifications === false) {
+          allowPush = false
+        }
+      } catch {
+        /* optional table */
+      }
+    }
+    if (!allowPush) return
+
+    await sendPushToUser(opts.userId, {
+      title: `${opts.senderName} · Dermaspace`,
+      body: opts.body.slice(0, 140),
+      url: opts.actionUrl || '/?openLiveChat=1',
+      tag: `live-chat-${opts.sessionId}`,
+    })
+  } catch (err) {
+    console.error('[notify] live-chat push failed', err)
   }
 }
 
@@ -184,11 +258,7 @@ type BookingForNotify = {
 }
 
 function appBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.APP_URL ||
-    'https://dermaspaceng.com'
-  ).replace(/\/$/, '')
+  return getCanonicalAppOrigin()
 }
 
 export async function notifyBookingPaymentFailed(
@@ -215,18 +285,21 @@ export async function notifyBookingPaymentFailed(
     // Email — uses the same recovery URL so a customer who reads the
     // email on a different device still lands on the same resume page.
     try {
-      const { sendBookingPaymentFailedEmail } = await import('./email')
-      await sendBookingPaymentFailedEmail({
-        to: booking.customer_email,
-        customerName: booking.customer_name,
-        bookingReference: booking.booking_reference,
-        appointmentDate: booking.appointment_date,
-        appointmentTime: booking.appointment_time,
-        totalKobo: booking.total_price_kobo,
-        locationName: booking.location_name,
-        reason,
-        recoveryUrl,
-      })
+      const { isPlaceholderEmail } = await import('./auth-onboarding')
+      if (booking.customer_email && !isPlaceholderEmail(booking.customer_email)) {
+        const { sendBookingPaymentFailedEmail } = await import('./email')
+        await sendBookingPaymentFailedEmail({
+          to: booking.customer_email,
+          customerName: booking.customer_name,
+          bookingReference: booking.booking_reference,
+          appointmentDate: booking.appointment_date,
+          appointmentTime: booking.appointment_time,
+          totalKobo: booking.total_price_kobo,
+          locationName: booking.location_name,
+          reason,
+          recoveryUrl,
+        })
+      }
     } catch (err) {
       console.error('[notify] booking-failed email', err)
     }
@@ -263,16 +336,19 @@ export async function notifyBookingCancelledReminder(
       priority: 'normal',
     })
     try {
-      const { sendBookingRebookReminderEmail } = await import('./email')
-      await sendBookingRebookReminderEmail({
-        to: booking.customer_email,
-        customerName: booking.customer_name,
-        bookingReference: booking.booking_reference,
-        appointmentDate: booking.appointment_date,
-        locationName: booking.location_name,
-        message,
-        rebookUrl: url,
-      })
+      const { isPlaceholderEmail } = await import('./auth-onboarding')
+      if (booking.customer_email && !isPlaceholderEmail(booking.customer_email)) {
+        const { sendBookingRebookReminderEmail } = await import('./email')
+        await sendBookingRebookReminderEmail({
+          to: booking.customer_email,
+          customerName: booking.customer_name,
+          bookingReference: booking.booking_reference,
+          appointmentDate: booking.appointment_date,
+          locationName: booking.location_name,
+          message,
+          rebookUrl: url,
+        })
+      }
     } catch (err) {
       console.error('[notify] cancel-reminder email', err)
     }
@@ -356,6 +432,7 @@ export async function getUnreadCount(
   // works on every shipped schema variant. Errors degrade silently to
   // 0 instead of bubbling up and crashing the dashboard.
   try {
+    await ensureNotificationsSchema()
     const col = await resolveReadColumn()
     const { rows } = await query<{ count: number }>(
       `SELECT COUNT(*)::int AS count

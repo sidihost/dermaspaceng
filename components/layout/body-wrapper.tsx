@@ -26,8 +26,9 @@ export default function BodyWrapper({ children }: { children: React.ReactNode })
     '/maintenance',
     '/admin',
     '/staff',
+    '/blocked',
   ]
-  const shouldHavePadding = !noPaddingPages.some(page => pathname.startsWith(page))
+  const shouldHavePadding = !noPaddingPages.some((page) => pathname.startsWith(page))
 
   // Reserve room for the floating mobile nav AND the system safe-area
   // inset so content never hides behind the bar or the OS gesture

@@ -2,17 +2,30 @@
 
 import type React from 'react'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useNotify } from '@/components/shared/notify'
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
 
 export default function SaasLoginPage() {
-  const router = useRouter()
   const notify = useNotify()
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({ email: '', password: '' })
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/saas/me', { credentials: 'include', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.tenant) {
+          window.location.replace('/derma-ai-saas/dashboard')
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   function update(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -23,9 +36,11 @@ export default function SaasLoginPage() {
     e.preventDefault()
     if (loading) return
     setLoading(true)
+    let navigating = false
     try {
       const res = await fetch('/api/saas/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
@@ -34,11 +49,14 @@ export default function SaasLoginPage() {
         notify.error(data?.error || 'Invalid email or password.')
         return
       }
-      router.push('/derma-ai-saas/dashboard')
+      navigating = true
+      window.location.replace('/derma-ai-saas/dashboard')
     } catch {
       notify.error('Something went wrong. Please try again.')
     } finally {
-      setLoading(false)
+      if (!navigating) {
+        setLoading(false)
+      }
     }
   }
 

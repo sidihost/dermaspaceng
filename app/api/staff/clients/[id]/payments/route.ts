@@ -45,7 +45,7 @@ export async function GET(
     //    (DECIMAL) in this table, so multiply by 100 to hand the UI
     //    kobo (it divides by 100 for display).
     const txRows = (await sql`
-      SELECT id, type, status, amount, reference, paystack_reference,
+      SELECT id, type, status, amount, payment_method, reference, paystack_reference,
              description, metadata, created_at
       FROM transactions
       WHERE user_id = ${clientId}
@@ -78,23 +78,31 @@ export async function GET(
         amount: Math.round(Number(r.amount ?? 0) * 100),
         description: r.description || "Transaction",
         reference: r.reference || undefined,
+        booking_reference:
+          typeof meta.booking_reference === "string" && meta.booking_reference.trim()
+            ? meta.booking_reference.trim()
+            : undefined,
+        metadata_type:
+          typeof meta.type === "string" && meta.type.trim() ? meta.type.trim() : undefined,
         created_at: String(r.created_at),
+        status: (r.status as string | undefined) || "completed",
+        payment_method: (r.payment_method as string | undefined) || undefined,
         paystack_reference: r.paystack_reference || undefined,
         paystack_status: r.status === "refunded" ? "refunded" : undefined,
       }
     })
 
-    // 2. Legacy paid bookings not represented in the ledger. These are
-    //    card bookings confirmed before we started writing the debit
-    //    row. We key the de-dupe on the booking's payment_reference so
-    //    a booking that DOES have a ledger row isn't listed twice.
+    // 2. Legacy paid or pending bookings not represented in the ledger.
+    //    We key the de-dupe on the booking's payment_reference so a booking
+    //    that DOES have a ledger row isn't listed twice.
     try {
       const bookingRows = (await sql`
         SELECT id, booking_reference, payment_reference, payment_method,
-               payment_status, total_price_kobo, created_at
+               payment_status, status AS booking_status, total_price_kobo, created_at
         FROM bookings
         WHERE user_id = ${clientId}
-          AND payment_status = 'paid'
+          AND payment_status IN ('paid', 'pending')
+          AND COALESCE(status, '') <> 'cancelled'
         ORDER BY created_at DESC
         LIMIT 200
       `) as any[]
@@ -109,7 +117,11 @@ export async function GET(
           amount: Number(b.total_price_kobo ?? 0),
           description: `Booking payment ${b.booking_reference}`,
           reference: b.payment_reference || b.booking_reference || undefined,
+          booking_reference: b.booking_reference || undefined,
+          metadata_type: "booking",
           created_at: String(b.created_at),
+          status: b.payment_status === "pending" ? "pending" : "completed",
+          payment_method: b.payment_method || undefined,
           paystack_reference:
             b.payment_method === "paystack"
               ? b.payment_reference || undefined

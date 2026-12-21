@@ -17,12 +17,28 @@ import { MembershipCard, type MembershipBlock } from '@/components/dashboard/mem
 import { 
   User, Calendar, Heart, Settings, LogOut, Gift, Clock, 
   MapPin, ChevronRight, Star, ArrowRight, X, MessageSquare, Wallet, Sliders, Ticket,
-  Package, Flower2, Trash2, Receipt, Crown, Lightbulb
+  Package, Flower2, Trash2, Receipt, Crown, Lightbulb, Cake, Snowflake
 } from 'lucide-react'
+import { getLocalCalendarDate } from '@/lib/birthday'
+import { getNewYearEdition } from '@/lib/celebrations'
+import useSWR from 'swr'
 import { useFavorites, type Favorite } from '@/hooks/use-favorites'
 import { AvatarPicker } from '@/components/profile/avatar-picker'
 import PageLoader from '@/components/shared/page-loader'
+import { UserAvatar } from '@/components/shared/user-avatar'
+import {
+  broadcastUserUpdated,
+  clearCachedUser,
+  readCachedUser,
+  writeCachedUser,
+} from '@/lib/auth-cache'
 import { logoutAndRedirect } from '@/lib/logout'
+import {
+  formatAccountSubtitle,
+  getVisibleEmail,
+  shouldPromptEmailVerification,
+  shouldRequireProfileCompletion,
+} from '@/lib/auth-onboarding'
 
 const skinTypes = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive']
 const concerns = ['Acne', 'Aging', 'Hyperpigmentation', 'Dullness', 'Dehydration', 'Uneven Texture']
@@ -67,7 +83,16 @@ export default function DashboardPage() {
     firstName: string
     lastName: string
     email: string
+    username?: string | null
+    xUsername?: string | null
+    emailIsPlaceholder?: boolean
+    emailVerified?: boolean
+    mustChangePassword?: boolean
+    profileComplete?: boolean
+    hasSocialAuth?: boolean
+    needsProfileCompletion?: boolean
     avatarUrl?: string | null
+    dateOfBirth?: string | null
     gender?: 'male' | 'female' | null
     /** Operator role — drives which avatar pool the picker shows
      *  ("staff" / "admin" -> curated team portraits, otherwise the
@@ -105,61 +130,100 @@ export default function DashboardPage() {
   // Total unread admin replies across all support tickets (drives the
   // Support badge on the sidebar & the Quick Action card).
   const [supportUnread, setSupportUnread] = useState(0)
+  const [celebrationLinks, setCelebrationLinks] = useState<{
+    birthday?: string | null
+    christmas?: string | null
+    newYear?: string | null
+  }>({})
+  const showBirthdayCard = Boolean(celebrationLinks.birthday)
+  const showChristmasCard = Boolean(celebrationLinks.christmas)
+  const showNewYearCard = Boolean(celebrationLinks.newYear)
+  const newYearEdition = getNewYearEdition(getLocalCalendarDate())
 
   useEffect(() => {
+    const cached = readCachedUser()
+    if (cached) {
+      setUser((prev) =>
+        prev ?? {
+          id: cached.id,
+          firstName: cached.firstName,
+          lastName: cached.lastName,
+          email: '',
+          avatarUrl: cached.avatarUrl ?? null,
+          username: cached.username ?? null,
+          role: cached.role ?? undefined,
+          gender: cached.gender ?? null,
+        },
+      )
+      setIsLoading(false)
+    }
+
     const checkAuth = async () => {
       try {
-        const res = await fetch('/api/auth/me')
+        const [res, ticketsRes, dermaSessionsRes] = await Promise.all([
+          fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }),
+          fetch('/api/tickets', { credentials: 'include', cache: 'no-store' }).catch(() => null),
+          fetch('/api/derma/sessions', { credentials: 'include', cache: 'no-store' }).catch(() => null),
+        ])
+        if (res.status === 401) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard')
+          return
+        }
         if (res.ok) {
           const data = await res.json()
+          if (!data?.user) {
+            clearCachedUser()
+            router.replace('/signin?redirect=/dashboard')
+            return
+          }
+          if (
+            data.user.needsProfileCompletion ||
+            shouldRequireProfileCompletion(data.user)
+          ) {
+            router.replace('/complete-profile')
+            return
+          }
+          const changed =
+            !cached ||
+            cached.id !== data.user.id ||
+            cached.avatarUrl !== data.user.avatarUrl ||
+            cached.role !== data.user.role
+          writeCachedUser(data.user)
+          if (changed) {
+            broadcastUserUpdated()
+          }
           setUser(data.user)
-          
-          // Check database for saved preferences
+          setCelebrationLinks(data.celebrationLinks ?? {})
+
           if (data.preferences) {
-            // User has saved preferences in database
             setPreferences(data.preferences)
           }
-          
-          // Check if user has dismissed the welcome modal (database is the source of truth)
+
           if (!data.welcomeDismissed) {
-            // First time user - show AI welcome modal
             setShowAIWelcome(true)
           } else if (!data.avatarIntroDismissed) {
-            // Existing users who've already dismissed the AI welcome
-            // still deserve to learn about the new avatar picker — we
-            // show the intro once. The new-user branch handles the
-            // same prompt inside dismissAIWelcome() below, so new
-            // users get it right after the AI welcome flow.
-            //
-            // The "seen" flag lives on user_preferences server-side
-            // (see /api/user/preferences) so it persists across
-            // devices and private windows — the previous localStorage
-            // gate was firing every visit for users whose browser
-            // wiped storage between sessions.
-            //
-            // Delay just a hair so the dashboard has painted first
-            // and the modal doesn't feel like it blocks the page.
             setTimeout(() => setShowAvatarIntro(true), 600)
           }
-          
 
-          
-          // Load chat history
-          const chatSessions = localStorage.getItem('derma-chat-sessions')
-          if (chatSessions) {
-            const sessions = JSON.parse(chatSessions)
-            setChatHistory(sessions.slice(0, 5).map((s: { id: string; title: string; createdAt: string }) => ({
-              id: s.id,
-              title: s.title,
-              date: new Date(s.createdAt).toLocaleDateString()
-            })))
+          if (dermaSessionsRes && dermaSessionsRes.ok) {
+            try {
+              const dermaData = await dermaSessionsRes.json()
+              const sessions = Array.isArray(dermaData?.sessions) ? dermaData.sessions : []
+              setChatHistory(
+                sessions.slice(0, 5).map((s: { id: string; title: string; createdAt?: string }) => ({
+                  id: s.id,
+                  title: s.title,
+                  date: s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '',
+                })),
+              )
+            } catch {
+              /* non-blocking */
+            }
           }
 
-          // Fetch support ticket unread-reply count so the sidebar & quick
-          // action can show a badge when admin has replied.
-          try {
-            const ticketsRes = await fetch('/api/tickets')
-            if (ticketsRes.ok) {
+          if (ticketsRes && ticketsRes.ok) {
+            try {
               const ticketsData = await ticketsRes.json()
               const total = (ticketsData.tickets || []).reduce(
                 (sum: number, t: { unread_reply_count?: number }) =>
@@ -167,15 +231,13 @@ export default function DashboardPage() {
                 0,
               )
               setSupportUnread(total)
+            } catch {
+              /* non-blocking */
             }
-          } catch {
-            /* non-blocking */
           }
-        } else {
-          router.push('/signin')
         }
-      } catch {
-        router.push('/signin')
+      } catch (err) {
+        console.error('[dashboard] auth check error:', err)
       } finally {
         setIsLoading(false)
       }
@@ -319,8 +381,13 @@ export default function DashboardPage() {
         }),
       })
       if (!res.ok) throw new Error('save failed')
+      const data = await res.json().catch(() => ({}))
+      const savedUrl = data?.user?.avatarUrl ?? url
+      const updatedUser = { ...user, avatarUrl: savedUrl }
+      setUser(updatedUser)
+      writeCachedUser(updatedUser)
       // Let the header (and any other listener) know the user's
-      // avatar has changed so they can refetch without a page reload.
+      // avatar has changed so they can refresh without a page reload.
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('user-updated'))
       }
@@ -427,13 +494,13 @@ export default function DashboardPage() {
                 ichafu) so users see themselves immediately. */}
             <div className="flex items-center justify-center mb-5">
               <div className="flex -space-x-4">
-                <span className="w-20 h-20 rounded-full border-[3px] border-white shadow-md overflow-hidden">
+                <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
                   <img src="/avatars/tour-1.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
-                <span className="w-24 h-24 rounded-full border-[3px] border-white shadow-lg overflow-hidden ring-2 ring-[#7B2D8E]/30 relative z-[1]">
+                <span className="w-24 h-24 rounded-full border-[3px] border-white overflow-hidden ring-2 ring-[#7B2D8E]/30 relative z-[1]">
                   <img src="/avatars/tour-2.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
-                <span className="w-20 h-20 rounded-full border-[3px] border-white shadow-md overflow-hidden">
+                <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
                   <img src="/avatars/tour-3.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
               </div>
@@ -501,7 +568,12 @@ export default function DashboardPage() {
               }),
             })
             if (!res.ok) throw new Error('gender save failed')
-            setUser({ ...user, gender: g })
+            const updatedUser = { ...user, gender: g }
+            setUser(updatedUser)
+            writeCachedUser(updatedUser)
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('user-updated'))
+            }
           }}
         />
       )}
@@ -647,32 +719,39 @@ export default function DashboardPage() {
                   className="w-10 h-10 md:w-11 md:h-11 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-sm lg:text-lg flex-shrink-0 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2"
                   aria-label="Change avatar"
                 >
-                  {user?.avatarUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={user.avatarUrl}
-                      alt={`${user.firstName}'s avatar`}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <>
-                      {user?.firstName?.charAt(0)}
-                      {user?.lastName?.charAt(0)}
-                    </>
-                  )}
+                  <UserAvatar
+                    avatarUrl={user?.avatarUrl}
+                    firstName={user?.firstName}
+                    lastName={user?.lastName}
+                    role={user?.role}
+                    gender={user?.gender}
+                    sizePx={112}
+                    priority
+                    alt={user?.firstName ? `${user.firstName}'s avatar` : ''}
+                  />
                 </button>
                 <div className="min-w-0 leading-tight">
                   <h1 className="text-[15px] md:text-base lg:text-2xl lg:font-bold lg:tracking-tight font-semibold text-gray-900 truncate">
                     Welcome, {user?.firstName}!
                   </h1>
-                  <p className="text-[11.5px] md:text-[13px] lg:text-sm text-gray-500 truncate lg:mt-1">
-                    {user?.email}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:mt-1">
+                    <p className="text-[11.5px] md:text-[13px] lg:text-sm text-gray-500 truncate">
+                      {formatAccountSubtitle(user)}
+                    </p>
+                    {shouldPromptEmailVerification(user) && (
+                      <Link
+                        href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
+                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold hover:bg-[#7B2D8E]/15 transition-colors shrink-0"
+                      >
+                        Verify your email
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
               <Link
                 href="/booking"
-                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 lg:px-5 lg:py-2.5 bg-[#7B2D8E] text-white text-[13px] lg:text-sm font-medium lg:font-semibold rounded-lg lg:rounded-xl hover:bg-[#6B2278] transition-colors flex-shrink-0 lg:shadow-sm"
+                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 lg:px-5 lg:py-2.5 bg-[#7B2D8E] text-white text-[13px] lg:text-sm font-medium lg:font-semibold rounded-lg lg:rounded-xl hover:bg-[#6B2278] transition-colors flex-shrink-0"
               >
                 <Calendar className="w-4 h-4" />
                 Book appointment
@@ -789,18 +868,128 @@ export default function DashboardPage() {
   <>
   {/* Security Reminder */}
   <SecurityReminder />
+
+  {/* Birthday Glow Year card — stays accessible all day even after the
+      floating banner dismisses. Strictly flat white/purple hairline style. */}
+  {showBirthdayCard && celebrationLinks.birthday && (
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Cake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Happy Birthday, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Glow Year recap is ready to revisit
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Celebrate your self-care milestones and enjoy a complimentary birthday treat on your next visit this month.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.birthday}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open Glow Year
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/booking"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Book Visit
+        </Link>
+      </div>
+    </div>
+  )}
+
+  {showChristmasCard && celebrationLinks.christmas && (
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Snowflake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Merry Christmas, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Christmas Glow story is unwrapped
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Revisit your festive spa keepsakes, treat yourself this December, or send a Dermaspace gift card.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.christmas}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open Holiday Story
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/gift-cards"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Gift Cards
+        </Link>
+      </div>
+    </div>
+  )}
+
+  {showNewYearCard && celebrationLinks.newYear && (
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Clock className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Happy New Year {newYearEdition.targetYear}, {user?.firstName}
+          </p>
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your {newYearEdition.recapYear} Year in Review is ready
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Look back on every ritual and reserve your first restorative visit of {newYearEdition.targetYear}.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <Link
+          href={celebrationLinks.newYear}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
+        >
+          Open {newYearEdition.targetYear} Wrap
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/booking"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Book Visit
+        </Link>
+      </div>
+    </div>
+  )}
   
                   {/* Stats Grid — tighter padding + tighter inner
                       gap so three small cards fit on a phone without
                       pushing the rest of the dashboard down. */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3">
-                    <div className="bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5">
-                      <div className="flex items-center gap-2.5 mb-1.5">
-                        <div className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                          <Calendar className="w-4 h-4 md:w-[18px] md:h-[18px] text-[#7B2D8E]" />
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-2.5">
+                    <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                          <Calendar className="w-4 h-4 text-[#7B2D8E]" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-lg md:text-xl font-bold text-gray-900 leading-tight">0</p>
+                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">0</p>
                           <p className="text-[11px] text-gray-500 leading-tight">Upcoming</p>
                         </div>
                       </div>
@@ -809,13 +998,13 @@ export default function DashboardPage() {
                       </Link>
                     </div>
                     
-                    <div className="bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5">
-                      <div className="flex items-center gap-2.5 mb-1.5">
-                        <div className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                          <Star className="w-4 h-4 md:w-[18px] md:h-[18px] text-[#7B2D8E]" />
+                    <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                          <Star className="w-4 h-4 text-[#7B2D8E]" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-lg md:text-xl font-bold text-gray-900 leading-tight">0</p>
+                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">0</p>
                           <p className="text-[11px] text-gray-500 leading-tight">Points</p>
                         </div>
                       </div>
@@ -824,14 +1013,6 @@ export default function DashboardPage() {
                       </Link>
                     </div>
                     
-                    {/* Member stat tile — flips between
-                        "Standard / Upgrade" and the actual tier name
-                        ("Silver Member" / "Gold Member" /
-                        "Platinum Member") for active subscribers.
-                        Active members get the Crown icon and a wallet
-                        link; everyone else sees the upgrade CTA so
-                        non-members always have a one-tap path into
-                        the marketing page. */}
                     {(() => {
                       const tier = user?.membership?.tier
                       const status = user?.membership?.status
@@ -840,17 +1021,17 @@ export default function DashboardPage() {
                         ? tier.charAt(0).toUpperCase() + tier.slice(1)
                         : 'Standard'
                       return (
-                        <div className="col-span-2 sm:col-span-1 bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5">
-                          <div className="flex items-center gap-2.5 mb-1.5">
-                            <div className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                        <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
+                          <div className="flex items-center gap-2 mb-1">
+                            <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
                               {isActive ? (
-                                <Crown className="w-4 h-4 md:w-[18px] md:h-[18px] text-[#7B2D8E]" />
+                                <Crown className="w-4 h-4 text-[#7B2D8E]" />
                               ) : (
-                                <Gift className="w-4 h-4 md:w-[18px] md:h-[18px] text-[#7B2D8E]" />
+                                <Gift className="w-4 h-4 text-[#7B2D8E]" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-lg md:text-xl font-bold text-gray-900 leading-tight">
+                              <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">
                                 {tierLabel}
                               </p>
                               <p className="text-[11px] text-gray-500 leading-tight">
@@ -895,7 +1076,7 @@ export default function DashboardPage() {
                       >
                         {supportUnread > 0 && (
                           <span
-                            className="absolute top-1.5 right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold shadow-sm"
+                            className="absolute top-1.5 right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
                             aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
                           >
                             {supportUnread > 9 ? '9+' : supportUnread}
@@ -1316,7 +1497,7 @@ function FavoritesList({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="favorite-remove-title"
-            className="relative w-full sm:max-w-sm bg-white rounded-t-2xl sm:rounded-2xl border border-gray-100 shadow-xl mx-0 sm:mx-4 p-5"
+            className="relative w-full sm:max-w-sm bg-white rounded-t-2xl sm:rounded-2xl border border-gray-100 mx-0 sm:mx-4 p-5"
           >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center shrink-0">

@@ -34,22 +34,11 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { logoutAndRedirect } from '@/lib/logout'
+import { useAuth } from '@/hooks/use-auth'
+import { formatAccountSubtitle } from '@/lib/auth-onboarding'
 import { NotificationBell } from '@/components/shared/notification-bell'
-
-interface UserData {
-  firstName: string
-  lastName: string
-  email: string
-  avatarUrl?: string | null
-  /** Admin / staff / user. Admins and staff get a branded default
-   *  avatar (resolved by lib/admin-avatars) instead of the stock spa
-   *  cartoon, matching the institutional look of the dashboard. */
-  role?: string | null
-}
-
-// Cache user data in memory to prevent flash
-let cachedUser: UserData | null = null
-let authCheckDone = false
+import { ChristmasLogoHat } from '@/components/shared/christmas-logo-hat'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 // Time-based greeting helper
 const getGreeting = () => {
@@ -203,85 +192,28 @@ export default function Header() {
   const router = useRouter()
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [user, setUser] = useState<UserData | null>(cachedUser)
-  const [isAuthLoading, setIsAuthLoading] = useState(!authCheckDone)
+  const { user, isLoading: isAuthLoading } = useAuth()
   const [showBanner, setShowBanner] = useState(true)
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null)
   const [mobileExpandedMenu, setMobileExpandedMenu] = useState<string | null>(null)
   const [showCartTooltip, setShowCartTooltip] = useState(false)
   const [showProfileDropdown, setShowProfileDropdown] = useState(false)
+  const [greeting, setGreeting] = useState('Welcome')
   const dropdownRef = useRef<HTMLDivElement>(null)
   const profileDropdownRef = useRef<HTMLDivElement>(null)
   const mobileProfileDropdownRef = useRef<HTMLDivElement>(null)
 
-  // Check if user is logged in - with caching for instant display.
-  // We always revalidate in the background (stale-while-revalidate)
-  // so profile changes (new avatar, name update, etc.) reflect in the
-  // header without needing a hard reload.
   useEffect(() => {
-    let cancelled = false
+    setGreeting(getGreeting())
+  }, [])
 
-    const fetchUser = async () => {
-      try {
-        const res = await fetch('/api/auth/me')
-        if (cancelled) return
-        if (res.ok) {
-          const data = await res.json()
-          if (data.user) {
-            cachedUser = data.user
-            setUser(data.user)
-          } else {
-            cachedUser = null
-            setUser(null)
-          }
-        } else {
-          cachedUser = null
-          setUser(null)
-        }
-      } catch {
-        if (!cancelled) {
-          cachedUser = null
-          setUser(null)
-        }
-      } finally {
-        if (!cancelled) {
-          authCheckDone = true
-          setIsAuthLoading(false)
-        }
-      }
-    }
-
-    // Show cached value immediately (if we have one) so the header
-    // doesn't flicker, then revalidate in the background.
-    if (authCheckDone) {
-      setUser(cachedUser)
-      setIsAuthLoading(false)
-    }
-    fetchUser()
-
-    // Listen for profile updates from anywhere in the app (avatar,
-    // name, etc.) so the header refreshes without a page reload.
-    const onUserUpdated = () => {
-      fetchUser()
-    }
+  useEffect(() => {
     const onAuthLogout = () => {
-      // Do not wait for `/api/auth/me` to return 401 after a sign-out.
-      // The shared logout helper has already cleared local auth state, so
-      // update this independently cached header state in the same frame.
-      cachedUser = null
-      setUser(null)
-      setIsAuthLoading(false)
       setShowProfileDropdown(false)
       setIsMobileMenuOpen(false)
     }
-    window.addEventListener('user-updated', onUserUpdated)
     window.addEventListener('auth-logout', onAuthLogout)
-
-    return () => {
-      cancelled = true
-      window.removeEventListener('user-updated', onUserUpdated)
-      window.removeEventListener('auth-logout', onAuthLogout)
-    }
+    return () => window.removeEventListener('auth-logout', onAuthLogout)
   }, [])
 
   useEffect(() => {
@@ -334,14 +266,10 @@ export default function Header() {
               shimmer. Decorative only, so it's aria-hidden. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             {[
-              { left: '8%', dur: '3.2s', delay: '0s', drift: '8px', color: '#FFFFFF', w: 5, h: 8, round: false },
-              { left: '20%', dur: '4.1s', delay: '0.8s', drift: '-6px', color: '#F6C453', w: 6, h: 6, round: true },
-              { left: '33%', dur: '3.6s', delay: '1.6s', drift: '10px', color: '#FFFFFF', w: 4, h: 7, round: false },
-              { left: '46%', dur: '4.4s', delay: '0.4s', drift: '-9px', color: '#F6C453', w: 5, h: 5, round: true },
-              { left: '58%', dur: '3.0s', delay: '2.1s', drift: '7px', color: '#FFFFFF', w: 6, h: 9, round: false },
-              { left: '70%', dur: '4.0s', delay: '1.1s', drift: '-7px', color: '#F6C453', w: 5, h: 5, round: true },
-              { left: '82%', dur: '3.5s', delay: '0.2s', drift: '9px', color: '#FFFFFF', w: 4, h: 7, round: false },
-              { left: '92%', dur: '4.3s', delay: '1.9s', drift: '-5px', color: '#F6C453', w: 6, h: 6, round: true },
+              { left: '12%', dur: '3.6s', delay: '0s', drift: '8px', color: '#FFFFFF', w: 5, h: 8, round: false },
+              { left: '36%', dur: '4.2s', delay: '1.1s', drift: '-7px', color: '#F6C453', w: 5, h: 5, round: true },
+              { left: '64%', dur: '3.4s', delay: '1.8s', drift: '7px', color: '#FFFFFF', w: 5, h: 8, round: false },
+              { left: '88%', dur: '4.1s', delay: '0.6s', drift: '-6px', color: '#F6C453', w: 5, h: 5, round: true },
             ].map((p, i) => (
               <span
                 key={i}
@@ -353,6 +281,7 @@ export default function Header() {
                   backgroundColor: p.color,
                   borderRadius: p.round ? '9999px' : '1px',
                   opacity: 0.85,
+                  animationPlayState: isScrolled ? 'paused' : 'running',
                   // CSS custom props consumed by the keyframe.
                   '--dur': p.dur,
                   '--delay': p.delay,
@@ -400,13 +329,14 @@ export default function Header() {
         <header className={cn(
           'sticky top-0 z-50 transition-all duration-300 lg:hidden',
           isScrolled 
-            ? 'bg-white/95 backdrop-blur-md shadow-sm' 
+            ? 'bg-white/95 backdrop-blur-md border-b border-gray-100' 
             : 'bg-white'
         )}>
           <div className="max-w-6xl mx-auto px-4">
             <div className="flex items-center justify-between h-14">
               {/* Logo */}
-              <Link href="/" className="flex-shrink-0">
+              <Link href="/" className="relative inline-flex items-center flex-shrink-0 group py-1">
+                <ChristmasLogoHat className="w-5.5 h-5.5 -top-2 left-0.5 sm:w-6 sm:h-6 sm:-top-2.5 sm:left-0.5" />
                 <Image
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
                   alt="Dermaspace"
@@ -435,73 +365,51 @@ export default function Header() {
                   className="flex items-center gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#7B2D8E]/5 hover:bg-[#7B2D8E]/10 transition-colors flex-shrink-0"
                 >
                   <div className="flex flex-col items-end">
-                    <span className="text-[10px] text-[#7B2D8E] whitespace-nowrap leading-tight">{getGreeting()}</span>
+                    <span className="text-[10px] text-[#7B2D8E] whitespace-nowrap leading-tight">{greeting}</span>
                     <span className="text-xs font-semibold text-gray-900 whitespace-nowrap leading-tight">{user.firstName}</span>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-[#7B2D8E] flex items-center justify-center text-white text-xs font-bold overflow-hidden">
-                    {(() => {
-                      // Resolve the avatar in priority order:
-                      //   1. User's own uploaded photo (avatarUrl)
-                      //   2. Branded admin/staff default for staff
-                      //      members who haven't uploaded one
-                      //   3. Initial letters fallback
-                      const role = user.role?.toLowerCase()
-                      const isStaff = role === 'admin' || role === 'staff'
-                      const resolved =
-                        user.avatarUrl ||
-                        (isStaff
-                          ? role === 'admin'
-                            ? '/avatars/admin-default.jpg'
-                            : '/avatars/staff-default.jpg'
-                          : null)
-                      if (resolved) {
-                        return (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={resolved}
-                            alt=""
-                            aria-hidden="true"
-                            className="w-full h-full object-cover"
-                          />
-                        )
-                      }
-                      return (
-                        <>
-                          {user.firstName?.charAt(0)}
-                          {user.lastName?.charAt(0)}
-                        </>
-                      )
-                    })()}
+                    <UserAvatar
+                      avatarUrl={user.avatarUrl}
+                      firstName={user.firstName}
+                      lastName={user.lastName}
+                      role={user.role}
+                      gender={user.gender}
+                      sizePx={64}
+                      priority
+                    />
                   </div>
                 </button>
 
                 {/* Mobile Profile Dropdown */}
                 {showProfileDropdown && (
-                  <div className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-gray-100 bg-white shadow-lg overflow-hidden z-50">
+                  <div className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-gray-200 bg-white overflow-hidden z-50">
                     {/* User Info */}
                     <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
                       <p className="text-sm font-semibold text-[#7B2D8E]">{user.firstName} {user.lastName}</p>
-                      <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                      <p className="text-xs text-gray-500 truncate">{formatAccountSubtitle(user)}</p>
                     </div>
                     
                     {/* Menu Items */}
                     <div className="py-1">
                       <Link
-                        href="/dashboard"
+                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard'}
+                        onClick={() => setShowProfileDropdown(false)}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                       >
                         <User className="w-4 h-4 text-[#7B2D8E]" />
-                        Dashboard
+                        {user.needsProfileCompletion ? 'Complete Profile' : 'Dashboard'}
                       </Link>
                       <Link
-                        href="/dashboard?tab=appointments"
+                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard?tab=appointments'}
+                        onClick={() => setShowProfileDropdown(false)}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                       >
                         <Clock className="w-4 h-4 text-[#7B2D8E]" />
                         My Bookings
                       </Link>
                       <Link
-                        href="/dashboard/notifications"
+                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/notifications'}
                         onClick={() => setShowProfileDropdown(false)}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                       >
@@ -509,14 +417,16 @@ export default function Header() {
                         Notifications
                       </Link>
                       <Link
-                        href="/dashboard/wallet"
+                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/wallet'}
+                        onClick={() => setShowProfileDropdown(false)}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                       >
                         <Wallet className="w-4 h-4 text-[#7B2D8E]" />
                         Wallet
                       </Link>
                       <Link
-                        href="/dashboard/settings"
+                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/settings'}
+                        onClick={() => setShowProfileDropdown(false)}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                       >
                         <Settings className="w-4 h-4 text-[#7B2D8E]" />
@@ -529,12 +439,6 @@ export default function Header() {
                       <button
                         onClick={async () => {
                           setShowProfileDropdown(false)
-                          // Reset the header's own module-level cache so a
-                          // re-render in this tab can't re-paint the user,
-                          // then hand off to the shared helper which clears
-                          // the localStorage cache and hard-redirects.
-                          cachedUser = null
-                          authCheckDone = false
                           await logoutAndRedirect('/')
                         }}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors"
@@ -563,7 +467,8 @@ export default function Header() {
         <div className="max-w-7xl mx-auto px-4 lg:px-6 xl:px-8">
           <div className="flex items-center justify-between h-16 lg:h-[68px]">
             {/* Logo */}
-            <Link href="/" className="flex-shrink-0">
+            <Link href="/" className="relative inline-flex items-center flex-shrink-0 group py-1">
+              <ChristmasLogoHat className="w-5.5 h-5.5 -top-2 left-0.5 lg:w-6 lg:h-6 lg:-top-2.5 lg:left-0.5" />
               <Image
                 src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
                 alt="Dermaspace"
@@ -622,7 +527,7 @@ export default function Header() {
                             link.groups.length > 1 ? "w-[560px]" : "w-[320px]"
                           )}
                         >
-                          <div className="rounded-2xl border border-gray-200 bg-white shadow-[0_12px_40px_-12px_rgba(17,24,39,0.18)] overflow-hidden">
+                          <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
                             <div className={cn(
                               "grid p-3 gap-1",
                               link.groups.length > 1 ? "grid-cols-2" : "grid-cols-1"
@@ -768,7 +673,7 @@ export default function Header() {
                 
                 {/* Tooltip */}
                 {showCartTooltip && (
-                  <div className="absolute top-full right-0 mt-2 px-3 py-2 bg-[#7B2D8E] text-white text-sm font-medium rounded-lg shadow-lg whitespace-nowrap animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+                  <div className="absolute top-full right-0 mt-2 px-3 py-2 bg-[#7B2D8E] text-white text-sm font-medium rounded-lg border border-white/15 whitespace-nowrap animate-in fade-in slide-in-from-top-2 duration-200 z-50">
                     Coming soon
                     <div className="absolute -top-1 right-4 w-2 h-2 bg-[#7B2D8E] rotate-45" />
                   </div>
@@ -793,26 +698,21 @@ export default function Header() {
                 <div className="relative" ref={profileDropdownRef}>
                   <button
                     onClick={() => setShowProfileDropdown(!showProfileDropdown)}
-                    className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#7B2D8E]/10 via-[#7B2D8E]/5 to-transparent hover:from-[#7B2D8E]/15 hover:via-[#7B2D8E]/10 border border-[#7B2D8E]/10 hover:border-[#7B2D8E]/20 transition-all duration-300 group"
+                    className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#7B2D8E]/[0.06] hover:bg-[#7B2D8E]/10 border border-[#7B2D8E]/15 hover:border-[#7B2D8E]/25 transition-colors group"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-[#7B2D8E] flex items-center justify-center text-white text-sm font-bold shadow-md group-hover:shadow-lg group-hover:scale-105 transition-all duration-300 overflow-hidden">
-                      {user.avatarUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={user.avatarUrl}
-                          alt=""
-                          aria-hidden="true"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <>
-                          {user.firstName?.charAt(0)}
-                          {user.lastName?.charAt(0)}
-                        </>
-                      )}
+                    <div className="w-10 h-10 rounded-xl bg-[#7B2D8E] flex items-center justify-center text-white text-sm font-bold overflow-hidden">
+                      <UserAvatar
+                        avatarUrl={user.avatarUrl}
+                        firstName={user.firstName}
+                        lastName={user.lastName}
+                        role={user.role}
+                        gender={user.gender}
+                        sizePx={80}
+                        priority
+                      />
                     </div>
-                    <div className="flex flex-col">
-                      <span className="text-xs text-[#7B2D8E] font-medium">{getGreeting()},</span>
+                    <div className="flex flex-col text-left">
+                      <span className="text-xs text-[#7B2D8E] font-medium">{greeting},</span>
                       <span className="text-sm font-bold text-gray-900 group-hover:text-[#7B2D8E] transition-colors">{user.firstName}</span>
                     </div>
                     <ChevronDown className={cn(
@@ -823,25 +723,25 @@ export default function Header() {
 
                   {/* Profile Dropdown Menu */}
                   {showProfileDropdown && (
-                    <div className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-gray-100 bg-white shadow-lg overflow-hidden z-50">
+                    <div className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-gray-200 bg-white overflow-hidden z-50">
                       {/* User Info */}
                       <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
                         <p className="text-sm font-semibold text-[#7B2D8E]">{user.firstName} {user.lastName}</p>
-                        <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                        <p className="text-xs text-gray-500 truncate">{formatAccountSubtitle(user)}</p>
                       </div>
                       
                       {/* Menu Items */}
                       <div className="py-1">
                         <Link
-                          href="/dashboard"
+                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard'}
                           onClick={() => setShowProfileDropdown(false)}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                         >
                           <User className="w-4 h-4 text-[#7B2D8E]" />
-                          Dashboard
+                          {user.needsProfileCompletion ? 'Complete Profile' : 'Dashboard'}
                         </Link>
                         <Link
-                          href="/dashboard?tab=appointments"
+                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard?tab=appointments'}
                           onClick={() => setShowProfileDropdown(false)}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                         >
@@ -849,7 +749,7 @@ export default function Header() {
                           My Bookings
                         </Link>
                         <Link
-                          href="/dashboard/notifications"
+                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/notifications'}
                           onClick={() => setShowProfileDropdown(false)}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                         >
@@ -857,7 +757,7 @@ export default function Header() {
                           Notifications
                         </Link>
                         <Link
-                          href="/dashboard/wallet"
+                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/wallet'}
                           onClick={() => setShowProfileDropdown(false)}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                         >
@@ -865,7 +765,7 @@ export default function Header() {
                           Wallet
                         </Link>
                         <Link
-                          href="/dashboard/settings"
+                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/settings'}
                           onClick={() => setShowProfileDropdown(false)}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                         >
@@ -879,12 +779,6 @@ export default function Header() {
                         <button
                           onClick={async () => {
                             setShowProfileDropdown(false)
-                            // Same pattern as the desktop dropdown above —
-                            // reset the local module cache, then delegate
-                            // to the shared helper for the API call,
-                            // localStorage wipe and hard redirect.
-                            cachedUser = null
-                            authCheckDone = false
                             await logoutAndRedirect('/')
                           }}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors"
@@ -918,7 +812,7 @@ export default function Header() {
                   </Link>
                   <Link
                     href="/signup"
-                    className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 text-[14px] font-semibold text-white bg-[#7B2D8E] rounded-xl hover:bg-[#5A1D6A] transition-colors shadow-sm"
+                    className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 text-[14px] font-semibold text-white bg-[#7B2D8E] rounded-xl hover:bg-[#5A1D6A] transition-colors"
                   >
                     Sign up
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -961,13 +855,16 @@ export default function Header() {
           isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
         )}>
           <div className="flex-shrink-0 flex items-center justify-between p-4 border-b border-gray-100">
-            <Image
-              src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-              alt="Dermaspace"
-              width={100}
-              height={30}
-              className="h-7 w-auto"
-            />
+            <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="relative inline-flex items-center py-1">
+              <ChristmasLogoHat className="w-5 h-5 -top-1.5 left-0.5" />
+              <Image
+                src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
+                alt="Dermaspace"
+                width={100}
+                height={30}
+                className="h-7 w-auto"
+              />
+            </Link>
             <button
               onClick={() => setIsMobileMenuOpen(false)}
               className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors"
@@ -1081,20 +978,15 @@ export default function Header() {
                     className="flex items-center justify-center gap-2 p-3 bg-[#7B2D8E] rounded-xl text-white hover:bg-[#5A1D6A] transition-colors"
                   >
                     <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center text-xs font-bold overflow-hidden">
-                      {user.avatarUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={user.avatarUrl}
-                          alt=""
-                          aria-hidden="true"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <>
-                          {user.firstName?.charAt(0)}
-                          {user.lastName?.charAt(0)}
-                        </>
-                      )}
+                      <UserAvatar
+                        avatarUrl={user.avatarUrl}
+                        firstName={user.firstName}
+                        lastName={user.lastName}
+                        role={user.role}
+                        gender={user.gender}
+                        sizePx={56}
+                        priority
+                      />
                     </div>
                     <span className="text-sm font-semibold">Dashboard</span>
                   </Link>

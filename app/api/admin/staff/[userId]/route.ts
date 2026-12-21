@@ -22,10 +22,14 @@
 // ---------------------------------------------------------------------------
 
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
+import { invalidateUserMe } from '@/lib/redis'
+import {
+  dispatchReinstatementNotification,
+  dispatchSuspensionNotification,
+} from '@/lib/suspension-appeals-db'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(
   _request: NextRequest,
@@ -37,13 +41,10 @@ export async function GET(
 
     // 1. Identity. Only staff/admin rows allowed — regular users
     //    shouldn't open as a "staff profile" by URL guessing.
+    //    Use SELECT * + explicit safe projection so partially migrated
+    //    databases never fail with missing optional column errors.
     const userRows = await sql`
-      SELECT
-        id, email, username, first_name, last_name, phone,
-        role, is_active, email_verified, created_at,
-        COALESCE(must_change_password, FALSE) AS must_change_password,
-        COALESCE(is_super_admin, FALSE) AS is_super_admin,
-        COALESCE(can_manage_services, FALSE) AS can_manage_services
+      SELECT *
       FROM users
       WHERE id = ${userId}
       LIMIT 1
@@ -51,20 +52,29 @@ export async function GET(
     if (userRows.length === 0) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
     }
-    const user = userRows[0] as Record<string, unknown>
-    if (!['admin', 'staff'].includes(String(user.role))) {
+    const rawUser = userRows[0] as Record<string, unknown>
+    if (!['admin', 'staff'].includes(String(rawUser.role))) {
       return NextResponse.json(
         { error: 'This account is not a staff member' },
         { status: 400 },
       )
     }
 
-    // Optional avatar url (present once the avatar migration ran).
-    try {
-      const extra = await sql`SELECT avatar_url FROM users WHERE id = ${userId} LIMIT 1`
-      user.avatar_url = extra[0]?.avatar_url ?? null
-    } catch {
-      user.avatar_url = null
+    const user: Record<string, unknown> = {
+      id: String(rawUser.id),
+      email: typeof rawUser.email === 'string' ? rawUser.email : null,
+      username: typeof rawUser.username === 'string' ? rawUser.username : null,
+      first_name: String(rawUser.first_name ?? ''),
+      last_name: String(rawUser.last_name ?? ''),
+      phone: typeof rawUser.phone === 'string' ? rawUser.phone : null,
+      role: String(rawUser.role),
+      is_active: rawUser.is_active === false ? false : true,
+      email_verified: rawUser.email_verified === true,
+      created_at: rawUser.created_at ?? null,
+      must_change_password: rawUser.must_change_password === true,
+      is_super_admin: rawUser.is_super_admin === true,
+      can_manage_services: rawUser.can_manage_services === true,
+      avatar_url: typeof rawUser.avatar_url === 'string' ? rawUser.avatar_url : null,
     }
 
     // 2. Counters & ratings — best-effort.
@@ -78,6 +88,7 @@ export async function GET(
       ticketRatingAgg,
       liveChatAgg,
       recentTickets,
+      recentActivities,
     ] = await Promise.all([
       // Replies sent — split by surface so the admin can see whether
       // this staff member is mostly chasing tickets vs complaints vs
@@ -174,6 +185,23 @@ export async function GET(
         ORDER BY COALESCE(st.updated_at, st.created_at) DESC
         LIMIT 20
       `, [] as Array<Record<string, unknown>>),
+      safe(() => sql`
+        SELECT
+          al.id,
+          COALESCE(al.action_type, al.action) AS action,
+          al.entity_type,
+          al.entity_id,
+          COALESCE(al.description, al.details) AS description,
+          al.created_at,
+          al.user_id,
+          u.first_name AS user_first_name,
+          u.last_name  AS user_last_name
+        FROM activity_log al
+        LEFT JOIN users u ON u.id = al.user_id
+        WHERE al.staff_id = ${userId}
+        ORDER BY al.created_at DESC
+        LIMIT 25
+      `, [] as Array<Record<string, unknown>>),
     ])
 
     const reply = (replyCounts[0] as { ticket_replies: number; admin_replies: number })
@@ -236,11 +264,13 @@ export async function GET(
         },
       },
       tickets: recentTickets,
+      activities: recentActivities,
     })
   } catch (error) {
-    console.error('[v0] Get staff profile error:', error)
+    console.error('Get staff profile error:', error)
     const message = error instanceof Error ? error.message : 'Failed to fetch staff profile'
-    return NextResponse.json({ error: message }, { status: 500 })
+    const status = /unauthor|forbidden/i.test(message) ? 401 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }
 
@@ -287,6 +317,7 @@ export async function PATCH(
 
     const body = (await request.json().catch(() => ({}))) as {
       action?: 'suspend' | 'reinstate'
+      reason?: string
     }
     const action = body.action
     if (action !== 'suspend' && action !== 'reinstate') {
@@ -297,15 +328,27 @@ export async function PATCH(
     }
 
     const targetRows = (await sql`
-      SELECT id, role, COALESCE(is_super_admin, FALSE) AS is_super_admin
+      SELECT id, role, COALESCE(is_active, TRUE) AS is_active, COALESCE(is_super_admin, FALSE) AS is_super_admin, deleted_at
       FROM users
       WHERE id = ${userId}
       LIMIT 1
-    `) as Array<{ id: string; role: string; is_super_admin: boolean }>
+    `) as Array<{
+      id: string
+      role: string
+      is_active: boolean
+      is_super_admin: boolean
+      deleted_at: string | null
+    }>
 
     const target = targetRows[0]
     if (!target) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
+    }
+    if (target.deleted_at !== null) {
+      return NextResponse.json(
+        { error: 'Archived accounts must be restored from archive first.' },
+        { status: 409 },
+      )
     }
     if (!['admin', 'staff'].includes(target.role)) {
       return NextResponse.json(
@@ -323,6 +366,12 @@ export async function PATCH(
       )
     }
 
+    const safeReason =
+      typeof body.reason === 'string' && body.reason.trim()
+        ? body.reason.trim().slice(0, 500)
+        : null
+
+    let emailSent = false
     if (action === 'suspend') {
       await sql`
         UPDATE users
@@ -331,17 +380,29 @@ export async function PATCH(
       `
       // Kill live sessions so the change takes effect immediately.
       await sql`DELETE FROM sessions WHERE user_id = ${userId}`
+      await invalidateUserMe(String(userId))
+      emailSent = await dispatchSuspensionNotification({
+        userId: String(userId),
+        reason: safeReason,
+      })
     } else {
       await sql`
         UPDATE users
         SET is_active = TRUE, updated_at = NOW()
         WHERE id = ${userId}
       `
+      await invalidateUserMe(String(userId))
+      if (!target.is_active) {
+        emailSent = await dispatchReinstatementNotification({
+          userId: String(userId),
+          reason: safeReason,
+        })
+      }
     }
 
-    return NextResponse.json({ success: true, action })
+    return NextResponse.json({ success: true, action, emailSent })
   } catch (error) {
-    console.error('[v0] PATCH /api/admin/staff/[userId] failed', error)
+    console.error('PATCH /api/admin/staff/[userId] failed', error)
     const message = error instanceof Error ? error.message : 'Server error'
     const status = /unauthor/i.test(message) ? 401 : 500
     return NextResponse.json({ error: message }, { status })
@@ -424,16 +485,17 @@ export async function DELETE(
         updated_at = NOW()
       WHERE id = ${userId}
     `
-    // Revoke their sessions so the admin-panel cookie can't keep elevated
-    // access; they sign back in as a normal client.
+    // Revoke their sessions and invalidate cached auth payload so the
+    // admin-panel cookie cannot keep elevated access for even a second.
     await sql`DELETE FROM sessions WHERE user_id = ${userId}`
+    await invalidateUserMe(String(userId))
 
     return NextResponse.json({
       success: true,
       message: 'Staff member removed. They are now a regular client.',
     })
   } catch (error) {
-    console.error('[v0] DELETE /api/admin/staff/[userId] failed', error)
+    console.error('DELETE /api/admin/staff/[userId] failed', error)
     const message = error instanceof Error ? error.message : 'Server error'
     const status = /unauthor/i.test(message) ? 401 : 500
     return NextResponse.json({ error: message }, { status })

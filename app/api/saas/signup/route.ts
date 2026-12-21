@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  applyTenantSessionCookie,
   createTenant,
   createTenantSession,
-  setTenantSessionCookie,
 } from '@/lib/saas-auth'
 
 // POST /api/saas/signup — register a new company for Derma AI SaaS.
@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
     companyName?: string
     contactName?: string
     contactEmail?: string
+    email?: string
     password?: string
   }
   try {
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
 
   const companyName = (body.companyName ?? '').trim()
   const contactName = (body.contactName ?? '').trim()
-  const contactEmail = (body.contactEmail ?? '').trim()
+  const contactEmail = (body.contactEmail ?? body.email ?? '').trim()
   const password = body.password ?? ''
 
   if (!companyName || !contactName || !contactEmail || !password) {
@@ -48,7 +49,10 @@ export async function POST(request: NextRequest) {
   }
 
   const sessionId = await createTenantSession(tenant.id)
-  await setTenantSessionCookie(sessionId)
-
-  return NextResponse.json({ success: true, tenant: { id: tenant.id, status: tenant.status } })
+  const response = NextResponse.json(
+    { success: true, tenant: { id: tenant.id, status: tenant.status } },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
+  applyTenantSessionCookie(response, sessionId, request)
+  return response
 }

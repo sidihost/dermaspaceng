@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   X,
@@ -35,13 +36,16 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
 import { DermaAIMark } from '@/components/shared/derma-ai-mark'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import { logoutAndRedirect } from '@/lib/logout'
+import { formatAccountSubtitle } from '@/lib/auth-onboarding'
 
 // Semantic search hits returned by /api/search/semantic. Same shape
 // the desktop SemanticServiceSearch component uses — keeping them in
 // sync means we get treatment, category and blog matches for free.
 interface SemanticHit {
   kind: 'service' | 'service-category' | 'blog' | 'faq'
+  itemId?: string
   title: string
   summary: string | null
   url: string
@@ -49,6 +53,8 @@ interface SemanticHit {
   tags: string[]
   priceFrom: string | null
   duration: string | null
+  image?: string | null
+  matchReason?: string | null
 }
 
 const KIND_LABEL: Record<SemanticHit['kind'], string> = {
@@ -77,7 +83,13 @@ interface UserData {
   firstName: string
   lastName: string
   email: string
+  username?: string | null
+  xUsername?: string | null
+  emailIsPlaceholder?: boolean
+  needsProfileCompletion?: boolean
   avatarUrl?: string | null
+  role?: string | null
+  gender?: 'male' | 'female' | null
 }
 
 /**
@@ -109,9 +121,6 @@ export default function MobileNav() {
   const [searchQuery, setSearchQuery] = useState('')
   const [semanticResults, setSemanticResults] = useState<SemanticHit[] | null>(null)
   const [semanticLoading, setSemanticLoading] = useState(false)
-  // Track the latest in-flight semantic request so a slow response
-  // can never overwrite a fresher one. Same pattern the standalone
-  // SemanticServiceSearch on /services uses.
   const latestSearchRef = useRef(0)
   const [showServices, setShowServices] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
@@ -134,7 +143,7 @@ export default function MobileNav() {
   //   - listens for the cross-component `user-updated` event so an
   //     avatar change in /dashboard/settings updates this slot
   //     immediately without a page refresh.
-  const { user: authUser, isLoading: authLoading } = useAuth()
+  const { user: authUser } = useAuth()
 
   // Adapter — keep the rest of this file's `user` references working
   // with the same shape the local UserData interface had. The hook
@@ -145,14 +154,15 @@ export default function MobileNav() {
         firstName: authUser.firstName,
         lastName: authUser.lastName,
         email: authUser.email,
+        username: authUser.username ?? null,
+        xUsername: authUser.xUsername ?? null,
+        emailIsPlaceholder: authUser.emailIsPlaceholder,
+        needsProfileCompletion: authUser.needsProfileCompletion,
         avatarUrl: authUser.avatarUrl ?? null,
+        role: authUser.role ?? null,
+        gender: authUser.gender ?? null,
       }
     : null
-  // `authChecked` used to mean "the network round-trip completed".
-  // With the localStorage cache, "checked" simply means we've moved
-  // past the initial loading moment — which is true any time SWR
-  // isn't actively waiting for first data.
-  const authChecked = !authLoading
 
   // Lock body scroll while any of the sheets are open so the
   // content underneath doesn't "peek" on overscroll. We use the
@@ -208,13 +218,6 @@ export default function MobileNav() {
     return () => clearTimeout(handle)
   }, [searchQuery, showSearch])
 
-  // Quick-tap shortcuts shown when the user hasn't typed anything.
-  // We deliberately keep this list short and text-only — pictures
-  // turned the search sheet into a busy storefront, when what users
-  // actually want is a fast type-then-go surface. If the typed query
-  // doesn't match a treatment in the catalog, the semantic search
-  // (powered by Upstash Vector via `/api/search/semantic`) takes over
-  // and surfaces matches by *meaning*, not keyword.
   const searchItems = [
     { name: 'Laser Tech', href: '/laser-tech', tag: 'Advanced' },
     { name: 'Laser Hair Removal', href: '/laser-tech', tag: 'Popular' },
@@ -293,6 +296,7 @@ export default function MobileNav() {
   const authPages = [
     '/signin',
     '/signup',
+    '/logout',
     '/forgot-password',
     '/reset-password',
     '/complete-profile',
@@ -300,19 +304,15 @@ export default function MobileNav() {
     '/offline',
     '/maintenance',
   ]
-  const hiddenPages = [...authPages, '/admin', '/staff']
-  const isHiddenPage = hiddenPages.some(page => pathname.startsWith(page))
+  const hiddenPages = [...authPages, '/admin', '/staff', '/blocked']
+  const isHiddenPage = hiddenPages.some((page) => pathname.startsWith(page))
   if (isHiddenPage) return null
 
-  // We deliberately do NOT gate the whole nav on `authChecked` any
-  // more. The previous behaviour — `if (!authChecked) return null` —
-  // meant the entire bottom nav stayed invisible until the cookie
-  // round-trip to `/api/auth/me` finished, which on slow Lagos
-  // connections looked like the nav was "loading" for 1–2 seconds
-  // every page load. We now render the nav skeleton immediately and
-  // only the profile slot waits for `authChecked` to flip — that
-  // slot reserves a fixed-size placeholder so the nav layout
-  // doesn't shift when the avatar arrives.
+  // Render the bottom nav and its Sign in / Profile slot immediately
+  // without waiting for `/api/auth/me` to settle over the network:
+  // signed-in visitors hydrate from the localStorage cache right after
+  // mount, and signed-out visitors get an instant Sign in button on
+  // first paint.
 
   const closeAll = () => {
     setShowServices(false)
@@ -585,16 +585,25 @@ export default function MobileNav() {
                             }}
                             className="group flex items-start gap-3 px-3 py-3 bg-gray-50 hover:bg-[#7B2D8E]/[0.05] active:bg-[#7B2D8E]/[0.08] rounded-xl transition-colors"
                           >
-                            {/* Visual anchor — small brand-tinted icon
-                                tile. Replaces the tiny TREATMENT text
-                                chip that used to sit here, which made
-                                the list feel like a wall of text. */}
-                            <span
-                              aria-hidden
-                              className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E]/15 transition-colors"
-                            >
-                              <KindIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-                            </span>
+                            {r.image ? (
+                              <span className="relative flex-shrink-0 w-12 h-12 rounded-xl overflow-hidden border border-gray-100 bg-[#FAF6FB]">
+                                <Image
+                                  src={r.image}
+                                  alt={r.title}
+                                  fill
+                                  sizes="48px"
+                                  referrerPolicy="no-referrer"
+                                  className="object-cover object-[center_22%]"
+                                />
+                              </span>
+                            ) : (
+                              <span
+                                aria-hidden
+                                className="flex-shrink-0 w-12 h-12 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E]/15 transition-colors"
+                              >
+                                <KindIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                              </span>
+                            )}
                             <div className="min-w-0 flex-1">
                               {/* Kind eyebrow — keeps the "this is a
                                   treatment vs an article" distinction
@@ -763,12 +772,16 @@ export default function MobileNav() {
                   />
                   <div className="relative m-[3px] w-12 h-12 rounded-full bg-white p-[2px]">
                     <div className="w-full h-full rounded-full bg-[#7B2D8E] overflow-hidden flex items-center justify-center text-white font-semibold text-sm">
-                      {user.avatarUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={user.avatarUrl} alt="" aria-hidden="true" className="w-full h-full object-cover" />
-                      ) : (
-                        initials
-                      )}
+                      <UserAvatar
+                        avatarUrl={user.avatarUrl}
+                        firstName={user.firstName}
+                        lastName={user.lastName}
+                        role={user.role}
+                        gender={user.gender}
+                        sizePx={96}
+                        priority
+                        fallback={initials}
+                      />
                     </div>
                   </div>
                 </div>
@@ -776,17 +789,33 @@ export default function MobileNav() {
                   <p className="text-sm font-semibold text-gray-900 truncate">
                     {user.firstName} {user.lastName}
                   </p>
-                  <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                  <p className="text-xs text-gray-500 truncate">{formatAccountSubtitle(user)}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-1">
                 {[
-                  { icon: User, label: 'Dashboard', href: '/dashboard' },
-                  { icon: Clock, label: 'My Bookings', href: '/dashboard?tab=appointments' },
-                  { icon: Wallet, label: 'Wallet', href: '/dashboard/wallet' },
+                  {
+                    icon: User,
+                    label: user.needsProfileCompletion ? 'Complete Profile' : 'Dashboard',
+                    href: user.needsProfileCompletion ? '/complete-profile' : '/dashboard',
+                  },
+                  {
+                    icon: Clock,
+                    label: 'My Bookings',
+                    href: user.needsProfileCompletion ? '/complete-profile' : '/dashboard?tab=appointments',
+                  },
+                  {
+                    icon: Wallet,
+                    label: 'Wallet',
+                    href: user.needsProfileCompletion ? '/complete-profile' : '/dashboard/wallet',
+                  },
                   { icon: Lightbulb, label: 'Feature Requests', href: '/feature-requests' },
-                  { icon: Settings, label: 'Settings', href: '/dashboard/settings' },
+                  {
+                    icon: Settings,
+                    label: 'Settings',
+                    href: user.needsProfileCompletion ? '/complete-profile' : '/dashboard/settings',
+                  },
                 ].map(({ icon: Icon, label, href }) => (
                   <Link
                     key={label}
@@ -930,23 +959,10 @@ export default function MobileNav() {
               <span className={`text-[10px] font-medium ${isActive('/booking') ? 'text-white' : 'text-white/70'}`}>Book</span>
             </Link>
 
-            {/* Profile slot — three states:
-                • auth still loading → fixed-size invisible placeholder
-                  so the row doesn't reflow when the avatar arrives.
+            {/* Profile slot — two clean server-hydrated states:
                 • signed in → avatar with brand-purple ring.
-                • signed out → Sign in glyph.
-                The placeholder branch is what lets us render the
-                rest of the nav immediately on first paint without
-                waiting for `/api/auth/me` to resolve. */}
-            {!authChecked ? (
-              <span
-                aria-hidden="true"
-                className="flex flex-col items-center gap-1 py-1 px-2 opacity-0 pointer-events-none"
-              >
-                <span className="w-7 h-7 rounded-full" />
-                <span className="text-[10px] font-medium">&nbsp;</span>
-              </span>
-            ) : authChecked && user ? (
+                • signed out → Sign in glyph immediately (never flashes "Profile"). */}
+            {user ? (
               <button
                 type="button"
                 onClick={() => { setShowServices(false); setShowProfile(true) }}
@@ -962,12 +978,16 @@ export default function MobileNav() {
                   }}
                 >
                   <span className="w-full h-full rounded-full bg-[#7B2D8E] overflow-hidden flex items-center justify-center text-[10px] font-bold text-white">
-                    {user.avatarUrl ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={user.avatarUrl} alt="" aria-hidden="true" className="w-full h-full object-cover" />
-                    ) : (
-                      initials
-                    )}
+                    <UserAvatar
+                      avatarUrl={user.avatarUrl}
+                      firstName={user.firstName}
+                      lastName={user.lastName}
+                      role={user.role}
+                      gender={user.gender}
+                      sizePx={56}
+                      priority
+                      fallback={initials}
+                    />
                   </span>
                 </span>
                 <span className="text-[10px] font-medium text-white/70">Profile</span>

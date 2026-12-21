@@ -1,21 +1,91 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButterflyLogo } from './butterfly-logo'
+import type { DermaLiveChatStatusDetail } from './derma-inline-live-chat'
+import { isLocalAssetUrl } from '@/lib/avatar-utils'
 
 /**
- * DermaAI is large (≈6,600 lines + speech / audio / map deps), so we
+ * Lightweight avatar for the floating launcher when a live rep is active.
+ * Optimizes local `/avatars/*` portraits through Next `<Image>` (converting
+ * 400KB+ JPEGs into tiny WebP thumbnails) while keeping native `<img>` with
+ * high fetch priority for external/CDN/data URLs.
+ */
+function LauncherRepAvatar({
+  src,
+  name,
+  size = 42,
+}: {
+  src?: string | null
+  name?: string | null
+  size?: number
+}) {
+  const cleanSrc = (src ?? '').trim()
+  const [imgFailed, setImgFailed] = useState(false)
+
+  useEffect(() => {
+    setImgFailed(false)
+  }, [cleanSrc])
+
+  const label = (name ?? '').trim() || 'Live Support'
+  const initial = label.charAt(0).toUpperCase() || 'D'
+
+  if (cleanSrc && !imgFailed) {
+    if (isLocalAssetUrl(cleanSrc)) {
+      return (
+        <Image
+          src={cleanSrc}
+          alt={label}
+          width={size * 2}
+          height={size * 2}
+          sizes={`${size}px`}
+          priority
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          style={{ width: size, height: size }}
+          className="w-full h-full rounded-full object-cover shrink-0 bg-[#FAF6FB] border-2 border-white"
+        />
+      )
+    }
+
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={cleanSrc}
+        alt={label}
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        loading="eager"
+        decoding="async"
+        fetchPriority="high"
+        onError={() => setImgFailed(true)}
+        style={{ width: size, height: size }}
+        className="w-full h-full rounded-full object-cover shrink-0 bg-[#FAF6FB] border-2 border-white"
+      />
+    )
+  }
+
+  return (
+    <div
+      aria-label={label}
+      style={{ width: size, height: size }}
+      className="w-full h-full rounded-full bg-[#7B2D8E] text-white text-[13px] font-semibold flex items-center justify-center shrink-0 select-none border-2 border-white"
+    >
+      {initial}
+    </div>
+  )
+}
+
+/**
+ * DermaAI is large (speech / audio / map / live-chat deps), so we
  * code-split it out of the main bundle with `next/dynamic`. SSR is
  * disabled because the component touches `window`, `navigator`,
- * `localStorage`, and the Web Speech API on mount — none of which
- * exist on the server.
- *
- * The chunk download starts as soon as this mount component
- * hydrates. By the time the user taps (usually several seconds
- * later) the chunk is already parsed and the panel can render
- * synchronously.
+ * `localStorage`, and the Web Speech API on mount.
  */
 const DermaAI = dynamic(() => import('@/components/shared/derma-ai'), {
   ssr: false,
@@ -95,6 +165,12 @@ export default function DermaAIMount() {
   // book-a-facial CTA card and the `/derma-ai` deep-link all use
   // them). This keeps the two state machines in lock-step.
   const [isOpen, setIsOpen] = useState(false)
+  // Keep the ~9,700-line DermaAI tree completely unmounted (and its JS
+  // chunk undownloaded) until the visitor opens the assistant or has an
+  // active live-chat session. This saves tens of MB of renderer RAM on
+  // every page load.
+  const [hasMountedPanel, setHasMountedPanel] = useState(false)
+  const [liveStatus, setLiveStatus] = useState<DermaLiveChatStatusDetail | null>(null)
   // Timestamp of the most recent open transition. Used by the
   // backdrop in `derma-ai.tsx` to ignore phantom clicks fired by
   // mobile Safari / older Android right after a tap (the
@@ -166,14 +242,67 @@ export default function DermaAIMount() {
       } catch {
         /* old browsers — backdrop falls back to its own opened-at ref */
       }
+      setHasMountedPanel(true)
       setIsOpen(true)
     }
+    const handleOpenLiveChat = (event: Event) => {
+      const detail = (event as CustomEvent<{ topic?: string }>).detail
+      try {
+        ;(window as unknown as { __dermaPendingLiveChat?: { topic?: string } }).__dermaPendingLiveChat = {
+          topic: detail?.topic || 'Customer support',
+        }
+      } catch {
+        /* ignore */
+      }
+      handleOpen()
+    }
     const handleClose = () => setIsOpen(false)
+    const handleLiveStatus = (event: Event) => {
+      const detail = (event as CustomEvent<DermaLiveChatStatusDetail>).detail
+      if (detail) {
+        setLiveStatus(detail)
+      }
+    }
+
+    try {
+      const initialLiveStatus = (
+        window as unknown as {
+          __dermaLiveChatStatus?: DermaLiveChatStatusDetail
+        }
+      ).__dermaLiveChatStatus
+      if (initialLiveStatus) {
+        setLiveStatus(initialLiveStatus)
+        if (initialLiveStatus.isLiveMode) {
+          setHasMountedPanel(true)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+
     window.addEventListener('openDermaAI', handleOpen)
+    window.addEventListener('openLiveChat', handleOpenLiveChat as EventListener)
     window.addEventListener('closeDermaAI', handleClose)
+    window.addEventListener('dermaLiveChatStatus', handleLiveStatus as EventListener)
+
+    try {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('openLiveChat') === '1') {
+        handleOpen()
+        params.delete('openLiveChat')
+        const remaining = params.toString()
+        const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`
+        window.history.replaceState(null, '', cleanUrl)
+      }
+    } catch {
+      /* ignore URL parsing issues */
+    }
+
     return () => {
       window.removeEventListener('openDermaAI', handleOpen)
+      window.removeEventListener('openLiveChat', handleOpenLiveChat as EventListener)
       window.removeEventListener('closeDermaAI', handleClose)
+      window.removeEventListener('dermaLiveChatStatus', handleLiveStatus as EventListener)
     }
   }, [])
 
@@ -184,6 +313,9 @@ export default function DermaAIMount() {
 
   if (blocked) return null
 
+  const isLiveRepActive = Boolean(liveStatus?.isLiveMode && liveStatus?.staff)
+  const liveRepName = liveStatus?.staff?.displayName?.trim() || 'Live Support'
+
   return (
     <>
       {/* Floating launcher — intentionally NOT wrapped by any error
@@ -193,7 +325,11 @@ export default function DermaAIMount() {
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Open Derma AI — drag to reposition"
+        aria-label={
+          isLiveRepActive
+            ? `Open Live Support with ${liveRepName} — drag to reposition`
+            : 'Open Derma AI — drag to reposition'
+        }
         onClick={() => {
           // Swallow the click if it was actually the tail-end of a
           // drag gesture. Otherwise lifting your finger after
@@ -301,15 +437,42 @@ export default function DermaAIMount() {
             : 'scale-100 opacity-100'
         } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
-        <div
-          className={`relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-full bg-[#7B2D8E] flex items-center justify-center transition-transform ring-1 ring-black/5 ${
-            isDragging
-              ? 'scale-110'
-              : 'group-hover:scale-[1.04] group-active:scale-95'
-          }`}
-        >
-          <ButterflyLogo className="w-5 h-5 md:w-6 md:h-6 text-white" />
-        </div>
+        {isLiveRepActive && liveStatus?.staff ? (
+          <div
+            className={`relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-full bg-[#7B2D8E]/20 p-[3px] flex items-center justify-center transition-transform ${
+              isDragging
+                ? 'scale-110'
+                : 'group-hover:scale-[1.04] group-active:scale-95'
+            }`}
+          >
+            <div className="w-full h-full rounded-full bg-[#7B2D8E] p-[2px] flex items-center justify-center">
+              <LauncherRepAvatar
+                src={liveStatus.staff.avatarUrl}
+                name={liveRepName}
+                size={42}
+              />
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-full bg-[#7B2D8E] flex items-center justify-center transition-transform ring-1 ring-black/5 ${
+              isDragging
+                ? 'scale-110'
+                : 'group-hover:scale-[1.04] group-active:scale-95'
+            }`}
+          >
+            <ButterflyLogo className="w-5 h-5 md:w-6 md:h-6 text-white" />
+          </div>
+        )}
+        {(liveStatus?.unreadCount ?? 0) > 0 && !isOpen && (
+          <span
+            aria-label={`${liveStatus?.unreadCount} unread live chat message${(liveStatus?.unreadCount ?? 0) > 1 ? 's' : ''}`}
+            data-testid="derma-live-unread-badge"
+            className="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[#7B2D8E] text-white text-[10.5px] font-bold flex items-center justify-center border-2 border-white tabular-nums"
+          >
+            {(liveStatus?.unreadCount ?? 0) > 99 ? '99+' : liveStatus?.unreadCount}
+          </span>
+        )}
       </button>
 
       {/* The heavy chat tree.
@@ -336,11 +499,13 @@ export default function DermaAIMount() {
             and renders a recoverable fallback in-place, so any
             real render error degrades to a "Derma AI hit a snag"
             card the user can retry from. */}
-      <DermaAI
-        hideLauncher
-        open={isOpen}
-        onOpenChange={(next) => setIsOpen(next)}
-      />
+      {hasMountedPanel && (
+        <DermaAI
+          hideLauncher
+          open={isOpen}
+          onOpenChange={(next) => setIsOpen(next)}
+        />
+      )}
     </>
   )
 }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  applyTenantSessionCookie,
   authenticateTenant,
   createTenantSession,
-  setTenantSessionCookie,
 } from '@/lib/saas-auth'
 
 // POST /api/saas/login — sign a company into the Derma AI SaaS dashboard.
@@ -26,7 +26,10 @@ export async function POST(request: NextRequest) {
   }
 
   const sessionId = await createTenantSession(tenant.id)
-  await setTenantSessionCookie(sessionId)
-
-  return NextResponse.json({ success: true })
+  const response = NextResponse.json(
+    { success: true },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
+  applyTenantSessionCookie(response, sessionId, request)
+  return response
 }

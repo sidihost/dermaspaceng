@@ -4,7 +4,9 @@ import { Wrench } from 'lucide-react'
 import { getCurrentUser } from '@/lib/auth'
 import { getMaintenance } from '@/lib/app-settings'
 import AdminSidebar from '@/components/admin/sidebar'
+import { AdminMainShell } from '@/components/admin/admin-main-shell'
 import { AdminWelcomeGate } from '@/components/admin/admin-welcome-gate'
+import { LiveChatRequestWatcher } from '@/components/shared/live-chat-request-watcher'
 import { resolveAdminAvatar } from '@/lib/admin-avatars'
 import { getAdminPermissions } from '@/lib/admin-permissions'
 
@@ -12,6 +14,8 @@ export const metadata = {
   title: 'Admin Dashboard | Dermaspace',
   description: 'Admin dashboard for managing Dermaspace operations',
 }
+
+export const dynamic = 'force-dynamic'
 
 export default async function AdminLayout({
   children,
@@ -33,8 +37,9 @@ export default async function AdminLayout({
   // back to the branded default in /public/avatars. Initials are
   // still shown if neither is available so the sidebar never breaks.
   const userAvatar = resolveAdminAvatar(
-    (user as { avatar_url?: string | null }).avatar_url ?? null,
+    user.avatar_url ?? null,
     user.role,
+    user.gender ?? null,
   )
   // Per-surface permissions for this admin. The sidebar uses these
   // to hide platform-level routes (QStash schedules, feature flags)
@@ -56,25 +61,20 @@ export default async function AdminLayout({
         userRole="admin"
         userName={userName}
         userAvatar={userAvatar}
+        userGender={user.gender ?? null}
         permissions={permissions}
       />
-      <main className="lg:pl-72 min-h-screen transition-all duration-300">
-        {/* Tighter outer padding: 16/20/24 instead of 16/24/32.
-            Admin pages felt "oversized"; 24px max on desktop keeps content
-            closer to the sidebar like Google/Linear admin consoles.
-            On ultra-wide displays (≥1440px) we cap the working area to
-            max-w-[1400px] and centre it so tables/cards stop stretching
-            into illegible widths the way they used to on a 27-inch
-            monitor. */}
-        <div className="p-4 sm:p-5 lg:p-6 xl:p-8 pt-16 sm:pt-5 lg:pt-6">
-          <div className="mx-auto w-full max-w-[1400px]">
-            {maintenance.enabled && (
-              <MaintenanceBanner message={maintenance.message} />
-            )}
-            {children}
-          </div>
-        </div>
-      </main>
+      <AdminMainShell
+        maintenanceBanner={
+          maintenance.enabled ? (
+            <MaintenanceBanner message={maintenance.message} />
+          ) : null
+        }
+      >
+        {children}
+      </AdminMainShell>
+      {/* Real-time live chat waiting queue alert across all admin pages */}
+      <LiveChatRequestWatcher role="admin" />
       {/* First-sign-in welcome gate — admins-only password rotation
           and (compulsory) email entry for seeded accounts. Renders
           nothing once both flags are cleared, so it's safe to keep
@@ -114,10 +114,10 @@ function MaintenanceBanner({ message }: { message: string }) {
         <Wrench className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-[#3D1646] leading-tight">
+        <p className="text-sm font-semibold text-gray-900 leading-tight">
           Maintenance mode is ON
         </p>
-        <p className="text-[12px] text-[#5A1D6A] mt-0.5 leading-relaxed">
+        <p className="text-[12px] text-[#7B2D8E] mt-0.5 leading-relaxed">
           Visitors are being redirected to{' '}
           <code className="font-mono text-[11px] bg-[#7B2D8E]/10 px-1 rounded">
             /maintenance
@@ -128,7 +128,7 @@ function MaintenanceBanner({ message }: { message: string }) {
       </div>
       <Link
         href="/admin/settings"
-        className="hidden sm:inline-flex items-center text-[11.5px] font-semibold text-[#7B2D8E] hover:text-[#5A1D6A] underline whitespace-nowrap self-center"
+        className="hidden sm:inline-flex items-center text-[11.5px] font-semibold text-[#7B2D8E] hover:opacity-80 underline whitespace-nowrap self-center"
       >
         Manage
       </Link>

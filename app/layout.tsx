@@ -15,10 +15,13 @@ import { SlowConnectionBanner } from '@/components/pwa/slow-connection-banner'
 import { NotifyProvider } from '@/components/shared/notify'
 import { RootErrorBoundary } from '@/components/shared/root-error-boundary'
 import { SiteBanner } from '@/components/shared/site-banner'
+import { IncompleteProfileBanner } from '@/components/auth/incomplete-profile-banner'
+import { UnverifiedEmailBanner } from '@/components/auth/unverified-email-banner'
 import { PushSubscribePromptGate } from '@/components/shared/push-subscribe-prompt-gate'
 import { PageViewTracker } from '@/components/shared/page-view-tracker'
-import { RoleBadge } from '@/components/shared/role-badge'
 import { CookieBanner } from '@/components/shared/cookie-banner'
+import { AuthProvider } from '@/components/auth/auth-provider'
+import { getServerInitialAuth } from '@/lib/server-auth-bootstrap'
 import { Suspense } from 'react'
 import './globals.css'
 
@@ -46,7 +49,6 @@ const poppins = Poppins({
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-playfair',
   display: 'swap',
 });
@@ -128,11 +130,11 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: '/favicon.png', sizes: '32x32', type: 'image/png' },
-      { url: '/favicon.png', sizes: '192x192', type: 'image/png' },
-      { url: '/favicon.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: [
-      { url: '/favicon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
     ],
   },
   alternates: {
@@ -141,11 +143,13 @@ export const metadata: Metadata = {
   category: 'Spa & Wellness',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const initialAuth = await getServerInitialAuth()
+
   return (
     <html lang="en" className={`${lexendDeca.variable} ${poppins.variable} ${playfair.variable}`}>
       <head>
@@ -247,14 +251,30 @@ export default function RootLayout({
       return true;
     }
     window.addEventListener("error", function(e){
-      var msg = (e && e.message) || "unknown error";
-      var stk = (e && e.error && e.error.stack) || "";
+      if (!e) return;
+      // Capture-phase window error listeners receive non-bubbling Event objects
+      // for DOM resource loads (<img>, <audio>, blocked third-party analytics
+      // <script> tags). Only report first-party Next.js chunk script failures;
+      // ignore third-party tracker/media blocks so they never spam "unknown error".
+      if (e.target && e.target !== window) {
+        var tag = (e.target.tagName || "").toUpperCase();
+        var src = e.target.src || e.target.href || "";
+        if (tag === "SCRIPT" && src.indexOf("/_next/static/") !== -1) {
+          var chunkMsg = "ChunkLoadError: Failed to load script " + src;
+          send({ source: "inline-onerror", message: chunkMsg, stack: "" });
+          tryChunkReload(chunkMsg, "");
+        }
+        return;
+      }
+      var msg = (e.message || (e.error && e.error.message) || "").trim();
+      var stk = (e.error && e.error.stack) || "";
+      if (!msg || (msg === "Script error." && !stk && !e.lineno)) return;
       send({
         source: "inline-onerror",
         message: msg,
         stack: stk,
-        line: e && e.lineno,
-        column: e && e.colno
+        line: e.lineno,
+        column: e.colno
       });
       tryChunkReload(msg, stk);
     }, true);
@@ -294,70 +314,103 @@ export default function RootLayout({
         <link rel="preconnect" href="https://analytics.dermaspaceng.com" />
         <link rel="dns-prefetch" href="https://analytics.dermaspaceng.com" />
         <link rel="icon" href="/favicon.png" type="image/png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Dermaspace" />
+        <link
+          rel="apple-touch-startup-image"
+          href="/icons/apple-splash-1170x2532.png"
+          media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+        />
+        <link
+          rel="apple-touch-startup-image"
+          href="/icons/apple-splash-1290x2796.png"
+          media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "DaySpa",
-              "name": "Dermaspace Esthetic & Wellness Centre",
-              "image": "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/415302924_1075146177064225_6577577843482783337_n.png-e95maF9TCmUwX5S85lZBjxTzCvbVuH.webp",
-              "url": "https://dermaspaceng.com",
-              "telephone": "+2349061836625",
-              "email": "info@dermaspaceng.com",
-              "address": [
+              "@graph": [
                 {
-                  "@type": "PostalAddress",
-                  "streetAddress": "237b Muri Okunola St",
-                  "addressLocality": "Victoria Island",
-                  "addressRegion": "Lagos",
-                  "postalCode": "106104",
-                  "addressCountry": "NG"
+                  "@type": "DaySpa",
+                  "@id": "https://dermaspaceng.com/#victoria-island",
+                  "name": "Dermaspace Esthetic and Wellness Centre - Victoria Island",
+                  "url": "https://dermaspaceng.com/locations",
+                  "telephone": "+2349061836625",
+                  "priceRange": "₦₦",
+                  "sameAs": [
+                    "https://www.instagram.com/dermaspace.ng"
+                  ],
+                  "address": {
+                    "@type": "PostalAddress",
+                    "streetAddress": "237b Muri Okunola Street, Victoria Island",
+                    "addressLocality": "Lagos",
+                    "addressRegion": "Lagos",
+                    "addressCountry": "NG"
+                  },
+                  "geo": {
+                    "@type": "GeoCoordinates",
+                    "latitude": 6.4318565,
+                    "longitude": 3.4367421
+                  },
+                  "openingHoursSpecification": [
+                    {
+                      "@type": "OpeningHoursSpecification",
+                      "dayOfWeek": ["Sunday", "Monday"],
+                      "opens": "13:00",
+                      "closes": "19:00"
+                    },
+                    {
+                      "@type": "OpeningHoursSpecification",
+                      "dayOfWeek": ["Tuesday", "Wednesday", "Thursday"],
+                      "opens": "10:00",
+                      "closes": "19:00"
+                    },
+                    {
+                      "@type": "OpeningHoursSpecification",
+                      "dayOfWeek": ["Friday", "Saturday"],
+                      "opens": "10:00",
+                      "closes": "22:00"
+                    }
+                  ]
                 },
                 {
-                  "@type": "PostalAddress",
-                  "streetAddress": "9 Agbeke Rotinwa Close, Dolphin Extension Estate",
-                  "addressLocality": "Ikoyi",
-                  "addressRegion": "Lagos",
-                  "postalCode": "106104",
-                  "addressCountry": "NG"
+                  "@type": "DaySpa",
+                  "@id": "https://dermaspaceng.com/#ikoyi",
+                  "name": "Dermaspace Esthetic and Wellness Centre - Ikoyi",
+                  "url": "https://dermaspaceng.com/locations",
+                  "telephone": "+2349013134945",
+                  "priceRange": "₦₦",
+                  "sameAs": [
+                    "https://www.instagram.com/dermaspace.ng"
+                  ],
+                  "address": {
+                    "@type": "PostalAddress",
+                    "streetAddress": "9 Agbeke Rotinwa Close, Dolphin Extension Estate, Ikoyi",
+                    "addressLocality": "Lagos",
+                    "postalCode": "106104",
+                    "addressRegion": "Lagos",
+                    "addressCountry": "NG"
+                  },
+                  "openingHoursSpecification": [
+                    {
+                      "@type": "OpeningHoursSpecification",
+                      "dayOfWeek": ["Tuesday", "Wednesday", "Thursday"],
+                      "opens": "10:00",
+                      "closes": "19:00"
+                    },
+                    {
+                      "@type": "OpeningHoursSpecification",
+                      "dayOfWeek": ["Friday", "Saturday"],
+                      "opens": "10:00",
+                      "closes": "22:00"
+                    }
+                  ]
                 }
-              ],
-              "geo": {
-                "@type": "GeoCoordinates",
-                "latitude": 6.4281,
-                "longitude": 3.4219
-              },
-              "openingHoursSpecification": [
-                {
-                  "@type": "OpeningHoursSpecification",
-                  "dayOfWeek": ["Sunday", "Monday"],
-                  "opens": "13:00",
-                  "closes": "19:00"
-                },
-                {
-                  "@type": "OpeningHoursSpecification",
-                  "dayOfWeek": ["Tuesday", "Wednesday", "Thursday"],
-                  "opens": "10:00",
-                  "closes": "19:00"
-                },
-                {
-                  "@type": "OpeningHoursSpecification",
-                  "dayOfWeek": ["Friday", "Saturday"],
-                  "opens": "10:00",
-                  "closes": "22:00"
-                }
-              ],
-              "priceRange": "₦₦₦",
-              "servesCuisine": "Spa & Wellness Services",
-              "sameAs": [
-                "https://www.facebook.com/dermaspaceng/",
-                "https://x.com/DermaspaceN",
-                "https://www.instagram.com/dermaspace.ng/"
               ]
             }),
           }}
@@ -480,7 +533,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           />
         </noscript>
         {/* End Google Tag Manager (noscript) */}
-        <GeoProvider>
+        <AuthProvider initialAuth={initialAuth}>
+          <GeoProvider>
           {/* NotifyProvider wraps everything so any component in the
               tree (pages, modals, floating widgets) can call
               useNotify() to fire a branded success/error toast. Kept
@@ -506,6 +560,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
                 and is dismissable per-banner via localStorage so we
                 don't nag on every reload. */}
             <RootErrorBoundary label="site-banner"><SiteBanner /></RootErrorBoundary>
+            <RootErrorBoundary label="incomplete-profile-banner"><IncompleteProfileBanner /></RootErrorBoundary>
+            <RootErrorBoundary label="unverified-email-banner"><UnverifiedEmailBanner /></RootErrorBoundary>
             {/* One-time-per-user web push opt-in nudge. Self-gated:
                 only shows for signed-in users on supported browsers
                 that haven't already subscribed or dismissed it. Lives
@@ -528,15 +584,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
               </RootErrorBoundary>
             </BodyWrapper>
             <RootErrorBoundary label="mobile-nav"><MobileNav /></RootErrorBoundary>
-            {/* Global role badge — renders a small "Admin mode" /
-                "Staff mode" pill on every public page when the
-                viewer is signed in with a privileged account. The
-                component self-suppresses on /admin and /staff
-                (those surfaces already announce the role through
-                their sidebar) and on auth screens. For regular
-                customers and guests it returns null, so this has
-                zero impact on the public site for them. */}
-            <RootErrorBoundary label="role-badge"><RoleBadge /></RootErrorBoundary>
             {/* ePrivacy / cookie consent banner — bottom-anchored,
                 self-gated on a localStorage flag so it only ever
                 shows on the first visit, and self-suppressed on
@@ -564,6 +611,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             </Suspense>
           </NotifyProvider>
         </GeoProvider>
+        </AuthProvider>
         <Analytics />
         <SpeedInsights />
         {/* Note: GTM (`gtm-bootstrap`) and Umami (`umami-analytics`)

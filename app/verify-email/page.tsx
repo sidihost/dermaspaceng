@@ -2,9 +2,18 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { Mail, ArrowRight, Loader2 } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import { Mail, ArrowRight, Loader2, Check } from 'lucide-react'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
+import {
+  getAutoSendStorageKey,
+  getRemainingResendCooldownSeconds,
+  getResendCooldownStorageKey,
+  shouldAutoSendVerificationOtp,
+  stripVerifySendParam,
+} from '@/lib/verify-email-guard'
+import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { commitAuthenticatedUser } from '@/lib/auth-cache'
 
 // ---------------------------------------------------------------------------
 // Standalone email-verification page.
@@ -26,16 +35,19 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 //      rate-limited server-side).
 // ---------------------------------------------------------------------------
 function VerifyEmailInner() {
-  const router = useRouter()
   const searchParams = useSearchParams()
 
   // Seed the email from the query string. If it's absent the user enters it.
   const emailParam = (searchParams.get('email') || '').trim()
-  const redirectTo = searchParams.get('redirect') || '/dashboard'
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
   // Only auto-issue a fresh code when the link explicitly asks for it
-  // (?send=1, used by the onboarding reminder email). The OTP email and
-  // admin "resend" already deliver a valid code, so auto-sending there
-  // would invalidate the very code the user is reading.
+  // (?send=1, used by the onboarding reminder email). Once handled we
+  // immediately strip `send` from the browser URL and record a session
+  // cooldown timestamp so refreshing the page does not overwrite the
+  // code the user is currently entering.
   const shouldAutoSend = searchParams.get('send') === '1'
 
   const [email, setEmail] = useState(emailParam)
@@ -45,10 +57,27 @@ function VerifyEmailInner() {
   const [otp, setOtp] = useState('')
   const [otpError, setOtpError] = useState('')
   const [verifying, setVerifying] = useState(false)
+  const [verified, setVerified] = useState(false)
+  const [verifiedTarget, setVerifiedTarget] = useState(explicitRedirect || '/dashboard')
 
   const [resending, setResending] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
   const [resendNotice, setResendNotice] = useState('')
+
+  // Restore any active manual resend cooldown for this email across refreshes.
+  useEffect(() => {
+    if (!email || typeof window === 'undefined') return
+    try {
+      const raw = window.sessionStorage.getItem(getResendCooldownStorageKey(email))
+      if (!raw) return
+      const remaining = getRemainingResendCooldownSeconds(Number(raw))
+      if (remaining > 0) {
+        setResendCooldown(remaining)
+      }
+    } catch {
+      // ignore storage failures
+    }
+  }, [email])
 
   // Count down the resend cooldown once per second.
   useEffect(() => {
@@ -57,17 +86,56 @@ function VerifyEmailInner() {
     return () => clearTimeout(t)
   }, [resendCooldown])
 
-  // Auto-send a fresh code the first time someone lands here with an email
-  // already known (e.g. from the reminder email's button), so there's always
-  // a valid code waiting without an extra tap. Guarded so it only fires once.
+  // Auto-send a fresh code the first time someone lands here with ?send=1
+  // and a known email. Immediately strips `send=1` from the address bar and
+  // records a session timestamp so reloading the page never fires a new OTP.
   const autoSent = useRef(false)
   useEffect(() => {
-    if (shouldAutoSend && emailConfirmed && email && !autoSent.current) {
+    if (typeof window !== 'undefined' && window.location.search.includes('send=')) {
+      const cleanedUrl = stripVerifySendParam(
+        window.location.pathname,
+        window.location.search,
+      )
+      window.history.replaceState(window.history.state, '', cleanedUrl)
+    }
+
+    let lastAutoSentAtMs: number | null = null
+    if (email && typeof window !== 'undefined') {
+      try {
+        const stored = window.sessionStorage.getItem(getAutoSendStorageKey(email))
+        if (stored) {
+          const parsed = Number(stored)
+          if (Number.isFinite(parsed)) lastAutoSentAtMs = parsed
+        }
+      } catch {
+        // ignore storage failures
+      }
+    }
+
+    if (
+      shouldAutoSendVerificationOtp({
+        shouldAutoSend,
+        emailConfirmed,
+        email,
+        alreadyTriggered: autoSent.current,
+        lastAutoSentAtMs,
+      })
+    ) {
       autoSent.current = true
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem(
+            getAutoSendStorageKey(email),
+            String(Date.now()),
+          )
+        } catch {
+          // ignore storage failures
+        }
+      }
       void sendCode(email, { silent: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emailConfirmed, email])
+  }, [emailConfirmed, email, shouldAutoSend])
 
   const sendCode = async (
     targetEmail: string,
@@ -80,6 +148,7 @@ function VerifyEmailInner() {
     try {
       const res = await fetch('/api/auth/resend-otp', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: targetEmail }),
       })
@@ -90,6 +159,16 @@ function VerifyEmailInner() {
       }
       setResendNotice('A code is on its way to your inbox.')
       setResendCooldown(30)
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem(
+            getResendCooldownStorageKey(targetEmail),
+            String(Date.now() + 30_000),
+          )
+        } catch {
+          // ignore storage failures
+        }
+      }
       setOtp('')
     } catch {
       setOtpError('Could not send the code. Please try again.')
@@ -115,6 +194,7 @@ function VerifyEmailInner() {
     try {
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code }),
       })
@@ -126,13 +206,56 @@ function VerifyEmailInner() {
         return
       }
 
-      // Verified + auto-logged-in by the API — go straight to the dashboard.
-      router.push(redirectTo)
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.removeItem(getAutoSendStorageKey(email))
+          window.sessionStorage.removeItem(getResendCooldownStorageKey(email))
+        } catch {
+          // ignore storage failures
+        }
+      }
+
+      commitAuthenticatedUser(data.user)
+      setVerifiedTarget(resolvePostAuthRedirect(explicitRedirect || null, data.user))
+
+      // Verified + auto-logged-in by the API — show explicit confirmation
+      // before continuing to the dashboard.
+      setVerified(true)
     } catch {
       setOtpError('Something went wrong. Please try again.')
     } finally {
       setVerifying(false)
     }
+  }
+
+  if (verified) {
+    return (
+      <div className="min-h-screen bg-white flex items-start justify-center overflow-y-auto px-4 py-12 sm:py-20">
+        <div className="max-w-md w-full my-auto text-center">
+          <Link href="/" className="inline-block mb-6" aria-label="Dermaspace home">
+            <img
+              src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
+              alt="Dermaspace"
+              className="h-9 w-auto mx-auto"
+            />
+          </Link>
+          <div className="w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
+            <Check className="w-8 h-8 text-[#7B2D8E]" strokeWidth={2.5} />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-3">Email verified</h1>
+          <p className="text-gray-600 mb-8">
+            <strong>{email}</strong> has been confirmed. Your account is ready.
+          </p>
+          <a
+            href={verifiedTarget}
+            className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors flex items-center justify-center gap-2"
+          >
+            Continue to dashboard
+            <ArrowRight className="w-4 h-4" />
+          </a>
+        </div>
+      </div>
+    )
   }
 
   return (

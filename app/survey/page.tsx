@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Check,
 } from 'lucide-react'
+import { getRecommendationsEyebrow } from '@/lib/recommendations-label'
 
 // -----------------------------------------------------------------------------
 // /survey — customer feedback survey.
@@ -312,7 +313,7 @@ export default function SurveyPage() {
       }
       setIsSubmitted(true)
     } catch (err) {
-      console.error('[v0] Survey submission failed:', err)
+      console.error('Survey submission failed:', err)
       alert(
         err instanceof Error
           ? err.message
@@ -383,7 +384,7 @@ export default function SurveyPage() {
                   className="block w-1 h-3 rounded-full bg-[#7B2D8E]"
                 />
                 <h2 className="text-xs font-semibold text-gray-900 uppercase tracking-wide">
-                  Recommended for you
+                  {getRecommendationsEyebrow(Boolean(user))}
                 </h2>
               </div>
               <div className="space-y-1.5">
@@ -553,13 +554,13 @@ export default function SurveyPage() {
               <>
                 <Link
                   href="/"
-                  className="flex-1 inline-flex items-center justify-center px-5 py-2.5 border border-gray-200 text-gray-800 text-sm font-semibold rounded-full hover:bg-gray-50 transition-colors"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center px-5 py-2.5 border border-gray-200 text-gray-800 text-sm font-semibold rounded-full hover:bg-gray-50 transition-colors"
                 >
                   Back to Home
                 </Link>
                 <button
                   onClick={startFresh}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Retake Survey

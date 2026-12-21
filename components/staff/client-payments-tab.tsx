@@ -2,8 +2,21 @@
 
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Loader2, RotateCw, AlertCircle, TrendingDown } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import Link from 'next/link'
+import { useNotify } from '@/components/shared/notify'
+import { Loader2, RotateCw, AlertCircle, TrendingDown, XCircle, Receipt } from 'lucide-react'
 import { naira } from '@/lib/format'
+import { getReceiptHref } from '@/lib/receipt-access'
 
 interface PaymentRecord {
   id: string
@@ -11,7 +24,11 @@ interface PaymentRecord {
   amount: number // in kobo
   description: string
   reference?: string
+  booking_reference?: string
+  metadata_type?: string
   created_at: string
+  status?: 'pending' | 'completed' | 'failed' | 'cancelled' | 'refunded' | string
+  payment_method?: string
   // For Paystack charges
   paystack_reference?: string
   paystack_status?: string
@@ -22,21 +39,35 @@ interface ClientPaymentsTabProps {
   clientName: string
 }
 
+const STATUS_BADGE: Record<string, string> = {
+  pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  completed: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20',
+  failed: 'bg-rose-50 text-rose-700 border-rose-200',
+  cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
+  refunded: 'bg-amber-50 text-amber-700 border-amber-200',
+}
+
 export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabProps) {
+  const notify = useNotify()
   const [payments, setPayments] = useState<PaymentRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [refunding, setRefunding] = useState<string | null>(null)
+  const [refundTarget, setRefundTarget] = useState<PaymentRecord | null>(null)
+  const [refunding, setRefunding] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState<PaymentRecord | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     loadPayments()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId])
 
   const loadPayments = async () => {
     try {
       setLoading(true)
       setError(null)
-      const res = await fetch(`/api/staff/clients/${clientId}/payments`)
+      const res = await fetch(`/api/staff/clients/${clientId}/payments`, { cache: 'no-store' })
       if (!res.ok) throw new Error('Failed to load payments')
       const data = await res.json()
       setPayments(data.payments || [])
@@ -47,38 +78,75 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
     }
   }
 
-  const handleRefund = async (
-    paymentId: string,
-    amount: number,
-    paystackRef?: string,
-  ) => {
-    if (!confirm('Are you sure you want to refund this payment?')) return
-
+  const handleConfirmRefund = async () => {
+    if (!refundTarget) return
     try {
-      setRefunding(paymentId)
+      setRefunding(true)
       const res = await fetch('/api/staff/refunds', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientId,
-          paymentId,
-          amount,
-          paystackReference: paystackRef,
+          paymentId: refundTarget.id,
+          amount: refundTarget.amount,
+          paystackReference: refundTarget.paystack_reference,
           reason: `Manual refund by staff for ${clientName}`,
         }),
       })
 
+      const j = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.error || 'Refund failed')
+        throw new Error(j.error || 'Refund failed')
       }
 
+      setRefundTarget(null)
       await loadPayments()
-      alert('Refund processed successfully')
+      notify.success('Refund processed', `${naira(refundTarget.amount / 100)} returned to ${clientName}'s wallet.`)
     } catch (err) {
-      alert(`Refund failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+      notify.error('Refund failed', err instanceof Error ? err.message : 'Unknown error')
     } finally {
-      setRefunding(null)
+      setRefunding(false)
+    }
+  }
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return
+    try {
+      setCancelling(true)
+      const res = await fetch(`/api/staff/clients/${clientId}/payments/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentId: cancelTarget.id,
+          reference: cancelTarget.reference,
+          reason: cancelReason.trim() || undefined,
+        }),
+      })
+
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(j.error || 'Could not cancel payment')
+      }
+
+      setCancelTarget(null)
+      setCancelReason('')
+      await loadPayments()
+
+      if (j.credited) {
+        notify.success(
+          'Payment completed',
+          j.message || 'This payment had succeeded on Paystack and was finalized instead of cancelled.',
+        )
+      } else {
+        notify.success(
+          'Pending payment cancelled',
+          'The payment has been marked cancelled and the client has been notified.',
+        )
+      }
+    } catch (err) {
+      notify.error('Cancel failed', err instanceof Error ? err.message : 'Could not cancel payment')
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -124,6 +192,7 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
         <button
           onClick={loadPayments}
           disabled={loading}
+          aria-label="Refresh payments"
           className="rounded p-1 hover:bg-gray-100 disabled:opacity-50"
         >
           <RotateCw className="h-4 w-4 text-gray-500" />
@@ -131,86 +200,213 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
       </div>
 
       <div className="space-y-2 max-h-96 overflow-y-auto">
-        {payments.map((payment) => (
-          <div
-            key={payment.id}
-            className="rounded-lg border border-gray-100 p-3 hover:border-gray-200 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium text-gray-900 truncate">
-                    {payment.description}
-                  </p>
-                  {payment.type === 'refund' && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-                      <TrendingDown className="h-3 w-3" />
-                      Refund
+        {payments.map((payment) => {
+          const status = (payment.status || 'completed').toLowerCase()
+          const badgeTone = STATUS_BADGE[status] || STATUS_BADGE.cancelled
+          const isPending = status === 'pending'
+
+          return (
+            <div
+              key={payment.id}
+              className="rounded-lg border border-gray-100 p-3 hover:border-gray-200 transition-colors"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="text-sm font-medium text-gray-900 truncate">
+                      {payment.description}
+                    </p>
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize ${badgeTone}`}
+                    >
+                      {status}
                     </span>
+                    {payment.type === 'refund' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                        <TrendingDown className="h-3 w-3" />
+                        Refund
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {new Date(payment.created_at).toLocaleDateString('en-NG', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    {payment.payment_method ? ` · ${payment.payment_method.replace('_', ' ')}` : ''}
+                  </p>
+                  {payment.reference && (
+                    <p className="text-xs text-gray-400 font-mono mt-1 truncate">
+                      Ref: {payment.reference}
+                    </p>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  {new Date(payment.created_at).toLocaleDateString('en-NG', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </p>
-                {payment.reference && (
-                  <p className="text-xs text-gray-400 font-mono mt-1">
-                    Ref: {payment.reference}
+
+                <div className="text-right flex-shrink-0">
+                  <p
+                    className={`text-sm font-semibold tabular-nums ${
+                      status === 'cancelled' || status === 'failed'
+                        ? 'text-gray-400 line-through'
+                        : isPending
+                          ? 'text-amber-700'
+                          : payment.type === 'refund' || payment.type === 'wallet_debit'
+                            ? 'text-rose-600'
+                            : 'text-[#7B2D8E]'
+                    }`}
+                  >
+                    {payment.type === 'refund' || payment.type === 'wallet_debit'
+                      ? '−'
+                      : '+'}
+                    {naira(payment.amount / 100)}
                   </p>
-                )}
-              </div>
 
-              <div className="text-right">
-                <p
-                  className={`text-sm font-semibold ${
-                    payment.type === 'refund' || payment.type === 'wallet_debit'
-                      ? 'text-red-600'
-                      : 'text-green-600'
-                  }`}
-                >
-                  {payment.type === 'refund' || payment.type === 'wallet_debit'
-                    ? '−'
-                    : '+'}
-                  {naira(payment.amount / 100)}
-                </p>
+                  <div className="mt-2 flex items-center justify-end gap-1.5 flex-wrap">
+                    {(() => {
+                      const receiptHref = getReceiptHref({
+                        reference: payment.reference || payment.paystack_reference,
+                        bookingReference: payment.booking_reference,
+                        metadataType: payment.metadata_type,
+                      })
+                      if (!receiptHref) return null
+                      return (
+                        <Link
+                          href={receiptHref}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[#7B2D8E]/25 bg-[#F7F2FA] px-2 text-xs font-medium text-[#7B2D8E] hover:bg-[#7B2D8E] hover:text-white transition-colors"
+                        >
+                          <Receipt className="h-3 w-3" />
+                          Receipt
+                        </Link>
+                      )
+                    })()}
 
-                {/* Show refund button only for Paystack charges that aren't already refunded */}
-                {payment.type === 'booking_charge' &&
-                  payment.paystack_reference &&
-                  payment.paystack_status !== 'refunded' && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        handleRefund(
-                          payment.id,
-                          payment.amount,
-                          payment.paystack_reference,
-                        )
-                      }
-                      disabled={refunding === payment.id}
-                      className="mt-2 h-7 text-xs"
-                    >
-                      {refunding === payment.id ? (
-                        <>
-                          <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                          Processing
-                        </>
-                      ) : (
-                        'Refund'
+                    {isPending && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setCancelReason('')
+                          setCancelTarget(payment)
+                        }}
+                        className="h-7 px-2.5 text-xs border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 gap-1"
+                      >
+                        <XCircle className="h-3 w-3" />
+                        Cancel
+                      </Button>
+                    )}
+
+                    {!isPending &&
+                      payment.type === 'booking_charge' &&
+                      payment.paystack_reference &&
+                      payment.paystack_status !== 'refunded' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setRefundTarget(payment)}
+                          className="h-7 text-xs text-[#7B2D8E] hover:bg-[#7B2D8E]/5"
+                        >
+                          Refund
+                        </Button>
                       )}
-                    </Button>
-                  )}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
+
+      {/* Refund confirmation dialog */}
+      <Dialog
+        open={Boolean(refundTarget)}
+        onOpenChange={(open) => {
+          if (!open && !refunding) setRefundTarget(null)
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Refund to wallet?</DialogTitle>
+            <DialogDescription>
+              This will credit{' '}
+              <span className="font-semibold text-gray-900">
+                {refundTarget ? naira(refundTarget.amount / 100) : ''}
+              </span>{' '}
+              back to {clientName}&apos;s Dermaspace wallet and mark the original payment as refunded.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRefundTarget(null)}
+              disabled={refunding}
+            >
+              Keep payment
+            </Button>
+            <Button
+              onClick={handleConfirmRefund}
+              disabled={refunding}
+              className="bg-[#7B2D8E] hover:bg-[#5A1D6A] gap-1.5"
+            >
+              {refunding && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Confirm refund
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel pending payment dialog */}
+      <Dialog
+        open={Boolean(cancelTarget)}
+        onOpenChange={(open) => {
+          if (!open && !cancelling) setCancelTarget(null)
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel pending payment?</DialogTitle>
+            <DialogDescription>
+              We will verify with Paystack first. If the charge actually succeeded, it will be completed instead; otherwise the pending payment of{' '}
+              <span className="font-semibold text-gray-900">
+                {cancelTarget ? naira(cancelTarget.amount / 100) : ''}
+              </span>{' '}
+              will be cancelled cleanly.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-cancel-reason">Reason (optional)</Label>
+            <Input
+              id="staff-cancel-reason"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="e.g. Client chose to pay in person"
+              maxLength={300}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCancelTarget(null)}
+              disabled={cancelling}
+            >
+              Keep pending
+            </Button>
+            <Button
+              onClick={handleConfirmCancel}
+              disabled={cancelling}
+              className="bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white gap-1.5"
+            >
+              {cancelling ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <XCircle className="h-3.5 w-3.5" />
+              )}
+              Cancel payment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -15,7 +15,10 @@ import {
 } from 'lucide-react'
 import { UserAnalyticsCharts } from '@/components/shared/user-analytics-charts'
 import { IdentityAuditPanel } from '@/components/admin/identity-audit-panel'
+import { AiTextToolbar } from '@/components/admin/ai-text-toolbar'
 import { useNotify } from '@/components/shared/notify'
+import { isPlaceholderEmail } from '@/lib/auth-onboarding'
+import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
 
 interface UserDetail {
   id: string
@@ -306,25 +309,90 @@ export default function AdminUserDetailPage() {
     fetchUser()
   }, [fetchUser])
 
-  const handleAction = async (action: string, value: unknown) => {
+  const [suspendPrompt, setSuspendPrompt] = useState(false)
+  const [suspendReason, setSuspendReason] = useState('')
+  const [suspendError, setSuspendError] = useState('')
+  const [reactivatePrompt, setReactivatePrompt] = useState(false)
+  const [reactivateReason, setReactivateReason] = useState('')
+  const [reactivateError, setReactivateError] = useState('')
+
+  const handleAction = async (action: string, value: unknown, reason?: string) => {
     setActing(true)
+    const targetName = data?.user
+      ? `${data.user.first_name} ${data.user.last_name}`.trim() || data.user.email || 'Account'
+      : 'Account'
+    const isTeamAccount = data?.user?.role === 'staff' || data?.user?.role === 'admin'
     try {
       const res = await fetch('/api/admin/users', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, action, value }),
+        body: JSON.stringify({
+          userId,
+          action,
+          value,
+          ...(action === 'toggle_active' && reason?.trim()
+            ? { reason: reason.trim() }
+            : {}),
+        }),
       })
+      const body = await res.json().catch(() => ({}))
       if (res.ok) {
+        if (action === 'toggle_active' && value === false) {
+          setSuspendPrompt(false)
+          setSuspendReason('')
+          setSuspendError('')
+        } else if (action === 'toggle_active' && value === true) {
+          setReactivatePrompt(false)
+          setReactivateReason('')
+          setReactivateError('')
+        }
         await fetchUser()
         if (action === 'restore_user') {
           notify.success('Client restored', 'They can sign in again and are back in the clients list.')
+        } else if (action === 'change_role' && value === 'staff') {
+          notify.success(
+            'Promoted to Staff',
+            `${targetName} now has Staff workspace access and was notified by email.`,
+          )
+        } else if (action === 'change_role' && value === 'admin') {
+          notify.success(
+            'Promoted to Admin',
+            `${targetName} now has full Admin access and was notified by email.`,
+          )
+        } else if (action === 'change_role' && value === 'user') {
+          notify.info(
+            'Staff access revoked',
+            `${targetName} has been returned to a regular client account.`,
+          )
+        } else if (action === 'toggle_active' && value === false) {
+          notify.success(
+            isTeamAccount ? 'Staff account suspended' : 'Account suspended',
+            isTeamAccount
+              ? `${targetName} was signed out and emailed a dedicated staff appeal link.`
+              : `${targetName} was signed out and emailed an account appeal link.`,
+          )
+        } else if (action === 'toggle_active' && value === true) {
+          notify.success(
+            'Account reactivated',
+            `${targetName} can sign back in and was notified by email.`,
+          )
         }
       } else {
-        const body = await res.json().catch(() => ({}))
-        if (action === 'restore_user') {
-          notify.error('Could not restore client', body?.error || 'Please try again.')
+        const errMsg = body?.error || 'Please try again.'
+        if (action === 'toggle_active' && value === false) {
+          setSuspendError(errMsg)
+        } else if (action === 'toggle_active' && value === true) {
+          setReactivateError(errMsg)
         }
+        notify.error('Action failed', errMsg)
       }
+    } catch {
+      if (action === 'toggle_active' && value === false) {
+        setSuspendError('Network error. Please try again.')
+      } else if (action === 'toggle_active' && value === true) {
+        setReactivateError('Network error. Please try again.')
+      }
+      notify.error('Network error', 'Could not reach the server. Please try again.')
     } finally {
       setActing(false)
     }
@@ -422,6 +490,10 @@ export default function AdminUserDetailPage() {
       }
       setEditOpen(false)
       await fetchUser()
+      notify.success(
+        'Profile updated',
+        `Saved account details for ${editForm.first_name} ${editForm.last_name}.`,
+      )
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Could not save changes.')
     } finally {
@@ -479,8 +551,10 @@ export default function AdminUserDetailPage() {
       }
       if (body.mode === 'set_temp' && body.tempPassword) {
         setResetResult({ mode: 'set_temp', tempPassword: body.tempPassword })
+        notify.success('Temporary password ready', 'Share it with the client so they can sign in.')
       } else if (body.resetUrl) {
         setResetResult({ mode: 'send_link', resetUrl: body.resetUrl })
+        notify.success('Password reset link sent', 'A fresh reset link was generated and emailed.')
       }
     } catch (err) {
       setResetPwdError(
@@ -506,9 +580,11 @@ export default function AdminUserDetailPage() {
   const handleImpersonate = async () => {
     setActing(true)
     setImpersonateError('')
+    let navigating = false
     try {
       const res = await fetch(`/api/admin/users/${userId}/impersonate`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: impersonateReason || undefined }),
       })
@@ -517,16 +593,22 @@ export default function AdminUserDetailPage() {
         setImpersonateError(body?.error || 'Could not start impersonation.')
         return
       }
+      if (body?.target) {
+        commitAuthenticatedUser(body.target)
+      }
+      navigating = true
       // Hard navigation so every cookie/auth read picks up the new
       // session — including the global ImpersonationBanner which
       // mounts via ClientShell.
-      window.location.href = '/dashboard'
+      window.location.href = body?.target?.role === 'staff' ? '/staff' : '/dashboard'
     } catch (err) {
       setImpersonateError(
         err instanceof Error ? err.message : 'Could not start impersonation.',
       )
     } finally {
-      setActing(false)
+      if (!navigating) {
+        setActing(false)
+      }
     }
   }
 
@@ -542,6 +624,15 @@ export default function AdminUserDetailPage() {
       })
       if (res.ok) {
         await fetchUser()
+        const labels: Record<'remove_totp' | 'remove_passkeys' | 'remove_all', string> = {
+          remove_totp: 'Authenticator 2FA removed',
+          remove_passkeys: 'Passkeys removed',
+          remove_all: 'All 2FA methods reset',
+        }
+        notify.success(labels[action], 'The user can now sign in and reconfigure security.')
+      } else {
+        const body = await res.json().catch(() => ({}))
+        notify.error('Security reset failed', body?.error || 'Could not update security settings.')
       }
     } finally {
       setActing(false)
@@ -644,18 +735,10 @@ export default function AdminUserDetailPage() {
           (mailto/tel + WhatsApp deep link) so the admin can reach
           out without leaving the page. */}
       <section className="relative rounded-2xl border border-gray-200 bg-white overflow-hidden">
-        <div className="h-1 bg-gradient-to-r from-[#7B2D8E] via-[#9B3DB0] to-[#7B2D8E]" aria-hidden="true" />
-        <div className="absolute inset-x-0 top-1 h-40 bg-gradient-to-b from-[#7B2D8E]/[0.05] to-transparent pointer-events-none" aria-hidden="true" />
+        <div className="h-1 bg-[#7B2D8E]" aria-hidden="true" />
         <div className="relative p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
           <div className="flex items-start gap-4">
-            {/* Avatar — renders the user's uploaded portrait when one
-                exists; falls back to brand-purple initials. We dropped
-                the heavy drop-shadow per design feedback (the card
-                already has its own depth via the brand strip + radial
-                wash) and the green emerald "active" pip in favour of
-                a quieter brand-purple status dot, so the page reads
-                as fully on-palette. */}
             <div className="relative flex-shrink-0">
               {user.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -665,7 +748,7 @@ export default function AdminUserDetailPage() {
                   className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover ring-1 ring-[#7B2D8E]/15 bg-[#7B2D8E]/5"
                 />
               ) : (
-                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-gradient-to-br from-[#7B2D8E] to-[#5A1D6A] flex items-center justify-center">
+                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center">
                   <span className="text-xl sm:text-[22px] font-semibold text-white">{initials || 'U'}</span>
                 </div>
               )}
@@ -865,6 +948,15 @@ export default function AdminUserDetailPage() {
               <Pencil className="w-4 h-4" />
               Edit profile
             </button>
+            {user.email && !isPlaceholderEmail(user.email) && (
+              <Link
+                href={`/admin/users/${encodeURIComponent(userId)}/email`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/5"
+              >
+                <Mail className="w-4 h-4" />
+                Email client
+              </Link>
+            )}
             {/* Resend verification — only when the email is still
                 unverified. Re-issues a fresh OTP and emails it with a
                 button to /verify-email so the customer can finish. */}
@@ -903,7 +995,11 @@ export default function AdminUserDetailPage() {
             {user.is_active !== false ? (
               <button
                 disabled={acting}
-                onClick={() => handleAction('toggle_active', false)}
+                onClick={() => {
+                  setSuspendError('')
+                  setSuspendReason('')
+                  setSuspendPrompt(true)
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 <ShieldOff className="w-4 h-4" />
@@ -912,8 +1008,12 @@ export default function AdminUserDetailPage() {
             ) : (
               <button
                 disabled={acting}
-                onClick={() => handleAction('toggle_active', true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm text-[#7B2D8E] hover:bg-[#7B2D8E]/5 disabled:opacity-50"
+                onClick={() => {
+                  setReactivateError('')
+                  setReactivateReason('')
+                  setReactivatePrompt(true)
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm text-[#7B2D8E] hover:bg-[#7B2D8E]/5 disabled:opacity-50 cursor-pointer"
               >
                 <Shield className="w-4 h-4" />
                 Reactivate
@@ -1101,12 +1201,186 @@ export default function AdminUserDetailPage() {
         />
       )}
 
+      {suspendPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#FAF6FB] border border-[#7B2D8E]/20">
+                <ShieldOff className="h-5 w-5 text-[#7B2D8E]" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-gray-900">
+                  Suspend {user.first_name} {user.last_name}?
+                </h3>
+                <p className="mt-1 text-sm text-gray-600 leading-relaxed">
+                  {user.role === 'staff' || user.role === 'admin'
+                    ? 'They will be signed out of all active sessions immediately and emailed a dedicated Staff Appeal link.'
+                    : 'They will be signed out immediately and emailed a Client Account Appeal link. Bookings and wallet history remain preserved.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <label
+                htmlFor="suspend-account-reason"
+                className="block text-xs font-semibold uppercase tracking-[0.1em] text-gray-500"
+              >
+                Reason (optional, included in suspension email)
+              </label>
+              <span className="text-[11px] text-gray-400 tabular-nums">
+                {suspendReason.length}/500
+              </span>
+            </div>
+            <div className="mt-1.5 rounded-xl border border-gray-200 bg-white overflow-hidden focus-within:border-[#7B2D8E] transition-colors">
+              <textarea
+                id="suspend-account-reason"
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+                rows={3}
+                maxLength={500}
+                placeholder="e.g. Policy review, unusual account activity..."
+                className="block w-full px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"
+              />
+              <AiTextToolbar
+                value={suspendReason}
+                onChange={setSuspendReason}
+                context={`Account suspension notice note for ${user.role === 'staff' || user.role === 'admin' ? 'staff member' : 'client'} ${user.first_name || ''} ${user.last_name || ''}`.trim()}
+                maxLength={500}
+                disabled={acting}
+                compact
+              />
+            </div>
+
+            {suspendError && (
+              <p className="mt-3 text-sm text-[#5A1D6A]" role="alert">
+                {suspendError}
+              </p>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={acting}
+                onClick={() => {
+                  setSuspendPrompt(false)
+                  setSuspendReason('')
+                  setSuspendError('')
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={acting}
+                onClick={() => void handleAction('toggle_active', false, suspendReason)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7B2D8E] text-white text-sm font-medium hover:bg-[#5A1D6A] disabled:opacity-50 cursor-pointer"
+              >
+                {acting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <ShieldOff className="w-4 h-4" />
+                )}
+                Suspend account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {reactivatePrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#FAF6FB] border border-[#7B2D8E]/20">
+                <UserCheck className="h-5 w-5 text-[#7B2D8E]" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-gray-900">
+                  Reactivate {user.first_name} {user.last_name}?
+                </h3>
+                <p className="mt-1 text-sm text-gray-600 leading-relaxed">
+                  {user.role === 'staff' || user.role === 'admin'
+                    ? 'Their staff access will be restored immediately and they will receive a reactivation email.'
+                    : 'Their client account will be restored immediately so they can sign back in, and they will receive a confirmation email.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <label
+                htmlFor="reactivate-account-reason"
+                className="block text-xs font-semibold uppercase tracking-[0.1em] text-gray-500"
+              >
+                Reason / note (optional, included in email)
+              </label>
+              <span className="text-[11px] text-gray-400 tabular-nums">
+                {reactivateReason.length}/500
+              </span>
+            </div>
+            <div className="mt-1.5 rounded-xl border border-gray-200 bg-white overflow-hidden focus-within:border-[#7B2D8E] transition-colors">
+              <textarea
+                id="reactivate-account-reason"
+                value={reactivateReason}
+                onChange={(e) => setReactivateReason(e.target.value)}
+                rows={3}
+                maxLength={500}
+                placeholder="e.g. Account review completed, welcome back to Dermaspace..."
+                className="block w-full px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"
+              />
+              <AiTextToolbar
+                value={reactivateReason}
+                onChange={setReactivateReason}
+                context={`Account reactivation welcome note for ${user.role === 'staff' || user.role === 'admin' ? 'staff member' : 'client'} ${user.first_name || ''} ${user.last_name || ''} whose Dermaspace account is being reinstated`.trim()}
+                maxLength={500}
+                disabled={acting}
+                compact
+              />
+            </div>
+
+            {reactivateError && (
+              <p className="mt-3 text-sm text-[#5A1D6A]" role="alert">
+                {reactivateError}
+              </p>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={acting}
+                onClick={() => {
+                  setReactivatePrompt(false)
+                  setReactivateReason('')
+                  setReactivateError('')
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={acting}
+                onClick={() => void handleAction('toggle_active', true, reactivateReason)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7B2D8E] text-white text-sm font-medium hover:bg-[#5A1D6A] disabled:opacity-50 cursor-pointer"
+              >
+                {acting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <UserCheck className="w-4 h-4" />
+                )}
+                Reactivate account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Archive confirmation — recoverable. We spell out exactly what
           archiving does (hidden + signed out + blocked, data kept) and
           collect an optional reason that shows up on the archived banner. */}
       {archivePrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-red-100">
                 <Archive className="h-5 w-5 text-red-600" />
@@ -1595,7 +1869,7 @@ export default function AdminUserDetailPage() {
         <section
           className={`lg:col-span-2 rounded-2xl border p-5 sm:p-6 ${
             wallet
-              ? 'border-[#7B2D8E]/15 bg-gradient-to-br from-[#7B2D8E]/[0.04] to-white'
+              ? 'border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.03]'
               : 'border-gray-200 bg-white'
           }`}
         >
@@ -2157,7 +2431,7 @@ function StatCell({ label, value, accent = false }: { label: string; value: stri
     <div
       className={`rounded-xl border px-3 py-2.5 transition-colors ${
         accent
-          ? 'border-[#7B2D8E]/15 bg-gradient-to-br from-[#7B2D8E]/[0.06] to-white'
+          ? 'border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04]'
           : 'border-gray-100 bg-gray-50/60'
       }`}
     >
@@ -2287,7 +2561,7 @@ function ImpersonateModal({
       />
 
       {/* Dialog body */}
-      <div className="relative w-full max-w-md rounded-2xl border border-[#7B2D8E]/20 bg-white shadow-xl">
+      <div className="relative w-full max-w-md rounded-2xl border border-[#7B2D8E]/20 bg-white">
         <div className="p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E]">
@@ -2420,7 +2694,7 @@ function EditProfileModal({
         className="absolute inset-0 bg-gray-900/40 backdrop-blur-[2px]"
       />
 
-      <div className="relative w-full max-w-md rounded-2xl border border-[#7B2D8E]/20 bg-white shadow-xl">
+      <div className="relative w-full max-w-md rounded-2xl border border-[#7B2D8E]/20 bg-white">
         <div className="p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E]">

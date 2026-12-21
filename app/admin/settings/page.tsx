@@ -36,6 +36,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/hooks/use-auth"
+
+function formatEditableProfileEmail(rawEmail: string | null | undefined): string {
+  const email = rawEmail ?? ""
+  const isPlaceholder =
+    email.startsWith("pending+") && email.endsWith("@dermaspaceng.invalid")
+  return isPlaceholder ? "" : email
+}
 
 type SectionId = "profile" | "notifications" | "email" | "security" | "maintenance" | "moderation" | "system"
 
@@ -77,16 +85,16 @@ export default function AdminSettingsPage() {
   // persisted, which is what users were complaining about.
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  // Profile state — first/last name + email, hydrated from the live
-  // session via /api/auth/me. The email is read-only here (changing
-  // sign-in identity is a security-sensitive flow we keep out of the
-  // settings page); the name fields write through to the same
-  // /api/auth/profile endpoint customers use, so the change shows up
-  // in the sidebar greeting and in any reply-as default immediately.
-  const [profileFirstName, setProfileFirstName] = useState("")
-  const [profileLastName, setProfileLastName] = useState("")
-  const [profileEmail, setProfileEmail] = useState("")
-  const [profileLoading, setProfileLoading] = useState(true)
+  const { user: authUser, mutate: mutateAuth } = useAuth()
+
+  // Profile state — first/last name + email, seeded immediately from
+  // server-bootstrapped auth state (`useAuth`) and refreshed from
+  // `/api/auth/me` so the form always reflects what's persisted without
+  // false "Failed to load profile" errors.
+  const [profileFirstName, setProfileFirstName] = useState(() => authUser?.firstName ?? "")
+  const [profileLastName, setProfileLastName] = useState(() => authUser?.lastName ?? "")
+  const [profileEmail, setProfileEmail] = useState(() => formatEditableProfileEmail(authUser?.email))
+  const [profileLoading, setProfileLoading] = useState(() => !authUser)
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileSavedAt, setProfileSavedAt] = useState<number | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
@@ -94,7 +102,7 @@ export default function AdminSettingsPage() {
   // admin — drives which sections of this page render. Defaults to
   // FALSE so a slow /me hydration never flashes the gated panels for
   // a non-super admin.
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
+  const [isSuperAdmin, setIsSuperAdmin] = useState(() => authUser?.isSuperAdmin === true)
 
   // Notifications — hydrated from the server in `useEffect` below.
   const [emailNotifications, setEmailNotifications] = useState(true)
@@ -108,32 +116,49 @@ export default function AdminSettingsPage() {
   const [notificationEmail, setNotificationEmail] = useState("notifications@dermaspaceng.com")
   const [emailSignature, setEmailSignature] = useState("Best regards,\nThe Dermaspace Team")
 
+  // Keep profile state synced if server-bootstrapped auth arrives on mount.
+  useEffect(() => {
+    if (!authUser) return
+    setProfileFirstName((prev) => prev || (authUser.firstName ?? ""))
+    setProfileLastName((prev) => prev || (authUser.lastName ?? ""))
+    setProfileEmail((prev) => prev || formatEditableProfileEmail(authUser.email))
+    setIsSuperAdmin(authUser.isSuperAdmin === true)
+    setProfileLoading(false)
+    setProfileError(null)
+  }, [authUser])
+
+  const hasBootstrappedUser = Boolean(authUser)
+
   // Hydrate the Profile panel from /api/auth/me. We pull the admin's
   // own first/last name + email + super-admin flag in a single trip
   // so the form always reflects what's actually persisted, and so
   // the gated System section knows whether to render.
   useEffect(() => {
     let cancelled = false
-    fetch("/api/auth/me", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load profile"))))
-      .then((d: { user: { firstName: string; lastName: string; email: string; isSuperAdmin?: boolean } }) => {
+    fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) {
+          const body = (await r.json().catch(() => ({}))) as { error?: string }
+          throw new Error(body.error || "Failed to load profile")
+        }
+        return r.json()
+      })
+      .then((d: { user?: { firstName: string; lastName: string; email: string; isSuperAdmin?: boolean } }) => {
         if (cancelled) return
+        if (!d?.user) {
+          throw new Error("Failed to load profile")
+        }
         setProfileFirstName(d.user.firstName ?? "")
         setProfileLastName(d.user.lastName ?? "")
-        // Hide the seeded `pending+...@dermaspaceng.invalid` sentinel
-        // we use for admin rows whose owners haven't set their real
-        // email yet. The user sees an empty field (with a helpful
-        // placeholder + hint) instead of a confusing fake address
-        // pre-filled in the input.
-        const rawEmail = d.user.email ?? ""
-        const isPlaceholder =
-          rawEmail.startsWith("pending+") && rawEmail.endsWith("@dermaspaceng.invalid")
-        setProfileEmail(isPlaceholder ? "" : rawEmail)
+        setProfileEmail(formatEditableProfileEmail(d.user.email))
         setIsSuperAdmin(d.user.isSuperAdmin === true)
+        setProfileError(null)
       })
       .catch((e) => {
         if (cancelled) return
-        setProfileError(e instanceof Error ? e.message : "Couldn't load your profile")
+        if (!hasBootstrappedUser) {
+          setProfileError(e instanceof Error ? e.message : "Couldn't load your profile")
+        }
       })
       .finally(() => {
         if (!cancelled) setProfileLoading(false)
@@ -141,7 +166,7 @@ export default function AdminSettingsPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [hasBootstrappedUser, authUser?.id])
 
   // Save the admin's name. Uses the same PUT /api/auth/profile endpoint
   // every other surface uses, so a successful save invalidates the
@@ -165,6 +190,7 @@ export default function AdminSettingsPage() {
       }
       const res = await fetch("/api/auth/profile", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ firstName: first, lastName: last, email: emailValue }),
       })
@@ -173,6 +199,7 @@ export default function AdminSettingsPage() {
         throw new Error(body.error ?? "Couldn't save your profile")
       }
       setProfileSavedAt(Date.now())
+      mutateAuth()
       // Notify the sidebar / header so the greeting updates without a
       // full reload. The /me cache key is the canonical source of
       // truth; SWR consumers re-fetch when it's invalidated.
@@ -193,7 +220,7 @@ export default function AdminSettingsPage() {
   // defaults regardless of what they'd "saved" on a previous visit.
   useEffect(() => {
     let cancelled = false
-    fetch("/api/admin/preferences")
+    fetch("/api/admin/preferences", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load"))))
       .then((d: { preferences: { notifications: Record<string, boolean>; email: Record<string, string> } }) => {
         if (cancelled) return
@@ -225,6 +252,7 @@ export default function AdminSettingsPage() {
     try {
       const res = await fetch("/api/admin/preferences", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           notifications: {

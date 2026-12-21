@@ -2,15 +2,13 @@
 
 import type React from 'react'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { useNotify } from '@/components/shared/notify'
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
 
 export default function SaasSignupPage() {
-  const router = useRouter()
   const notify = useNotify()
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({
@@ -19,6 +17,21 @@ export default function SaasSignupPage() {
     email: '',
     password: '',
   })
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/saas/me', { credentials: 'include', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.tenant) {
+          window.location.replace('/derma-ai-saas/dashboard')
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   function update(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -29,11 +42,18 @@ export default function SaasSignupPage() {
     e.preventDefault()
     if (loading) return
     setLoading(true)
+    let navigating = false
     try {
       const res = await fetch('/api/saas/signup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          companyName: form.companyName,
+          contactName: form.contactName,
+          contactEmail: form.email,
+          password: form.password,
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -41,11 +61,14 @@ export default function SaasSignupPage() {
         return
       }
       notify.success('Account created. Welcome aboard.')
-      router.push('/derma-ai-saas/dashboard')
+      navigating = true
+      window.location.replace('/derma-ai-saas/dashboard')
     } catch {
       notify.error('Something went wrong. Please try again.')
     } finally {
-      setLoading(false)
+      if (!navigating) {
+        setLoading(false)
+      }
     }
   }
 

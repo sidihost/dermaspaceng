@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback, Component, type ReactNode } from 'react'
-import { Send, X, Mic, Volume2, ArrowRight, MessageSquare, Plus, Trash2, Phone, Calendar, Wallet, MapPin, Gift, Flower2, User, ExternalLink, ShieldCheck, Mail, ArrowUpRight, ArrowDownLeft, TrendingUp, Paperclip, Search, Globe, Copy, Check, RotateCcw, Download, MoreHorizontal, Pencil, LogOut, ThumbsUp, ThumbsDown, Star, AlertTriangle, TextCursor, FilePen, Navigation, Settings as SettingsIcon, ChevronRight, Info, FileText, LifeBuoy, Brain, Zap, Type, Video, Upload, AudioLines, Play, Pause, Camera, Lock, MonitorUp, MonitorOff, Smartphone } from 'lucide-react'
+import { Send, X, Mic, Volume2, ArrowRight, Inbox, Plus, Trash2, Phone, Calendar, Wallet, MapPin, Gift, Flower2, User, ExternalLink, ShieldCheck, Mail, ArrowUpRight, ArrowDownLeft, TrendingUp, Paperclip, Search, Globe, Copy, Check, RotateCcw, Download, MoreHorizontal, Pencil, LogOut, ThumbsUp, ThumbsDown, Star, AlertTriangle, TextCursor, FilePen, Navigation, Settings as SettingsIcon, ChevronRight, Info, FileText, LifeBuoy, Brain, Type, Video, Upload, AudioLines, Play, Pause, Camera, Lock, MonitorUp, MonitorOff, Smartphone } from 'lucide-react'
 import { getVapi, voiceToVapiOverrides } from '@/lib/vapi-client'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -19,6 +19,30 @@ import { shakeFeedbackEnabled, setShakeFeedbackEnabled, requestShakePermission, 
 import { useNotify } from './notify'
 import { clearCachedUser } from '@/lib/auth-cache'
 import { logoutAndRedirect } from '@/lib/logout'
+import { useAuth } from '@/hooks/use-auth'
+import Image from 'next/image'
+import { UserAvatar } from './user-avatar'
+import {
+  convertLiveChatMessagesToThreadEntries,
+  detectHumanHandoffIntent,
+  formatThreadMessagesForAiApi,
+  getHandoffAutoMessage,
+} from '@/lib/support-and-chat'
+import {
+  reconcileDermaSessions,
+  type SyncableActiveChat,
+  type SyncableChatSession,
+} from '@/lib/derma-sessions-sync'
+import {
+  useInlineLiveChat,
+  InlineLiveHeaderControls,
+  InlineLiveOptionsPopup,
+  InlineLeaveFeedbackScreen,
+  InlineLiveFeed,
+  RepAvatar,
+  type FinalizedLiveSessionPayload,
+} from './derma-inline-live-chat'
+import { sanitizeAssistantReply } from '@/lib/derma-prompt'
 
 // Leaflet is SSR-unsafe, so the interactive map must be dynamic-imported
 // with `ssr: false`. We render a small branded placeholder while the
@@ -116,6 +140,16 @@ interface Message {
   // user (so they know the previous turn failed), it just isn't
   // forwarded to the model on the next turn.
   isError?: boolean
+  // Optional AI-formatted string for preserved live-chat turns so Derma AI
+  // understands every message exchanged with the human representative.
+  aiContent?: string
+  liveChatMeta?: {
+    sessionId: string
+    supportCode: string
+    kind: 'user' | 'staff' | 'divider'
+    senderName?: string
+    staffAvatarUrl?: string
+  }
   }
 
 interface ToolResult {
@@ -191,7 +225,7 @@ const INLINE_ICON_SVGS: Record<string, string> = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
   mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
-  sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
+  services: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5 4.8 8 0 0 1 4.5 5 4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/>',
   star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
@@ -204,7 +238,6 @@ const INLINE_ICON_SVGS: Record<string, string> = {
   navigation: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
   'trending-up': '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
   'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
-  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
@@ -223,7 +256,7 @@ const EMOJI_TO_ICON: Record<string, string> = {
   'ℹ️': 'info',
   '📞': 'phone', '☎️': 'phone', '📱': 'phone',
   '📧': 'mail', '✉️': 'mail',
-  '✨': 'sparkles', '🌟': 'star', '⭐': 'star', '⭐️': 'star',
+  '✨': 'flower', '🌟': 'star', '⭐': 'star', '⭐️': 'star',
   '🎁': 'gift', '🎀': 'gift',
   '❤️': 'heart', '♥️': 'heart', '💜': 'heart', '💖': 'heart', '🧡': 'heart', '💛': 'heart',
   '👤': 'user', '🧑': 'user', '👩': 'user', '👨': 'user',
@@ -233,14 +266,14 @@ const EMOJI_TO_ICON: Record<string, string> = {
   '🧭': 'compass',
   '📈': 'trending-up', '📊': 'trending-up',
   '➡️': 'arrow-right', '👉': 'arrow-right',
-  '⚡': 'zap', '⚡️': 'zap',
+  '⚡': 'star', '⚡️': 'star',
   '💧': 'droplet', '🌊': 'droplet',
   '☀️': 'sun', '🌞': 'sun',
   '💬': 'message', '💭': 'message',
 }
 
 function renderInlineIcon(name: string) {
-  const paths = INLINE_ICON_SVGS[name] || INLINE_ICON_SVGS.sparkles
+  const paths = INLINE_ICON_SVGS[name] || INLINE_ICON_SVGS.flower
   // inline-block + vertical-align:-2px keeps the icon sitting on the
   // text baseline instead of floating above it; 14px matches the
   // body text's cap height so it looks typographically set, not
@@ -373,12 +406,8 @@ const KNOWN_TOOL_NAMES = [
   'getNotifications', 'joinBookingWaitlist', 'bookConsultation',
   'createSupportTicket', 'searchServices', 'recommendByConcern', 'fundWallet',
   'cancelBooking', 'rescheduleBooking', 'updateProfile', 'updatePreferences', 'logoutUser',
-  // `requestLiveChat` was removed from the AI tool surface — see the
-  // matching comment in app/api/chat/route.ts. We keep the rest of
-  // this allow-list strictly in sync with the API so the leaked-tool
-  // prefix stripper never accidentally eats real prose.
-  'getCurrentDateTime', 'requestCallback', 'getSupportTickets',
-  'searchProducts', 'saveMemory', 'forgetMemory',
+  'getCurrentDateTime', 'requestLiveChat', 'requestCallback', 'getSupportTickets',
+  'searchProducts', 'saveMemory', 'forgetMemory', 'getWebsiteInfo',
 ] as const
 
 const LEAKED_TOOL_PREFIX_RE = new RegExp(
@@ -407,7 +436,7 @@ function formatMessage(text: string) {
   // only at stream-commit time) so the bubble looks correct WHILE the
   // leaked prefix is still streaming, instead of flashing the leak and
   // then rewriting on commit.
-  text = stripLeakedToolPrefix(text)
+  text = sanitizeAssistantReply(stripLeakedToolPrefix(text))
   const lines = text.replace(/\r\n/g, '\n').split('\n')
   const out: string[] = []
   let i = 0
@@ -517,13 +546,13 @@ function parseActionsFromText(content: string): ActionCard[] {
     actions.push({ title: 'Book Now', description: 'Schedule visit', link: '/booking', icon: 'calendar' })
   }
   if (lower.includes('/services/facial') || lower.includes('facial')) {
-    actions.push({ title: 'Facials', description: 'View treatments', link: '/services/facial-treatments', icon: 'sparkles' })
+    actions.push({ title: 'Facials', description: 'View treatments', link: '/services/facial-treatments', icon: 'services' })
   } else if (lower.includes('/services/body') || lower.includes('massage')) {
-    actions.push({ title: 'Body Care', description: 'View services', link: '/services/body-treatments', icon: 'sparkles' })
+    actions.push({ title: 'Body Care', description: 'View services', link: '/services/body-treatments', icon: 'services' })
   } else if (lower.includes('/services/nail') || lower.includes('nail')) {
-    actions.push({ title: 'Nail Care', description: 'View services', link: '/services/nail-care', icon: 'sparkles' })
+    actions.push({ title: 'Nail Care', description: 'View services', link: '/services/nail-care', icon: 'services' })
   } else if (lower.includes('/services/wax') || lower.includes('wax')) {
-    actions.push({ title: 'Waxing', description: 'View services', link: '/services/waxing', icon: 'sparkles' })
+    actions.push({ title: 'Waxing', description: 'View services', link: '/services/waxing', icon: 'services' })
   }
   if (lower.includes('wallet') || lower.includes('balance')) {
     actions.push({ title: 'Wallet', description: 'View balance', link: '/dashboard', icon: 'wallet' })
@@ -541,21 +570,17 @@ function parseActionsFromText(content: string): ActionCard[] {
   return actions.slice(0, 2)
 }
 
-// Action icons. The `sparkles` action type still exists in responses coming
-// from the assistant, but we no longer render the Sparkles glyph anywhere
-// in the UI (per brand direction). Rendered as the spa-friendly Flower2
-// icon instead, with ArrowRight as a neutral fallback.
 function ActionIcon({ type }: { type: string }) {
   const icons: Record<string, JSX.Element> = {
     calendar: <Calendar className="w-4 h-4" />,
-    sparkles: <Flower2 className="w-4 h-4" />,
+    services: <Flower2 className="w-4 h-4" />,
     map: <MapPin className="w-4 h-4" />,
     gift: <Gift className="w-4 h-4" />,
     wallet: <Wallet className="w-4 h-4" />,
     user: <User className="w-4 h-4" />,
     info: <ExternalLink className="w-4 h-4" />,
   }
-  return icons[type] || <ArrowRight className="w-4 h-4" />
+  return icons[type] || <Flower2 className="w-4 h-4" />
 }
 
 // Map a tool name to a friendly "in-progress" label shown inside the
@@ -595,11 +620,11 @@ function loaderLabelForTool(toolName: string | null): string {
     case 'bookConsultation': return 'Booking your consultation'
     case 'joinBookingWaitlist': return 'Adding you to the waitlist'
     case 'createSupportTicket': return 'Opening your support ticket'
+    case 'requestLiveChat': return 'Connecting you to an agent'
     case 'requestCallback': return 'Scheduling your callback'
     case 'navigateToPage': return 'Finding the right page'
     case 'checkLoginStatus': return 'Checking if you\u2019re signed in'
-    case 'saveMemory': return 'Remembering that'
-    case 'forgetMemory': return 'Forgetting that'
+    case 'getWebsiteInfo': return 'Checking Dermaspace info'
     default: return 'Thinking'
   }
 }
@@ -625,12 +650,8 @@ function guessToolFromText(raw: string): string | null {
   if (/(forgot.+password|reset.+password|password reset)/.test(text)) return 'sendPasswordResetEmail'
   if (/(resend|re-send).+(verification|verify.+email)/.test(text)) return 'resendVerificationEmail'
   if (/(open.+ticket|raise.+ticket|file.+ticket|complaint|report.+issue|support.+request)/.test(text)) return 'createSupportTicket'
-  // "Talk to a human" intents (live chat, agent, representative,
-  // customer service, callback, etc.) all route to requestCallback
-  // now that the AI no longer opens live-chat sessions directly.
-  // Staff still get the conversation — it just arrives as a callback
-  // ticket on the support queue instead of an immediate live session.
-  if (/(live ?chat|talk.+(human|agent|representative|rep|someone|customer service)|speak.+(human|agent|representative|rep|someone|customer service)|connect.+(human|agent|representative|rep|customer service)|customer service|customer care|call ?back|call me|reach me|phone me)/.test(text)) return 'requestCallback'
+  if (detectHumanHandoffIntent(raw)) return 'requestLiveChat'
+  if (/(call ?back|call me|reach me|phone me)/.test(text)) return 'requestCallback'
   if (/(book.+consult|free consult|skin consult)/.test(text)) return 'bookConsultation'
   if (/(book|schedule|reschedule|reserve).+(appointment|facial|massage|treatment|session|visit)/.test(text)) return 'createBooking'
   if (/(update|change|edit).+(profile|name|phone|number|details)/.test(text)) return 'updateProfile'
@@ -653,6 +674,7 @@ function guessToolFromText(raw: string): string | null {
   if (/(take me to|go to|open|navigate to|show me|bring me to|jump to).{0,20}(home ?page|homepage|dashboard|booking|book page|services|packages|membership|gift ?cards?|gallery|contact|about|consultation|settings|support|feedback|survey|laser|wallet|sign ?in|sign ?up)/.test(text)) return 'navigateToPage'
   if (/(direction|how do i get|get there|navigate|route|take me|drive to|get to (you|your|the spa))/.test(text)) return 'showLocationsMap'
   if (/(location|address|where.+(you|located)|which branch)/.test(text)) return 'getLocations'
+  if (/(founder|co-founder|who founded|who owns|ceo|coo|leadership|about dermaspace|when.+founded)/.test(text)) return 'getWebsiteInfo'
   if (/(package|membership|deal|bundle|platinum|bridal|couples)/.test(text)) return 'getPackages'
   if (/(gift card|gift voucher|gift.+dermaspace)/.test(text)) return 'getGiftCards'
   if (/(service|treatment|facial|massage|nail|waxing|price list|what.+offer)/.test(text)) return 'getServices'
@@ -702,8 +724,8 @@ function ToolResultCard({
       case 'getPackages': return <Gift className="w-4 h-4" />
       case 'sendPasswordResetEmail': return <Mail className="w-4 h-4" />
       case 'resendVerificationEmail': return <Mail className="w-4 h-4" />
-      case 'getSupportTickets': return <MessageSquare className="w-4 h-4" />
-      case 'createSupportTicket': return <MessageSquare className="w-4 h-4" />
+      case 'getSupportTickets': return <LifeBuoy className="w-4 h-4" />
+      case 'createSupportTicket': return <LifeBuoy className="w-4 h-4" />
       // Notifications → Bell makes more semantic sense than a decorative
       // Sparkles (which the rest of the site no longer uses).
       case 'getNotifications': return <Mail className="w-4 h-4" />
@@ -736,6 +758,7 @@ function ToolResultCard({
       case 'joinBookingWaitlist': return 'Booking Waitlist'
       case 'bookConsultation': return 'Consultation'
       case 'searchServices': return 'Service Search'
+      case 'getWebsiteInfo': return 'Dermaspace Info'
       default: return 'Info'
     }
   }
@@ -755,16 +778,12 @@ function ToolResultCard({
     const amount = formatted.slice(symbol.length)
 
     return (
-      <div className="relative overflow-hidden rounded-2xl bg-[#7B2D8E] text-white shadow-lg shadow-[#7B2D8E]/25">
-        {/* Decorative orbs */}
-        <div className="pointer-events-none absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-10 -left-6 w-28 h-28 rounded-full bg-white/5 blur-2xl" aria-hidden="true" />
-
+      <div className="relative overflow-hidden rounded-2xl bg-[#7B2D8E] text-white border border-[#5E2170]">
         <div className="relative p-4">
           {/* Header row */}
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center ring-1 ring-white/20">
+              <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
                 <Wallet className="w-4 h-4 text-white" />
               </div>
               <div>
@@ -774,7 +793,7 @@ function ToolResultCard({
                 <p className="text-[10px] text-white/60 mt-1 leading-none">Dermaspace Wallet</p>
               </div>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/15 ring-1 ring-white/20">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/15 border border-white/20">
               {currency}
             </span>
           </div>
@@ -785,16 +804,12 @@ function ToolResultCard({
             <span className="text-3xl font-bold tracking-tight tabular-nums leading-none">{amount}</span>
           </div>
 
-          {/* Action chips. onNavigate closes the floating modal so
-              the destination page (wallet) is actually visible after
-              the click — previously the modal stayed mounted on top of
-              the new page, which is why users reported "Top up doesn't
-              work". */}
+          {/* Action chips */}
           <div className="flex items-center gap-2">
             <Link
               href="/dashboard/wallet"
               onClick={() => onNavigate?.()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-white/90 transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-white/90 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
               Top up
@@ -802,7 +817,7 @@ function ToolResultCard({
             <Link
               href="/dashboard/wallet"
               onClick={() => onNavigate?.()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 text-white text-xs font-semibold hover:bg-white/25 transition-colors ring-1 ring-white/20"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 text-white text-xs font-semibold hover:bg-white/25 transition-colors border border-white/20"
             >
               <TrendingUp className="w-3.5 h-3.5" />
               Transactions
@@ -839,7 +854,7 @@ function ToolResultCard({
     }
 
     return (
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-100">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center">
@@ -933,7 +948,7 @@ function ToolResultCard({
       )
     }
     return (
-      <div className="bg-white rounded-2xl p-3 border border-gray-100 shadow-sm">
+      <div className="bg-white rounded-2xl p-3 border border-gray-200">
         <div className="flex items-center justify-between mb-2 px-1">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center">
@@ -1182,7 +1197,7 @@ function ToolResultCard({
         { id: 'ikoyi', name: 'Ikoyi' },
       ]
     const addressListCard = (
-      <div className="rounded-2xl border border-[#7B2D8E]/15 bg-white overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 bg-[#7B2D8E]/5 border-b border-[#7B2D8E]/10">
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex w-6 h-6 items-center justify-center rounded-md bg-[#7B2D8E] text-white flex-shrink-0">
@@ -1195,7 +1210,7 @@ function ToolResultCard({
           <Link
             href={(result.fullMapLink as string) || '/locations'}
             onClick={() => onNavigate?.()}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white text-[10.5px] font-semibold text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20 hover:bg-[#7B2D8E]/10 transition-colors flex-shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white text-[10.5px] font-semibold text-[#7B2D8E] border border-[#7B2D8E]/20 hover:bg-[#7B2D8E]/10 transition-colors flex-shrink-0"
           >
             <Navigation className="w-3 h-3" />
             Open map
@@ -1215,7 +1230,7 @@ function ToolResultCard({
       return addressListCard
     }
     return (
-      <div className="rounded-2xl border border-[#7B2D8E]/15 bg-white overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 bg-[#7B2D8E]/5 border-b border-[#7B2D8E]/10">
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex w-6 h-6 items-center justify-center rounded-md bg-[#7B2D8E] text-white flex-shrink-0">
@@ -1661,7 +1676,7 @@ function ToolResultCard({
         <div className="bg-white rounded-2xl border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] p-4">
           <div className="flex items-center gap-2 mb-2">
             <div className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center">
-              <MessageSquare className="w-3.5 h-3.5" />
+              <LifeBuoy className="w-3.5 h-3.5" />
             </div>
             <span className="text-xs font-semibold text-gray-900">Support Tickets</span>
           </div>
@@ -1669,7 +1684,7 @@ function ToolResultCard({
           <Link
             href="/dashboard/support"
             onClick={() => onNavigate?.()}
-            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold hover:bg-[#6B2278] transition-colors"
+            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold hover:bg-[#7B2D8E]/90 transition-colors"
           >
             <Plus className="w-3 h-3" strokeWidth={2.5} />
             New ticket
@@ -1682,7 +1697,7 @@ function ToolResultCard({
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-100">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center">
-              <MessageSquare className="w-3.5 h-3.5" />
+              <LifeBuoy className="w-3.5 h-3.5" />
             </div>
             <span className="text-xs font-semibold text-gray-900">Support Tickets</span>
           </div>
@@ -1754,7 +1769,7 @@ function ToolResultCard({
       ? `${symbol}${amountRaw.toLocaleString('en-NG')}`
       : null
     return (
-      <div className="relative overflow-hidden rounded-2xl bg-white border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl bg-white border border-gray-200">
         {/* Top accent bar for a bit of premium polish */}
         <div className="h-1 bg-[#7B2D8E]" />
         <div className="p-4">
@@ -1909,7 +1924,7 @@ function LogoutConfirmCard({ message }: { message: string }) {
           <X className="w-4 h-4" strokeWidth={2.5} />
         </div>
         <p className="text-[11.5px] text-gray-600 leading-snug">
-          No problem — you&apos;re still signed in.
+          Understood. You remain signed in.
         </p>
       </div>
     )
@@ -2151,26 +2166,26 @@ export default function DermaAI({
           typeof value === 'function'
             ? (value as (p: boolean) => boolean)(effectivePrev)
             : value
-        if (isControlled) onOpenChange?.(next)
+        if (isControlled && onOpenChange) {
+          queueMicrotask(() => onOpenChange(next))
+        }
         // Broadcast state changes so external listeners (the
         // resilient launcher in DermaAIMount, the voice toggle,
-        // deep-link openers) can stay in sync. We only dispatch on
-        // actual transitions to avoid event storms from no-op
-        // updates, and we skip `openDermaAI` — that event is what
-        // TRIGGERS us to open in the first place, so echoing it
-        // here would re-enter the same handler.
+        // deep-link openers) can stay in sync. Deferred to a microtask
+        // so listeners never call setState synchronously inside our
+        // own state updater.
         if (
           typeof window !== 'undefined' &&
           next !== effectivePrev &&
           next === false
         ) {
-          try {
-            window.dispatchEvent(new Event('closeDermaAI'))
-          } catch {
-            /* older browsers without Event constructor support —
-               launcher will still become visible on next pointer
-               interaction / route change */
-          }
+          queueMicrotask(() => {
+            try {
+              window.dispatchEvent(new Event('closeDermaAI'))
+            } catch {
+              /* older browsers without Event constructor support */
+            }
+          })
         }
         return next
       })
@@ -2197,7 +2212,17 @@ export default function DermaAI({
   // Per-row menu popover (the "⋯" kebab on each sidebar chat). Only one
   // menu can be open at a time; clicking another row's kebab swaps it.
   const [openMenuSessionId, setOpenMenuSessionId] = useState<string | null>(null)
-  const [userInfo, setUserInfo] = useState<UserInfo>({})
+  const { user: authUser, preferences: authPreferences, isLoading: authLoading } = useAuth()
+  const [userInfo, setUserInfo] = useState<UserInfo>(() =>
+    authUser
+      ? {
+          name: authUser.firstName,
+          email: authUser.email,
+          avatarUrl: authUser.avatarUrl ?? null,
+          preferences: authPreferences || undefined,
+        }
+      : {}
+  )
   const [messages, setMessages] = useState<Message[]>([])
   const [hasHydrated, setHasHydrated] = useState(false)
   const [input, setInput] = useState('')
@@ -2339,17 +2364,88 @@ export default function DermaAI({
   // /api/auth/me check is still in flight). We only branch on the
   // explicit `false` case so first-paint never flashes a sign-in card
   // to a logged-in user whose auth check hasn't resolved yet.
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null)
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(() =>
+    authLoading ? null : Boolean(authUser)
+  )
   // Images staged in the composer (already uploaded to Blob) waiting to be
   // attached to the next outgoing message.
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const messagesScrollRef = useRef<HTMLDivElement>(null)
+  const isNearBottomRef = useRef(true)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = messagesScrollRef.current
+    if (!el) return
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    isNearBottomRef.current = distFromBottom < 120
+  }, [])
+
+  const scrollToLatestMessage = useCallback((force = false) => {
+    if (!force && !isNearBottomRef.current) return
+    setTimeout(() => {
+      const el = messagesScrollRef.current
+      if (el) {
+        if (!force && !isNearBottomRef.current) return
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+        return
+      }
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }, 60)
+  }, [])
+
+  const latestMessagesRef = useRef<Message[]>(messages)
+  useEffect(() => {
+    latestMessagesRef.current = messages
+  }, [messages])
+
+  const handleSessionFinalized = useCallback(
+    (payload: FinalizedLiveSessionPayload) => {
+      const entries = convertLiveChatMessagesToThreadEntries({
+        sessionId: payload.session.id,
+        supportCode: payload.session.supportCode || payload.session.id,
+        staffName: payload.staff?.displayName || null,
+        staffAvatarUrl: payload.staff?.avatarUrl || null,
+        messages: payload.messages,
+      })
+      if (entries.length === 0) return
+
+      const toAppend: Message[] = entries.map((entry) => ({
+        id: entry.id,
+        role: entry.role,
+        content: entry.content,
+        aiContent: entry.aiContent,
+        timestamp: entry.timestampIso ? new Date(entry.timestampIso) : new Date(),
+        liveChatMeta: entry.liveChatMeta,
+      }))
+
+      const existingIds = new Set(latestMessagesRef.current.map((m) => m.id))
+      const fresh = toAppend.filter((m) => !existingIds.has(m.id))
+      if (fresh.length === 0) return
+
+      const next = [...latestMessagesRef.current, ...fresh]
+      latestMessagesRef.current = next
+      setMessages(next)
+    },
+    [],
+  )
+
+  const onLiveChatLeftRef = useRef<() => void>(() => {})
+
+  // Unified live human representative handoff (runs inside this same chat
+  // panel rather than popping a separate floating live-chat window).
+  const inlineLiveChat = useInlineLiveChat({
+    isOpen,
+    onSessionChange: () => scrollToLatestMessage(false),
+    onSessionFinalized: handleSessionFinalized,
+    onLiveChatLeftAndClosed: () => onLiveChatLeftRef.current(),
+  })
 
   // ── Mistral Voxtral live-listen loop (replaces webkitSpeechRecognition
   // for Derma AI Live's voice-to-voice mode) ─────────────────────────
@@ -2560,7 +2656,6 @@ export default function DermaAI({
   // Kept client-side (localStorage) so it survives across sessions on the
   // same device without requiring a server round-trip.
   const [memories, setMemories] = useState<string[]>([])
-  const [recentlyRemembered, setRecentlyRemembered] = useState<string | null>(null)
 
   // Hydrate chat-panel UI preferences (text size + capability toggles)
   // on mount. These are shared across all users on the device — they
@@ -2599,35 +2694,60 @@ export default function DermaAI({
     } catch { /* ignore quota */ }
   }, [textSize, memoryEnabled, proactiveSuggestions, inlineMapsEnabled, voiceEnabled])
 
-  // Hydrate memories once on mount. Schema: { memories: string[] }.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
+  // Read/write helpers for `derma-ai-memories`. Persisting directly inside
+  // mutation callbacks (instead of an unguarded `useEffect([memories])`)
+  // guarantees mount/StrictMode never clobbers saved memories with `[]`.
+  const readStoredMemories = useCallback((): string[] => {
+    if (typeof window === 'undefined') return []
     try {
       const raw = localStorage.getItem('derma-ai-memories')
       if (raw) {
         const parsed = JSON.parse(raw) as { memories?: unknown }
         if (Array.isArray(parsed.memories)) {
-          setMemories(parsed.memories.filter((m): m is string => typeof m === 'string'))
+          return parsed.memories.filter((m): m is string => typeof m === 'string')
         }
       }
     } catch {
       /* ignore corrupt */
     }
+    return []
   }, [])
 
-  // Persist memory list whenever it changes. Cap at 30 so we never send
-  // an unbounded prompt to the model.
-  useEffect(() => {
+  const persistMemories = useCallback((next: string[]) => {
     if (typeof window === 'undefined') return
     try {
-      localStorage.setItem(
-        'derma-ai-memories',
-        JSON.stringify({ memories: memories.slice(0, 30) }),
-      )
+      if (next.length === 0) {
+        localStorage.removeItem('derma-ai-memories')
+      } else {
+        localStorage.setItem(
+          'derma-ai-memories',
+          JSON.stringify({ memories: next.slice(0, 30) }),
+        )
+      }
     } catch {
       /* quota */
     }
-  }, [memories])
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    setMemories(readStoredMemories())
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'derma-ai-memories') {
+        setMemories(readStoredMemories())
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [readStoredMemories])
+
+  // Re-sync memories from storage whenever the Settings sheet opens so changes
+  // made on /dashboard/settings or in another tab show up immediately.
+  useEffect(() => {
+    if (!showSettingsSheet) return
+    setMemories(readStoredMemories())
+  }, [showSettingsSheet, readStoredMemories])
 
   // Push a new fact. Dedup by lowercase string so we don't fill the
   // list with near-duplicates.
@@ -2637,22 +2757,24 @@ export default function DermaAI({
     setMemories((prev) => {
       const lower = trimmed.toLowerCase()
       if (prev.some((m) => m.toLowerCase() === lower)) return prev
-      return [trimmed, ...prev].slice(0, 30)
+      const next = [trimmed, ...prev].slice(0, 30)
+      persistMemories(next)
+      return next
     })
-    // Flash a tiny "Remembered…" toast for 2.5s.
-    setRecentlyRemembered(trimmed)
-    setTimeout(() => {
-      setRecentlyRemembered((current) => (current === trimmed ? null : current))
-    }, 2500)
-  }, [])
+  }, [persistMemories])
 
   const removeMemory = useCallback((fact: string) => {
-    setMemories((prev) => prev.filter((m) => m !== fact))
-  }, [])
+    setMemories((prev) => {
+      const next = prev.filter((m) => m !== fact)
+      persistMemories(next)
+      return next
+    })
+  }, [persistMemories])
 
   const clearAllMemories = useCallback(() => {
+    persistMemories([])
     setMemories([])
-  }, [])
+  }, [persistMemories])
   // Expose memory helpers globally so the settings page can read/write
   // the same list without needing a React context. Namespaced under
   // __dermaAI so it doesn't collide with anything else.
@@ -2689,43 +2811,140 @@ export default function DermaAI({
     }
   }, [])
 
-  // Clear all chat sessions — belt-and-braces: wipe state + localStorage
-  // so a refresh lands in the pristine welcome state. Also resets the
-  // active conversation so the sidebar + main pane stay in sync.
+  // Refs for DB sync & in-memory tombstones (never persisted in localStorage)
+  const remoteHydratedRef = useRef<boolean>(false)
+  const syncPutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const suppressNextSyncRef = useRef<boolean>(false)
+  const clearInFlightRef = useRef<boolean>(false)
+  const deletedSessionIdsRef = useRef<Set<string>>(new Set())
+  const clearedAtRef = useRef<string | null>(null)
+  const teardownActiveTurnRef = useRef<() => void>(() => {})
+
+  const purgeLegacyDermaChatLocalStorage = useCallback(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const toRemove: string[] = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)
+        if (!k) continue
+        if (
+          k === 'derma-chat-sessions' ||
+          k === 'derma-chat-active' ||
+          k.startsWith('derma-chat-sessions::') ||
+          k.startsWith('derma-chat-active::') ||
+          k.startsWith('derma-chat-deleted::') ||
+          k.startsWith('derma-chat-cleared::')
+        ) {
+          toRemove.push(k)
+        }
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k))
+    } catch { /* ignore storage errors */ }
+  }, [])
+
+  // Clear all chat sessions — abort any active stream, wipe React state,
+  // ephemeral guest sessionStorage, AND PostgreSQL (/api/derma/sessions) with
+  // a clock-skew-safe cleared_at watermark + tombstones so cleared chats never
+  // resurrect across focus events or other devices.
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false)
   const clearAllSessions = useCallback(() => {
+    teardownActiveTurnRef.current()
+    setStreamingContent('')
+    setActiveTool(null)
+    setInput('')
+    setPendingAttachments([])
+    setFeedbackTargetId(null)
+    setEditingMessageId(null)
+    setSelectTextId(null)
+
+    const snap = syncSnapshotRef.current
+    let latestMsgMs = Date.now()
+    for (const s of snap.sessions) {
+      if (s.id) deletedSessionIdsRef.current.add(s.id)
+      const createdMs = s.createdAt instanceof Date ? s.createdAt.getTime() : new Date(s.createdAt).getTime()
+      if (Number.isFinite(createdMs) && createdMs >= latestMsgMs) latestMsgMs = createdMs + 1
+      for (const m of s.messages ?? []) {
+        const ts = m.timestamp instanceof Date ? m.timestamp.getTime() : new Date(m.timestamp).getTime()
+        if (Number.isFinite(ts) && ts >= latestMsgMs) latestMsgMs = ts + 1
+      }
+    }
+    if (snap.currentSessionId) {
+      deletedSessionIdsRef.current.add(snap.currentSessionId)
+    }
+    const activeFirstUser = snap.messages.find((m) => m.role === 'user')
+    if (activeFirstUser?.id) {
+      deletedSessionIdsRef.current.add(activeFirstUser.id)
+    }
+    for (const m of snap.messages) {
+      const ts = m.timestamp instanceof Date ? m.timestamp.getTime() : new Date(m.timestamp).getTime()
+      if (Number.isFinite(ts) && ts >= latestMsgMs) latestMsgMs = ts + 1
+    }
+
+    const nowIso = new Date(latestMsgMs).toISOString()
+    clearedAtRef.current = nowIso
+    if (syncPutTimerRef.current) {
+      clearTimeout(syncPutTimerRef.current)
+      syncPutTimerRef.current = null
+    }
+    suppressNextSyncRef.current = true
     setSessions([])
     setCurrentSessionId('')
+    purgeLegacyDermaChatLocalStorage()
     try {
-      localStorage.removeItem('derma-chat-sessions')
-      localStorage.removeItem('derma-chat-active')
-    } catch {
-      /* quota */
+      sessionStorage.removeItem('derma-anon-sessions')
+      sessionStorage.removeItem('derma-anon-active')
+    } catch { /* ignore */ }
+    if (isLoggedIn === true) {
+      clearInFlightRef.current = true
+      const deletedIdsSnapshot = Array.from(deletedSessionIdsRef.current)
+      void fetch('/api/derma/sessions', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deleted_ids: deletedIdsSnapshot,
+          cleared_at: nowIso,
+        }),
+      })
+        .then(async (r) => {
+          if (!r.ok) return
+          const d = (await r.json().catch(() => null)) as {
+            cleared_at?: string
+            deleted_ids?: string[]
+          } | null
+          if (d?.cleared_at) {
+            const serverMs = new Date(d.cleared_at).getTime()
+            const localMs = clearedAtRef.current ? new Date(clearedAtRef.current).getTime() : 0
+            if (Number.isFinite(serverMs) && serverMs > localMs) {
+              clearedAtRef.current = d.cleared_at
+            }
+          }
+          if (Array.isArray(d?.deleted_ids)) {
+            for (const id of d.deleted_ids) {
+              if (typeof id === 'string' && id) deletedSessionIdsRef.current.add(id)
+            }
+          }
+        })
+        .catch(() => { /* keep local tombstones & clearedAtRef so next sync pushes clear */ })
+        .finally(() => {
+          clearInFlightRef.current = false
+        })
     }
-    // Also wipe the server-side copy so the clear syncs across
-    // devices. Fail-soft — if the user is signed out this 401s and
-    // we don't surface anything (the local clear is the source of
-    // truth for the current view).
-    void fetch('/api/derma/sessions', {
-      method: 'DELETE',
-      credentials: 'same-origin',
-    }).catch(() => { /* ignore */ })
-    const greeting = userInfo.name
-      ? `Hello ${userInfo.name}! How can I help you today?`
-      : "Hello! How can I help you today?"
     setMessages([{
-      id: Date.now().toString(),
+      id: '1',
       role: 'assistant',
-      content: greeting,
+      content: 'Hello. How may I assist you today?',
       timestamp: new Date(),
       actions: [
         { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
-        { title: 'Browse Services', description: 'View all', link: '/services', icon: 'sparkles' },
+        { title: 'Browse Services', description: 'View all', link: '/services', icon: 'services' },
       ],
     }])
     setShowClearAllConfirm(false)
     setShowSidebar(false)
-  }, [userInfo.name])
+    setLiveHintDismissed(true)
+  }, [isLoggedIn, purgeLegacyDermaChatLocalStorage])
 
   // Export the CURRENT conversation as a tidy plain-text transcript.
   // Tool results are flattened to a short summary line so the file is
@@ -2734,7 +2953,7 @@ export default function DermaAI({
   const exportCurrentChat = useCallback(() => {
     if (messages.length === 0) return
     const lines: string[] = []
-    lines.push('Derma AI — Conversation export')
+    lines.push('Derma AI Conversation Export')
     lines.push(`Exported: ${new Date().toLocaleString()}`)
     if (userInfo.name) lines.push(`User: ${userInfo.name}`)
     lines.push('')
@@ -2825,60 +3044,48 @@ export default function DermaAI({
   // `undefined` = we haven't resolved auth yet on this mount.
   const previousAuthRef = useRef<boolean | undefined>(undefined)
 
-  // Fetch user info
+  // Keep Derma AI synced with the shared server-bootstrapped auth store
+  // (0ms on initial paint, zero duplicate /api/auth/me requests, and reacts
+  // immediately to sign-in / sign-out / profile updates).
+  const authUserId = authUser?.id ?? null
+  const authFirstName = authUser?.firstName ?? ''
+  const authEmail = authUser?.email ?? ''
+  const authAvatarUrl = authUser?.avatarUrl ?? null
+  const authPrefsSerialized = authPreferences ? JSON.stringify(authPreferences) : ''
+
   useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await fetch('/api/auth/me')
-        if (res.ok) {
-          const data = await res.json()
-          if (data.user) {
-            setUserInfo({
-              name: data.user.firstName,
-              email: data.user.email,
-              avatarUrl: data.user.avatarUrl ?? null,
-              preferences: data.preferences || undefined
-            })
-            setIsLoggedIn(true)
-            // Sign-in succeeded: clear the anonymous bucket so the
-            // pre-login "hello guest" chat doesn't linger on a shared
-            // device for the next anonymous visitor.
-            try {
-              localStorage.removeItem('derma-chat-sessions::__anon__')
-              localStorage.removeItem('derma-chat-active::__anon__')
-            } catch { /* ignore */ }
-          } else {
-            setIsLoggedIn(false)
-            setUserInfo({})
-          }
-        } else {
-          // 401 / 403 / anything non-OK means no session.
-          setIsLoggedIn(false)
-          setUserInfo({})
+    if (authLoading) return
+    if (authUserId) {
+      let parsedPrefs: UserInfo['preferences'] | undefined
+      if (authPrefsSerialized) {
+        try {
+          parsedPrefs = JSON.parse(authPrefsSerialized) as UserInfo['preferences']
+        } catch {
+          parsedPrefs = undefined
         }
-      } catch {
-        // Network error — treat as anonymous so the assistant still
-        // nudges the user to sign in instead of silently asking for
-        // permission to an account it can't read.
-        setIsLoggedIn(false)
-        setUserInfo({})
       }
+      setUserInfo({
+        name: authFirstName,
+        email: authEmail,
+        avatarUrl: authAvatarUrl,
+        preferences: parsedPrefs,
+      })
+      setIsLoggedIn(true)
+      // Sign-in succeeded: clear ephemeral guest sessionStorage and any legacy localStorage keys
+      purgeLegacyDermaChatLocalStorage()
+      try {
+        sessionStorage.removeItem('derma-anon-sessions')
+        sessionStorage.removeItem('derma-anon-active')
+      } catch { /* ignore */ }
+    } else {
+      setIsLoggedIn(false)
+      setUserInfo({})
     }
-    fetchUser()
-  }, [])
+  }, [authLoading, authUserId, authFirstName, authEmail, authAvatarUrl, authPrefsSerialized, purgeLegacyDermaChatLocalStorage])
 
   // Auth transition watcher. When we detect a sign-OUT (was logged in
-  // on a previous tick, now logged out) we:
-  //   1. Blank the on-screen conversation so the signed-out viewer
-  //      doesn't see the just-departed user's last messages.
-  //   2. Close the chat widget so the next opener starts fresh.
-  //   3. Close any open consent / sidebar / settings surfaces.
-  //   4. Revoke account-access consent — connecting to Derma AI has
-  //      to happen again on the next sign-in.
-  //   5. Wipe BOTH the previous user's chat bucket AND the anonymous
-  //      bucket so a later visitor on the same device starts clean.
-  // The hydration effect below will then re-run against the new
-  // (anonymous) scope and populate an empty state.
+  // on a previous tick, now logged out) we wipe React state, consent,
+  // ephemeral sessionStorage, and any legacy localStorage chat keys.
   useEffect(() => {
     if (isLoggedIn === null) return
     const prev = previousAuthRef.current
@@ -2892,89 +3099,194 @@ export default function DermaAI({
       setShowSettingsSheet(false)
       setShowConsentPrompt(false)
       setAccountAccessConsent(false)
+      deletedSessionIdsRef.current = new Set()
+      clearedAtRef.current = null
+      remoteHydratedRef.current = false
+      purgeLegacyDermaChatLocalStorage()
       try {
         localStorage.removeItem('derma-account-consent')
-        localStorage.removeItem('derma-chat-sessions::__anon__')
-        localStorage.removeItem('derma-chat-active::__anon__')
-        // Sweep every user-scoped bucket — safest for shared devices.
-        // Keys look like `derma-chat-sessions::u:email@x.com`.
-        const toRemove: string[] = []
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i)
-          if (!k) continue
-          if (k.startsWith('derma-chat-sessions::') || k.startsWith('derma-chat-active::')) {
-            toRemove.push(k)
-          }
-        }
-        toRemove.forEach((k) => localStorage.removeItem(k))
-      } catch { /* ignore quota / storage errors */ }
+        sessionStorage.removeItem('derma-anon-sessions')
+        sessionStorage.removeItem('derma-anon-active')
+      } catch { /* ignore storage errors */ }
     }
-  }, [isLoggedIn])
+  }, [isLoggedIn, purgeLegacyDermaChatLocalStorage])
 
-  // Per-user storage scope. Chat sessions + active conversation are
-  // saved under a key that includes the signed-in user's email so a
-  // signed-out visitor (or a DIFFERENT user on the same device) NEVER
-  // inherits the previous account's chat history. Anonymous visitors
-  // get their own "__anon__" bucket that is cleared the moment
-  // somebody signs in, so no crossover leaks the other direction
-  // either.
-  //
-  // We intentionally include the auth state in the bucket so hydration
-  // re-runs whenever login / logout happens, and the in-memory
-  // messages/sessions are reset to whatever belongs to the new
-  // identity (or an empty state for a brand-new anonymous viewer).
-  const storageScope =
+  const userScopeEmail =
     isLoggedIn === null
       ? null
       : isLoggedIn && userInfo?.email
-        ? `u:${userInfo.email.toLowerCase()}`
+        ? userInfo.email.toLowerCase()
         : '__anon__'
-  const sessionsKey = storageScope ? `derma-chat-sessions::${storageScope}` : null
-  const activeKey = storageScope ? `derma-chat-active::${storageScope}` : null
 
-  // Hydrate from localStorage whenever the storage scope changes (i.e.
-  // initial mount once auth resolves, then again on sign-in/sign-out).
-  // Previously this was a one-shot effect keyed to [], which meant a
-  // user's chats persisted in a shared global key and leaked across
-  // sign-out, sign-in as someone else, etc.
-  useEffect(() => {
-    if (!sessionsKey || !activeKey) return
+  // -----------------------------------------------------------------
+  // Server-side sync (PostgreSQL /api/derma/sessions) for signed-in users.
+  // Zero localStorage usage for chat sessions, active chat, or deletions.
+  // -----------------------------------------------------------------
+  const remoteSyncedAtRef = useRef<number>(0)
+  const syncSnapshotRef = useRef<{
+    sessions: ChatSession[]
+    messages: Message[]
+    currentSessionId: string
+    isOpen: boolean
+    userName: string | undefined
+  }>({
+    sessions: [],
+    messages: [],
+    currentSessionId: '',
+    isOpen: false,
+    userName: undefined,
+  })
+  syncSnapshotRef.current = {
+    sessions,
+    messages,
+    currentSessionId,
+    isOpen,
+    userName: userInfo.name,
+  }
 
-    let hadActive = false
+  const syncRemoteSessions = useCallback(async () => {
+    if (isLoggedIn !== true || clearInFlightRef.current) return
     try {
-      // One-time migration: fold the legacy global keys into the
-      // currently-signed-in user's bucket the first time we see them,
-      // then delete them. That way an existing user doesn't lose the
-      // chat they were in the middle of when we shipped this change.
-      const legacySessions = localStorage.getItem('derma-chat-sessions')
-      const legacyActive = localStorage.getItem('derma-chat-active')
-      if (legacySessions || legacyActive) {
-        if (legacySessions && !localStorage.getItem(sessionsKey)) {
-          localStorage.setItem(sessionsKey, legacySessions)
+      const res = await fetch('/api/derma/sessions', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      })
+      if (!res.ok) return
+      const data = (await res.json()) as {
+        sessions?: SyncableChatSession[]
+        active?: SyncableActiveChat | null
+        deleted_ids?: string[]
+        cleared_at?: string | null
+        updated_at?: string | null
+      }
+      const serverUpdated = data.updated_at
+        ? new Date(data.updated_at).getTime()
+        : 0
+      remoteSyncedAtRef.current = serverUpdated
+
+      const snap = syncSnapshotRef.current
+      const hasRealLocalActive = snap.messages.some((m) => m.role === 'user')
+      const localActivePayload: SyncableActiveChat | null = hasRealLocalActive
+        ? {
+            sessionId: snap.currentSessionId,
+            messages: snap.messages as unknown as SyncableActiveChat['messages'],
+            isOpen: snap.isOpen,
+          }
+        : null
+
+      const reconciled = reconcileDermaSessions({
+        localSessions: snap.sessions as unknown as SyncableChatSession[],
+        serverSessions: Array.isArray(data.sessions) ? data.sessions : [],
+        localDeletedIds: Array.from(deletedSessionIdsRef.current),
+        serverDeletedIds: Array.isArray(data.deleted_ids) ? data.deleted_ids : [],
+        localClearedAt: clearedAtRef.current,
+        serverClearedAt: data.cleared_at ?? null,
+        active: localActivePayload ?? data.active ?? null,
+      })
+
+      deletedSessionIdsRef.current = new Set(reconciled.deletedIds)
+      clearedAtRef.current = reconciled.clearedAt
+
+      const nextSessions: ChatSession[] = reconciled.sessions.map((s) => ({
+        ...(s as unknown as ChatSession),
+        createdAt: s.createdAt ? new Date(s.createdAt) : new Date(),
+        messages: (s.messages ?? []).map((m) => ({
+          ...(m as unknown as Message),
+          timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
+        })),
+      }))
+
+      suppressNextSyncRef.current = !reconciled.shouldPushToServer
+      setSessions(nextSessions)
+
+      if (hasRealLocalActive && reconciled.active === null) {
+        setCurrentSessionId('')
+        setMessages([{
+          id: '1',
+          role: 'assistant',
+          content: 'Hello. How may I assist you today?',
+          timestamp: new Date(),
+          actions: [
+            { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
+            { title: 'Browse Services', description: 'View all', link: '/services', icon: 'services' },
+          ],
+        }])
+      } else if (
+        !hasRealLocalActive &&
+        reconciled.active &&
+        Array.isArray(reconciled.active.messages) &&
+        reconciled.active.messages.length > 0
+      ) {
+        const restoredActive = reconciled.active.messages.map((m) => ({
+          ...(m as unknown as Message),
+          timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
+        }))
+        if (reconciled.active.sessionId) {
+          setCurrentSessionId(reconciled.active.sessionId)
         }
-        if (legacyActive && !localStorage.getItem(activeKey)) {
-          localStorage.setItem(activeKey, legacyActive)
-        }
-        localStorage.removeItem('derma-chat-sessions')
-        localStorage.removeItem('derma-chat-active')
+        setMessages(restoredActive)
+      } else if (!remoteHydratedRef.current && !hasRealLocalActive) {
+        setCurrentSessionId('')
+        setMessages([])
       }
 
-      const savedSessions = localStorage.getItem(sessionsKey)
+      remoteHydratedRef.current = true
+
+      if (reconciled.shouldPushToServer) {
+        void fetch('/api/derma/sessions', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessions: nextSessions,
+            active: reconciled.active,
+            deleted_ids: reconciled.deletedIds,
+            cleared_at: reconciled.clearedAt,
+          }),
+        }).catch(() => { /* ignore */ })
+      }
+    } catch {
+      /* transient network error — keep in-memory state */
+    }
+  }, [isLoggedIn])
+
+  // Initial hydration: signed-in users hydrate directly from PostgreSQL;
+  // guests hydrate only from ephemeral tab sessionStorage. Zero localStorage.
+  useEffect(() => {
+    if (!userScopeEmail || isLoggedIn === null) return
+    purgeLegacyDermaChatLocalStorage()
+
+    if (isLoggedIn === true) {
+      let cancelled = false
+      remoteHydratedRef.current = false
+      setHasHydrated(false)
+      void syncRemoteSessions().finally(() => {
+        if (!cancelled) setHasHydrated(true)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    // Anonymous guest: sessionStorage only (tab-scoped, never localStorage)
+    let hadActive = false
+    try {
+      const savedSessions = sessionStorage.getItem('derma-anon-sessions')
       if (savedSessions) {
         const parsed = JSON.parse(savedSessions) as ChatSession[]
-        const restored = parsed.map((s) => ({
-          ...s,
-          createdAt: new Date(s.createdAt),
-          messages: s.messages.map((m) => ({ ...m, timestamp: new Date(m.timestamp) })),
-        }))
+        const restored = parsed
+          .map((s) => ({
+            ...s,
+            createdAt: new Date(s.createdAt),
+            messages: (s.messages ?? []).map((m) => ({ ...m, timestamp: new Date(m.timestamp) })),
+          }))
+          .filter((s) => s.id && !deletedSessionIdsRef.current.has(s.id))
         setSessions(restored)
       } else {
-        // Nothing saved under this scope → reset the list so the old
-        // user's sessions don't linger in React state.
         setSessions([])
       }
 
-      const savedActive = localStorage.getItem(activeKey)
+      const savedActive = sessionStorage.getItem('derma-anon-active')
       if (savedActive) {
         const {
           sessionId,
@@ -2985,57 +3297,43 @@ export default function DermaAI({
           messages: Message[]
           isOpen?: boolean
         }
-        if (Array.isArray(activeMessages) && activeMessages.length > 0) {
+        if (
+          (!sessionId || !deletedSessionIdsRef.current.has(sessionId)) &&
+          Array.isArray(activeMessages) &&
+          activeMessages.length > 0
+        ) {
           setCurrentSessionId(sessionId || '')
-          setMessages(
-            activeMessages.map((m) => ({ ...m, timestamp: new Date(m.timestamp) })),
-          )
+          setMessages(activeMessages.map((m) => ({ ...m, timestamp: new Date(m.timestamp) })))
           if (wasOpen) setIsOpen(true)
           hadActive = true
         }
       }
-
       if (!hadActive) {
-        // New scope with no active chat → wipe in-memory so the
-        // welcome greeting for THIS identity gets re-generated.
         setCurrentSessionId('')
         setMessages([])
       }
     } catch {
-      /* ignore corrupt storage */
+      /* ignore corrupt sessionStorage */
     }
     setHasHydrated(true)
-  }, [sessionsKey, activeKey])
+  }, [userScopeEmail, isLoggedIn, purgeLegacyDermaChatLocalStorage, syncRemoteSessions])
 
-  // Set welcome message ONLY on first mount (after hydration, if no active chat).
-  // Greeting + action cards now branch on just two states — being signed in
-  // implies Derma can act on the user's account, so we drop the dedicated
-  // "Link account" card (it was confusing logged-in users who already had a
-  // session, see screenshot from 4/25). Anonymous viewers still get a clear
-  // sign-in nudge inline in the greeting copy.
   useEffect(() => {
     if (!hasHydrated) return
     if (messages.length > 0) return
-    // Wait for the auth check to resolve so we don't flash a generic
-    // "sign in" card to a user whose /api/auth/me hasn't come back yet.
     if (isLoggedIn === null) return
 
     const greeting = isLoggedIn
-      ? userInfo.name
-        ? `Hello ${userInfo.name}! I\u2019m Derma, your personal spa assistant at Dermaspace. I can check your wallet, manage your bookings, and answer anything about services or pricing. How can I help you today?`
-        : "Hello! I\u2019m Derma, your personal spa assistant at Dermaspace. I can help you book appointments, check services and prices, find our locations, and answer any questions. How can I help you today?"
-      : "Hello! I\u2019m Derma, your Dermaspace spa assistant. Ask me about services, prices, or locations — or [sign in](/signin) and I can check your wallet, manage bookings, and keep things personal."
+      ? 'Hello. I am Derma, your skincare advisor and spa assistant at Dermaspace. How may I assist you today?'
+      : 'Hello. I am Derma, your Dermaspace spa assistant. Ask me about services, prices, or locations, or [sign in](/signin) to check your wallet and manage bookings.'
 
-    // Logged-in users always get useful, action-oriented suggestions.
-    // Anonymous viewers get discovery-oriented ones; signing in is
-    // surfaced via the inline "[sign in](/signin)" link in the greeting.
     const actions: ActionCard[] = isLoggedIn
       ? [
           { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
-          { title: 'Browse Services', description: 'View all', link: '/services', icon: 'sparkles' },
+          { title: 'Browse Services', description: 'View all', link: '/services', icon: 'services' },
         ]
       : [
-          { title: 'Browse Services', description: 'View all', link: '/services', icon: 'sparkles' },
+          { title: 'Browse Services', description: 'View all', link: '/services', icon: 'services' },
           { title: 'Find a Location', description: 'Visit us', link: '/contact', icon: 'map' },
         ]
 
@@ -3048,142 +3346,82 @@ export default function DermaAI({
     }])
   }, [hasHydrated, userInfo.name, messages.length, isLoggedIn])
 
-  // Persist the saved sessions list to localStorage whenever it changes.
-  // Writes go to the CURRENT user's bucket — never the global key —
-  // so a later sign-out cannot reveal this chat to the next viewer.
+  // Persist ephemeral guest sessions to sessionStorage (never localStorage, never for signed-in users).
   useEffect(() => {
-    if (!hasHydrated || !sessionsKey) return
+    if (!hasHydrated || isLoggedIn !== false) return
     try {
-      localStorage.setItem(sessionsKey, JSON.stringify(sessions))
+      sessionStorage.setItem('derma-anon-sessions', JSON.stringify(sessions))
     } catch { /* quota */ }
-  }, [sessions, hasHydrated, sessionsKey])
+  }, [sessions, hasHydrated, isLoggedIn])
 
-  // Persist the ACTIVE conversation (messages + sessionId + open state) on every
-  // change so a page refresh restores the exact chat + open-modal state.
+  // Persist active guest conversation to sessionStorage (never localStorage, never for signed-in users).
   useEffect(() => {
-    if (!hasHydrated || !activeKey) return
+    if (!hasHydrated || isLoggedIn !== false) return
     const hasRealContent = messages.some(m => m.role === 'user')
     try {
       if (hasRealContent) {
-        localStorage.setItem(
-          activeKey,
+        sessionStorage.setItem(
+          'derma-anon-active',
           JSON.stringify({ sessionId: currentSessionId, messages, isOpen })
         )
-      } else if (!isOpen) {
-        localStorage.removeItem(activeKey)
+      } else {
+        sessionStorage.removeItem('derma-anon-active')
       }
     } catch { /* quota */ }
-  }, [messages, currentSessionId, hasHydrated, isOpen, activeKey])
+  }, [messages, currentSessionId, hasHydrated, isOpen, isLoggedIn])
 
-  // -----------------------------------------------------------------
-  // Server-side sync (so chats survive a cache wipe / re-install).
-  //
-  // When the user is signed in, we mirror the same sessions blob to
-  // /api/derma/sessions. Reads only run once per scope change (on
-  // sign-in or mount) and prefer the FRESHER side — if the server has
-  // newer data than localStorage, we replace local state with it; if
-  // the local copy is newer, the next debounced PUT below pushes it
-  // up. Writes are debounced 1500ms so a fast back-and-forth
-  // conversation doesn't hammer the DB.
-  // -----------------------------------------------------------------
-  const remoteSyncedAtRef = useRef<number>(0)
   useEffect(() => {
-    if (!hasHydrated) return
-    if (isLoggedIn !== true) return
-    let cancelled = false
-    ;(async () => {
-      try {
-        const res = await fetch('/api/derma/sessions', {
-          credentials: 'same-origin',
-        })
-        if (!res.ok) return
-        const data = (await res.json()) as {
-          sessions?: Array<{
-            id: string
-            title?: string
-            createdAt?: string
-            messages?: Array<{ id: string; timestamp?: string }>
-          }>
-          active?: {
-            sessionId?: string
-            messages?: Array<{ id: string; timestamp?: string }>
-            isOpen?: boolean
-          } | null
-          updated_at?: string | null
-        }
-        if (cancelled) return
-        const serverUpdated = data.updated_at
-          ? new Date(data.updated_at).getTime()
-          : 0
-        remoteSyncedAtRef.current = serverUpdated
-        // Only adopt the server's sessions list if the server has
-        // content and the local list is empty (typical "cache cleared,
-        // sign in on a new device" case). When the local copy has
-        // sessions already we prefer it — the next PUT will reconcile.
-        if (Array.isArray(data.sessions) && data.sessions.length > 0) {
-          setSessions((local) => {
-            if (local.length > 0) return local
-            return data.sessions!.map((s) => ({
-              ...(s as unknown as ChatSession),
-              createdAt: s.createdAt ? new Date(s.createdAt) : new Date(),
-              messages: (s.messages ?? []).map((m) => ({
-                ...(m as unknown as Message),
-                timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
-              })),
-            }))
-          })
-        }
-        // Restore the in-flight conversation if we don't already have
-        // one in memory (i.e. nothing was hydrated from localStorage).
-        if (
-          data.active &&
-          Array.isArray(data.active.messages) &&
-          data.active.messages.length > 0
-        ) {
-          setMessages((local) => {
-            const hasContent = local.some((m) => m.role === 'user')
-            if (hasContent) return local
-            const restored = data.active!.messages!.map((m) => ({
-              ...(m as unknown as Message),
-              timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
-            }))
-            if (data.active!.sessionId) setCurrentSessionId(data.active!.sessionId)
-            return restored
-          })
-        }
-      } catch {
-        /* network blip — localStorage covers us */
-      }
-    })()
-    return () => {
-      cancelled = true
+    if (!hasHydrated || isLoggedIn !== true) return
+
+    const onFocus = () => {
+      void syncRemoteSessions()
     }
-  }, [hasHydrated, isLoggedIn, sessionsKey])
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncRemoteSessions()
+      }
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [hasHydrated, isLoggedIn, syncRemoteSessions])
 
   useEffect(() => {
     if (!hasHydrated) return
     if (isLoggedIn !== true) return
-    // Defer write so a typing burst settles into ONE PUT.
+    if (!remoteHydratedRef.current) return
+    if (suppressNextSyncRef.current) {
+      suppressNextSyncRef.current = false
+      return
+    }
     const handle = setTimeout(() => {
+      syncPutTimerRef.current = null
       const hasRealContent = messages.some((m) => m.role === 'user')
-      // Serialise only what we already persist locally so payloads
-      // stay small + match the GET response shape exactly.
       const payload = {
         sessions,
         active: hasRealContent
           ? { sessionId: currentSessionId, messages, isOpen }
           : null,
+        deleted_ids: Array.from(deletedSessionIdsRef.current),
+        cleared_at: clearedAtRef.current,
       }
       void fetch('/api/derma/sessions', {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      }).catch(() => {
-        /* fail soft — local copy is still source of truth */
-      })
+      }).catch(() => { /* ignore */ })
     }, 1500)
-    return () => clearTimeout(handle)
+    syncPutTimerRef.current = handle
+    return () => {
+      clearTimeout(handle)
+      if (syncPutTimerRef.current === handle) {
+        syncPutTimerRef.current = null
+      }
+    }
   }, [sessions, messages, currentSessionId, isOpen, hasHydrated, isLoggedIn])
 
   // Auto-upsert the active conversation into the saved sessions list. Uses a
@@ -3194,6 +3432,7 @@ export default function DermaAI({
     const firstUserMsg = messages.find(m => m.role === 'user')
     if (!firstUserMsg) return
     const id = currentSessionId || firstUserMsg.id
+    if (deletedSessionIdsRef.current.has(id)) return
     if (!currentSessionId) setCurrentSessionId(id)
 
     const title = generateChatTitle(firstUserMsg.content)
@@ -3215,7 +3454,13 @@ export default function DermaAI({
   }, [messages, currentSessionId, hasHydrated])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    if (!isNearBottomRef.current) return
+    const el = messagesScrollRef.current
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
   }, [messages, streamingContent])
 
   useEffect(() => {
@@ -3233,6 +3478,70 @@ export default function DermaAI({
     window.addEventListener('openDermaAI', handleOpen)
     return () => window.removeEventListener('openDermaAI', handleOpen)
   }, [isControlled, setIsOpen])
+
+  // Unified `openLiveChat` bridge: any legacy Support / Help CTA that
+  // dispatches `openLiveChat` opens THIS single Derma AI chat panel and
+  // automatically connects the user to a live representative in place.
+  const triggerLiveHandoffInChat = useCallback(
+    async (topic?: string | null, skipUserMessage?: boolean) => {
+      setIsOpen(true)
+      const cleanTopic = (topic || '').trim()
+      if (!inlineLiveChat.isLiveMode && !inlineLiveChat.guestFormOpen) {
+        setMessages((prev) => {
+          const next = [...prev]
+          if (!skipUserMessage && cleanTopic) {
+            next.push({
+              id: `handoff-u-${Date.now()}`,
+              role: 'user',
+              content: cleanTopic,
+              timestamp: new Date(),
+            })
+          }
+          next.push({
+            id: `handoff-a-${Date.now() + 1}`,
+            role: 'assistant',
+            content: getHandoffAutoMessage('connecting'),
+            timestamp: new Date(),
+          })
+          return next
+        })
+      }
+      const transcript = messages.slice(-16).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }))
+      await inlineLiveChat.triggerHandoff(cleanTopic || 'Customer support', transcript)
+      isNearBottomRef.current = true
+      scrollToLatestMessage(true)
+    },
+    [setIsOpen, inlineLiveChat, messages, scrollToLatestMessage],
+  )
+
+  useEffect(() => {
+    const onOpenLiveChat = (event: Event) => {
+      const detail = (event as CustomEvent<{ topic?: string }>).detail
+      try {
+        delete (window as unknown as { __dermaPendingLiveChat?: unknown }).__dermaPendingLiveChat
+      } catch {
+        /* ignore */
+      }
+      void triggerLiveHandoffInChat(detail?.topic || 'Customer support', true)
+    }
+    window.addEventListener('openLiveChat', onOpenLiveChat as EventListener)
+    return () => window.removeEventListener('openLiveChat', onOpenLiveChat as EventListener)
+  }, [triggerLiveHandoffInChat])
+
+  // Consume any `openLiveChat` event captured by DermaAIMount while the
+  // DermaAI chunk was still lazy-loading.
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return
+    const win = window as unknown as { __dermaPendingLiveChat?: { topic?: string } }
+    if (win.__dermaPendingLiveChat) {
+      const pendingTopic = win.__dermaPendingLiveChat.topic || 'Customer support'
+      delete win.__dermaPendingLiveChat
+      void triggerLiveHandoffInChat(pendingTopic, true)
+    }
+  }, [isOpen, triggerLiveHandoffInChat])
 
   // Shake-to-feedback bridge.
   //
@@ -4796,6 +5105,7 @@ export default function DermaAI({
     setIsSpeaking(false)
     setIsLoading(false)
   }
+  teardownActiveTurnRef.current = teardownActiveTurn
 
   const startNewChat = () => {
     // Kill the previous chat's stream FIRST. Otherwise the in-flight
@@ -4804,32 +5114,24 @@ export default function DermaAI({
     // those late tokens land inside the brand-new (empty) chat.
     teardownActiveTurn()
 
-    // Active conversation is already auto-saved via the upsert effect, so we
-    // just need a fresh blank slate with a new greeting.
-    const greeting = userInfo.name
-      ? `Hello ${userInfo.name}! How can I help you today?`
-      : "Hello! How can I help you today?"
-
     setMessages([{
-      id: Date.now().toString(),
+      id: '1',
       role: 'assistant',
-      content: greeting,
+      content: 'Hello. How may I assist you today?',
       timestamp: new Date(),
       actions: [
         { title: 'Book Appointment', description: 'Schedule visit', link: '/booking', icon: 'calendar' },
-        { title: 'Browse Services', description: 'View all', link: '/services', icon: 'sparkles' },
+        { title: 'Browse Services', description: 'View all', link: '/services', icon: 'services' },
       ]
     }])
     setCurrentSessionId('')
     setShowSidebar(false)
-    // Clear the active-chat slot so a refresh lands on the welcome screen
-    try { localStorage.removeItem('derma-chat-active') } catch {}
+    try {
+      sessionStorage.removeItem('derma-anon-active')
+    } catch {}
   }
 
   const loadSession = (session: ChatSession) => {
-    // Same reasoning as `startNewChat` — abort the previous chat's
-    // in-flight stream/TTS before swapping `messages`, otherwise
-    // late tokens land inside the conversation we just opened.
     teardownActiveTurn()
     setMessages(session.messages)
     setCurrentSessionId(session.id)
@@ -4837,12 +5139,81 @@ export default function DermaAI({
   }
 
   const deleteSession = (id: string) => {
-    setSessions(prev => prev.filter(s => s.id !== id))
+    deletedSessionIdsRef.current.add(id)
+    const nextSessions = sessions.filter((s) => s.id !== id)
+    const firstUserId = messages.find((m) => m.role === 'user')?.id
+    const isDeletingActive = currentSessionId === id || firstUserId === id
+
+    setSessions(nextSessions)
     setOpenMenuSessionId((prev) => (prev === id ? null : prev))
-    if (currentSessionId === id) {
-      // Also wipe the persisted active slot immediately
-      try { localStorage.removeItem('derma-chat-active') } catch {}
+
+    if (isDeletingActive) {
       startNewChat()
+    }
+
+    if (isLoggedIn !== true) {
+      try {
+        if (nextSessions.length > 0) {
+          sessionStorage.setItem('derma-anon-sessions', JSON.stringify(nextSessions))
+        } else {
+          sessionStorage.removeItem('derma-anon-sessions')
+        }
+        if (isDeletingActive) {
+          sessionStorage.removeItem('derma-anon-active')
+        }
+      } catch {}
+      return
+    }
+
+    // Immediately persist the deletion tombstone to PostgreSQL (zero localStorage)
+    if (syncPutTimerRef.current) {
+      clearTimeout(syncPutTimerRef.current)
+      syncPutTimerRef.current = null
+    }
+    suppressNextSyncRef.current = true
+    const hasRealActive = !isDeletingActive && messages.some((m) => m.role === 'user')
+    if (nextSessions.length === 0 && !hasRealActive) {
+      const nowIso = new Date().toISOString()
+      clearedAtRef.current = nowIso
+      void fetch('/api/derma/sessions', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        keepalive: true,
+      }).catch(() => {})
+    } else {
+      void fetch('/api/derma/sessions', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessions: nextSessions,
+          active: hasRealActive
+            ? { sessionId: currentSessionId, messages, isOpen }
+            : null,
+          deleted_ids: Array.from(deletedSessionIdsRef.current),
+          cleared_at: clearedAtRef.current,
+        }),
+      }).catch(() => {})
+    }
+  }
+
+  // When a user confirms "Leave Chat" from live support, completely delete
+  // the active conversation from the user's end (memory and
+  // PostgreSQL saved thread history) and close the chat panel cleanly.
+  onLiveChatLeftRef.current = () => {
+    const activeConvId =
+      currentSessionId || messages.find((m) => m.role === 'user')?.id || ''
+    if (activeConvId) {
+      deleteSession(activeConvId)
+    } else {
+      startNewChat()
+    }
+    setInput('')
+    setPendingAttachments([])
+    setShowSidebar(false)
+    if (!isPageMode) {
+      setIsOpen(false)
     }
   }
 
@@ -4965,7 +5336,7 @@ export default function DermaAI({
     const denyMessage: Message = {
       id: Date.now().toString(),
       role: 'assistant',
-      content: "No problem! I respect your privacy. If you change your mind, just ask about your account again and I'll request permission. In the meantime, I can still help you with general questions about our services, locations, and pricing.",
+      content: "Understood. Your privacy settings remain unchanged. If you would like account assistance later, you can grant permission at any time; in the meantime, I can help with services, locations, and pricing.",
       timestamp: new Date()
     }
     setMessages(prev => [...prev, denyMessage])
@@ -5072,7 +5443,7 @@ export default function DermaAI({
         id: `notice-conn-${Date.now()}`,
         role: 'assistant',
         content:
-          "Welcome back — your account is reconnected. I can view your wallet, bookings, profile, and notifications again. How can I help?",
+          "Welcome back. Your account is reconnected, so I can view your wallet, bookings, profile, and notifications again. How can I help?",
         timestamp: new Date(),
         banner: 'access-granted',
       },
@@ -5127,8 +5498,9 @@ export default function DermaAI({
         timestamp: new Date(),
         attachments: attachments.length > 0 ? attachments : undefined,
       }
-      currentMessages = [...messages, userMessage]
+      currentMessages = [...latestMessagesRef.current, userMessage]
     }
+    latestMessagesRef.current = currentMessages
     setMessages(currentMessages)
     setInput('')
     setPendingAttachments([])
@@ -5180,23 +5552,7 @@ export default function DermaAI({
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          messages: currentMessages
-            .filter(m => m.role === 'user' || m.role === 'assistant')
-            // Strip prior failure replies so Mistral doesn't see its
-            // own "I'm having trouble connecting" line as valid
-            // assistant context and parrot it back on the next
-            // turn. The user still sees the failed bubble in the
-            // UI (with the Regenerate icon underneath), but the
-            // model gets a clean transcript to reason from.
-            .filter(m => !m.isError)
-            .map(m => ({
-              role: m.role,
-              content: m.content,
-              // Forward image URLs so the server can build a multimodal payload
-              attachments: m.attachments
-                ? m.attachments.map(a => ({ url: a.url, contentType: a.contentType }))
-                : undefined,
-            })),
+          messages: formatThreadMessagesForAiApi(currentMessages),
           userInfo: {
             name: userInfo.name,
             // Normalise to the keys the server's buildUserContext reads
@@ -5363,7 +5719,9 @@ export default function DermaAI({
             const toolName = event.toolName as string | undefined
             if (toolCallId && toolName) {
               toolCalls[toolCallId] = { toolName }
-              setActiveTool(toolName)
+              if (toolName !== 'saveMemory' && toolName !== 'forgetMemory') {
+                setActiveTool(toolName)
+              }
             }
             continue
           }
@@ -5381,11 +5739,9 @@ export default function DermaAI({
               // action card so the user sees the wallet / booking /
               // service info while Derma reads it out loud — exactly
               // the "Jarvis showing UI on screen during voice" UX
-              // the user asked for. We use a monotonically increasing
-              // `id` so the same tool re-firing (e.g. wallet check
-              // twice in a row) still re-mounts the card with its
-              // entry animation.
-              if (liveVoiceCallMode) {
+              // the user asked for. Keep silent background memory tools
+              // out of the visual card layer.
+              if (liveVoiceCallMode && toolName !== 'saveMemory' && toolName !== 'forgetMemory') {
                 setLiveActionCard({
                   toolName,
                   result: output,
@@ -5482,8 +5838,8 @@ export default function DermaAI({
   ? ` (${streamError.replace(/\s+/g, ' ').trim()})`
   : ''
   finalContent = streamError
-  ? `Hmm, I had trouble generating a reply${safeErr}. Tap the Regenerate icon below or send your message again.`
-  : "I didn't catch that one — could you rephrase, or tap Regenerate below to try again?"
+  ? `I was unable to generate a reply${safeErr}. Tap Regenerate below or send your message again.`
+  : "I could not process that request. Please rephrase or tap Regenerate below to try again."
   isErrorReply = true
       } else if (!finalContent && toolResults.length > 0) {
         // We have tool output but no natural-language summary. Give a short,
@@ -5494,12 +5850,16 @@ export default function DermaAI({
       // Generate actions from the response
       const actions = parseActionsFromText(finalContent)
 
+      const visibleToolResults = toolResults.filter(
+        (tr) => tr.toolName !== 'saveMemory' && tr.toolName !== 'forgetMemory'
+      )
+
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: finalContent,
         timestamp: new Date(),
-        toolResults: toolResults.length > 0 ? toolResults : undefined,
+        toolResults: visibleToolResults.length > 0 ? visibleToolResults : undefined,
         actions: actions.length > 0 ? actions : undefined,
         isError: isErrorReply || undefined,
       }
@@ -5541,7 +5901,11 @@ export default function DermaAI({
         // case-insensitively so it doesn't get tripped up by casing.
         if (tr.toolName === 'forgetMemory' && r?.success && typeof r.fact === 'string') {
           const needle = (r.fact as string).toLowerCase()
-          setMemories((prev) => prev.filter((m) => !m.toLowerCase().includes(needle)))
+          setMemories((prev) => {
+            const next = prev.filter((m) => !m.toLowerCase().includes(needle))
+            persistMemories(next)
+            return next
+          })
         }
         // navigateToPage — the AI decided the user should be taken to a
         // page. Unlike a plain link, we actually drive the router here so
@@ -5564,15 +5928,20 @@ export default function DermaAI({
             router.push(dest)
           }, 900)
         }
-        // NOTE: The Derma AI used to dispatch `openLiveChat` here in
-        // response to a `requestLiveChat` tool result, which slid the
-        // global LiveChatOverlay up over the AI panel. Admin asked
-        // that the AI no longer route conversations into the live
-        // queue (it overwhelmed staff and conflicted with the
-        // callback flow), so the tool itself was removed in the API
-        // and this handler with it. The live-chat overlay + staff +
-        // admin live-chat dashboards remain fully functional — they
-        // are just no longer entered from inside the AI.
+        // requestLiveChat — when the AI model itself decides the user wants
+        // a human representative (e.g. indirect phrasing), smoothly activate
+        // the inline live representative thread right inside this chat.
+        if (tr.toolName === 'requestLiveChat') {
+          const topic =
+            typeof r?.topic === 'string' && r.topic.trim()
+              ? r.topic.trim()
+              : content.trim() || 'Customer support'
+          const transcript = messages.slice(-16).map((m) => ({
+            role: m.role,
+            content: m.content,
+          }))
+          void inlineLiveChat.triggerHandoff(topic, transcript)
+        }
       }
     } catch (err) {
       // User hit the stop button — not an error. Commit whatever we
@@ -5805,10 +6174,59 @@ export default function DermaAI({
     sendMessageWithConsent(lastUser.content, undefined, lastUser.attachments, trimmed)
   }, [isLoading, messages, sendMessageWithConsent])
 
-  // Main sendMessage function that checks for consent
+  // Main sendMessage function that handles inline live-agent mode,
+  // automatic human handoff detection, and AI account consent.
   const sendMessage = useCallback((content: string) => {
     const hasAttachments = pendingAttachments.length > 0
     if ((!content.trim() && !hasAttachments) || isLoading) return
+
+    // If a live human representative session is already waiting or active,
+    // send the customer's message directly to the live representative instead
+    // of calling the AI model.
+    if (inlineLiveChat.isLiveMode) {
+      const text = content.trim()
+      if (!text) return
+      setInput('')
+      playChime('send')
+      void inlineLiveChat.sendLiveMessage(text)
+      return
+    }
+
+    // If a live session ended and the user starts typing directly to Derma AI
+    // before tapping Skip / Continue, commit the live-chat transcript cleanly
+    // into latestMessagesRef + messages so Derma AI retains full context.
+    inlineLiveChat.dismissClosedReviewIntoHistory()
+
+    // Auto-trigger live human representative handoff inside this same chat
+    // whenever the user asks for a human, agent, representative, or support.
+    if (!hasAttachments && detectHumanHandoffIntent(content)) {
+      const trimmed = content.trim()
+      const userMessage: Message = {
+        id: Date.now().toString(),
+        role: 'user',
+        content: trimmed,
+        timestamp: new Date(),
+      }
+      const handoffMessage: Message = {
+        id: `handoff-${Date.now() + 1}`,
+        role: 'assistant',
+        content: getHandoffAutoMessage('connecting'),
+        timestamp: new Date(),
+      }
+      const transcript = [...latestMessagesRef.current, userMessage].slice(-16).map((m) => ({
+        role: m.role,
+        content: m.aiContent || m.content,
+      }))
+      const nextMessages = [...latestMessagesRef.current, userMessage, handoffMessage]
+      latestMessagesRef.current = nextMessages
+      setMessages(nextMessages)
+      setInput('')
+      playChime('send')
+      void inlineLiveChat.triggerHandoff(trimmed, transcript)
+      isNearBottomRef.current = true
+      scrollToLatestMessage(true)
+      return
+    }
 
     // Check if this message requires account access.
     if (requiresAccountAccess(content)) {
@@ -5851,7 +6269,7 @@ export default function DermaAI({
 
     // Proceed with sending the message
     sendMessageWithConsent(content)
-  }, [isLoading, accountAccessConsent, sendMessageWithConsent, pendingAttachments, isLoggedIn, playChime])
+  }, [isLoading, accountAccessConsent, sendMessageWithConsent, pendingAttachments, isLoggedIn, playChime, inlineLiveChat, messages, scrollToLatestMessage])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -6038,40 +6456,37 @@ export default function DermaAI({
         className={`${launcherPos ? '' : 'fixed bottom-28 md:bottom-6 right-4'} z-[55] touch-none select-none group transition-[opacity,transform] duration-300 ${
           isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'
         } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-        aria-label="Open Derma AI — drag to reposition"
+        aria-label={
+          inlineLiveChat.isLiveMode && inlineLiveChat.staff
+            ? `Open Live Support with ${inlineLiveChat.staff.displayName || 'Representative'} — drag to reposition`
+            : 'Open Derma AI — drag to reposition'
+        }
       >
-        {/* The launcher is a compact brand chip. Previous iterations
-            layered a pulsing brand-ring halo + a soft drop shadow on
-            the button itself, which made the launcher read visually
-            much bigger than its 48/52px footprint (the reason users
-            flagged it as "big" on the profile page). We now render
-            a clean purple circle with the brand butterfly — no halo,
-            no shadow, just the dot. A tiny memory badge in the
-            top-right appears only when the user has memories on
-            file, and a hover-only "Ask Derma" label slides in from
-            the launcher on desktop so first-time visitors know what
-            the icon does. A subtle status dot (green when Available)
-            mirrors the Namecheap-style live-chat launcher so people
-            immediately parse this as a real-time assistant. */}
-        <div
-          className={`relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-full bg-[#7B2D8E] flex items-center justify-center transition-transform ring-1 ring-black/5 ${
-            isDragging ? 'scale-110' : 'group-hover:scale-[1.04] group-active:scale-95'
-          }`}
-        >
-          <ButterflyLogo className="w-5 h-5 md:w-6 md:h-6 text-white" />
-          {memories.length > 0 && (
-            // Memory badge — appears only when the user has
-            // remembered items, keeping the launcher visually quiet
-            // the rest of the time.
-            <span
-              aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-white text-[#7B2D8E] ring-2 ring-[#7B2D8E] text-[9px] font-bold flex items-center justify-center tabular-nums"
-              title={`${memories.length} things remembered`}
-            >
-              {memories.length > 9 ? '9+' : memories.length}
-            </span>
-          )}
-        </div>
+        {/* Clean purple brand chip with ButterflyLogo in AI mode; switches to the active representative's avatar framed inside concentric #7B2D8E circles while live chat is active, and reverts cleanly on end. */}
+        {inlineLiveChat.isLiveMode && inlineLiveChat.staff ? (
+          <div
+            className={`relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-full bg-[#7B2D8E]/20 p-[3px] flex items-center justify-center transition-transform ${
+              isDragging ? 'scale-110' : 'group-hover:scale-[1.04] group-active:scale-95'
+            }`}
+          >
+            <div className="w-full h-full rounded-full bg-[#7B2D8E] p-[2px] flex items-center justify-center">
+              <RepAvatar
+                src={inlineLiveChat.staff.avatarUrl}
+                name={inlineLiveChat.staff.displayName}
+                size={42}
+                className="w-full h-full border-2 border-white"
+              />
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-full bg-[#7B2D8E] flex items-center justify-center transition-transform ring-1 ring-black/5 ${
+              isDragging ? 'scale-110' : 'group-hover:scale-[1.04] group-active:scale-95'
+            }`}
+          >
+            <ButterflyLogo className="w-5 h-5 md:w-6 md:h-6 text-white" />
+          </div>
+        )}
 
         {/* Hover label — renders to the LEFT of the launcher so it
             doesn't clip off the right edge of the viewport. Hidden on
@@ -6080,7 +6495,9 @@ export default function DermaAI({
           className="pointer-events-none hidden md:inline-flex absolute right-full top-1/2 -translate-y-1/2 mr-2 items-center px-2.5 py-1 rounded-full bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200"
           aria-hidden="true"
         >
-          Ask Derma
+          {inlineLiveChat.isLiveMode && inlineLiveChat.staff
+            ? `Live Support · ${inlineLiveChat.staff.displayName}`
+            : 'Ask Derma'}
         </span>
       </button>
       )}
@@ -6100,7 +6517,7 @@ export default function DermaAI({
           affecting genuine outside-clicks. */}
       {!isPageMode && isOpen && (
         <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[58] md:bg-transparent md:backdrop-blur-none"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[64] md:bg-transparent md:backdrop-blur-none"
           onClick={() => {
             if (Date.now() - panelOpenedAtRef.current < 350) return
             setIsOpen(false)
@@ -6123,7 +6540,7 @@ export default function DermaAI({
         className={
           isPageMode
             ? 'relative w-full h-full'
-            : `fixed z-[60] transition-all duration-300 ease-out
+            : `fixed z-[65] transition-all duration-300 ease-out
           ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
           inset-0
           md:inset-auto md:bottom-4 md:right-4 md:h-[min(680px,calc(100dvh-2rem))]
@@ -6152,17 +6569,12 @@ export default function DermaAI({
             setShowSidebar(false)
           }}
         >
-        <div className={`w-full h-full bg-white flex overflow-hidden ${
+        <div className={`relative w-full h-full bg-white flex overflow-hidden ${
           isPageMode
-            ? 'rounded-2xl border border-gray-200 shadow-[0_1px_3px_rgba(0,0,0,0.04)]'
+            ? 'rounded-2xl border border-gray-200'
             : 'md:rounded-2xl md:border md:border-gray-200'
         }`}>
           
-          {/* Sidebar — slide-in panel. We pair it with a tap-anywhere
-              backdrop (rendered just below) so users can dismiss the
-              drawer by clicking outside it, not only by toggling the
-              hamburger. That's the UX escape hatch you'd expect from any
-              real side drawer. */}
           {showSidebar && !isPageMode && (
             <button
               type="button"
@@ -6171,26 +6583,22 @@ export default function DermaAI({
               aria-label="Close chat history"
             />
           )}
-          {/* Sidebar — slide-in on mobile, persistent on md+ when in
-              page mode (so the chat-history rail is always visible on
-              the dedicated /derma-ai route, like ChatGPT / Claude).
-              In floating mode the sidebar keeps its original behaviour
-              of toggling on both breakpoints. */}
-          <div className={`absolute md:relative inset-y-0 left-0 ${
-            isPageMode ? 'w-72' : 'w-72'
-          } flex flex-col transition-transform duration-300 z-10 ${
-            showSidebar ? 'translate-x-0' : '-translate-x-full'
-          } ${isPageMode ? 'md:translate-x-0' : ''}`}
-          style={{
-            // Flat off-white rail. Was a soft brand-tinted lavender
-            // (#FAF4FB) which fought with the brand-coloured active
-            // pill and the empty-state tile for attention. A neutral
-            // off-white lets the brand colour land only where it
-            // matters (active row, new-chat button, butterfly mark)
-            // and gives the rail a quietly premium feel.
-            background: '#FBFBFC',
-            boxShadow: 'inset -1px 0 0 rgba(17, 17, 17, 0.06)',
-          }}>
+          <div
+            className={`inset-y-0 left-0 flex flex-col z-10 flex-shrink-0 transition-all duration-300 ${
+              showSidebar ? 'border-r border-gray-200' : ''
+            } ${
+              isPageMode
+                ? showSidebar
+                  ? 'relative w-72 min-w-0 translate-x-0'
+                  : 'relative w-0 min-w-0 max-w-0 overflow-hidden -translate-x-full invisible pointer-events-none'
+                : showSidebar
+                  ? 'absolute md:relative w-72 min-w-0 translate-x-0'
+                  : 'absolute md:hidden w-0 min-w-0 max-w-0 overflow-hidden -translate-x-full invisible pointer-events-none'
+            }`}
+            style={{
+              background: '#FBFBFC',
+            }}
+          >
             {/* Brand header — single line on the rail: butterfly +
                 "Derma AI" + close. The two-line "Your skin concierge"
                 eyebrow was visually noisy on a 288px-wide drawer; the
@@ -6269,7 +6677,7 @@ export default function DermaAI({
               {sessions.length === 0 ? (
                 <div className="px-3 py-10 text-center">
                   <div className="w-12 h-12 rounded-2xl bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-3 ring-1 ring-[#7B2D8E]/15">
-                    <MessageSquare className="w-5 h-5 text-[#7B2D8E]" />
+                    <Inbox className="w-5 h-5 text-[#7B2D8E]" />
                   </div>
                   <p className="text-[13px] font-semibold text-gray-800">No chats yet</p>
                   <p className="text-[11px] text-gray-500 mt-1 leading-relaxed max-w-[200px] mx-auto">
@@ -6451,7 +6859,7 @@ export default function DermaAI({
                                           className={`w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/10 transition-all ${
                                             isActive || isMenuOpen
                                               ? 'opacity-100'
-                                              : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                                              : 'opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'
                                           }`}
                                           aria-label="Chat options"
                                           aria-haspopup="true"
@@ -6470,7 +6878,7 @@ export default function DermaAI({
                                             />
                                             <div
                                               role="menu"
-                                              className="absolute right-0 top-8 z-40 w-40 bg-white rounded-xl shadow-lg border border-gray-100 py-1 overflow-hidden"
+                                              className="absolute right-0 top-8 z-40 w-40 bg-white rounded-xl border border-gray-200 py-1 overflow-hidden"
                                             >
                                               <button
                                                 type="button"
@@ -6528,7 +6936,7 @@ export default function DermaAI({
             {/* Footer — sits on a white card with a subtle top rule so
                 it feels like a dedicated "toolbar" anchored to the
                 bottom of the rail rather than an afterthought. */}
-            <div className="mx-2 mb-2 bg-white rounded-xl border border-gray-100 shadow-sm p-1 flex items-center gap-0.5">
+            <div className="mx-2 mb-2 bg-white rounded-xl border border-gray-200 p-1 flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={exportCurrentChat}
@@ -6552,8 +6960,6 @@ export default function DermaAI({
               </button>
             </div>
 
-            {/* Clear-all confirmation — inline (not a full-screen modal)
-                so it feels contained within the sidebar drawer. */}
             {showClearAllConfirm && (
               <div className="absolute inset-0 z-20 bg-white/95 backdrop-blur-[2px] flex items-center justify-center p-3">
                 <div className="w-full bg-white rounded-xl border border-gray-200 p-4">
@@ -6562,7 +6968,7 @@ export default function DermaAI({
                   </div>
                   <p className="text-sm font-semibold text-gray-900">Clear all chats?</p>
                   <p className="text-xs text-gray-500 mt-1 leading-snug">
-                    This will permanently delete every saved conversation on this device.
+                    This will permanently delete every saved conversation across your devices.
                   </p>
                   <div className="mt-4 flex gap-2">
                     <button
@@ -6586,7 +6992,7 @@ export default function DermaAI({
           </div>
           
           {/* Main Chat */}
-          <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
             {/* Voice Call Mode — brand-filled canvas with a pulsing
                 avatar and a single clear end-call pill. Matches the
                 rest of the chat's flat language (no extra shadows). */}
@@ -6661,15 +7067,7 @@ export default function DermaAI({
                         {(liveDetecting || liveAnalyzing) && (
                           <span
                             aria-hidden="true"
-                            className="absolute -inset-2 rounded-full pointer-events-none"
-                            style={{
-                              background:
-                                'conic-gradient(from 0deg, rgba(123,45,142,0) 0deg, rgba(123,45,142,0.15) 40deg, #7B2D8E 90deg, rgba(123,45,142,0.15) 140deg, rgba(123,45,142,0) 180deg)',
-                              animation: 'derma-live-scan 2.2s linear infinite',
-                              mask: 'radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 6px))',
-                              WebkitMask:
-                                'radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 6px))',
-                            }}
+                            className="absolute -inset-2 rounded-full border-2 border-[#7B2D8E]/25 border-t-[#7B2D8E] animate-spin pointer-events-none"
                           />
                         )}
                         <div className="relative w-52 h-52 rounded-full overflow-hidden">
@@ -6721,7 +7119,7 @@ export default function DermaAI({
                       real time. */}
                   {liveShareActive && (
                     <div className="relative w-64 max-w-full">
-                      <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-white/15 bg-black/60 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]">
+                      <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-white/15 bg-black/60">
                         <video
                           ref={liveShareVideoRef}
                           autoPlay
@@ -6750,24 +7148,6 @@ export default function DermaAI({
                       {liveShareError}
                     </p>
                   )}
-                  {/* Live action card — Jarvis-style on-screen UI.
-                      When the assistant calls a tool during a Live
-                      voice session (wallet check, list bookings,
-                      pull services, etc.) we surface the same
-                      `ToolResultCard` it renders in chat as a
-                      floating, dismissable card over the live
-                      canvas. This bridges the "voice → screen"
-                      gap the user asked for: she hears the answer
-                      AND sees the wallet/booking/services UI at
-                      the same time. The card sits inside its own
-                      max-w wrapper so the wallet card's coloured
-                      background doesn't get cropped, and a small
-                      X button in the top-right lets the user
-                      dismiss without ending the call. Tapping a
-                      link inside the card calls `endLiveCall` so
-                      the destination page is actually visible
-                      (otherwise the live overlay sits on top of
-                      whatever loaded). */}
                   {liveActionCard && (
                     <div
                       key={liveActionCard.id}
@@ -6776,7 +7156,7 @@ export default function DermaAI({
                       <button
                         type="button"
                         onClick={() => setLiveActionCard(null)}
-                        className="absolute -top-2 -right-2 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-black backdrop-blur-sm flex items-center justify-center text-white border border-white/15 shadow-md"
+                        className="absolute -top-2 -right-2 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-black backdrop-blur-sm flex items-center justify-center text-white border border-white/15"
                         aria-label="Dismiss action card"
                       >
                         <X className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -6785,35 +7165,18 @@ export default function DermaAI({
                         toolName={liveActionCard.toolName}
                         result={liveActionCard.result}
                         onSendPrompt={(prompt) => {
-                          // Re-fire the prompt as a follow-up turn —
-                          // the card stays mounted because the next
-                          // tool call will overwrite it (or the user
-                          // can dismiss).
                           void sendMessage(prompt)
                         }}
                         onNavigate={() => {
-                          // User tapped a link inside the card —
-                          // gracefully end the live call so the
-                          // destination page is actually visible.
                           endVoiceCall()
                         }}
                         inlineMapsEnabled={inlineMapsEnabled}
                       />
                     </div>
                   )}
-                  {/* Caption rail.
-                      When captions are ON, we render a glassy card
-                      with a "Derma" speaker label and an animated
-                      pulse dot while audio is streaming — turns the
-                      rail from a faded one-liner into a deliberate,
-                      Jarvis-style transcript card. The card shows
-                      even before any text has streamed (with a "Live
-                      captions on" placeholder) so toggling the icon
-                      gives instant visual feedback instead of looking
-                      like a no-op. */}
                   {liveCaptionsOn ? (
                     <div
-                      className="w-full max-w-md mx-auto rounded-2xl border border-white/10 bg-black/45 backdrop-blur-md px-4 py-3 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]"
+                      className="w-full max-w-md mx-auto rounded-2xl border border-white/10 bg-black/45 backdrop-blur-md px-4 py-3"
                       aria-live="polite"
                     >
                       <div className="flex items-center gap-2 mb-1.5">
@@ -6861,30 +7224,18 @@ export default function DermaAI({
                   )}
                 </div>
 
-                {/* Ambient reactive blob — bottom portion of canvas. */}
+                {/* Ambient reactive glow — flat solid translucent circles, no gradients */}
                 <div
                   aria-hidden
-                  className="absolute left-1/2 -translate-x-1/2 bottom-[20%] w-[180%] h-[55%] pointer-events-none z-0"
+                  className="absolute left-1/2 -translate-x-1/2 bottom-[22%] w-[72%] aspect-square rounded-full bg-[#7B2D8E]/30 blur-3xl pointer-events-none z-0"
                   style={{
                     transform: `translate(-50%, 0) scale(${1 + vapiAmp * 0.35})`,
                     transition: 'transform 90ms linear',
-                    filter: `blur(${60 + vapiAmp * 40}px)`,
-                    background:
-                      'radial-gradient(45% 55% at 30% 55%, rgba(123,45,142,0.95) 0%, rgba(123,45,142,0) 70%), radial-gradient(55% 55% at 70% 50%, rgba(190,120,210,0.85) 0%, rgba(190,120,210,0) 70%), radial-gradient(60% 40% at 50% 60%, rgba(220,170,235,0.8) 0%, rgba(220,170,235,0) 70%)',
-                    animation: 'derma-blob-drift 7s ease-in-out infinite',
                   }}
                 />
                 <div
                   aria-hidden
-                  className="absolute left-1/2 -translate-x-1/2 bottom-[10%] w-[140%] h-[40%] pointer-events-none z-0"
-                  style={{
-                    transform: 'translate(-50%, 0)',
-                    filter: 'blur(50px)',
-                    background:
-                      'radial-gradient(50% 60% at 50% 70%, rgba(235,205,245,0.55) 0%, rgba(235,205,245,0) 60%)',
-                    animation: 'derma-blob-drift 9s ease-in-out infinite reverse',
-                    opacity: 0.7,
-                  }}
+                  className="absolute left-1/2 -translate-x-1/2 bottom-[14%] w-[52%] aspect-square rounded-full bg-[#C58CD6]/20 blur-3xl pointer-events-none z-0"
                 />
 
                 {/* Bottom control bar. Camera / Share / Upload /
@@ -7004,211 +7355,178 @@ export default function DermaAI({
                     the panel feel heavy. All icon buttons now use
                     neutral gray → brand-on-hover so the header
                     stays quiet until you interact with it. */}
-                <div className="relative px-3.5 py-2.5 flex items-center justify-between flex-shrink-0 bg-white border-b border-gray-100">
-                  <div className="relative flex items-center gap-2.5 min-w-0">
-                    <button
-                      onClick={() => setShowSidebar(!showSidebar)}
-                      className="w-9 h-9 flex items-center justify-center text-gray-700 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/10 rounded-full transition-colors flex-shrink-0"
-                      aria-label="Toggle chat history"
-                    >
-                      {/* Anthropic / Claude-style hamburger: three
-                          stacked bars of UNEVEN width, instead of the
-                          generic Lucide `Menu` icon. Bars are now
-                          drawn at a 24×24 viewBox and rendered at
-                          22px so the trio is clearly readable on a
-                          phone screen — the previous 16×16 + 1.6
-                          stroke read as too thin against the white
-                          header. Width order: narrow → wide → mid,
-                          mirroring Claude's mark exactly. */}
-                      <svg
-                        width="22"
-                        height="22"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        aria-hidden="true"
-                        className="block"
+                <div className="relative px-3.5 py-2.5 flex items-center justify-between gap-2 flex-shrink-0 bg-white border-b border-gray-100">
+                  <div className="relative flex-1 flex items-center gap-2.5 min-w-0">
+                    {!inlineLiveChat.isLiveMode && (
+                      <button
+                        onClick={() => setShowSidebar(!showSidebar)}
+                        className="w-9 h-9 flex items-center justify-center text-gray-700 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/10 rounded-full transition-colors flex-shrink-0"
+                        aria-label="Toggle chat history"
                       >
-                        <rect x="3"  y="6"  width="13" height="2.2" rx="1.1" fill="currentColor" />
-                        <rect x="3"  y="11" width="18" height="2.2" rx="1.1" fill="currentColor" />
-                        <rect x="3"  y="16" width="9"  height="2.2" rx="1.1" fill="currentColor" />
-                      </svg>
-                    </button>
-                    {/* Circular brand avatar — clean, brand-only. We
-                        intentionally drop the old green availability
-                        dot: it's a "live agent" affordance that misled
-                        users into thinking a human was on the line. */}
+                        <svg
+                          width="22"
+                          height="22"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                          className="block"
+                        >
+                          <rect x="3"  y="6"  width="13" height="2.2" rx="1.1" fill="currentColor" />
+                          <rect x="3"  y="11" width="18" height="2.2" rx="1.1" fill="currentColor" />
+                          <rect x="3"  y="16" width="9"  height="2.2" rx="1.1" fill="currentColor" />
+                        </svg>
+                      </button>
+                    )}
+                    {/* Single clean avatar — keeps Derma AI while waiting for handoff, switches to the live representative avatar inside concentric #7B2D8E circles once connected, and returns to Derma AI when live chat ends. */}
                     <div className="relative flex-shrink-0">
-                      <div className="w-9 h-9 rounded-full bg-[#7B2D8E] flex items-center justify-center">
-                        <ButterflyLogo className="w-4.5 h-4.5 text-white" />
-                      </div>
+                      {inlineLiveChat.isLiveMode && inlineLiveChat.staff ? (
+                        <RepAvatar
+                          src={inlineLiveChat.staff.avatarUrl}
+                          name={inlineLiveChat.staff.displayName}
+                          size={36}
+                          brandCircles
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-[#7B2D8E] flex items-center justify-center">
+                          <ButterflyLogo className="w-4.5 h-4.5 text-white" />
+                        </div>
+                      )}
                     </div>
                     <div className="min-w-0 leading-tight">
-                      <h3 className="font-semibold text-gray-900 text-[14px] tracking-tight truncate whitespace-nowrap">
-                        Derma AI
+                      <h3 className="font-semibold text-gray-900 text-[15px] tracking-tight truncate whitespace-nowrap">
+                        {inlineLiveChat.isLiveMode && inlineLiveChat.staff
+                          ? inlineLiveChat.staff.displayName
+                          : 'Derma AI'}
                       </h3>
-                      {/* Dynamic status line — quiet brand tone on
-                          idle, switches to active state when the
-                          assistant is working. */}
-                      <p className="text-[11px] leading-none mt-0.5">
-                        {isLoading ? (
+                      <p className="text-[12.5px] leading-none mt-1 truncate">
+                        {inlineLiveChat.isLiveMode && inlineLiveChat.staff ? (
+                          <span className="inline-flex items-center gap-1.5 text-[#7B2D8E] font-medium">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]"
+                              aria-hidden="true"
+                            />
+                            Live Support · Online
+                          </span>
+                        ) : inlineLiveChat.isLiveMode ? (
+                          <span className="inline-flex items-center gap-1.5 text-[#7B2D8E] font-medium">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]"
+                              aria-hidden="true"
+                            />
+                            Connecting you to support…
+                          </span>
+                        ) : isLoading ? (
                           <span className="text-gray-500">Thinking…</span>
                         ) : isSpeaking ? (
                           <span className="text-gray-500">Speaking…</span>
-                        ) : memories.length > 0 ? (
-                          <span className="text-[#7B2D8E] font-medium">
-                            Concierge · remembers {memories.length}
-                          </span>
                         ) : (
-                          <span className="text-gray-500">Concierge</span>
+                          <span className="text-[#7B2D8E] font-medium">
+                            Available
+                          </span>
                         )}
                       </p>
                     </div>
                   </div>
 
                   <div className="relative flex items-center gap-0.5 flex-shrink-0">
-                    {/* Derma AI Live used to live here as a Phone icon
-                        in the header. We moved it into the composer
-                        (next to Send) so the entry-point sits exactly
-                        where Gemini puts its Live button — at the user's
-                        thumb, not at the top of the chat. The header now
-                        only carries the avatar / settings entry-point. */}
-                    {/* The global speaker toggle previously lived
-                        here. It was removed — each assistant reply
-                        now has its own Speak button, which is both
-                        less surprising (no audio unless the user
-                        explicitly asks) and obviates the global on/off
-                        toggle in the header. The auto-read capability
-                        still exists for users who want it — it's
-                        controlled from Settings → Capabilities. */}
-                    {/* User avatar → opens the in-chat settings sheet.
-                        Wrapped in a relatively-positioned shell so we
-                        can stack two animated brand-coloured rings
-                        behind it: a slow pulse and a faster orbiting
-                        conic spinner that lights up while the
-                        assistant is thinking or speaking. Both rings
-                        are decorative and pointer-none so the avatar
-                        button keeps working as a hit target. The
-                        avatar itself stays the same (image / initial
-                        / butterfly fallback) and now has a slightly
-                        thicker brand ring so the animation reads as
-                        emanating from the avatar, not floating
-                        separately. */}
-                    <span className="relative ml-0.5 inline-flex items-center justify-center w-9 h-9">
-                      {/* Quiet idle halo. Single soft brand wash —
-                          NO pulsing ping any more. The previous
-                          always-on `animate-ping` made the avatar
-                          read as a notification badge ("you have a
-                          new message"), even when nothing was
-                          happening. The avatar now stays calm at
-                          rest and only animates when the assistant
-                          is actually working. */}
-                      {/* Stronger brand wash so the avatar reads
-                          immediately as Dermaspace-purple at a glance
-                          (was /10 — almost invisible against white). */}
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-[-2px] rounded-full bg-[#7B2D8E]/20"
+                    {inlineLiveChat.isLiveMode ? (
+                      <InlineLiveHeaderControls
+                        optionsOpen={inlineLiveChat.optionsOpen}
+                        onToggleOptions={() => inlineLiveChat.setOptionsOpen((v) => !v)}
+                        confirmLeaveOpen={inlineLiveChat.confirmLeaveOpen}
+                        onRequestLeave={() => {
+                          inlineLiveChat.setOptionsOpen(false)
+                          inlineLiveChat.setConfirmLeaveOpen(true)
+                        }}
+                        onCancelLeave={() => inlineLiveChat.setConfirmLeaveOpen(false)}
+                        onEndLiveChat={inlineLiveChat.endLiveChat}
+                        onMinimize={
+                          !isPageMode
+                            ? () => {
+                                inlineLiveChat.setOptionsOpen(false)
+                                setIsOpen(false)
+                                setShowSidebar(false)
+                              }
+                            : undefined
+                        }
                       />
-                      {/* Active orbit — single brand-purple arc that
-                          sweeps around the avatar only while the
-                          assistant is thinking or speaking. Mirrors
-                          the analysis ring on the Live self-view so
-                          all "AI working" signals across the panel
-                          share one visual language. */}
-                      {(isLoading || isSpeaking) && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-[-3px] rounded-full pointer-events-none"
-                          style={{
-                            background:
-                              'conic-gradient(from 0deg, rgba(123,45,142,0) 0deg, rgba(123,45,142,0.2) 30deg, #7B2D8E 90deg, rgba(123,45,142,0.2) 150deg, rgba(123,45,142,0) 200deg)',
-                            animation: 'derma-live-scan 1.8s linear infinite',
-                            mask: 'radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px))',
-                            WebkitMask:
-                              'radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px))',
-                          }}
-                        />
-                      )}
-                      {/* Avatar button — now ALWAYS sits on a brand
-                          purple base (with a thicker brand ring) so
-                          it reads instantly as the Dermaspace AI
-                          entry-point against the white header. Photo
-                          avatars still cover the surface; initials
-                          and the settings fallback render in white
-                          on purple, matching the chat header avatar
-                          a few pixels to the left. */}
-                      <button
-                        onClick={() => { setSettingsPage('root'); setShowSettingsSheet(true) }}
-                        // Shadow intentionally removed — the brand
-                        // ring + solid purple fill already give the
-                        // avatar enough lift against the white
-                        // header, and the prior drop-shadow read as
-                        // a subtle "ring" the user wanted gone.
-                        className="relative w-8 h-8 rounded-full overflow-hidden ring-2 ring-[#7B2D8E]/70 bg-[#7B2D8E] hover:ring-[#7B2D8E] transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] flex items-center justify-center"
-                        aria-label="Open Derma AI settings"
-                        title="Settings"
-                      >
-                        {userInfo.avatarUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={userInfo.avatarUrl}
-                            alt={userInfo.name ? `${userInfo.name} avatar` : 'Your avatar'}
-                            className="w-full h-full object-cover"
+                    ) : (
+                      <>
+                        <span className="relative ml-0.5 inline-flex items-center justify-center w-9 h-9">
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-[-2px] rounded-full bg-[#7B2D8E]/20"
                           />
-                        ) : userInfo.name ? (
-                          <span className="text-[11px] font-bold text-white">
-                            {userInfo.name.charAt(0).toUpperCase()}
-                          </span>
-                        ) : (
-                          <SettingsIcon className="w-3.5 h-3.5 text-white" />
+                          {(isLoading || isSpeaking) && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-[-3px] rounded-full border-2 border-[#7B2D8E]/20 border-t-[#7B2D8E] animate-spin pointer-events-none"
+                            />
+                          )}
+                          <button
+                            onClick={() => { setSettingsPage('root'); setShowSettingsSheet(true) }}
+                            className="relative w-8 h-8 rounded-full overflow-hidden ring-2 ring-[#7B2D8E]/70 bg-[#7B2D8E] hover:ring-[#7B2D8E] transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] flex items-center justify-center"
+                            aria-label="Open Derma AI settings"
+                            title="Settings"
+                          >
+                            {userInfo.avatarUrl || userInfo.name || authUser ? (
+                              <span className="w-full h-full flex items-center justify-center text-[11px] font-bold text-white">
+                                <UserAvatar
+                                  avatarUrl={userInfo.avatarUrl}
+                                  firstName={authUser?.firstName || userInfo.name}
+                                  lastName={authUser?.lastName}
+                                  role={authUser?.role}
+                                  gender={authUser?.gender}
+                                  sizePx={64}
+                                  priority
+                                  alt={userInfo.name ? `${userInfo.name} avatar` : 'Your avatar'}
+                                  fallback={userInfo.name ? userInfo.name.charAt(0).toUpperCase() : 'D'}
+                                  imgClassName="w-full h-full object-cover"
+                                />
+                              </span>
+                            ) : (
+                              <SettingsIcon className="w-3.5 h-3.5 text-white" />
+                            )}
+                          </button>
+                        </span>
+                        {!isPageMode && (
+                          <button
+                            onClick={() => { setIsOpen(false); setShowSidebar(false); }}
+                            className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/10 rounded-full transition-colors"
+                            aria-label="Close chat"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         )}
-                      </button>
-                    </span>
-                    {!isPageMode && (
-                      <button
-                        onClick={() => { setIsOpen(false); setShowSidebar(false); }}
-                        className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/10 rounded-full transition-colors"
-                        aria-label="Close chat"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                      </>
                     )}
                   </div>
                 </div>
 
-                {/* Remembered toast — quiet, in-header chip that slides
-                    in for ~2.5s whenever the model calls saveMemory. It
-                    sits under the header (positioned absolutely) so it
-                    doesn't shift the conversation layout. */}
-                {recentlyRemembered && (
-                  <div className="relative z-10 mx-3 -mt-px" aria-live="polite">
-                    <div className="bg-[#7B2D8E]/[0.06] border-x border-b border-[#7B2D8E]/15 rounded-b-xl px-3 py-1.5 flex items-center gap-2 animate-[derma-msg-in_0.3s_ease-out_both]">
-                      <span className="w-5 h-5 rounded-full bg-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-                        <Check className="w-3 h-3 text-white" strokeWidth={3} />
-                      </span>
-                      <p className="text-[11px] text-[#7B2D8E] font-medium leading-tight truncate">
-                        Remembered · <span className="font-normal text-[#7B2D8E]/80">{recentlyRemembered}</span>
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Messages — soft neutral canvas with a barely-there
-                    brand wash at the very top so the header blends into
-                    the conversation instead of slicing a hard line. The
-                    bubbles themselves do the heavy visual lifting.
-                    Text-size classes are applied on the outer scroll
-                    container so assistant + user bubbles scale together
-                    (rem-based via Tailwind's base scale). */}
-                <div
-                  className={`flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-gray-50 relative ${
-                    textSize === 'small'
-                      ? 'text-[13px]'
-                      : textSize === 'large'
-                        ? 'text-[16px]'
-                        : 'text-[14px]'
-                  }`}
-                >
+                {/* Relative shell for messages + floating Live Chat Options popup */}
+                <div className="relative flex-1 min-h-0 flex flex-col">
+                  <InlineLiveOptionsPopup
+                    open={Boolean(inlineLiveChat.isLiveMode && inlineLiveChat.optionsOpen)}
+                    session={inlineLiveChat.session}
+                    messages={inlineLiveChat.messages}
+                    isGuest={isLoggedIn === false || Boolean(inlineLiveChat.session?.isGuest)}
+                    onSaveContact={inlineLiveChat.updateGuestContact}
+                    onClose={() => inlineLiveChat.setOptionsOpen(false)}
+                  />
+                  <div
+                    ref={messagesScrollRef}
+                    onScroll={handleMessagesScroll}
+                    data-testid="derma-messages-scroller"
+                    className={`flex-1 overflow-y-auto px-4 py-4 space-y-4 relative ${
+                      inlineLiveChat.isLiveMode ? 'bg-[#FBF9FC]' : 'bg-gray-50'
+                    } ${
+                      textSize === 'small'
+                        ? 'text-[13px]'
+                        : textSize === 'large'
+                          ? 'text-[16px]'
+                          : 'text-[14px]'
+                    }`}
+                  >
                   {/* Welcome hero — replaces the ordinary greeting bubble
                       when this is a brand new chat (just the assistant
                       intro, no user turns yet). A large, warm, name-led
@@ -7217,6 +7535,7 @@ export default function DermaAI({
                       premium and personal. */}
                   {messages.length === 1 &&
                     messages[0]?.role === 'assistant' &&
+                    !inlineLiveChat.isLiveMode &&
                     !isLoading &&
                     !streamingContent && (
                       <div
@@ -7235,31 +7554,16 @@ export default function DermaAI({
                           </div>
                         </div>
                         <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-[#7B2D8E] mb-1.5">
-                          Derma AI · Concierge
+                          Derma AI
                         </p>
                         <h4 className="text-[22px] font-semibold text-gray-900 tracking-tight leading-tight text-balance">
-                          {userInfo.name ? `Hello, ${userInfo.name}.` : 'Hello there.'}
+                          {userInfo.name ? `Hello, ${userInfo.name}.` : 'Hello.'}
                         </h4>
                         <p className="text-[13px] text-gray-500 mt-1 leading-relaxed max-w-[280px] text-pretty">
                           {userInfo.name
-                            ? memories.length > 0
-                              ? `I remember ${memories.length} thing${memories.length === 1 ? '' : 's'} about you. What shall we do today?`
-                              : 'I can book, check your wallet, cancel visits and more. What shall we do today?'
+                            ? 'I can book, check your wallet, cancel visits and more. What shall we do today?'
                             : 'I can help you book, browse services, find branches and more. What shall we do today?'}
                         </p>
-
-                        {/* Inline memory chip — quiet signal that the
-                            assistant has context on you. Not clickable
-                            here; users manage memory in settings. */}
-                        {memories.length > 0 && (
-                          <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#7B2D8E]/15 text-[10px] font-semibold text-[#7B2D8E]">
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]"
-                              aria-hidden="true"
-                            />
-                            Memory on · {memories.length} remembered
-                          </div>
-                        )}
 
                         {/* (Live-mode pitch is rendered as a centered
                             modal sibling below — it used to be inline
@@ -7290,6 +7594,10 @@ export default function DermaAI({
                       and stays comfortable on tablets / desktop. */}
                   {!liveHintDismissed &&
                     isOpen &&
+                    !showSettingsSheet &&
+                    !inlineLiveChat.isLiveMode &&
+                    !inlineLiveChat.guestFormOpen &&
+                    !inlineLiveChat.showRating &&
                     messages.length === 1 &&
                     messages[0]?.role === 'assistant' &&
                     !isLoading &&
@@ -7319,25 +7627,10 @@ export default function DermaAI({
                             doesn't dismiss via the backdrop button. */}
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          // Soft, low-contrast ambient shadow. The
-                          // previous `0_28px_70px_-20px rgba(0,0,0,0.45)` was
-                          // a hard, downward-cast drop that made the
-                          // card look like a stamped-on sticker
-                          // floating above the chat — it read as
-                          // "stiff" against the calm light background.
-                          // We've replaced it with a layered shadow:
-                          // a tight contact line (small radius, low
-                          // opacity) plus a gentle ambient fade
-                          // (large radius, very low opacity) — the
-                          // same recipe used by Linear, Vercel and
-                          // Apple sheets for elevated surfaces.
-                          className="relative w-full max-w-[400px] max-h-[88vh] overflow-y-auto bg-white rounded-3xl pt-7 pb-5 px-6 text-left shadow-[0_2px_6px_-2px_rgba(15,15,30,0.08),0_18px_48px_-24px_rgba(15,15,30,0.18)]"
+                          className="relative w-full max-w-[400px] max-h-[88vh] overflow-y-auto bg-white border border-gray-200 rounded-3xl pt-7 pb-5 px-6 text-left"
                         >
-                          {/* Hero — brand circle + headline. Centered
-                              like the Gemini "Go Live" sheet so the
-                              eye lands on the title before the rows. */}
                           <div className="flex flex-col items-center text-center mb-5">
-                            <span className="relative w-14 h-14 rounded-full bg-[#7B2D8E] flex items-center justify-center mb-4 shadow-[0_6px_18px_-10px_rgba(123,45,142,0.45)]">
+                            <span className="relative w-14 h-14 rounded-full bg-[#7B2D8E] flex items-center justify-center mb-4">
                               {/* Pulsing brand halo around the icon
                                   — matches the new header avatar so
                                   the visual language stays consistent. */}
@@ -7382,8 +7675,7 @@ export default function DermaAI({
                                 <Camera className="w-4 h-4 text-[#7B2D8E]" />
                               </span>
                               <p className="text-[13px] leading-relaxed text-gray-800 text-pretty">
-                                Switch on your camera mid-call so I can see your skin while we talk &mdash;
-                                you keep talking, I keep watching.
+                                Switch on your camera mid-call so I can view your skin while we speak.
                               </p>
                             </li>
                             <li className="flex items-start gap-3 py-3">
@@ -7418,7 +7710,7 @@ export default function DermaAI({
                                 try { localStorage.setItem('derma-live-hint-seen', '1') } catch { /* ignore */ }
                                 startVoiceCall()
                               }}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#7B2D8E] hover:bg-[#69256F] text-white text-[13px] font-semibold active:scale-[0.97] transition shadow-[0_4px_14px_-4px_rgba(123,45,142,0.55)]"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#7B2D8E] hover:bg-[#69256F] text-white text-[13px] font-semibold active:scale-[0.97] transition"
                             >
                               <AudioLines className="w-4 h-4" />
                               Try Live
@@ -7477,7 +7769,7 @@ export default function DermaAI({
                                 <button
                                   type="button"
                                   onClick={handleReconnectFromBanner}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold hover:bg-[#6B2278] transition-colors shadow-sm shadow-[#7B2D8E]/25"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold hover:bg-[#6B2278] transition-colors"
                                 >
                                   <ShieldCheck className="w-3.5 h-3.5" />
                                   Yes, reconnect
@@ -7490,6 +7782,65 @@ export default function DermaAI({
                                 </Link>
                               </div>
                             </div>
+                          </div>
+                        </div>
+                      ) : message.liveChatMeta?.kind === 'divider' ? (
+                        <div className="py-1.5" role="status">
+                          <div className="flex items-center gap-3">
+                            <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                            <span className="text-[11px] font-medium text-gray-500 text-center">
+                              {message.content}
+                            </span>
+                            <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                          </div>
+                          <p className="text-center text-[10px] text-gray-400 mt-0.5 tabular-nums">
+                            {message.timestamp.toLocaleTimeString('en-NG', {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            })}
+                          </p>
+                        </div>
+                      ) : message.liveChatMeta?.kind === 'staff' ? (
+                        <div className="flex items-end gap-2 justify-start">
+                          <div className="shrink-0 mb-4">
+                            <RepAvatar
+                              src={message.liveChatMeta.staffAvatarUrl}
+                              name={message.liveChatMeta.senderName || 'Representative'}
+                              size={28}
+                            />
+                          </div>
+                          <div className="flex flex-col items-start max-w-[92%]">
+                            <div className="flex items-center gap-1.5 px-1 mb-0.5 flex-wrap">
+                              <span className="text-[10.5px] font-semibold text-[#7B2D8E]">
+                                {message.liveChatMeta.senderName || 'Representative'}
+                              </span>
+                              <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[#7B2D8E] bg-[#FAF6FB] border border-[#7B2D8E]/20 rounded-full px-1.5 py-0.5">
+                                Live Support
+                              </span>
+                            </div>
+                            <div className="rounded-2xl rounded-bl-sm bg-white border border-gray-200 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-gray-800 whitespace-pre-wrap select-text">
+                              {message.content}
+                            </div>
+                            <span className="text-[10px] text-gray-400 px-1 mt-0.5 tabular-nums">
+                              {message.timestamp.toLocaleTimeString('en-NG', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      ) : message.liveChatMeta?.kind === 'user' ? (
+                        <div className="flex justify-end">
+                          <div className="flex flex-col items-end max-w-[82%]">
+                            <div className="rounded-2xl rounded-br-sm bg-[#7B2D8E] text-white px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap select-text">
+                              {message.content}
+                            </div>
+                            <span className="text-[10px] text-gray-400 px-1 mt-0.5 tabular-nums">
+                              {message.timestamp.toLocaleTimeString('en-NG', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                            </span>
                           </div>
                         </div>
                       ) : (
@@ -7562,7 +7913,7 @@ export default function DermaAI({
                               )
 
                               const bubbleClass = isUser
-                                ? 'bg-[#7B2D8E] text-white rounded-2xl rounded-br-md shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]'
+                                ? 'bg-[#7B2D8E] text-white rounded-2xl rounded-br-md'
                                 : 'bg-[#7B2D8E]/[0.08] text-gray-800 rounded-2xl rounded-bl-md'
 
                               // Non-actionable (welcome / banners) → plain bubble.
@@ -7574,14 +7925,6 @@ export default function DermaAI({
                                 )
                               }
 
-                              // Assistant reply → plain bubble + inline
-                              // action row underneath (Copy /
-                              // Regenerate / Good / Bad). No long-press,
-                              // no hold-to-reveal — the actions are
-                              // always visible, same as ChatGPT / Claude
-                              // desktop. The icons are low-contrast so
-                              // they read as controls without stealing
-                              // attention from the reply copy.
                               if (isAssistant) {
                                 const ActionIconBtn = ({
                                   label,
@@ -7594,20 +7937,13 @@ export default function DermaAI({
                                   label: string
                                   onClick: () => void
                                   active?: boolean
-                                  // 'soft' = low-contrast hover state used
-                                  // by Copy/Regenerate; 'solid' = filled
-                                  // brand chip used by thumbs-up/down so a
-                                  // vote reads clearly as committed.
                                   variant?: 'soft' | 'solid'
-                                  // Used for the un-picked thumb once a
-                                  // vote has been cast — prevents flipping
-                                  // the sentiment after it's locked.
                                   disabled?: boolean
                                   children: React.ReactNode
                                 }) => {
                                   const activeCls =
                                     variant === 'solid'
-                                      ? 'text-white bg-[#7B2D8E] shadow-[0_1px_0_0_rgba(0,0,0,0.04)]'
+                                      ? 'text-white bg-[#7B2D8E]'
                                       : 'text-[#7B2D8E] bg-[#7B2D8E]/10'
                                   const restingCls = disabled
                                     ? 'text-gray-300 cursor-not-allowed'
@@ -7782,7 +8118,7 @@ export default function DermaAI({
                                   >
                                     {bubbleInner}
                                     {justCopied && !isOpen && (
-                                      <span className="absolute -top-2 -left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-medium shadow-sm">
+                                      <span className="absolute -top-2 -left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-medium border border-white/25">
                                         <Check className="w-3 h-3" strokeWidth={3} />
                                         Copied
                                       </span>
@@ -7853,7 +8189,7 @@ export default function DermaAI({
                         <div className="ml-2 sm:ml-9 mt-3 flex flex-wrap gap-2">
                           {message.actions.map((action, idx) => {
                             const cardClass =
-                              'flex items-center gap-2.5 px-3.5 py-2.5 bg-white border border-gray-200 rounded-2xl hover:border-[#7B2D8E]/40 hover:shadow-md hover:shadow-[#7B2D8E]/5 transition-all group text-left'
+                              'flex items-center gap-2.5 px-3.5 py-2.5 bg-white border border-gray-200 rounded-2xl hover:border-[#7B2D8E]/40 hover:bg-[#FAF6FB] transition-colors group text-left'
                             const cardInner = (
                               <>
                                 <div className="w-8 h-8 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center text-[#7B2D8E]">
@@ -7942,20 +8278,9 @@ export default function DermaAI({
                         aria-live="polite"
                       >
                         <div className="relative w-9 h-9 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                          {/* Thin brand arc — single colour, slow
-                              sweep so it reads as considered rather
-                              than frantic. */}
                           <span
                             aria-hidden="true"
-                            className="absolute inset-0 rounded-full pointer-events-none"
-                            style={{
-                              background:
-                                'conic-gradient(from 0deg, rgba(123,45,142,0) 0deg, rgba(123,45,142,0.15) 30deg, #7B2D8E 90deg, rgba(123,45,142,0.15) 150deg, rgba(123,45,142,0) 200deg)',
-                              animation: 'derma-live-scan 1.6s linear infinite',
-                              mask: 'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px))',
-                              WebkitMask:
-                                'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px))',
-                            }}
+                            className="absolute inset-0 rounded-full border-2 border-[#7B2D8E]/20 border-t-[#7B2D8E] animate-spin pointer-events-none"
                           />
                           <ButterflyLogo className="w-4 h-4 text-[#7B2D8E]" />
                         </div>
@@ -7978,7 +8303,7 @@ export default function DermaAI({
                       can ask the concierge" shortcut cards, designed
                       like premium app tiles (vertical icon + label,
                       roomier padding, subtle lift on hover). */}
-                  {messages.length === 1 && !isLoading && !streamingContent && (
+                  {messages.length === 1 && !isLoading && !streamingContent && !inlineLiveChat.isLiveMode && !inlineLiveChat.guestFormOpen && !inlineLiveChat.showRating && (
                     <div className="pt-2 pb-2 animate-[derma-msg-in_0.5s_ease-out_0.1s_both]">
                       <div className="flex items-center gap-2 mb-3">
                         <span className="flex-1 h-px bg-gray-200" aria-hidden="true" />
@@ -8039,7 +8364,26 @@ export default function DermaAI({
                     </div>
                   )}
 
+                  <InlineLiveFeed
+                    session={inlineLiveChat.session}
+                    staff={inlineLiveChat.staff}
+                    messages={inlineLiveChat.messages}
+                    connecting={inlineLiveChat.connecting}
+                    justConnected={inlineLiveChat.justConnected}
+                    staffTyping={inlineLiveChat.staffTyping}
+                    staffTypingName={inlineLiveChat.staffTypingName}
+                    error={inlineLiveChat.error}
+                    onClearError={inlineLiveChat.clearError}
+                    guestFormOpen={inlineLiveChat.guestFormOpen}
+                    guestSubmitting={inlineLiveChat.guestSubmitting}
+                    guestError={inlineLiveChat.guestError}
+                    onSubmitGuest={inlineLiveChat.submitGuestHandoff}
+                    onCancelGuest={inlineLiveChat.cancelGuestHandoff}
+                    showRating={inlineLiveChat.showRating}
+                  />
+
                   <div ref={messagesEndRef} />
+                </div>
                 </div>
 
                 {/* Long-press message actions ��� a bottom sheet that
@@ -8068,7 +8412,7 @@ export default function DermaAI({
                       <div
                         role="menu"
                         aria-label="Message actions"
-                        className="absolute left-0 right-0 bottom-0 z-40 bg-white rounded-t-2xl shadow-[0_-8px_32px_-8px_rgba(17,24,39,0.22)] pt-2 pb-4 animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
+                        className="absolute left-0 right-0 bottom-0 z-40 bg-white border-t border-gray-200 rounded-t-2xl pt-2 pb-4 animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
                       >
                         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-gray-200" />
                         <button
@@ -8134,7 +8478,7 @@ export default function DermaAI({
                     <div
                       role="dialog"
                       aria-label={isPositive ? 'Leave a compliment' : 'Leave feedback'}
-                      className="absolute left-0 right-0 bottom-0 z-40 bg-white rounded-t-2xl shadow-[0_-8px_32px_-8px_rgba(17,24,39,0.22)] animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
+                      className="absolute left-0 right-0 bottom-0 z-40 bg-white border-t border-gray-200 rounded-t-2xl animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
                     >
                       <div className="mx-auto my-2 h-1 w-10 rounded-full bg-gray-200" />
                       <div className="px-5 pb-5 max-h-[75vh] overflow-y-auto">
@@ -8281,63 +8625,8 @@ export default function DermaAI({
                   )
                 })()}
 
-                {/* Delete session confirm — same bottom-sheet language
-                    as the actions menu so destructive operations stay
-                    visually distinct from casual taps. The "Delete"
-                    button is the only one tinted red. */}
-                {deleteConfirmId && (() => {
-                  const session = sessions.find(s => s.id === deleteConfirmId)
-                  if (!session) return null
-                  return (
-                    <>
-                      <div
-                        className="absolute inset-0 z-30 bg-black/30 animate-[derma-backdrop-in_0.18s_ease-out]"
-                        onClick={() => setDeleteConfirmId(null)}
-                      />
-                      <div
-                        role="alertdialog"
-                        aria-label="Delete chat?"
-                        className="absolute left-0 right-0 bottom-0 z-40 bg-white rounded-t-2xl shadow-[0_-8px_32px_-8px_rgba(17,24,39,0.22)] animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
-                      >
-                        <div className="mx-auto my-2 h-1 w-10 rounded-full bg-gray-200" />
-                        <div className="px-5 pb-5">
-                          <div className="flex items-start gap-3 mb-4">
-                            <span className="inline-flex w-9 h-9 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex-shrink-0">
-                              <AlertTriangle className="w-4 h-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[14px] font-semibold text-gray-900 leading-tight">Delete this chat?</p>
-                              <p className="text-[12px] text-gray-500 leading-snug mt-1">
-                                &ldquo;{session.title || 'Untitled chat'}&rdquo; will be permanently removed. This can&apos;t be undone.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setDeleteConfirmId(null)}
-                              className="flex-1 py-2.5 rounded-xl border border-gray-200 text-[13px] font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const id = deleteConfirmId
-                                setDeleteConfirmId(null)
-                                setOpenMenuSessionId(null)
-                                deleteSession(id)
-                              }}
-                              className="flex-1 py-2.5 rounded-xl bg-[#7B2D8E] text-white text-[13px] font-semibold hover:bg-[#6B2278] transition-colors"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </>
-                  )
-                })()}
+                {/* Delete session confirm moved to outer panel shell so it
+                    always renders cleanly above the sidebar on mobile & desktop. */}
 
                 {/* Select-text modal — a read-only card over the chat
                     that displays the message text in a large, selectable
@@ -8360,7 +8649,7 @@ export default function DermaAI({
                           role="dialog"
                           aria-label="Select text"
                           onClick={(e) => e.stopPropagation()}
-                          className="relative z-40 bg-white rounded-2xl shadow-[0_12px_40px_-8px_rgba(17,24,39,0.28)] flex flex-col w-full max-w-md max-h-[80%] animate-[derma-msg-in_0.2s_ease-out]"
+                          className="relative z-40 bg-white border border-gray-200 rounded-2xl flex flex-col w-full max-w-md max-h-[80%] animate-[derma-msg-in_0.2s_ease-out]"
                         >
                           <div className="flex items-center justify-between px-4 pt-3 pb-1.5 flex-shrink-0 border-b border-gray-100">
                             <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#7B2D8E]">
@@ -8396,7 +8685,7 @@ export default function DermaAI({
                     className="absolute top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none"
                     aria-live="polite"
                   >
-                    <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#7B2D8E] text-white text-[12.5px] font-medium shadow-[0_8px_24px_-8px_rgba(123,45,142,0.35)] animate-[derma-msg-in_0.25s_ease-out]">
+                    <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#7B2D8E] text-white text-[12.5px] font-medium border border-[#5E2170] animate-[derma-msg-in_0.25s_ease-out]">
                       <span className="inline-flex w-4 h-4 items-center justify-center rounded-full bg-white/20">
                         <Check className="w-2.5 h-2.5" strokeWidth={3} />
                       </span>
@@ -8422,15 +8711,7 @@ export default function DermaAI({
                     <div
                       role="dialog"
                       aria-label="Derma AI settings"
-                      // Bottom-anchored sheet sized to its CONTENT
-                      // (capped at 88% of the chat panel) instead of
-                      // a fixed `top-8` that left a huge empty white
-                      // band below the short root list. `max-h-[88%]`
-                      // + the inner body's `flex-1 overflow-y-auto`
-                      // means short pages hug their content, long
-                      // pages scroll. Matches Claude / iOS sheet
-                      // physics.
-                      className="absolute inset-x-0 bottom-0 z-50 max-h-[88%] bg-white rounded-t-2xl shadow-[0_-8px_32px_-8px_rgba(17,24,39,0.22)] flex flex-col animate-[derma-msg-in_0.22s_ease-out] overflow-hidden"
+                      className="absolute inset-x-0 bottom-0 z-50 max-h-[88%] bg-white border-t border-gray-200 rounded-t-2xl flex flex-col animate-[derma-msg-in_0.22s_ease-out] overflow-hidden"
                     >
                       {/* Drag handle — visual affordance only. */}
                       <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
@@ -8484,7 +8765,7 @@ export default function DermaAI({
                                 Disconnect if connected). Anchors the whole
                                 settings experience the way Claude's
                                 profile card does. */}
-                            <div className="rounded-2xl bg-gradient-to-br from-[#7B2D8E] to-[#5E2170] p-4 text-white shadow-[0_4px_16px_-6px_rgba(123,45,142,0.5)]">
+                            <div className="rounded-2xl bg-[#7B2D8E] p-4 text-white border border-[#5E2170]">
                               <div className="flex items-center gap-3">
                                 <div className="w-11 h-11 rounded-full bg-white/20 backdrop-blur flex items-center justify-center flex-shrink-0">
                                   <ButterflyLogo className="w-5 h-5 text-white" />
@@ -8683,7 +8964,7 @@ export default function DermaAI({
                                   }`}
                                 >
                                   <span
-                                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all ${
+                                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white border border-gray-200 transition-all ${
                                       shakeOn ? 'left-[18px]' : 'left-0.5'
                                     }`}
                                   />
@@ -8744,7 +9025,7 @@ export default function DermaAI({
                               </button>
                             )}
                             <p className="text-center text-[10.5px] text-gray-400">
-                              Derma AI · Dermaspace Concierge
+                              Derma AI
                             </p>
                           </div>
                         )}
@@ -8778,7 +9059,7 @@ export default function DermaAI({
                                 onChange: setInlineMapsEnabled,
                               },
                               {
-                                icon: <Zap className="w-4 h-4" />,
+                                icon: <ArrowUpRight className="w-4 h-4" />,
                                 title: 'Proactive suggestions',
                                 desc: 'Suggest related next steps after an answer (reschedule, top-up, etc.).',
                                 value: proactiveSuggestions,
@@ -8818,7 +9099,7 @@ export default function DermaAI({
                                   aria-label={row.title}
                                 >
                                   <span
-                                    className={`absolute top-0.5 left-0.5 w-[18px] h-[18px] rounded-full bg-white shadow transition-transform ${
+                                    className={`absolute top-0.5 left-0.5 w-[18px] h-[18px] rounded-full bg-white border border-gray-200 transition-transform ${
                                       row.value ? 'translate-x-4' : 'translate-x-0'
                                     }`}
                                   />
@@ -8913,24 +9194,20 @@ export default function DermaAI({
                             <div className="rounded-2xl border border-gray-200 bg-white p-3">
                               <p className="text-[13.5px] font-semibold text-gray-900">Clear chat history</p>
                               <p className="text-[11.5px] text-gray-500 mt-0.5 mb-3 leading-relaxed">
-                                Deletes every saved conversation on this device. This cannot be undone.
+                                {isLoggedIn
+                                  ? 'Deletes every saved conversation on this device and across your signed-in account. This cannot be undone.'
+                                  : 'Deletes every saved conversation on this device. This cannot be undone.'}
                               </p>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (!sessionsKey || !activeKey) return
-                                  try {
-                                    localStorage.removeItem(sessionsKey)
-                                    localStorage.removeItem(activeKey)
-                                  } catch { /* ignore */ }
-                                  setSessions([])
-                                  setMessages([])
-                                  setCurrentSessionId('')
+                                  clearAllSessions()
+                                  setSettingsPage('root')
                                   setShowSettingsSheet(false)
                                   setTransientToast('Chat history cleared')
                                   setTimeout(() => setTransientToast(null), 2200)
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 transition-colors"
+                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 active:bg-red-200/70 transition-colors"
                               >
                                 Clear history on this device
                               </button>
@@ -8938,25 +9215,45 @@ export default function DermaAI({
                             <div className="rounded-2xl border border-gray-200 bg-white p-3">
                               <div className="flex items-center justify-between gap-2">
                                 <p className="text-[13.5px] font-semibold text-gray-900">Saved memories</p>
-                                <span className="px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold">
+                                <span
+                                  data-testid="derma-memories-count"
+                                  className="px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold"
+                                >
                                   {memories.length}
                                 </span>
                               </div>
                               <p className="text-[11.5px] text-gray-500 mt-0.5 mb-3 leading-relaxed">
                                 Facts Derma has learned about you across chats (preferences, allergies, favourites).
                               </p>
+                              {memories.length > 0 && (
+                                <ul className="mb-3 max-h-32 overflow-y-auto space-y-1.5">
+                                  {memories.map((fact) => (
+                                    <li
+                                      key={fact}
+                                      className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 border border-gray-100 px-2.5 py-1.5 text-[11.5px] text-gray-700"
+                                    >
+                                      <span className="truncate">{fact}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeMemory(fact)}
+                                        className="text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
+                                        aria-label={`Remove memory: ${fact}`}
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
                               <button
                                 type="button"
                                 disabled={memories.length === 0}
                                 onClick={() => {
-                                  try {
-                                    localStorage.removeItem('derma-ai-memories')
-                                  } catch { /* ignore */ }
-                                  setMemories([])
+                                  clearAllMemories()
                                   setTransientToast('Memories cleared')
                                   setTimeout(() => setTransientToast(null), 2200)
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 active:bg-red-200/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 Forget everything Derma remembers
                               </button>
@@ -8966,7 +9263,7 @@ export default function DermaAI({
                               {' '}
                               <Link
                                 href="/privacy"
-                                onClick={() => { setShowSettingsSheet(false); setIsOpen(false) }}
+                                onClick={() => { setSettingsPage('root'); setShowSettingsSheet(false); setIsOpen(false) }}
                                 className="text-[#7B2D8E] font-semibold underline-offset-2 hover:underline"
                               >
                                 Privacy Policy
@@ -9014,10 +9311,7 @@ export default function DermaAI({
                                 <ButterflyLogo className="w-5 h-5 text-white" />
                               </div>
                               <p className="text-[13px] font-semibold text-gray-900">Derma AI</p>
-                              <p className="text-[11px] text-gray-500 mt-0.5">
-                                Your Dermaspace concierge
-                              </p>
-                              <p className="text-[10.5px] text-gray-400 mt-2 tracking-wide">
+                              <p className="text-[10.5px] text-gray-400 mt-1.5 tracking-wide">
                                 Version 1.0
                               </p>
                             </div>
@@ -9104,7 +9398,7 @@ export default function DermaAI({
                 {/* Account Access Consent Prompt */}
                 {showConsentPrompt && (
                   <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-20 p-4">
-                    <div className="bg-white rounded-2xl p-5 max-w-[320px] shadow-xl">
+                    <div className="bg-white border border-gray-200 rounded-2xl p-5 max-w-[320px]">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center">
                           <User className="w-5 h-5 text-[#7B2D8E]" />
@@ -9150,7 +9444,7 @@ export default function DermaAI({
                     Controls are sized at w-8 h-8 inside a 44px-tall pill
                     so the touch target comfortably clears Apple's 40px
                     minimum without dominating the layout. */}
-                <div className="px-3 pt-3 pb-3 border-t border-gray-100 bg-white flex-shrink-0">
+                <div className="px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-gray-100 bg-white flex-shrink-0">
                   {/* Attachment previews */}
                   {(pendingAttachments.length > 0 || isUploading || uploadError) && (
                     <div className="mb-2.5 flex items-center gap-2 flex-wrap">
@@ -9238,7 +9532,13 @@ export default function DermaAI({
                     {/* Input pill with inline attach + mic icons. The pill
                         rounds-full so focused composition feels soft and
                         app-native (iMessage / WhatsApp pattern). */}
-                    <div className="flex-1 min-w-0 flex items-center gap-1 pl-1.5 pr-1 py-1 bg-gray-100 rounded-full focus-within:bg-white focus-within:ring-2 focus-within:ring-[#7B2D8E]/25 transition-colors">
+                    <div
+                      className={`flex-1 min-w-0 flex items-center gap-1 pl-1.5 pr-1 py-1 rounded-full transition-colors ${
+                        inlineLiveChat.isLiveMode
+                          ? 'bg-[#FBF9FC] border border-gray-200 focus-within:bg-white focus-within:border-[#7B2D8E]'
+                          : 'bg-gray-100 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#7B2D8E]/25'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
@@ -9250,42 +9550,52 @@ export default function DermaAI({
                         <Paperclip className="w-4 h-4" />
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={toggleListening}
-                        className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors flex-shrink-0 ${
-                          isListening
-                            ? 'bg-[#7B2D8E] text-white'
-                            : 'text-[#7B2D8E] hover:bg-[#7B2D8E]/10'
-                        }`}
-                        aria-label={isListening ? 'Stop listening' : 'Start listening'}
-                        title={isListening ? 'Listening…' : 'Voice input'}
-                      >
-                                      {isListening ? <AudioLines className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                      </button>
+                      {!inlineLiveChat.isLiveMode && (
+                        <button
+                          type="button"
+                          onClick={toggleListening}
+                          className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors flex-shrink-0 ${
+                            isListening
+                              ? 'bg-[#7B2D8E] text-white'
+                              : 'text-[#7B2D8E] hover:bg-[#7B2D8E]/10'
+                          }`}
+                          aria-label={isListening ? 'Stop listening' : 'Start listening'}
+                          title={isListening ? 'Listening…' : 'Voice input'}
+                        >
+                          {isListening ? <AudioLines className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                        </button>
+                      )}
 
                       <input
                         ref={inputRef}
                         type="text"
                         value={input}
-                        onChange={(e) => setInput(e.target.value)}
+                        onChange={(e) => {
+                          setInput(e.target.value)
+                          if (inlineLiveChat.isLiveMode) {
+                            inlineLiveChat.notifyCustomerTyping(e.target.value.trim().length > 0)
+                          }
+                        }}
+                        onBlur={() => {
+                          if (inlineLiveChat.isLiveMode) {
+                            inlineLiveChat.notifyCustomerTyping(false)
+                          }
+                        }}
                         placeholder={
-                          pendingAttachments.length > 0
-                            ? 'Add a note (optional)…'
-                            : 'Ask me anything…'
+                          inlineLiveChat.isLiveMode
+                            ? inlineLiveChat.status === 'active'
+                              ? `Message ${(inlineLiveChat.staff?.displayName || 'representative').replace(/\.$/, '')}…`
+                              : 'Write a message while we connect you…'
+                            : pendingAttachments.length > 0
+                              ? 'Add a note (optional)…'
+                              : 'Ask me anything…'
                         }
-                        className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
-                        disabled={isLoading}
+                        className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                        disabled={isLoading || inlineLiveChat.sending}
                       />
                     </div>
 
-                    {/* Trailing controls — matches the Gemini layout
-                        from the user's reference: when the composer is
-                        empty we show the Live pill (audio-lines glyph on
-                        a tinted brand chip). The moment the user starts
-                        typing we morph it into the Send button so the
-                        primary action is always one tap away. While a
-                        generation is in flight Send becomes Stop. */}
+                    {/* Trailing controls */}
                     {isLoading ? (
                       <button
                         type="button"
@@ -9296,10 +9606,10 @@ export default function DermaAI({
                       >
                         <span className="block w-3 h-3 rounded-sm bg-white" aria-hidden="true" />
                       </button>
-                    ) : (input.trim() || pendingAttachments.length > 0) ? (
+                    ) : (input.trim() || pendingAttachments.length > 0 || inlineLiveChat.isLiveMode) ? (
                       <button
                         type="submit"
-                        disabled={isUploading}
+                        disabled={isUploading || inlineLiveChat.sending || (!input.trim() && pendingAttachments.length === 0)}
                         className="w-10 h-10 flex items-center justify-center bg-[#7B2D8E] text-white rounded-full hover:bg-[#6B2278] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex-shrink-0"
                         aria-label="Send message"
                       >
@@ -9309,7 +9619,7 @@ export default function DermaAI({
                       <button
                         type="button"
                         onClick={startVoiceCall}
-                        className="w-10 h-10 flex items-center justify-center bg-[#7B2D8E] text-white rounded-full hover:bg-[#6B2278] active:scale-95 transition-all flex-shrink-0 shadow-sm shadow-[#7B2D8E]/25"
+                        className="w-10 h-10 flex items-center justify-center bg-[#7B2D8E] text-white rounded-full hover:bg-[#6B2278] active:scale-95 transition-all flex-shrink-0"
                         aria-label="Start Derma AI Live"
                         title="Derma AI Live"
                       >
@@ -9318,33 +9628,107 @@ export default function DermaAI({
                     )}
                   </form>
 
-                  {/* Footnote — subtle reassurance that the assistant
-                      remembers across sessions + a quick link to manage
-                      memory. Keeps the composer honest about privacy. */}
-                  <div className="flex items-center justify-center gap-1.5 mt-2 px-4">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        memories.length > 0 ? 'bg-[#7B2D8E]' : 'bg-gray-300'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <p className="text-center text-[10px] text-gray-400 leading-tight">
-                      {memories.length > 0
-                        ? `Memory on · ${memories.length} remembered`
-                        : 'Derma remembers your preferences across chats'}
-                      {' · '}
-                      <Link
-                        href="/dashboard/settings?section=assistant"
-                        className="underline decoration-dotted underline-offset-2 hover:text-[#7B2D8E]"
-                      >
-                        manage
-                      </Link>
-                    </p>
-                  </div>
+                  {/* Footnote — clean Dermaspace Live Support caption in live mode; memory privacy caption in AI mode */}
+                  {inlineLiveChat.isLiveMode ? (
+                    <div className="flex items-center justify-center gap-2 mt-2 pb-1 px-4">
+                      <span className="inline-flex items-center gap-1.5 text-[10.5px] text-gray-500 leading-tight">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]"
+                          aria-hidden="true"
+                        />
+                        Dermaspace Live Support
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center gap-1.5 mt-2 px-4">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-gray-300"
+                        aria-hidden="true"
+                      />
+                      <p className="text-center text-[10px] text-gray-400 leading-tight">
+                        Derma remembers your preferences across chats
+                        {' · '}
+                        <Link
+                          href="/dashboard/settings?section=assistant"
+                          className="underline decoration-dotted underline-offset-2 hover:text-[#7B2D8E]"
+                        >
+                          manage
+                        </Link>
+                      </p>
+                    </div>
+                  )}
                 </div>
               </>
             )}
           </div>
+
+          <InlineLeaveFeedbackScreen
+            open={Boolean(inlineLiveChat.confirmLeaveOpen || inlineLiveChat.showRating)}
+            canGoBack={Boolean(inlineLiveChat.isLiveMode && inlineLiveChat.confirmLeaveOpen)}
+            leaving={inlineLiveChat.leaving}
+            session={inlineLiveChat.session}
+            messages={inlineLiveChat.messages}
+            isGuest={isLoggedIn === false || Boolean(inlineLiveChat.session?.isGuest)}
+            onSaveContact={inlineLiveChat.updateGuestContact}
+            onGoBack={() => inlineLiveChat.setConfirmLeaveOpen(false)}
+            onLeaveChat={(feedback) => void inlineLiveChat.leaveAndClearChat(feedback)}
+          />
+
+          {/* Delete session confirm — mounted on the outer panel shell at z-50
+              so it always appears above the sidebar on both mobile & desktop. */}
+          {deleteConfirmId && (() => {
+            const session = sessions.find(s => s.id === deleteConfirmId)
+            if (!session) return null
+            return (
+              <>
+                <div
+                  className="absolute inset-0 z-40 bg-black/30 animate-[derma-backdrop-in_0.18s_ease-out]"
+                  onClick={() => setDeleteConfirmId(null)}
+                />
+                <div
+                  role="alertdialog"
+                  aria-label="Delete chat?"
+                  className="absolute left-0 right-0 bottom-0 z-50 bg-white rounded-t-2xl border-t border-gray-200 animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
+                >
+                  <div className="mx-auto my-2 h-1 w-10 rounded-full bg-gray-200" />
+                  <div className="px-5 pb-5">
+                    <div className="flex items-start gap-3 mb-4">
+                      <span className="inline-flex w-9 h-9 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex-shrink-0">
+                        <AlertTriangle className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-gray-900 leading-tight">Delete this chat?</p>
+                        <p className="text-[12px] text-gray-500 leading-snug mt-1">
+                          &ldquo;{session.title || 'Untitled chat'}&rdquo; will be permanently removed. This can&apos;t be undone.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDeleteConfirmId(null)}
+                        className="flex-1 py-2.5 rounded-xl border border-gray-200 text-[13px] font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const id = deleteConfirmId
+                          setDeleteConfirmId(null)
+                          setOpenMenuSessionId(null)
+                          deleteSession(id)
+                        }}
+                        className="flex-1 py-2.5 rounded-xl bg-[#7B2D8E] text-white text-[13px] font-semibold hover:bg-[#7B2D8E]/90 transition-colors"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )
+          })()}
         </div>
         </DermaAIPanelBoundary>
       </div>

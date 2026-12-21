@@ -30,13 +30,23 @@ import {
   Mail,
   Lightbulb,
   Building2,
+  Inbox,
+  ShieldAlert,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import useSWR, { mutate as globalMutate } from 'swr'
 import { TeamAvatarPicker } from '@/components/admin/team-avatar-picker'
 import { NotificationBell } from '@/components/shared/notification-bell'
+import { ChristmasLogoHat } from '@/components/shared/christmas-logo-hat'
 import type { AdminPermissions } from '@/lib/admin-permissions'
 import { logoutAndRedirect } from '@/lib/logout'
+import {
+  DATED_ADMIN_SURFACES,
+  clampBaselineToCurrentCount,
+  computeUnseenBadgeCount,
+  getEffectiveSeenBaseline,
+  getLagosDateStamp,
+} from '@/lib/admin-badge-counts'
 
 // Brand logo — same asset used in the public header and footer so the admin
 // surface feels continuous with the rest of the product.
@@ -78,14 +88,9 @@ interface SidebarProps {
    *  otherwise the role-specific default in /public/avatars. Null
    *  means we fall back to the initial letter pill. */
   userAvatar?: string | null
-  /**
-   * Per-surface permission map for this admin. The sidebar uses it to
-   * hide developer-only routes (QStash schedules, feature flags) from
-   * Itunu and Franca, and to hide the Consultations queue from anyone
-   * who isn't either Franca or the super admin. Optional so the staff
-   * variant of this sidebar can keep using the default (everything
-   * locked down) without passing a prop.
-   */
+  /** Optional gender ('male' | 'female') so the avatar picker opens on
+   *  the matching Nigerian admin pool before allowing switching. */
+  userGender?: 'male' | 'female' | null
   permissions?: AdminPermissions
 }
 
@@ -101,6 +106,7 @@ const adminNavItems: NavItem[] = [
   { href: '/admin', icon: LayoutDashboard, label: 'Dashboard', badge: null, group: 'main' },
   { href: '/admin/users', icon: Users, label: 'Users', badge: null, group: 'main' },
   { href: '/admin/staff', icon: UserCog, label: 'Staff', badge: null, group: 'main' },
+  { href: '/admin/appeals', icon: ShieldAlert, label: 'Appeals', badge: null, group: 'main' },
   // Bookings management — admins land here from the sidebar to confirm,
   // complete or cancel any appointment across every branch. Sits next to
   // Transactions because the two surfaces are revenue-adjacent and admins
@@ -118,10 +124,7 @@ const adminNavItems: NavItem[] = [
   // (which the rest of the app already uses for live chat and
   // conversations).
   { href: '/admin/complaints', icon: LifeBuoy, label: 'Tickets', badge: null, group: 'main' },
-  // Live Chat oversight has been retired from the admin surface — the
-  // workflow lives entirely in /admin/complaints (tickets) and the
-  // staff-side queue. Keeping the row out of the rail prevents the
-  // admin from landing on a half-deprecated control panel.
+  { href: '/admin/live-chat', icon: Inbox, label: 'Live Chat', badge: null, group: 'main' },
   { href: '/admin/feedback', icon: ClipboardList, label: 'Feedback', badge: null, group: 'main' },
   // Feature Requests — the ideas clients submit on the public board at
   // /feature-requests. Lives in the "main" group alongside Feedback
@@ -140,7 +143,7 @@ const adminNavItems: NavItem[] = [
   // etc.) with deep links into each module's own admin surface. Sits
   // at the top of the platform group so admins land on the catalogue
   // before they reach the developer-only feature flag console.
-  { href: '/admin/addons', icon: Layers, label: 'Add-ons', badge: 'NEW', group: 'platform' },
+  { href: '/admin/addons', icon: Layers, label: 'Plugins & Add-ons', badge: 'NEW', group: 'platform' },
   { href: '/admin/features', icon: Power, label: 'Feature Flags', badge: null, group: 'platform' },
   { href: '/admin/banners', icon: Megaphone, label: 'Banners', badge: null, group: 'platform' },
     { href: '/admin/vouchers', icon: Tag, label: 'Vouchers', badge: null, group: 'platform' },
@@ -172,7 +175,7 @@ const adminNavItems: NavItem[] = [
 // otherwise larger but the fetcher only types the bits we read so
 // adding more counts later is a one-line change.
 const adminStatsFetcher = (url: string) =>
-  fetch(url, { credentials: 'include' }).then((res) => {
+  fetch(url, { credentials: 'include', cache: 'no-store' }).then((res) => {
     if (!res.ok) throw new Error('stats failed')
     return res.json() as Promise<{
       stats: {
@@ -195,6 +198,10 @@ const adminStatsFetcher = (url: string) =>
         // the Feedback row chip the same way pendingBookings drives
         // Bookings.
         feedback?: { new: number; unactioned: number }
+        // Newsletter badge — daily new active subscribers.
+        newsletter?: { todayNew: number; active: number }
+        // Suspension appeals pending review.
+        appeals?: { pending: number }
       }
     }>
   })
@@ -222,74 +229,92 @@ const BASELINE_PREFIX = 'admin:badgeBaseline:'
 // day it was written (`YYYY-MM-DD:count`). On read, a baseline from an
 // earlier day is treated as 0 — otherwise yesterday's "seen 5 signups"
 // baseline would suppress today's genuinely-new signup (max(0, 1-5) = 0).
-const DATED_SURFACES = new Set(['users'])
+const DATED_SURFACES = DATED_ADMIN_SURFACES
+
+// In-memory mirror hydrated from /api/admin/badges/seen (PostgreSQL app_settings)
+// with zero localStorage writes.
+const memoryBaselines = new Map<string, { count: number; date?: string }>()
+const lastSyncedBaselines = new Map<string, string>()
+
+type ServerBaselinesResponse = {
+  baselines: Record<string, { count: number; date?: string }>
+}
+
+const seenBaselinesFetcher = (url: string) =>
+  fetch(url, { credentials: 'include', cache: 'no-store' }).then((res) => {
+    if (!res.ok) throw new Error('seen baselines failed')
+    return res.json() as Promise<ServerBaselinesResponse>
+  })
 
 function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10) // YYYY-MM-DD (UTC)
+  return getLagosDateStamp()
+}
+
+function readMemoryBaseline(surface: string): number {
+  return getEffectiveSeenBaseline({
+    surface,
+    baseline: memoryBaselines.get(surface),
+    todayDate: todayStamp(),
+  })
 }
 
 function readBaseline(surface: string): number {
-  if (typeof window === 'undefined') return 0
+  return readMemoryBaseline(surface)
+}
+
+function writeLocalBaseline(_surface: string, _count: number, _date?: string): void {
+  if (typeof window === 'undefined') return
   try {
-    const raw = window.localStorage.getItem(BASELINE_PREFIX + surface)
-    if (!raw) return 0
-    // Dated format: "YYYY-MM-DD:count". Only honour it if the stamp is
-    // today; a stale stamp means the daily counter has since reset, so
-    // the baseline no longer applies and we fall back to 0.
-    if (raw.includes(':')) {
-      const [stamp, countPart] = raw.split(':')
-      if (stamp !== todayStamp()) return 0
-      const n = parseInt(countPart, 10)
-      return Number.isFinite(n) && n >= 0 ? n : 0
+    const keysToRemove: string[] = []
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i)
+      if (k && k.startsWith(BASELINE_PREFIX)) keysToRemove.push(k)
     }
-    const n = parseInt(raw, 10)
-    return Number.isFinite(n) && n >= 0 ? n : 0
+    keysToRemove.forEach((k) => window.localStorage.removeItem(k))
   } catch {
-    return 0
+    /* ignore */
   }
 }
 
 /**
  * Wipe the baseline so the badge displays the full server count again.
- * Currently unused by the sidebar but exported for symmetry with
- * `markSurfaceSeen`. Useful if we ever want a "show me everything
- * again" reset gesture in settings.
  */
 export function resetSurfaceBaseline(surface: string): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.removeItem(BASELINE_PREFIX + surface)
-  } catch {
-    /* noop */
-  }
+  memoryBaselines.delete(surface)
+  lastSyncedBaselines.delete(surface)
 }
 
 /**
- * Mark a surface "seen" — sets the baseline to the current count so
- * the sidebar pill drops to zero. Called from each admin list page's
- * client component on mount.
+ * Mark a surface "seen" — sets the baseline to the current count in memory
+ * and PostgreSQL preferences (/api/admin/badges/seen) without localStorage.
  */
 export function markSurfaceSeen(surface: string, currentCount: number): void {
   if (typeof window === 'undefined') return
-  try {
-    const safe = Math.max(0, currentCount)
-    // Dated surfaces (per-day counters) store the day alongside the count
-    // so readBaseline can discard a stale baseline after midnight.
-    const value = DATED_SURFACES.has(surface)
-      ? `${todayStamp()}:${safe}`
-      : String(safe)
-    window.localStorage.setItem(BASELINE_PREFIX + surface, value)
-    // Notify any other tabs / the sidebar in the same tab so its
-    // displayed count refreshes immediately rather than waiting for
-    // the next 30s SWR poll.
-    window.dispatchEvent(
-      new CustomEvent('admin:badge-seen', {
-        detail: { surface, count: currentCount },
-      }),
-    )
-  } catch {
-    /* localStorage can be disabled (private mode) — fall through */
-  }
+  const safe = Math.max(0, Math.floor(Number(currentCount) || 0))
+  const date = DATED_SURFACES.has(surface) ? todayStamp() : undefined
+
+  memoryBaselines.set(surface, { count: safe, ...(date ? { date } : {}) })
+  writeLocalBaseline(surface, safe, date)
+
+  window.dispatchEvent(
+    new CustomEvent('admin:badge-seen', {
+      detail: { surface, count: safe },
+    }),
+  )
+
+  const syncKey = `${safe}:${date || ''}`
+  if (lastSyncedBaselines.get(surface) === syncKey) return
+  lastSyncedBaselines.set(surface, syncKey)
+
+  void fetch('/api/admin/badges/seen', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    keepalive: true,
+    body: JSON.stringify({ surface, count: safe, ...(date ? { date } : {}) }),
+  }).catch(() => {
+    lastSyncedBaselines.delete(surface)
+  })
 }
 
 /**
@@ -333,7 +358,7 @@ function NavCountBadge({
   )
 }
 
-export default function AdminSidebar({ userRole, userName, userAvatar, permissions }: SidebarProps) {
+export default function AdminSidebar({ userRole, userName, userAvatar, userGender = null, permissions }: SidebarProps) {
   const pathname = usePathname()
   // Filter the canonical nav list by the per-admin permission map.
   // Done at the top of the component so every render path (including
@@ -404,69 +429,167 @@ export default function AdminSidebar({ userRole, userName, userAvatar, permissio
       shouldRetryOnError: false,
     },
   )
-  const openComplaints = statsData?.stats.complaints.open ?? 0
+  const { data: seenData } = useSWR(
+    userRole === 'admin' ? '/api/admin/badges/seen' : null,
+    seenBaselinesFetcher,
+    {
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+    },
+  )
+
   const pendingConsultations = statsData?.stats.consultations.pending ?? 0
   const waitingLiveChats = statsData?.stats.liveChat?.waiting ?? 0
   const newUsersToday = statsData?.stats.users?.todayNew ?? 0
   const pendingBookings = statsData?.stats.bookings?.pending ?? 0
-  // New live counts for the Tickets / Feedback sidebar rows. Both
-  // fields are optional in the response so legacy environments
-  // (older stats endpoint) cleanly read as 0 with no badge.
   const openTickets = statsData?.stats.tickets?.open ?? 0
   const newFeedback = statsData?.stats.feedback?.new ?? 0
+  const newNewsletterToday = statsData?.stats.newsletter?.todayNew ?? 0
+  const pendingAppeals = statsData?.stats.appeals?.pending ?? 0
 
-  // Tick — bumped whenever the admin visits a surface so the Google /
-  // Vercel-style "seen" baselines re-read from localStorage. Without
-  // this hook the badge would only refresh on the next 30s SWR poll
-  // and clearing the badge would feel laggy.
   const [seenTick, setSeenTick] = useState(0)
+
+  // Hydrate server-backed seen baselines so clearing browser cache does not
+  // resurrect cleared sidebar badges.
+  useEffect(() => {
+    const serverBaselines = seenData?.baselines
+    if (!serverBaselines) return
+    let changed = false
+    const today = todayStamp()
+    for (const [surface, rec] of Object.entries(serverBaselines)) {
+      if (DATED_SURFACES.has(surface) && rec.date !== today) continue
+      const existing = memoryBaselines.get(surface)
+      if (!existing || existing.count < rec.count || existing.date !== rec.date) {
+        memoryBaselines.set(surface, { count: rec.count, date: rec.date })
+        writeLocalBaseline(surface, rec.count, rec.date)
+        changed = true
+      }
+    }
+    if (changed) setSeenTick((t) => t + 1)
+  }, [seenData])
+
   useEffect(() => {
     if (typeof window === 'undefined') return
     const handler = () => setSeenTick((t) => t + 1)
+    const onLiveChatWaitingChanged = () => {
+      void globalMutate('/api/admin/stats')
+    }
     window.addEventListener('admin:badge-seen', handler)
     window.addEventListener('storage', handler)
+    window.addEventListener('live-chat:waiting-changed', onLiveChatWaitingChanged)
     return () => {
       window.removeEventListener('admin:badge-seen', handler)
       window.removeEventListener('storage', handler)
+      window.removeEventListener('live-chat:waiting-changed', onLiveChatWaitingChanged)
     }
   }, [])
-  // Re-evaluate baselines on every render that depends on the tick.
-  // We touch the variable so eslint doesn't flag it as unused.
   void seenTick
 
-  // Map an admin nav href → live count, with the per-surface "seen"
-  // baseline subtracted so badges clear after the admin opens the
-  // page. We keep `max(0, ...)` to avoid negative counts when items
-  // are resolved off-page (e.g. another admin closes a complaint
-  // while you're on a different tab).
-  //
-  // Note: /admin/complaints in this build serves the "Tickets" row
-  // in the sidebar (the label was renamed but the URL stayed for
-  // backwards-compatibility). We drive its count off the dedicated
-  // tickets.open counter rather than the unified complaints.open
-  // tally so the chip stays meaningful even when the underlying
-  // contact_messages queue is empty.
+  // Clamp any stale high-watermark baseline down to the current live count
+  // (e.g. if a user registered today was archived/deleted, or a ticket was
+  // resolved) so the very next new registration/item lights up the badge.
+  useEffect(() => {
+    if (!statsData) return
+    const today = todayStamp()
+    const pairs: Array<[string, number]> = [
+      ['users', newUsersToday],
+      ['newsletter', newNewsletterToday],
+      ['tickets', openTickets],
+      ['consultations', pendingConsultations],
+      ['bookings', pendingBookings],
+      ['feedback', newFeedback],
+    ]
+    let changed = false
+    for (const [surface, currentCount] of pairs) {
+      const existing = memoryBaselines.get(surface)
+      if (!existing) continue
+      const clamped = clampBaselineToCurrentCount({
+        surface,
+        currentCount,
+        baseline: existing,
+        todayDate: today,
+      })
+      if (!clamped) {
+        memoryBaselines.delete(surface)
+        changed = true
+      } else if (clamped.count !== existing.count || clamped.date !== existing.date) {
+        memoryBaselines.set(surface, clamped)
+        changed = true
+      }
+    }
+    if (changed) setSeenTick((t) => t + 1)
+  }, [
+    statsData,
+    newUsersToday,
+    newNewsletterToday,
+    openTickets,
+    pendingConsultations,
+    pendingBookings,
+    newFeedback,
+  ])
+
   const getCount = (href: string): number => {
+    const today = todayStamp()
     if (href === '/admin/complaints')
-      return Math.max(0, openTickets - readBaseline('tickets'))
+      return computeUnseenBadgeCount({
+        surface: 'tickets',
+        currentCount: openTickets,
+        baseline: memoryBaselines.get('tickets'),
+        todayDate: today,
+      })
     if (href === '/admin/consultations')
-      return Math.max(0, pendingConsultations - readBaseline('consultations'))
+      return computeUnseenBadgeCount({
+        surface: 'consultations',
+        currentCount: pendingConsultations,
+        baseline: memoryBaselines.get('consultations'),
+        todayDate: today,
+      })
     if (href === '/admin/live-chat')
-      return Math.max(0, waitingLiveChats - readBaseline('live-chat'))
+      return Math.max(0, waitingLiveChats)
     if (href === '/admin/users')
-      return Math.max(0, newUsersToday - readBaseline('users'))
+      return computeUnseenBadgeCount({
+        surface: 'users',
+        currentCount: newUsersToday,
+        baseline: memoryBaselines.get('users'),
+        todayDate: today,
+      })
     if (href === '/admin/bookings')
-      return Math.max(0, pendingBookings - readBaseline('bookings'))
+      return computeUnseenBadgeCount({
+        surface: 'bookings',
+        currentCount: pendingBookings,
+        baseline: memoryBaselines.get('bookings'),
+        todayDate: today,
+      })
     if (href === '/admin/feedback')
-      return Math.max(0, newFeedback - readBaseline('feedback'))
+      return computeUnseenBadgeCount({
+        surface: 'feedback',
+        currentCount: newFeedback,
+        baseline: memoryBaselines.get('feedback'),
+        todayDate: today,
+      })
+    if (href === '/admin/newsletter')
+      return computeUnseenBadgeCount({
+        surface: 'newsletter',
+        currentCount: newNewsletterToday,
+        baseline: memoryBaselines.get('newsletter'),
+        todayDate: today,
+      })
+    if (href === '/admin/appeals')
+      return Math.max(0, pendingAppeals - readBaseline('appeals'))
     return 0
   }
 
-  // Total unread across all surfaces — used for the mobile top-bar
-  // hamburger so admins on phones (where the rail is hidden) still
-  // see an at-a-glance "you have 3 things to look at" cue.
+  // Total unseen attention across all badged sidebar items (respects seen
+  // baselines so clearing a queue clears the mobile hamburger dot too).
   const totalAttentionCount =
-    openComplaints + pendingConsultations + waitingLiveChats + newUsersToday
+    getCount('/admin/complaints') +
+    getCount('/admin/consultations') +
+    getCount('/admin/live-chat') +
+    getCount('/admin/users') +
+    getCount('/admin/bookings') +
+    getCount('/admin/feedback') +
+    getCount('/admin/newsletter') +
+    getCount('/admin/appeals')
 
   // Close the mobile menu whenever the route changes. The previous
   // implementation relied on an onClick on every Link — fine, but fragile.
@@ -507,6 +630,12 @@ export default function AdminSidebar({ userRole, userName, userAvatar, permissio
     )
   }
 
+  // Full-screen dedicated workspace for Live Chat — hide the sidebar & mobile bar
+  // so the console spans 100% of the viewport with its own compact top navigation.
+  if (pathname === '/admin/live-chat' || pathname?.startsWith('/admin/live-chat/')) {
+    return null
+  }
+
   return (
     <>
       {/* Mobile top bar — same pattern, sticky header with a minimal
@@ -543,14 +672,17 @@ export default function AdminSidebar({ userRole, userName, userAvatar, permissio
           </button>
 
           <Link href="/admin" className="flex items-center gap-2 group min-w-0">
-            <Image
-              src={DERMASPACE_LOGO}
-              alt="Dermaspace"
-              width={112}
-              height={28}
-              priority
-              className="h-7 w-auto object-contain"
-            />
+            <div className="relative inline-block">
+              <ChristmasLogoHat className="w-5 h-5 -top-2 left-0" />
+              <Image
+                src={DERMASPACE_LOGO}
+                alt="Dermaspace"
+                width={112}
+                height={28}
+                priority
+                className="h-7 w-auto object-contain"
+              />
+            </div>
             <span className="hidden xs:inline-block text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E] bg-[#7B2D8E]/10 rounded-full px-2 py-0.5">
               {userRole}
             </span>
@@ -625,14 +757,17 @@ export default function AdminSidebar({ userRole, userName, userAvatar, permissio
               href="/admin"
               className="flex items-center gap-2 group min-w-0"
             >
-              <Image
-                src={DERMASPACE_LOGO}
-                alt="Dermaspace"
-                width={140}
-                height={36}
-                priority
-                className="h-9 w-auto object-contain"
-              />
+              <div className="relative inline-block">
+                <ChristmasLogoHat className="w-5 h-5 -top-2 left-0" />
+                <Image
+                  src={DERMASPACE_LOGO}
+                  alt="Dermaspace"
+                  width={140}
+                  height={36}
+                  priority
+                  className="h-9 w-auto object-contain"
+                />
+              </div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E] bg-[#7B2D8E]/10 rounded-full px-2 py-0.5 whitespace-nowrap">
                 {userRole}
               </span>
@@ -641,9 +776,10 @@ export default function AdminSidebar({ userRole, userName, userAvatar, permissio
           {isCollapsed && (
             <Link
               href="/admin"
-              className="w-11 h-11 rounded-xl bg-[#7B2D8E] flex items-center justify-center"
+              className="relative w-11 h-11 rounded-xl bg-[#7B2D8E] flex items-center justify-center group"
               aria-label="Dermaspace admin"
             >
+              <ChristmasLogoHat className="w-5 h-5 -top-2 left-0.5" />
               <span className="text-white font-bold text-lg">D</span>
             </Link>
           )}
@@ -863,13 +999,9 @@ export default function AdminSidebar({ userRole, userName, userAvatar, permissio
         currentUrl={localAvatar}
         initials={userName.charAt(0).toUpperCase()}
         role={userRole}
-        // Gender narrows the admin pool: the super admin (Sidihost)
-        // sees the male-only portraits; everyone else (Itunu, Franca,
-        // future female admins) sees the female-only pool. Staff is
-        // always women-only regardless of this prop.
         gender={
-          userRole === 'admin' && permissions?.isSuperAdmin
-            ? 'male'
+          userRole === 'admin'
+            ? userGender ?? (permissions?.isSuperAdmin ? 'male' : 'female')
             : 'female'
         }
         onSelect={handleAvatarSelect}

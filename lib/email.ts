@@ -1,25 +1,18 @@
-import nodemailer from 'nodemailer'
-
-const SMTP_PASSWORD = process.env.ZEPTO_MAIL_PASSWORD
-const FROM_EMAIL = 'hello@dermaspaceng.com'
-const FROM_NAME = 'Dermaspace'
-
-// Create SMTP transporter for Zepto Mail
-// Username for Zepto Mail SMTP is "emailapikey", password is your SendMail token
-const transporter = nodemailer.createTransport({
-  host: 'smtp.zeptomail.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: 'emailapikey',
-    pass: SMTP_PASSWORD
-  }
-})
+import { sendTransactionalEmail } from './email-transport'
+import {
+  findGiftCardDesignById,
+  getGiftCardOccasionMeta,
+} from './gift-card-templates'
+import {
+  resolveEmailSender,
+  type EmailSenderCategory,
+} from './email-senders'
 
 interface EmailOptions {
   to: string
   subject: string
   html: string
+  sender?: EmailSenderCategory
 }
 
 // Brand color — exported below so individual templates can reference
@@ -29,7 +22,7 @@ const BRAND_COLOR = '#7B2D8E'
 //
 // We INTENTIONALLY do NOT fall back to `NEXT_PUBLIC_APP_URL` here.
 // That variable is whatever the current deployment is running on —
-// on preview deployments it's the preview/v0 hostname, on local dev
+// on preview deployments it's the preview hostname, on local dev
 // it's `http://localhost:3000`. Both leaked into outgoing emails and
 // broke the header logo + footer link (the logo image 404s outside
 // the dev machine; the preview hostnames eventually rotate away).
@@ -39,9 +32,9 @@ const BRAND_COLOR = '#7B2D8E'
 // production origin. The optional `EMAIL_PUBLIC_URL` override stays
 // available for staging environments that genuinely want a different
 // origin, but the default is the live marketing domain.
-const PUBLIC_ORIGIN =
-  process.env.EMAIL_PUBLIC_URL?.replace(/\/$/, '') ||
-  'https://www.dermaspaceng.com'
+import { resolveEmailOrigin } from './email-url'
+
+const PUBLIC_ORIGIN = resolveEmailOrigin()
 
 /**
  * Resolve an avatar / portrait reference to an absolute URL suitable
@@ -86,6 +79,11 @@ interface EmailTemplateOptions {
    *  illustration's negative space so transparent-PNG hero art
    *  blends seamlessly. Defaults to a soft brand-purple wash. */
   heroBg?: string
+  /** Context-specific HTML <title> (e.g. "Dermaspace Support",
+   *  "Dermaspace Security"). Defaults from `sender` when provided. */
+  emailTitle?: string
+  /** Optional sender category used to derive the default HTML <title>. */
+  sender?: EmailSenderCategory
 }
 
 /**
@@ -122,6 +120,8 @@ function getEmailTemplate(
   const {
     preheader,
     eyebrow,
+    emailTitle,
+    sender,
     // `heroImage`, `heroAlt`, and `heroBg` are accepted for
     // backward compatibility with the existing call sites
     // (verify, booking, gift-card, welcome, ticket, ticket-reply,
@@ -137,6 +137,7 @@ function getEmailTemplate(
     // params stay on the type so callers don't break and we can
     // re-enable selective illustrations later if needed.
   } = options
+  const resolvedTitle = emailTitle?.trim() || resolveEmailSender(sender).title
 
   // Hidden preheader span — Gmail / Apple Mail surface it next to
   // the subject line in inbox lists. Padded with non-breaking
@@ -203,7 +204,7 @@ function getEmailTemplate(
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light" />
   <meta name="supported-color-schemes" content="light" />
-  <title>Dermaspace</title>
+  <title>${escapeHtml(resolvedTitle)}</title>
   <!--[if mso]>
   <style type="text/css">
     table { border-collapse: collapse; }
@@ -222,7 +223,7 @@ function getEmailTemplate(
       .ds-header  { padding: 16px 16px !important; }
       .ds-footer  { padding: 18px 16px !important; }
       .ds-footer-cell { display: block !important; width: 100% !important; padding: 0 0 8px !important; }
-      .ds-h1 { font-size: 20px !important; line-height: 1.3 !important; }
+      .ds-h1 { font-size: 18px !important; line-height: 1.3 !important; }
       .ds-body { font-size: 15px !important; line-height: 1.6 !important; }
     }
   </style>
@@ -263,9 +264,9 @@ function getEmailTemplate(
                document. A hairline underneath still separates header
                from body so the structure doesn't collapse. -->
           <tr>
-            <td class="ds-header" align="center" style="padding: 24px 28px; border-bottom: 1px solid #efeaf2; text-align: center;">
+            <td class="ds-header" align="center" style="padding: 18px 24px; border-bottom: 1px solid #efeaf2; text-align: center;">
               <a href="${PUBLIC_ORIGIN}" style="text-decoration: none; display: inline-block;">
-                <img src="${PUBLIC_ORIGIN}/images/dermaspace-logo.png" alt="Dermaspace Esthetic & Wellness Centre" height="40" style="display: block; height: 40px; width: auto; border: 0; outline: none; margin: 0 auto;" />
+                <img src="${PUBLIC_ORIGIN}/images/dermaspace-logo.png" alt="Dermaspace Esthetic &amp; Wellness Centre" width="138" height="28" style="display: block; width: 138px; max-width: 138px; height: 28px; border: 0; outline: none; margin: 0 auto;" />
               </a>
             </td>
           </tr>
@@ -295,7 +296,7 @@ function getEmailTemplate(
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 12px;">
                 <tr>
                   <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #5b5d63; line-height: 1.55;">
-                    ${footerIcon('mail')}<a href="mailto:hello@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">hello@dermaspaceng.com</a>
+                    ${footerIcon('mail')}<a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>
                   </td>
                   <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #5b5d63; line-height: 1.55;">
                     ${footerIcon('phone')}<a href="tel:+2349013134945" style="color:${BRAND_COLOR};font-weight:600;">09013134945 / 09061836625</a>
@@ -311,9 +312,9 @@ function getEmailTemplate(
                 <strong style="color:#1c1e21;font-weight:600;">Ikoyi</strong> &nbsp;·&nbsp; 9 Agbeke Rotinwa Cl, Dolphin Ext. Estate, Lagos
               </p>
 
-              <p style="margin: 12px 0 0; font-size: 11px; color: #8a8b91; line-height: 1.5;">
-                &copy; ${new Date().getFullYear()} Dermaspace Esthetic &amp; Wellness Centre. All rights reserved.<br>
-                You&apos;re receiving this email because you&apos;re a Dermaspace customer.
+              <p style="margin: 12px 0 0; font-size: 11px; color: #8a8b91; line-height: 1.55;">
+                This is an automated email &mdash; please do not reply directly to this message. For assistance, visit your Dermaspace account or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.<br>
+                &copy; ${new Date().getFullYear()} Dermaspace Esthetic &amp; Wellness Centre. All rights reserved.
               </p>
             </td>
           </tr>
@@ -445,31 +446,25 @@ export async function sendNewsletterCampaign(input: {
   })
 }
 
-// Send email via Zepto Mail SMTP
-async function sendEmail({ to, subject, html }: EmailOptions): Promise<boolean> {
-  if (!SMTP_PASSWORD) {
-    console.error('ZEPTO_MAIL_PASSWORD not configured')
-    return false
-  }
-  
-  try {
-    await transporter.sendMail({
-      from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
-      to,
-      subject,
-      html
-    })
-    
-    return true
-  } catch (error) {
-    console.error('Email send error:', error)
-    return false
-  }
+// Send email via configured provider (Zepto Mail by default, with optional Resend or Auto failover)
+async function sendEmail({ to, subject, html, sender = 'general' }: EmailOptions): Promise<boolean> {
+  const safeSubject = String(subject ?? '')
+    .replace(/[\r\n\0\u2028\u2029]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300)
+  const resolved = resolveEmailSender(sender)
+  return sendTransactionalEmail({
+    from: resolved.from,
+    to,
+    subject: safeSubject,
+    html,
+  })
 }
 
 // Email verification - Clean design like Facebook
 export async function sendVerificationEmail(email: string, firstName: string, token: string): Promise<boolean> {
-  const verifyUrl = `${process.env.NEXT_PUBLIC_APP_URL}/verify-email?token=${token}`
+  const verifyUrl = `${PUBLIC_ORIGIN}/verify-email?token=${token}`
   
   const content = `
     <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">One more step to sign up</h1>
@@ -509,9 +504,11 @@ export async function sendVerificationEmail(email: string, firstName: string, to
   return sendEmail({
     to: email,
     subject: 'Verify Your Email - Dermaspace',
+    sender: 'security',
     html: getEmailTemplate(content, {
       preheader: `Confirm your email to finish creating your Dermaspace account. Link expires in 24 hours.`,
       eyebrow: 'Verify your email',
+      sender: 'security',
       heroImage: `${PUBLIC_ORIGIN}/emails/hero-verify.jpg`,
       heroAlt: 'Sealed envelope with a verification check-mark',
     }),
@@ -591,9 +588,11 @@ export async function sendSignupOtpEmail(
   return sendEmail({
     to: email,
     subject: `${code} is your Dermaspace verification code`,
+    sender: 'security',
     html: getEmailTemplate(content, {
       preheader: `Your Dermaspace verification code is ${code}. It expires in 10 minutes.`,
       eyebrow: 'Complete your verification',
+      sender: 'security',
     }),
   })
 }
@@ -702,13 +701,25 @@ export async function sendConsultationConfirmation(data: {
   date: string
   time: string
   trackUrl?: string
+  dashboardUrl?: string
 }): Promise<boolean> {
-  const trackBlock = data.trackUrl
+  const ctaBlock = data.dashboardUrl
     ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="text-align: center;">
-          <a href="${data.trackUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 9999px;">Track your consultation</a>
+          <a href="${data.dashboardUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 10px;">View in Dashboard</a>
+          <p style="margin: 12px 0 0; font-size: 12px; color: #888;">Your consultation and personalised AI skin analysis are saved in your dashboard.</p>
+        </td>
+      </tr>
+    </table>
+    `
+    : data.trackUrl
+    ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
+      <tr>
+        <td style="text-align: center;">
+          <a href="${data.trackUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 10px;">Track your consultation</a>
           <p style="margin: 12px 0 0; font-size: 12px; color: #888;">Your personalised AI skin analysis is ready on this private link.</p>
         </td>
       </tr>
@@ -717,16 +728,16 @@ export async function sendConsultationConfirmation(data: {
     : ''
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Consultation Requested</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">Consultation Requested</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Thank you for requesting a consultation with Dermaspace. Our team will review your request and confirm your appointment within 24 hours.
     </p>
-    ${trackBlock}
+    ${ctaBlock}
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; padding: 20px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px;">
       <tr>
-        <td style="padding: 20px;">
+        <td style="padding: 18px 20px;">
           <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E; text-transform: uppercase; letter-spacing: 1px;">Appointment Details</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
@@ -753,8 +764,102 @@ export async function sendConsultationConfirmation(data: {
   
   return sendEmail({
     to: data.email,
-    subject: 'Consultation Request Received - Dermaspace',
-    html: getEmailTemplate(content)
+    subject: 'Consultation Request Received - Dermaspace Bookings',
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
+  })
+}
+
+export async function sendConsultationStatusEmail(data: {
+  email: string
+  firstName: string
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled'
+  location?: string | null
+  date?: string | null
+  time?: string | null
+  ctaUrl?: string | null
+  ctaLabel?: string | null
+}): Promise<boolean> {
+  if (!data.email) return false
+
+  const headingMap: Record<string, string> = {
+    confirmed: 'Your consultation is confirmed',
+    completed: 'Thank you for your consultation',
+    cancelled: 'Your consultation was cancelled',
+    pending: 'Consultation status updated',
+  }
+  const subjectMap: Record<string, string> = {
+    confirmed: 'Consultation Confirmed - Dermaspace',
+    completed: 'Thank You for Visiting Dermaspace',
+    cancelled: 'Consultation Cancelled - Dermaspace',
+    pending: 'Consultation Update - Dermaspace',
+  }
+  const copyMap: Record<string, string> = {
+    confirmed:
+      'Great news — our team has confirmed your consultation slot. We look forward to welcoming you.',
+    completed:
+      'Your consultation is now marked completed. Thank you for trusting Dermaspace with your skin journey.',
+    cancelled:
+      'Your consultation has been cancelled. Whenever you are ready, you can book another slot in a couple of taps.',
+    pending: 'Your consultation request has been moved back to pending review.',
+  }
+  const badgeBg = data.status === 'cancelled' ? '#fee2e2' : '#f3e8f7'
+  const badgeColor = data.status === 'cancelled' ? '#991b1b' : '#7B2D8E'
+
+  const resolvedCtaLabel = data.ctaLabel || (data.ctaUrl ? 'View Consultation' : null)
+  const ctaHtml =
+    data.ctaUrl && resolvedCtaLabel
+      ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
+      <tr>
+        <td style="text-align: center;">
+          <a href="${data.ctaUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 10px;">${escapeHtml(resolvedCtaLabel)}</a>
+        </td>
+      </tr>
+    </table>`
+      : ''
+
+  const detailsRows = [
+    data.location
+      ? `<tr><td style="padding: 6px 0; font-size: 14px; color: #666; width: 100px;">Location:</td><td style="padding: 6px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${escapeHtml(data.location)}</td></tr>`
+      : '',
+    data.date
+      ? `<tr><td style="padding: 6px 0; font-size: 14px; color: #666;">Date:</td><td style="padding: 6px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${escapeHtml(data.date)}</td></tr>`
+      : '',
+    data.time
+      ? `<tr><td style="padding: 6px 0; font-size: 14px; color: #666;">Time:</td><td style="padding: 6px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${escapeHtml(data.time)}</td></tr>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('')
+
+  const content = `
+    <div style="margin: 0 0 14px;">
+      <span style="display: inline-block; padding: 4px 12px; border-radius: 999px; background-color: ${badgeBg}; color: ${badgeColor}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">${escapeHtml(data.status)}</span>
+    </div>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">${headingMap[data.status] || 'Consultation Update'}</h2>
+    <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
+      Hi ${escapeHtml(data.firstName || 'there')},<br><br>
+      ${copyMap[data.status] || 'Your consultation details have been updated.'}
+    </p>
+    ${
+      detailsRows
+        ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px;">
+            <tr><td style="padding: 18px 20px;"><table role="presentation" cellspacing="0" cellpadding="0">${detailsRows}</table></td></tr>
+          </table>`
+        : ''
+    }
+    ${ctaHtml}
+    <p style="margin: 0; font-size: 13px; color: #888;">
+      Need assistance? Email us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: subjectMap[data.status] || 'Consultation Update - Dermaspace Bookings',
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -802,8 +907,9 @@ export async function sendNewDeviceAlert(data: {
   
   return sendEmail({
     to: data.email,
-    subject: 'New Login to Your Account - Dermaspace',
-    html: getEmailTemplate(content)
+    subject: 'New Login to Your Account - Dermaspace Security',
+    sender: 'security',
+    html: getEmailTemplate(content, { sender: 'security' }),
   })
 }
 
@@ -817,8 +923,7 @@ export async function sendPasskeyAddedEmail(data: {
   passkeyName: string
   createdAt?: Date
 }): Promise<boolean> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.dermaspaceng.com'
-  const securityUrl = `${appUrl}/dashboard/settings?section=security`
+  const securityUrl = `${PUBLIC_ORIGIN}/dashboard/settings?section=security`
   const when = (data.createdAt || new Date()).toLocaleString('en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -866,8 +971,9 @@ export async function sendPasskeyAddedEmail(data: {
 
   return sendEmail({
     to: data.email,
-    subject: 'New passkey added to your account - Dermaspace',
-    html: getEmailTemplate(content),
+    subject: 'New passkey added to your account - Dermaspace Security',
+    sender: 'security',
+    html: getEmailTemplate(content, { sender: 'security' }),
   })
 }
 
@@ -925,10 +1031,12 @@ export async function sendBookingConfirmation(data: {
 
   return sendEmail({
     to: data.email,
-    subject: 'Appointment Confirmed - Dermaspace',
+    subject: 'Appointment Confirmed - Dermaspace Bookings',
+    sender: 'bookings',
     html: getEmailTemplate(content, {
       preheader: `Your ${data.service} on ${data.date} at ${data.time} is locked in. We can't wait to see you.`,
       eyebrow: 'Appointment confirmed',
+      sender: 'bookings',
       heroImage: `${PUBLIC_ORIGIN}/emails/hero-booking.jpg`,
       heroAlt: 'Calendar with a marked appointment day',
     }),
@@ -972,7 +1080,7 @@ export async function sendBookingPaymentFailedEmail(data: {
   const dateLabel = new Date(`${data.appointmentDate}T00:00:00.000Z`)
     .toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   const content = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background: linear-gradient(135deg, #7B2D8E 0%, #5A1D6A 100%); border-radius: 14px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #7B2D8E; border-radius: 14px;">
       <tr>
         <td style="padding: 28px 24px; text-align: center;">
           <div style="display:inline-block; width:48px; height:48px; border-radius:50%; background:rgba(255,255,255,0.18); line-height:48px; text-align:center; margin-bottom:14px;">
@@ -1023,7 +1131,7 @@ export async function sendBookingPaymentFailedEmail(data: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td align="center">
-          <a href="${data.recoveryUrl}" style="display:inline-block; padding: 14px 32px; background-color: #7B2D8E; color: #ffffff; text-decoration: none; border-radius: 999px; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(123,45,142,0.28);">Finish my booking \u2192</a>
+          <a href="${data.recoveryUrl}" style="display:inline-block; padding: 14px 32px; background-color: #7B2D8E; color: #ffffff; text-decoration: none; border-radius: 999px; font-size: 15px; font-weight: 700;">Finish my booking \u2192</a>
         </td>
       </tr>
     </table>
@@ -1036,7 +1144,8 @@ export async function sendBookingPaymentFailedEmail(data: {
   return sendEmail({
     to: data.to,
     subject: `Finish your Dermaspace booking ${data.bookingReference}`,
-    html: getEmailTemplate(content),
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -1060,7 +1169,7 @@ export async function sendBookingRebookReminderEmail(data: {
   const dateLabel = new Date(`${data.appointmentDate}T00:00:00.000Z`)
     .toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
   const content = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background: linear-gradient(135deg, #7B2D8E 0%, #5A1D6A 100%); border-radius: 14px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #7B2D8E; border-radius: 14px;">
       <tr>
         <td style="padding: 28px 24px; text-align: center;">
           <h2 style="margin: 0; font-size: 22px; font-weight: 700; color: #ffffff;">Ready when you are</h2>
@@ -1088,7 +1197,7 @@ export async function sendBookingRebookReminderEmail(data: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td align="center">
-          <a href="${data.rebookUrl}" style="display:inline-block; padding: 14px 32px; background-color: #7B2D8E; color: #ffffff; text-decoration: none; border-radius: 999px; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(123,45,142,0.28);">Rebook now \u2192</a>
+          <a href="${data.rebookUrl}" style="display:inline-block; padding: 14px 32px; background-color: #7B2D8E; color: #ffffff; text-decoration: none; border-radius: 999px; font-size: 15px; font-weight: 700;">Rebook now \u2192</a>
         </td>
       </tr>
     </table>
@@ -1096,7 +1205,8 @@ export async function sendBookingRebookReminderEmail(data: {
   return sendEmail({
     to: data.to,
     subject: `Rebook your Dermaspace appointment`,
-    html: getEmailTemplate(content),
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -1141,13 +1251,14 @@ export async function sendBookingReminder(data: {
     </table>
 
     <p style="margin: 0 0 16px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
-      Please arrive 10 minutes early. If you need to reschedule, reply to this email or call <strong>09013134945 / 09061836625</strong> as soon as possible.
+      Please arrive 10 minutes early. If you need to reschedule, email us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a> or call <strong>09013134945 / 09061836625</strong> as soon as possible.
     </p>
   `
   return sendEmail({
     to: data.email,
     subject: 'Reminder: Your Dermaspace appointment is tomorrow',
-    html: getEmailTemplate(content),
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -1160,7 +1271,7 @@ export async function sendConsultationReminder(data: {
   time: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Your consultation starts soon</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">Your consultation starts soon</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your skincare consultation with Dermaspace is in about an hour. Here are the details so you have everything in one place:
@@ -1185,7 +1296,8 @@ export async function sendConsultationReminder(data: {
   return sendEmail({
     to: data.email,
     subject: 'Heads up: Your Dermaspace consultation is in 1 hour',
-    html: getEmailTemplate(content),
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -1221,7 +1333,7 @@ export async function sendVoucherExpiryReminder(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 999px;">
-          <a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.dermaspaceng.com'}/booking" style="display: inline-block; padding: 12px 28px; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px;">Book now</a>
+          <a href="${PUBLIC_ORIGIN}/booking" style="display: inline-block; padding: 12px 28px; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px;">Book now</a>
         </td>
       </tr>
     </table>
@@ -1229,7 +1341,8 @@ export async function sendVoucherExpiryReminder(data: {
   return sendEmail({
     to: data.email,
     subject: `Your Dermaspace voucher expires tomorrow`,
-    html: getEmailTemplate(content),
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -1250,6 +1363,9 @@ export async function sendGiftCardRequestToAdmin(data: {
   personalMessage: string
   deliveryMethod: string
   deliveryDate: string
+  isPaid?: boolean
+  paymentMethod?: string
+  paymentReference?: string
 }): Promise<boolean> {
   // Safely handle values that could be undefined
   const displayDesignName = data.designName || data.design || 'Not specified'
@@ -1261,15 +1377,17 @@ export async function sendGiftCardRequestToAdmin(data: {
   const displayDeliveryMethod = data.deliveryMethod || 'Email'
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">New Gift Card Request</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">${data.isPaid ? 'New Paid Gift Card Order' : 'New Gift Card Request'}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
-      A new gift card request has been submitted. Please review the details below and process the order.
+      ${data.isPaid
+        ? `A gift card order has been paid (${data.paymentMethod || 'Online'}${data.paymentReference ? ` · Ref: ${data.paymentReference}` : ''}). Please review the details below and prepare delivery.`
+        : 'A new gift card request has been submitted. Please review the details below and process the order.'}
     </p>
     
     <!-- Gift Card Visual Preview -->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px;">
       <tr>
-        <td style="padding: 24px; background: linear-gradient(135deg, #7B2D8E 0%, #9B4DB0 100%); border-radius: 16px; text-align: center;">
+        <td style="padding: 24px; background-color: #7B2D8E; border-radius: 16px; text-align: center;">
           <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
             <tr>
               <td style="padding: 12px 20px; background-color: rgba(255,255,255,0.95); border-radius: 20px;">
@@ -1385,14 +1503,17 @@ export async function sendGiftCardRequestToAdmin(data: {
     ` : ''}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
-      Please process this request and send payment instructions to the sender at ${displaySenderEmail}.
+      ${data.isPaid
+        ? `Payment has already been verified (${data.paymentMethod || 'Online'}${data.paymentReference ? ` · Ref: ${data.paymentReference}` : ''}). Please create and deliver the gift card.`
+        : `Please process this request and send payment instructions to the sender at ${displaySenderEmail}.`}
     </p>
   `
   
   return sendEmail({
     to: 'admin@dermaspaceng.com',
-    subject: `New Gift Card Request - N${data.amount.toLocaleString()} - ${displaySenderName}`,
-    html: getEmailTemplate(content)
+    subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${displaySenderName}`,
+    sender: 'team',
+    html: getEmailTemplate(content, { sender: 'team' }),
   })
 }
 
@@ -1421,7 +1542,7 @@ export async function sendGiftCardConfirmation(data: {
     <!-- Gift Card Visual Preview -->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
-        <td style="padding: 20px; background: linear-gradient(135deg, #7B2D8E 0%, #9B4DB0 100%); border-radius: 12px; text-align: center;">
+        <td style="padding: 20px; background-color: #7B2D8E; border-radius: 12px; text-align: center;">
           <p style="margin: 0 0 4px; color: rgba(255,255,255,0.8); font-size: 11px;">Gift Card for</p>
           <p style="margin: 0 0 12px; color: #ffffff; font-size: 16px; font-weight: 600;">${displayRecipientName}</p>
           <p style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">N${data.amount.toLocaleString()}</p>
@@ -1430,10 +1551,10 @@ export async function sendGiftCardConfirmation(data: {
       </tr>
     </table>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f0fdf4; border-radius: 12px; border: 1px solid #bbf7d0;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #ece5f0;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #166534; text-transform: uppercase;">Order Summary</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E; text-transform: uppercase;">Order Summary</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 120px;">Gift Card Value:</td>
@@ -1465,16 +1586,18 @@ export async function sendGiftCardConfirmation(data: {
     </ol>
     
     <p style="margin: 0; font-size: 13px; color: #888;">
-      If you have any questions, please contact us at hello@dermaspaceng.com or call 09013134945 / 09061836625.
+      If you have any questions, please contact us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
     </p>
   `
   
   return sendEmail({
     to: data.userEmail,
-    subject: 'Gift Card Request Confirmed - Dermaspace',
+    subject: 'Gift Card Request Confirmed - Dermaspace Bookings',
+    sender: 'bookings',
     html: getEmailTemplate(content, {
       preheader: `Your gift card request is in. We'll email payment instructions shortly.`,
       eyebrow: 'Gift card request',
+      sender: 'bookings',
       heroImage: `${PUBLIC_ORIGIN}/emails/hero-giftcard.jpg`,
       heroAlt: 'A purple gift card with a ribbon bow',
     }),
@@ -1521,8 +1644,9 @@ export async function sendFormConfirmation(data: {
   
   return sendEmail({
     to: data.email,
-    subject: `${data.formType} Received - Dermaspace`,
-    html: getEmailTemplate(content)
+    subject: `${data.formType} Received - Dermaspace Support`,
+    sender: 'support',
+    html: getEmailTemplate(content, { sender: 'support' }),
   })
 }
 
@@ -1553,8 +1677,8 @@ export async function sendGiftCardPaymentReceipt(data: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="text-align: center;">
-          <div style="display: inline-block; width: 64px; height: 64px; background-color: #dcfce7; border-radius: 50%; line-height: 64px; text-align: center;">
-            <span style="color: #16a34a; font-size: 28px;">&#10003;</span>
+          <div style="display: inline-block; width: 64px; height: 64px; background-color: #f8f5fa; border: 1px solid #ece5f0; border-radius: 50%; line-height: 64px; text-align: center;">
+            <span style="color: #7B2D8E; font-size: 28px;">&#10003;</span>
           </div>
         </td>
       </tr>
@@ -1563,7 +1687,7 @@ export async function sendGiftCardPaymentReceipt(data: {
     <!-- Gift Card Visual Preview -->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
-        <td style="padding: 20px; background: linear-gradient(135deg, #7B2D8E 0%, #9B4DB0 100%); border-radius: 12px; text-align: center;">
+        <td style="padding: 20px; background-color: #7B2D8E; border-radius: 12px; text-align: center;">
           <p style="margin: 0 0 4px; color: rgba(255,255,255,0.8); font-size: 11px;">Gift Card for</p>
           <p style="margin: 0 0 12px; color: #ffffff; font-size: 16px; font-weight: 600;">${displayRecipientName}</p>
           <p style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">N${data.amount.toLocaleString()}</p>
@@ -1611,14 +1735,15 @@ export async function sendGiftCardPaymentReceipt(data: {
     </ol>
     
     <p style="margin: 0; font-size: 13px; color: #888;">
-      Keep this email as your payment receipt. If you have any questions, please contact us at hello@dermaspaceng.com or call 09013134945 / 09061836625.
+      Keep this email as your payment receipt. If you have any questions, please contact us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
     </p>
   `
   
   return sendEmail({
     to: data.userEmail,
-    subject: 'Payment Confirmed - Gift Card Order - Dermaspace',
-    html: getEmailTemplate(content)
+    subject: 'Payment Confirmed - Gift Card Order - Dermaspace Bookings',
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -1665,14 +1790,169 @@ export async function sendGiftCardPaymentCancelled(data: {
     </table>
     
     <p style="margin: 0; font-size: 13px; color: #888;">
-      Need help? Contact us at hello@dermaspaceng.com or call 09013134945 / 09061836625.
+      Need help? Contact us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
     </p>
   `
   
   return sendEmail({
     to: data.userEmail,
-    subject: 'Payment Cancelled - Gift Card Order - Dermaspace',
-    html: getEmailTemplate(content)
+    subject: 'Payment Cancelled - Gift Card Order - Dermaspace Bookings',
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
+  })
+}
+
+export async function sendPaymentCancelledEmail(data: {
+  email: string
+  firstName: string
+  amount: number
+  reason: string
+  reference: string
+  paymentType?: string
+}): Promise<boolean> {
+  if (!data.email) return false
+
+  const firstName = (data.firstName || '').split(' ')[0] || 'there'
+  const isMembership = data.paymentType === 'membership_subscription'
+  const isWalletFunding =
+    !data.paymentType || data.paymentType === 'wallet_funding'
+
+  const typeLabel = isMembership
+    ? 'Membership Subscription'
+    : isWalletFunding
+      ? 'Wallet Funding'
+      : 'Payment'
+
+  const introLabel = isMembership
+    ? 'membership subscription payment'
+    : isWalletFunding
+      ? 'wallet funding payment'
+      : 'payment'
+
+  const formattedAmount = `\u20A6${Math.round(Number(data.amount) || 0).toLocaleString('en-NG')}`
+  const ctaHref = isMembership
+    ? `${PUBLIC_ORIGIN}/membership`
+    : `${PUBLIC_ORIGIN}/dashboard/wallet?fund=${Math.max(0, Math.round(Number(data.amount) || 0))}`
+  const ctaLabel = isMembership ? 'Try membership again' : 'Back to wallet'
+  const txUrl = `${PUBLIC_ORIGIN}/dashboard/transactions/${encodeURIComponent(data.reference)}`
+
+  const reasonHtml = data.reason
+    ? `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px;">
+          <tr>
+            <td style="padding: 16px 20px;">
+              <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 1px;">Reason</p>
+              <p style="margin: 0; font-size: 14px; color: #4a4a4a; line-height: 1.6;">${escapeHtml(
+                data.reason,
+              )}</p>
+            </td>
+          </tr>
+        </table>`
+    : ''
+
+  const content = `
+    <!-- Stylized payment-card emblem (pure table HTML, Gmail-safe) -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 4px 0 20px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse: separate;">
+            <tr>
+              <td align="center" valign="middle" width="60" height="60" style="width: 60px; height: 60px; border-radius: 16px; background-color: #FAF6FB; border: 1px solid #E8D8EE; text-align: center; vertical-align: middle;">
+                <table role="presentation" cellspacing="0" cellpadding="0" width="32" style="width: 32px; margin: 0 auto; border-collapse: separate; background-color: #ffffff; border: 1.5px solid ${BRAND_COLOR}; border-radius: 6px; overflow: hidden;">
+                  <tr>
+                    <td height="6" style="height: 6px; background-color: ${BRAND_COLOR}; font-size: 0; line-height: 6px;">&nbsp;</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 4px 4px 5px;">
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                        <tr>
+                          <td width="12" height="4" style="width: 12px; height: 4px; background-color: #E8D8EE; border-radius: 2px; font-size: 0; line-height: 4px;">&nbsp;</td>
+                          <td style="font-size: 0; line-height: 4px;">&nbsp;</td>
+                          <td width="6" height="6" style="width: 6px; height: 6px; background-color: #b91c1c; border-radius: 999px; font-size: 0; line-height: 6px;">&nbsp;</td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 600; color: #18181b; letter-spacing: -0.3px;">
+      Hi ${escapeHtml(firstName)}, your payment is cancelled.
+    </h2>
+    <p style="margin: 0 0 24px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
+      Your ${introLabel} of <strong>${escapeHtml(formattedAmount)}</strong> was cancelled before it completed. No charges were made to your account.
+    </p>
+
+    <!-- Reference / status -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
+      <tr>
+        <td style="vertical-align: top;">
+          <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">PAYMENT REFERENCE</div>
+          <div style="font-family: 'Courier New', monospace; font-size: 16px; font-weight: 700; color: ${BRAND_COLOR}; margin-top: 4px;">
+            ${escapeHtml(data.reference)}
+          </div>
+        </td>
+        <td style="vertical-align: top; text-align: right;">
+          <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
+          <div style="display: inline-block; background-color: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 4px;">Cancelled</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Payment details -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #faf6fc; border-radius: 12px; border: 1px solid #e8d8ee;">
+      <tr>
+        <td style="padding: 20px;">
+          <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
+            <tr>
+              <td style="padding: 8px 0; font-size: 14px; color: #666; width: 120px;">Type:</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${escapeHtml(typeLabel)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; font-size: 14px; color: #666;">Amount:</td>
+              <td style="padding: 8px 0; font-size: 14px; color: ${BRAND_COLOR}; font-weight: 600;">${escapeHtml(formattedAmount)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; font-size: 14px; color: #666;">Charge:</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">None &mdash; no funds were taken</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${reasonHtml}
+
+    <!-- CTA -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 28px;">
+      <tr>
+        <td align="center">
+          <a href="${ctaHref}" style="display: inline-block; background-color: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 13px 28px; border-radius: 10px;">
+            ${ctaLabel}
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 12px; color: #787a82; line-height: 1.6; text-align: center;">
+      You can <a href="${txUrl}" style="color: ${BRAND_COLOR}; font-weight: 600;">view this transaction</a> anytime. If you need help, email us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a>.
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: `Payment cancelled \u00B7 ${data.reference} \u00B7 Dermaspace Bookings`,
+    sender: 'bookings',
+    html: getEmailTemplate(content, {
+      preheader: `Your ${introLabel} of ${formattedAmount} was cancelled before completion. No funds were charged.`,
+      eyebrow: 'Payment cancelled',
+      sender: 'bookings',
+    }),
   })
 }
 
@@ -1724,7 +2004,7 @@ export async function sendStaffInvitation(data: {
   role: 'staff' | 'admin'
   token: string
 }): Promise<boolean> {
-  const acceptUrl = `${process.env.NEXT_PUBLIC_APP_URL}/accept-invite?token=${data.token}`
+  const acceptUrl = `${PUBLIC_ORIGIN}/accept-invite?token=${data.token}`
   
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">You're Invited to Join Dermaspace</h2>
@@ -1762,7 +2042,8 @@ export async function sendStaffInvitation(data: {
   return sendEmail({
     to: data.email,
     subject: `You're Invited to Join Dermaspace as ${data.role}`,
-    html: getEmailTemplate(content)
+    sender: 'team',
+    html: getEmailTemplate(content, { sender: 'team' }),
   })
 }
 
@@ -1790,6 +2071,12 @@ export async function sendReplyNotification(data: {
   // "View" button straight to that ticket's thread so the customer lands on
   // the conversation instead of the dashboard root.
   ticketId?: string
+  // Optional override CTA & footer copy (used by consultations so registered
+  // users deep-link to /dashboard/consultations/[id] and anonymous visitors
+  // deep-link to /consultation/track/[token]).
+  ctaUrl?: string
+  ctaLabel?: string
+  footerNote?: string
 }): Promise<boolean> {
   const typeLabels = {
     gift_card: 'Gift Card Request',
@@ -1854,10 +2141,10 @@ export async function sendReplyNotification(data: {
     : data.requestTitle
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a; line-height: 1.3;">You&rsquo;ve got a response</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">You&rsquo;ve got a response</h2>
     <p style="margin: 0 0 28px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName}, ${data.responderName} from the Dermaspace team has
-      replied to your ${typeLabels[data.requestType].toLowerCase()}.
+      ${data.requestType === 'consultation' ? 'sent a response to' : 'replied to'} your ${typeLabels[data.requestType].toLowerCase()}.
     </p>
 
     <!--
@@ -1898,7 +2185,7 @@ export async function sendReplyNotification(data: {
                   ${data.responderName}
                 </div>
                 <div style="margin-top: 2px; font-size: 12px; color: #8a8b91; letter-spacing: 0.2px;">
-                  Dermaspace Team &middot; replied to you
+                  Dermaspace Team &middot; ${data.requestType === 'consultation' ? 'sent a response' : 'replied to you'}
                 </div>
               </td>
             </tr>
@@ -1931,19 +2218,29 @@ export async function sendReplyNotification(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}${
-            data.requestType === 'ticket' && data.ticketId
-              ? `/dashboard/support/${data.ticketId}`
-              : '/dashboard'
+          <a href="${
+            data.ctaUrl
+              ? data.ctaUrl
+              : `${PUBLIC_ORIGIN}${
+                  data.requestType === 'ticket' && data.ticketId
+                    ? `/dashboard/support/${data.ticketId}`
+                    : '/dashboard'
+                }`
           }" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            ${data.requestType === 'ticket' ? 'View Ticket' : 'View in Dashboard'}
+            ${escapeHtml(
+              data.ctaLabel ||
+                (data.requestType === 'ticket' ? 'View Ticket' : 'View in Dashboard'),
+            )}
           </a>
         </td>
       </tr>
     </table>
     
     <p style="margin: 0; font-size: 13px; color: #888;">
-      You can view all your requests and responses in your dashboard at any time.
+      ${escapeHtml(
+        data.footerNote ||
+          'You can view all your requests and responses in your dashboard at any time.',
+      )}
     </p>
   `
   
@@ -1955,7 +2252,8 @@ export async function sendReplyNotification(data: {
 
   return sendEmail({
     to: data.email,
-    subject: `Response to Your ${typeLabels[data.requestType]} - Dermaspace`,
+    subject: `Response to Your ${typeLabels[data.requestType]} - Dermaspace Support`,
+    sender: 'support',
     html: getEmailTemplate(
       content,
       isTicket
@@ -1964,10 +2262,11 @@ export async function sendReplyNotification(data: {
               ? `${data.responderName} replied on ticket ${data.ticketId}.`
               : `${data.responderName} replied to your support ticket.`,
             eyebrow: 'New reply',
+            sender: 'support',
             heroImage: `${PUBLIC_ORIGIN}/emails/hero-message.jpg`,
             heroAlt: 'Illustrated chat bubbles representing a support reply',
           }
-        : {},
+        : { sender: 'support' },
     ),
   })
 }
@@ -2013,7 +2312,7 @@ export async function sendCustomerReplyAlert(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/admin/complaints/${data.adminLinkId}?source=ticket" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/admin/complaints/${data.adminLinkId}?source=ticket" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             Open ticket in admin
           </a>
         </td>
@@ -2023,8 +2322,67 @@ export async function sendCustomerReplyAlert(data: {
 
   return sendEmail({
     to: data.to,
-    subject: `New reply on ticket ${data.ticketCode} - Dermaspace`,
-    html: getEmailTemplate(content),
+    subject: `New reply on ticket ${data.ticketCode} - Dermaspace Support`,
+    sender: 'support',
+    html: getEmailTemplate(content, { sender: 'support' }),
+  })
+}
+
+// Staff alert: sent when a registered or anonymous customer replies on a consultation
+export async function sendConsultationCustomerReplyAlert(data: {
+  to: string
+  customerName: string
+  customerEmail?: string | null
+  consultationId: string
+  locationLabel?: string | null
+  replyMessage: string
+  isAnonymous?: boolean
+}): Promise<boolean> {
+  const safeName = escapeHtml(data.customerName || 'Customer')
+  const safeEmail = data.customerEmail ? escapeHtml(data.customerEmail) : ''
+  const safeLocation = data.locationLabel ? escapeHtml(data.locationLabel) : ''
+  const safeMessage = escapeHtml(data.replyMessage)
+
+  const content = `
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">New Consultation Response</h2>
+    <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
+      <strong>${safeName}</strong>${data.isAnonymous ? ' (via tracking link)' : ''} sent a follow-up response on their consultation${safeLocation ? ` (${safeLocation})` : ''}.
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border-left: 4px solid #7B2D8E;">
+      <tr>
+        <td style="padding: 20px;">
+          <p style="margin: 0 0 6px; font-size: 12px; color: #7B2D8E; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">
+            Consultation #${escapeHtml(String(data.consultationId).slice(0, 8))}
+          </p>
+          <div style="padding: 16px; background-color: white; border-radius: 8px; margin-top: 10px;">
+            <p style="margin: 0; font-size: 14px; color: #1a1a1a; white-space: pre-wrap; line-height: 1.6;">${safeMessage}</p>
+          </div>
+          ${
+            safeEmail
+              ? `<p style="margin: 12px 0 0; font-size: 12px; color: #888;">From ${safeName} &lt;${safeEmail}&gt;</p>`
+              : ''
+          }
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
+      <tr>
+        <td style="background-color: #7B2D8E; border-radius: 8px;">
+          <a href="${PUBLIC_ORIGIN}/admin/consultations/${encodeURIComponent(data.consultationId)}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+            Open consultation in admin
+          </a>
+        </td>
+      </tr>
+    </table>
+  `
+
+  return sendEmail({
+    to: data.to,
+    subject: `New consultation response from ${data.customerName || 'Customer'} - Dermaspace Support`,
+    sender: 'support',
+    html: getEmailTemplate(content, { sender: 'support' }),
   })
 }
 
@@ -2049,10 +2407,10 @@ export async function sendStatusUpdateNotification(data: {
   // than the generic green/blue most transactional emails ship with.
   const statusColors: Record<string, { bg: string; text: string }> = {
     pending:     { bg: '#fef3c7', text: '#92400e' },
-    approved:    { bg: '#F3E6F7', text: '#5A1D6A' },
-    confirmed:   { bg: '#F3E6F7', text: '#5A1D6A' },
-    completed:   { bg: '#F3E6F7', text: '#5A1D6A' },
-    resolved:    { bg: '#F3E6F7', text: '#5A1D6A' },
+    approved:    { bg: '#F3E6F7', text: '#7B2D8E' },
+    confirmed:   { bg: '#F3E6F7', text: '#7B2D8E' },
+    completed:   { bg: '#F3E6F7', text: '#7B2D8E' },
+    resolved:    { bg: '#F3E6F7', text: '#7B2D8E' },
     rejected:    { bg: '#fef2f2', text: '#991b1b' },
     cancelled:   { bg: '#fef2f2', text: '#991b1b' },
     in_progress: { bg: '#fef3c7', text: '#92400e' },
@@ -2090,7 +2448,7 @@ export async function sendStatusUpdateNotification(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/dashboard" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             View Details
           </a>
         </td>
@@ -2104,8 +2462,9 @@ export async function sendStatusUpdateNotification(data: {
   
   return sendEmail({
     to: data.email,
-    subject: `${typeLabels[data.requestType]} Status Updated - Dermaspace`,
-    html: getEmailTemplate(content)
+    subject: `${typeLabels[data.requestType]} Status Updated - Dermaspace Support`,
+    sender: 'support',
+    html: getEmailTemplate(content, { sender: 'support' }),
   })
 }
 
@@ -2154,7 +2513,7 @@ export async function sendAdminNewRequestNotification(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/admin/${data.requestType === 'gift_card' ? 'gift-cards' : data.requestType === 'complaint' ? 'complaints' : data.requestType + 's'}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/admin/${data.requestType === 'gift_card' ? 'gift-cards' : data.requestType === 'complaint' ? 'complaints' : data.requestType + 's'}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             View in Admin Dashboard
           </a>
         </td>
@@ -2165,13 +2524,14 @@ export async function sendAdminNewRequestNotification(data: {
   return sendEmail({
     to: data.adminEmail,
     subject: `New ${typeLabels[data.requestType]} - Action Required`,
-    html: getEmailTemplate(content)
+    sender: 'team',
+    html: getEmailTemplate(content, { sender: 'team' }),
   })
 }
 
 // Password reset email
 export async function sendPasswordResetEmail(email: string, firstName: string, token: string): Promise<boolean> {
-  const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password?token=${token}`
+  const resetUrl = `${PUBLIC_ORIGIN}/reset-password?token=${token}`
   
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Reset Your Password</h2>
@@ -2199,8 +2559,9 @@ export async function sendPasswordResetEmail(email: string, firstName: string, t
   
   return sendEmail({
     to: email,
-    subject: 'Reset Your Password - Dermaspace',
-    html: getEmailTemplate(content)
+    subject: 'Reset Your Password - Dermaspace Security',
+    sender: 'security',
+    html: getEmailTemplate(content, { sender: 'security' }),
   })
 }
 
@@ -2211,10 +2572,9 @@ export async function sendSecurityReminderEmail(data: {
   hasPasskey: boolean
   has2FA: boolean
 }): Promise<boolean> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://dermaspaceng.com'
-  const passkeyUrl = `${appUrl}/dashboard/settings?section=security&action=passkey`
-  const twoFAUrl = `${appUrl}/dashboard/settings?section=security&action=2fa`
-  const settingsUrl = `${appUrl}/dashboard/settings?section=security`
+  const passkeyUrl = `${PUBLIC_ORIGIN}/dashboard/settings?section=security&action=passkey`
+  const twoFAUrl = `${PUBLIC_ORIGIN}/dashboard/settings?section=security&action=2fa`
+  const settingsUrl = `${PUBLIC_ORIGIN}/dashboard/settings?section=security`
   
   // Build tips based on what's missing
   const tips: string[] = []
@@ -2362,8 +2722,9 @@ export async function sendSecurityReminderEmail(data: {
   
   return sendEmail({
     to: data.email,
-    subject: 'Secure Your Account - Dermaspace Security Tips',
-    html: getEmailTemplate(content)
+    subject: 'Secure Your Account - Dermaspace Security',
+    sender: 'security',
+    html: getEmailTemplate(content, { sender: 'security' }),
   })
 }
 
@@ -2375,7 +2736,7 @@ export async function sendTicketConfirmation(data: {
   subject: string
   category: string
   }): Promise<boolean> {
-  const ticketUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://dermaspaceng.com'}/dashboard/support/${data.ticketId}`
+  const ticketUrl = `${PUBLIC_ORIGIN}/dashboard/support/${data.ticketId}`
   
   const content = `
   <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">We&apos;ve received your support request</h1>
@@ -2436,10 +2797,12 @@ export async function sendTicketConfirmation(data: {
   
   return sendEmail({
     to: data.email,
-    subject: `Ticket ${data.ticketId} - We've Received Your Request - Dermaspace`,
+    subject: `Ticket ${data.ticketId} - We've Received Your Request - Dermaspace Support`,
+    sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `We've logged ticket ${data.ticketId}. Our team will get back to you within 24-48 hours.`,
       eyebrow: 'Ticket received',
+      sender: 'support',
       heroImage: `${PUBLIC_ORIGIN}/emails/hero-ticket.jpg`,
       heroAlt: 'Illustrated support ticket with a check badge',
     }),
@@ -2453,17 +2816,39 @@ export async function sendTicketConfirmation(data: {
 export async function sendBirthdayEmail(data: {
   email: string
   firstName: string
+  userId?: string
+  dob?: string | null
+  token?: string
 }): Promise<boolean> {
   const name = data.firstName?.trim() || 'there'
-  const bookingUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://dermaspaceng.com'}/booking`
+  const safeName = escapeHtml(name)
+  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
+  let resolvedToken = data.token
+  if (!resolvedToken && data.userId && data.dob) {
+    try {
+      const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
+      resolvedToken = mintCelebrationToken({
+        userId: data.userId,
+        occasion: 'birthday',
+        dobIso: data.dob,
+      })
+    } catch {
+      resolvedToken = undefined
+    }
+  }
+  const recapUrl = resolvedToken
+    ? `${PUBLIC_ORIGIN}/birthday?token=${encodeURIComponent(resolvedToken)}`
+    : `${PUBLIC_ORIGIN}/birthday`
 
   const content = `
     <!-- Hero celebratory banner — solid brand colour, no gradients per brand
-         guidelines. Feels like a little card inside the email. -->
-    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 40px 24px; text-align: center; margin: 0 0 24px;">
-      <div style="font-size: 48px; line-height: 1; margin: 0 0 12px;">&#127874;</div>
+         guidelines. Clean editorial typography, no emojis. -->
+    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
+      <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
+        Happy Birthday
+      </p>
       <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #ffffff; line-height: 1.2;">
-        Happy Birthday, ${name}!
+        Happy Birthday, ${safeName}!
       </h1>
       <p style="margin: 0; font-size: 15px; color: rgba(255,255,255,0.9); line-height: 1.5;">
         From everyone at Dermaspace &mdash; with love.
@@ -2471,7 +2856,7 @@ export async function sendBirthdayEmail(data: {
     </div>
 
     <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      Hi ${name},
+      Hi ${safeName},
     </p>
 
     <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
@@ -2492,14 +2877,18 @@ export async function sendBirthdayEmail(data: {
       </p>
       <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
         Come celebrate with us this month. Book any treatment and our team will
-        have a little surprise waiting for you &mdash; because you shouldn&rsquo;t have to
-        ask for the good stuff on your birthday.
+        have a little surprise waiting for you &mdash; or revisit your Glow Year recap anytime.
       </p>
       <table role="presentation" cellspacing="0" cellpadding="0">
         <tr>
-          <td>
-            <a href="${bookingUrl}" style="display: inline-block; padding: 12px 24px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
+          <td style="padding-right: 10px;">
+            <a href="${bookingUrl}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
               Book your birthday visit
+            </a>
+          </td>
+          <td>
+            <a href="${recapUrl}" style="display: inline-block; padding: 11px 20px; font-size: 15px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; border: 1px solid ${BRAND_COLOR}; border-radius: 6px;">
+              View your Glow Year
             </a>
           </td>
         </tr>
@@ -2515,7 +2904,186 @@ export async function sendBirthdayEmail(data: {
   return sendEmail({
     to: data.email,
     subject: `Happy Birthday, ${name}! A little something from Dermaspace`,
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, {
+      preheader: `Happy Birthday, ${name}! Your Glow Year recap and birthday treat await at Dermaspace.`,
+      eyebrow: 'Happy Birthday',
+    }),
+  })
+}
+
+export async function sendChristmasEmail(data: {
+  email: string
+  firstName: string
+  year?: number
+  userId?: string
+  token?: string
+}): Promise<boolean> {
+  const name = data.firstName?.trim() || 'there'
+  const safeName = escapeHtml(name)
+  const year = data.year ?? new Date().getFullYear()
+  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
+  let resolvedToken = data.token
+  if (!resolvedToken && data.userId) {
+    try {
+      const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
+      resolvedToken = mintCelebrationToken({
+        userId: data.userId,
+        occasion: 'christmas',
+      })
+    } catch {
+      resolvedToken = undefined
+    }
+  }
+  const storyUrl = resolvedToken
+    ? `${PUBLIC_ORIGIN}/christmas?token=${encodeURIComponent(resolvedToken)}`
+    : `${PUBLIC_ORIGIN}/christmas`
+  const giftUrl = `${PUBLIC_ORIGIN}/gift-cards`
+
+  const content = `
+    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
+      <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
+        Season&rsquo;s Greetings &middot; ${year}
+      </p>
+      <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #ffffff; line-height: 1.2;">
+        Merry Christmas, ${safeName}!
+      </h1>
+      <p style="margin: 0; font-size: 15px; color: rgba(255,255,255,0.9); line-height: 1.5;">
+        Wishing you stillness, warmth, and holiday radiance from Dermaspace.
+      </p>
+    </div>
+
+    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+      As the year draws to a close, everyone at Dermaspace wants to say thank you for making space for yourself with us.
+    </p>
+
+    <div style="border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px 24px; margin: 0 0 24px;">
+      <p style="margin: 0 0 8px; font-size: 13px; font-weight: 600; color: ${BRAND_COLOR}; letter-spacing: 0.5px; text-transform: uppercase;">
+        Your Christmas Glow keepsake
+      </p>
+      <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+        Open your holiday story anytime, unwind with a December session, or send a festive <a href="${giftUrl}" style="color: ${BRAND_COLOR}; font-weight: 600;">Dermaspace gift card</a> to someone special.
+      </p>
+      <table role="presentation" cellspacing="0" cellpadding="0">
+        <tr>
+          <td style="padding-right: 10px;">
+            <a href="${storyUrl}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
+              Open Holiday Story
+            </a>
+          </td>
+          <td>
+            <a href="${bookingUrl}" style="display: inline-block; padding: 11px 20px; font-size: 15px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; border: 1px solid ${BRAND_COLOR}; border-radius: 6px;">
+              Book a holiday visit
+            </a>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Warmest holiday wishes,<br>
+      The Dermaspace family
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: `Merry Christmas, ${name}! Your Holiday Glow story awaits`,
+    html: getEmailTemplate(content, {
+      preheader: `Merry Christmas, ${name}! Open your Dermaspace Holiday Glow recap.`,
+      eyebrow: 'Merry Christmas',
+    }),
+  })
+}
+
+export async function sendNewYearEmail(data: {
+  email: string
+  firstName: string
+  year?: number
+  userId?: string
+  token?: string
+}): Promise<boolean> {
+  const name = data.firstName?.trim() || 'there'
+  const safeName = escapeHtml(name)
+  const targetYear = data.year ?? new Date().getFullYear()
+  const recapYear = targetYear - 1
+  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
+  let resolvedToken = data.token
+  if (!resolvedToken && data.userId) {
+    try {
+      const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
+      resolvedToken = mintCelebrationToken({
+        userId: data.userId,
+        occasion: 'new-year',
+      })
+    } catch {
+      resolvedToken = undefined
+    }
+  }
+  const wrapUrl = resolvedToken
+    ? `${PUBLIC_ORIGIN}/new-year?token=${encodeURIComponent(resolvedToken)}`
+    : `${PUBLIC_ORIGIN}/new-year`
+
+  const content = `
+    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
+      <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
+        Hello ${targetYear}
+      </p>
+      <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #ffffff; line-height: 1.2;">
+        Happy New Year, ${safeName}!
+      </h1>
+      <p style="margin: 0; font-size: 15px; color: rgba(255,255,255,0.9); line-height: 1.5;">
+        Here is to your softest, healthiest skin in ${targetYear}.
+      </p>
+    </div>
+
+    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+      Thank you for trusting Dermaspace throughout ${recapYear}. Your personalised Year in Review is ready whenever you want to look back at your milestones before stepping into ${targetYear}.
+    </p>
+
+    <div style="border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px 24px; margin: 0 0 24px;">
+      <p style="margin: 0 0 8px; font-size: 13px; font-weight: 600; color: ${BRAND_COLOR}; letter-spacing: 0.5px; text-transform: uppercase;">
+        Your ${recapYear} Wrap &amp; ${targetYear} Reset
+      </p>
+      <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+        Open your ${targetYear} New Year Wrap or book your first restorative treatment of the year.
+      </p>
+      <table role="presentation" cellspacing="0" cellpadding="0">
+        <tr>
+          <td style="padding-right: 10px;">
+            <a href="${wrapUrl}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
+              Open ${targetYear} Wrap
+            </a>
+          </td>
+          <td>
+            <a href="${bookingUrl}" style="display: inline-block; padding: 11px 20px; font-size: 15px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; border: 1px solid ${BRAND_COLOR}; border-radius: 6px;">
+              Book your ${targetYear} visit
+            </a>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Wishing you a luminous ${targetYear},<br>
+      The Dermaspace family
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: `Happy New Year ${targetYear}, ${name}! Your Dermaspace Wrap awaits`,
+    html: getEmailTemplate(content, {
+      preheader: `Happy New Year ${targetYear}, ${name}! Open your ${recapYear} Year in Review at Dermaspace.`,
+      eyebrow: `Happy New Year ${targetYear}`,
+    }),
   })
 }
 
@@ -2530,12 +3098,8 @@ export async function sendWelcomeEmail(data: {
   email: string
   firstName: string
 }): Promise<boolean> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://www.dermaspaceng.com'
-  const bookingUrl = `${baseUrl}/booking`
-  const dashboardUrl = `${baseUrl}/dashboard`
+  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
+  const dashboardUrl = `${PUBLIC_ORIGIN}/dashboard`
   const content = `
     <h1 style="margin: 0 0 16px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">
       Welcome to Dermaspace, ${data.firstName}.
@@ -2581,7 +3145,7 @@ export async function sendWelcomeEmail(data: {
     </table>
 
     <p style="margin: 0 0 8px; font-size: 14px; color: #65676b; line-height: 1.6;">
-      Questions? Just reply to this email or message us through the live
+      Questions? Email us at <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> or message us through the live
       chat in the app — a real person will pick it up.
     </p>
 
@@ -2674,14 +3238,11 @@ export async function sendLiveChatTranscript(data: {
         </tr>
       </table>
       <p style="margin: 0 0 24px; font-size: 13px; color: #65676b; line-height: 1.5;">
-        You can also reply to this email and a representative will follow
-        up — please keep the subject line so we can match it to this
-        conversation.
+        To continue the conversation, use the button above or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.
       </p>`
     : `
       <p style="margin: 0 0 24px; font-size: 14px; color: #1c1e21; line-height: 1.6;">
-        Need anything else? Reply to this email and a Dermaspace
-        representative will follow up directly.
+        Need anything else? Start a live chat in Derma AI or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> with your reference below.
       </p>`
 
   const content = `
@@ -2716,8 +3277,9 @@ export async function sendLiveChatTranscript(data: {
 
   return sendEmail({
     to: data.email,
-    subject: `Your Dermaspace chat transcript`,
-    html: getEmailTemplate(content),
+    subject: `Your Dermaspace Support Chat Transcript`,
+    sender: 'support',
+    html: getEmailTemplate(content, { sender: 'support' }),
   })
 }
 
@@ -2741,11 +3303,7 @@ export async function sendTicketTranscript(data: {
     timestamp: string
   }>
 }): Promise<boolean> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://www.dermaspaceng.com'
-  const ticketUrl = `${baseUrl}/dashboard/tickets/${encodeURIComponent(data.ticketId)}`
+  const ticketUrl = `${PUBLIC_ORIGIN}/dashboard/tickets/${encodeURIComponent(data.ticketId)}`
 
   const bubbles = data.messages
     .map((m) => {
@@ -2818,18 +3376,18 @@ export async function sendTicketTranscript(data: {
     </table>
 
     <p style="margin: 0; font-size: 13px; color: #65676b; line-height: 1.5;">
-      Reply to this email to add a follow-up message. Please keep the
-      subject line so we can route it back to ticket
-      <strong>${escapeHtml(data.ticketId)}</strong>.
+      To add a follow-up to ticket <strong>${escapeHtml(data.ticketId)}</strong>, open it in your Dermaspace dashboard using the button above.
     </p>
   `
 
   return sendEmail({
     to: data.email,
-    subject: `Transcript for ticket ${data.ticketId}`,
+    subject: `Transcript for ticket ${data.ticketId} - Dermaspace Support`,
+    sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `A copy of your full conversation on ticket ${data.ticketId}.`,
       eyebrow: 'Ticket transcript',
+      sender: 'support',
       heroImage: `${PUBLIC_ORIGIN}/emails/hero-message.jpg`,
       heroAlt: 'Illustrated chat bubbles representing a support conversation',
     }),
@@ -2958,20 +3516,119 @@ export async function sendTicketResolvedReview(data: {
     </table>
 
     <p style="margin: 0 0 6px; font-size: 13px; line-height: 1.6; color: #6b7280;">
-      Not sorted yet? Just reply to this email and we'll reopen ticket
-      <strong style="color:#111827;">${escapeHtml(data.ticketId)}</strong> right away —
-      no need to start over.
+      Not sorted yet? Open ticket
+      <strong style="color:#111827;">${escapeHtml(data.ticketId)}</strong> in your Dermaspace dashboard or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.
     </p>
   `
 
   return sendEmail({
     to: data.email,
-    subject: `How did we do? Rate ticket ${data.ticketId} - Dermaspace`,
+    subject: `How did we do? Rate ticket ${data.ticketId} - Dermaspace Support`,
+    sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `Your ticket ${data.ticketId} is resolved. Tap a star to let us know how we did.`,
       eyebrow: 'Ticket resolved',
+      sender: 'support',
       heroImage: `${PUBLIC_ORIGIN}/emails/hero-resolved.jpg`,
       heroAlt: 'Illustrated support docket with a purple checkmark',
+    }),
+  })
+}
+
+/**
+ * Ticket / support request status change email.
+ * Uses the exact same Dermaspace `getEmailTemplate` shell, `#FAF6FB` ticket
+ * reference card, and status transition pill styling used across all
+ * transactional Dermaspace emails.
+ */
+export async function sendTicketStatusUpdateEmail(data: {
+  email: string
+  firstName: string
+  target: 'ticket' | 'complaint'
+  ticketId?: string | null
+  subject: string
+  oldStatus?: string | null
+  newStatus: 'open' | 'in_progress' | 'resolved' | 'closed'
+  updatedByName?: string | null
+}): Promise<boolean> {
+  const { getTicketStatusEmailMeta } = await import('./ticket-status-email')
+  const meta = getTicketStatusEmailMeta(data.newStatus, data.target)
+
+  const refLabel = data.ticketId ? `Ticket ${data.ticketId}` : ''
+  const ticketUrl = data.ticketId
+    ? `${PUBLIC_ORIGIN}/dashboard/support/${encodeURIComponent(data.ticketId)}`
+    : `${PUBLIC_ORIGIN}/contact`
+
+  const oldStatusLabel = data.oldStatus
+    ? data.oldStatus.replace(/_/g, ' ')
+    : null
+
+  const actorLine = data.updatedByName
+    ? `${escapeHtml(data.updatedByName)} on the Dermaspace care team updated the status of your ${data.target === 'ticket' ? 'support ticket' : 'support request'}.`
+    : meta.intro
+
+  const content = `
+    <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.25; font-weight: 700; color: #111827; letter-spacing: -0.01em;">
+      ${escapeHtml(meta.heading)}
+    </h1>
+    <p style="margin: 0 0 20px; font-size: 15px; line-height: 1.6; color: #374151;">
+      Hi ${escapeHtml(data.firstName)},<br><br>
+      ${actorLine}${data.updatedByName ? ` ${escapeHtml(meta.intro)}` : ''}
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="padding: 16px; background-color: #FAF6FB; border: 1px solid #EFE5F4; border-radius: 12px;">
+          <p style="margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #7B2D8E;">
+            ${escapeHtml(data.ticketId ? `Ticket ${data.ticketId}` : 'Support request')}
+          </p>
+          <p style="margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #111827; line-height: 1.4;">
+            ${escapeHtml(data.subject || 'Your support request')}
+          </p>
+          <div>
+            ${
+              oldStatusLabel
+                ? `<span style="display: inline-block; padding: 4px 12px; background-color: #f3f4f6; color: #6b7280; border-radius: 20px; font-size: 12px; text-transform: capitalize; text-decoration: line-through; vertical-align: middle;">
+                    ${escapeHtml(oldStatusLabel)}
+                  </span>
+                  <span style="display: inline-block; padding: 0 6px; font-size: 14px; color: #9ca3af; vertical-align: middle;">&rarr;</span>`
+                : ''
+            }
+            <span style="display: inline-block; padding: 6px 14px; background-color: ${meta.badgeBg}; color: ${meta.badgeText}; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: capitalize; vertical-align: middle;">
+              ${escapeHtml(meta.statusLabel)}
+            </span>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 6px 0 18px;">
+      <tr>
+        <td style="background-color: #7B2D8E; border-radius: 10px;">
+          <a href="${ticketUrl}" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            ${escapeHtml(meta.ctaLabel)}
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #6b7280;">
+      Need to add anything else? Open your support thread using the button above${
+        data.ticketId
+          ? ` for <strong style="color:#111827;">${escapeHtml(data.ticketId)}</strong>`
+          : ''
+      } or contact <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: meta.subjectLine(refLabel),
+    sender: 'support',
+    html: getEmailTemplate(content, {
+      preheader: `${meta.heading} — Status: ${meta.statusLabel}.`,
+      eyebrow: meta.eyebrow,
+      sender: 'support',
     }),
   })
 }
@@ -3026,8 +3683,7 @@ export async function sendBookingReceipt(data: {
     month: 'short',
     year: 'numeric',
   })
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.dermaspaceng.com'
-  const receiptUrl = `${appUrl}/booking/${encodeURIComponent(data.bookingReference)}`
+  const receiptUrl = `${PUBLIC_ORIGIN}/booking/${encodeURIComponent(data.bookingReference)}`
 
   const itemsHtml = data.services
     .map(
@@ -3126,7 +3782,7 @@ export async function sendBookingReceipt(data: {
         </td>
         <td style="vertical-align: top; text-align: right;">
           <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
-          <div style="display: inline-block; background-color: #ecfdf5; color: #047857; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 4px;">Confirmed</div>
+          <div style="display: inline-block; background-color: #f3e8f7; color: ${BRAND_COLOR}; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 4px;">Confirmed</div>
         </td>
       </tr>
     </table>
@@ -3215,15 +3871,16 @@ export async function sendBookingReceipt(data: {
     </table>
 
     <p style="margin: 0; font-size: 12px; color: #787a82; line-height: 1.6; text-align: center;">
-      Need to reschedule? Reply to this email or message us at least 24 hours before your slot.<br>
+      Need to reschedule? Email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> or message us at least 24 hours before your slot.<br>
       We can&rsquo;t wait to host you at Dermaspace.
     </p>
   `
 
   return sendEmail({
     to: data.email,
-    subject: `Receipt for booking ${data.bookingReference} \u00B7 Dermaspace`,
-    html: getEmailTemplate(content),
+    subject: `Receipt for booking ${data.bookingReference} \u00B7 Dermaspace Bookings`,
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -3252,18 +3909,17 @@ export async function sendBookingCancellation(data: {
   if (!data.email) return false
 
   const firstName = (data.customerName || '').split(' ')[0] || 'there'
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.dermaspaceng.com'
-  const bookUrl = `${appUrl}/booking`
+  const bookUrl = `${PUBLIC_ORIGIN}/booking`
 
   const refundKobo = data.refundKobo ?? 0
   const refundHtml =
     refundKobo > 0
       ? `
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #ecfdf5; border-radius: 12px; border: 1px solid #bbf7d0;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #e6d4ec;">
           <tr>
             <td style="padding: 16px 20px;">
-              <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; color: #047857; text-transform: uppercase; letter-spacing: 1px;">Refund</p>
-              <p style="margin: 0 0 6px; font-size: 18px; font-weight: 700; color: #047857;">${fmtNairaForEmail(
+              <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 1px;">Refund</p>
+              <p style="margin: 0 0 6px; font-size: 18px; font-weight: 700; color: ${BRAND_COLOR};">${fmtNairaForEmail(
                 refundKobo,
               )}</p>
               <p style="margin: 0; font-size: 13px; color: #4a4a4a; line-height: 1.6;">
@@ -3359,14 +4015,15 @@ export async function sendBookingCancellation(data: {
     </table>
 
     <p style="margin: 0; font-size: 12px; color: #787a82; line-height: 1.6; text-align: center;">
-      Didn&rsquo;t request this? Reply to this email and we&rsquo;ll look into it right away.
+      Didn&rsquo;t request this? Email us at <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> and we&rsquo;ll look into it right away.
     </p>
   `
 
   return sendEmail({
     to: data.email,
-    subject: `Booking ${data.bookingReference} cancelled \u00B7 Dermaspace`,
-    html: getEmailTemplate(content),
+    subject: `Booking ${data.bookingReference} cancelled \u00B7 Dermaspace Bookings`,
+    sender: 'bookings',
+    html: getEmailTemplate(content, { sender: 'bookings' }),
   })
 }
 
@@ -3422,7 +4079,8 @@ export async function sendApprovalDecisionNotification(data: {
   return sendEmail({
     to: data.email,
     subject: `${headline} \u00B7 ${data.actionLabel}`,
-    html: getEmailTemplate(content),
+    sender: 'team',
+    html: getEmailTemplate(content, { sender: 'team' }),
   })
 }
 
@@ -3508,9 +4166,1008 @@ export async function sendBookingCompletedEmail(data: {
   return sendEmail({
     to: data.email,
     subject: `Thank you for visiting Dermaspace \u00B7 ${data.bookingReference}`,
+    sender: 'bookings',
     html: getEmailTemplate(content, {
       preheader: `Your booking ${data.bookingReference} is complete. We hope you loved your visit.`,
       eyebrow: 'Visit completed',
+      sender: 'bookings',
     }),
   })
 }
+
+// Gift card delivery directly to the recipient (uses untouched getEmailTemplate shell)
+export async function sendGiftCardToRecipient(data: {
+  recipientEmail: string
+  recipientName: string
+  senderName: string
+  amount: number
+  occasion?: string | null
+  designId?: string | null
+  designName?: string | null
+  fontName?: string | null
+  personalMessage?: string | null
+  giftCardRef?: string | null
+}): Promise<boolean> {
+  if (!data.recipientEmail || !data.recipientEmail.includes('@')) {
+    return false
+  }
+
+  const design = findGiftCardDesignById(data.designId || data.designName)
+  const occasionMeta = getGiftCardOccasionMeta(data.occasion)
+  const safeRecipient = escapeHtml(data.recipientName || 'Valued Guest')
+  const safeSender = escapeHtml(data.senderName || 'Someone Special')
+  const safeEdition = escapeHtml(occasionMeta.editionLabel)
+  const safeOccasion = escapeHtml(data.occasion || 'Special Occasion')
+  const safeDesignName = escapeHtml(data.designName || design.name)
+  const safeFontName = escapeHtml(data.fontName || 'Elegant')
+  const safeRef = data.giftCardRef ? escapeHtml(data.giftCardRef) : ''
+  const safeMessage = data.personalMessage ? escapeHtml(data.personalMessage) : ''
+  const formattedAmount = `N${Math.round(Number(data.amount) || 0).toLocaleString('en-NG')}`
+  const bookUrl = `${PUBLIC_ORIGIN}/book`
+
+  const fontStack =
+    safeFontName.toLowerCase().includes('modern')
+      ? "'Helvetica Neue', Arial, sans-serif"
+      : safeFontName.toLowerCase().includes('playful')
+        ? "'Courier New', Courier, monospace"
+        : "Georgia, 'Times New Roman', serif"
+
+  const content = `
+    <h2 style="margin: 0 0 12px; font-size: 24px; font-weight: 700; color: #1a1a1a; line-height: 1.25;">
+      You&rsquo;ve received a Dermaspace Gift Card
+    </h2>
+    <p style="margin: 0 0 22px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
+      Hi ${safeRecipient},<br><br>
+      <strong style="color: #1a1a1a;">${safeSender}</strong> sent you a Dermaspace Esthetic &amp; Wellness gift card${data.occasion ? ` for <strong style="color: #1a1a1a;">${safeOccasion}</strong>` : ''}.
+    </p>
+
+    <!-- Recipient Gift Card Visual in Sender's Chosen Colour -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px;">
+      <tr>
+        <td style="padding: 18px; background-color: ${design.surfaceHex}; border-radius: 16px; border: 1px solid #E5C896;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid rgba(229, 200, 150, 0.45); border-radius: 12px;">
+            <tr>
+              <td style="padding: 20px 22px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="font-size: 12px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; color: #ffffff;">
+                      Dermaspace
+                    </td>
+                    <td align="right" style="font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #E5C896;">
+                      Gift Card
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin: 22px 0 4px; font-family: ${fontStack}; font-size: 12px; color: rgba(255,255,255,0.82);">
+                  For: <strong style="color: #ffffff;">${safeRecipient}</strong>
+                </p>
+                <p style="margin: 10px 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #E5C896;">
+                  Gift Value
+                </p>
+                <p style="margin: 0 0 22px; font-family: ${fontStack}; font-size: 32px; font-weight: 700; color: #ffffff; line-height: 1.1;">
+                  ${formattedAmount}
+                </p>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="font-size: 12px; color: rgba(255,255,255,0.92); font-weight: 500;">
+                      ${safeEdition}
+                    </td>
+                    <td align="right" style="font-size: 12px; color: rgba(255,255,255,0.85);">
+                      From: <strong style="color: #ffffff;">${safeSender}</strong>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${safeMessage ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px; background-color: #faf7fc; border-radius: 12px; border-left: 3px solid ${BRAND_COLOR};">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: ${BRAND_COLOR};">Personal Message</p>
+          <p style="margin: 0; font-family: Georgia, serif; font-size: 15px; color: #374151; font-style: italic; line-height: 1.55;">&ldquo;${safeMessage}&rdquo;</p>
+        </td>
+      </tr>
+    </table>
+    ` : ''}
+
+    <!-- Card Details -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 18px 20px;">
+          <h3 style="margin: 0 0 12px; font-size: 12px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Gift Card Details</h3>
+          <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
+            <tr>
+              <td style="padding: 6px 0; font-size: 13px; color: #666; width: 130px;">Value:</td>
+              <td style="padding: 6px 0; font-size: 14px; color: ${BRAND_COLOR}; font-weight: 700;">${formattedAmount}</td>
+            </tr>
+            ${safeRef ? `<tr>
+              <td style="padding: 6px 0; font-size: 13px; color: #666;">Gift Reference:</td>
+              <td style="padding: 6px 0; font-size: 13px; color: #1a1a1a; font-family: monospace; font-weight: 600;">${safeRef}</td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding: 6px 0; font-size: 13px; color: #666;">Occasion:</td>
+              <td style="padding: 6px 0; font-size: 13px; color: #1a1a1a;">${safeOccasion} (${safeEdition})</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; font-size: 13px; color: #666;">Card Style:</td>
+              <td style="padding: 6px 0; font-size: 13px; color: #1a1a1a;">${safeDesignName} &middot; ${safeFontName} font</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; font-size: 13px; color: #666;">Validity:</td>
+              <td style="padding: 6px 0; font-size: 13px; color: #1a1a1a;">Both Lagos branches &middot; Never expires</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <h3 style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: #1a1a1a;">How to Redeem</h3>
+    <p style="margin: 0 0 18px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
+      Book your preferred facial, massage, or wellness ritual online or visit us at Victoria Island (237B Muri Okunola St) or Ikoyi (9 Agbeke Rotinwa Cl) and present your gift reference${safeRef ? ` (<strong style="font-family: monospace;">${safeRef}</strong>)` : ''}.
+    </p>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${bookUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            Book Your Treatment
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 13px; color: #888;">
+      Questions? Contact us at <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
+    </p>
+  `
+
+  return sendEmail({
+    to: data.recipientEmail,
+    subject: `${data.senderName || 'Someone special'} sent you a Dermaspace Gift Card`,
+    sender: 'general',
+    html: getEmailTemplate(content, {
+      preheader: `${data.senderName || 'Someone special'} gifted you ${formattedAmount} to enjoy at Dermaspace.`,
+      eyebrow: 'Your gift card',
+      sender: 'general',
+    }),
+  })
+}
+
+/**
+ * Direct message sent to a customer from an admin or staff member using
+ * Dermaspace's flat, full-bleed transactional shell (no gradients/shadows).
+ */
+export async function sendDirectUserEmail(data: {
+  email: string
+  recipientName: string
+  subject: string
+  message: string
+  senderName?: string | null
+  senderRole?: 'admin' | 'staff'
+}): Promise<boolean> {
+  const safeName = escapeHtml(data.recipientName?.trim() || 'there')
+  const safeSubject = escapeHtml(data.subject.trim())
+  const safeSender = escapeHtml(data.senderName?.trim() || 'Dermaspace Care Team')
+  const roleLabel = data.senderRole === 'staff' ? 'Dermaspace Specialist' : 'Dermaspace Team'
+
+  const paragraphs = data.message
+    .trim()
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map(
+      (block) =>
+        `<p style="margin: 0 0 14px; font-size: 15px; color: #1c1e21; line-height: 1.65;">${escapeHtml(block).replace(/\n/g, '<br />')}</p>`,
+    )
+    .join('')
+
+  const content = `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      ${safeSubject}
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <div style="margin: 0 0 20px;">
+      ${paragraphs}
+    </div>
+
+    <div style="border-top: 1px solid #ece5f0; padding-top: 16px; margin-top: 20px;">
+      <p style="margin: 0; font-size: 14px; font-weight: 600; color: #1c1e21;">
+        ${safeSender}
+      </p>
+      <p style="margin: 2px 0 0; font-size: 13px; color: #666;">
+        ${roleLabel} &middot; Dermaspace Esthetic &amp; Wellness Centre
+      </p>
+    </div>
+  `
+
+  const cleanPreheader = data.message.trim().replace(/\s+/g, ' ').slice(0, 120)
+
+  return sendEmail({
+    to: data.email,
+    subject: data.subject.trim(),
+    sender: 'support',
+    html: getEmailTemplate(content, {
+      preheader: cleanPreheader,
+      sender: 'support',
+    }),
+  })
+}
+
+/**
+ * Pure HTML builder for client vs. staff suspension notifications.
+ * Uses the exact Dermaspace flat transactional shell with distinct copy,
+ * sender titles ("Dermaspace Team Security" vs "Dermaspace Security"),
+ * and unified appeal portal links (/appeal) with automatic role detection.
+ */
+export function buildAccountSuspendedEmailHtml(data: {
+  firstName?: string | null
+  role?: 'user' | 'staff' | 'admin' | string | null
+  reason?: string | null
+  appealUrl: string
+}): {
+  subject: string
+  html: string
+  sender: EmailSenderCategory
+} {
+  const safeName = escapeHtml(data.firstName?.trim() || 'there')
+  const isTeamMember = data.role === 'staff' || data.role === 'admin'
+  const sender: EmailSenderCategory = isTeamMember ? 'team_security' : 'security'
+  const safeReason = data.reason?.trim() ? escapeHtml(data.reason.trim()) : null
+  const safeAppealUrl = escapeHtml(data.appealUrl)
+
+  const content = isTeamMember
+    ? `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      Your Dermaspace staff access has been suspended
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 18px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      Your access to the Dermaspace Staff &amp; Admin Workspace has been temporarily suspended, and all active work sessions on your account have been signed out immediately.
+    </p>
+
+    ${
+      safeReason
+        ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #FAF6FB; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Administrative Note</p>
+          <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">${safeReason}</p>
+        </td>
+      </tr>
+    </table>
+    `
+        : ''
+    }
+
+    <p style="margin: 0 0 20px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
+      If you believe this was done in error or you have resolved the matter with your manager, submit an internal staff appeal below for Dermaspace Leadership &amp; Security to review.
+    </p>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${safeAppealUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            Submit Staff Appeal
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0 0 12px; font-size: 12px; color: #666; line-height: 1.55; word-break: break-all;">
+      Or copy and paste your appeal link into your browser:<br />
+      <a href="${safeAppealUrl}" style="color: ${BRAND_COLOR}; text-decoration: underline;">${safeAppealUrl}</a>
+    </p>
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      Submit your appeal using the portal above or reach Dermaspace management directly.
+    </p>
+  `
+    : `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      Your Dermaspace account has been suspended
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 18px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      Your Dermaspace client account has been temporarily suspended, and active sessions have been signed out. Your bookings, wallet balance, and appointment history remain safely preserved.
+    </p>
+
+    ${
+      safeReason
+        ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #FAF6FB; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Suspension Note</p>
+          <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">${safeReason}</p>
+        </td>
+      </tr>
+    </table>
+    `
+        : ''
+    }
+
+    <p style="margin: 0 0 20px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
+      If you believe this happened by mistake or would like our Care &amp; Security team to review your account for reinstatement, submit a client appeal below.
+    </p>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${safeAppealUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            Submit Account Appeal
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0 0 12px; font-size: 12px; color: #666; line-height: 1.55; word-break: break-all;">
+      Or copy and paste this link into your browser:<br />
+      <a href="${safeAppealUrl}" style="color: ${BRAND_COLOR}; text-decoration: underline;">${safeAppealUrl}</a>
+    </p>
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      Use the appeal portal above or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> for general assistance.
+    </p>
+  `
+
+  const subject = isTeamMember
+    ? 'Action Required: Your Dermaspace Staff Access Has Been Suspended'
+    : 'Your Dermaspace Account Has Been Suspended'
+
+  return {
+    subject,
+    sender,
+    html: getEmailTemplate(content, {
+      preheader: isTeamMember
+        ? 'Your Dermaspace staff workspace access is paused. Submit an internal staff appeal for review.'
+        : 'Your Dermaspace client account is paused. Submit an account appeal if you believe this was an error.',
+      eyebrow: isTeamMember ? 'Staff security notice' : 'Account security notice',
+      sender,
+    }),
+  }
+}
+
+/**
+ * Sent immediately when a client or staff/admin account is suspended.
+ * Uses the existing Dermaspace transactional email shell untouched and
+ * includes a signed one-click appeal CTA button.
+ */
+export async function sendAccountSuspendedEmail(data: {
+  email: string
+  firstName?: string | null
+  role?: 'user' | 'staff' | 'admin' | string | null
+  reason?: string | null
+  appealUrl: string
+}): Promise<boolean> {
+  const { subject, html, sender } = buildAccountSuspendedEmailHtml(data)
+  return sendEmail({
+    to: data.email,
+    subject,
+    sender,
+    html,
+  })
+}
+
+/**
+ * Confirmation email sent to the user or staff member right after
+ * they file a suspension appeal.
+ */
+export async function sendAppealReceivedEmail(data: {
+  email: string
+  firstName?: string | null
+  appealId: string
+  role?: 'user' | 'staff' | 'admin' | string | null
+}): Promise<boolean> {
+  const safeName = escapeHtml(data.firstName?.trim() || 'there')
+  const safeId = escapeHtml(data.appealId)
+  const isTeamMember = data.role === 'staff' || data.role === 'admin'
+  const sender: EmailSenderCategory = isTeamMember ? 'team_security' : 'security'
+
+  const content = `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      ${isTeamMember ? 'We received your staff appeal' : 'We received your account appeal'}
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 18px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      ${
+        isTeamMember
+          ? 'Your staff access reinstatement appeal has been logged and routed to Dermaspace Leadership &amp; Security for review. You will receive an automated email once a decision is made.'
+          : 'Thank you for reaching out. Our Care &amp; Security team has received your account reinstatement appeal and will review it carefully. You will receive an automated email once a decision is made.'
+      }
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #FAF6FB; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">${isTeamMember ? 'Staff Appeal Reference' : 'Appeal Reference'}</p>
+          <p style="margin: 0; font-size: 14px; color: #1c1e21; font-family: monospace; font-weight: 600;">${safeId}</p>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      Keep reference <strong>${safeId}</strong> handy for your records.
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: isTeamMember
+      ? `We received your Dermaspace staff appeal (${data.appealId})`
+      : `We received your Dermaspace account appeal (${data.appealId})`,
+    sender,
+    html: getEmailTemplate(content, {
+      preheader: isTeamMember
+        ? `Staff appeal ${data.appealId} is queued for Dermaspace Leadership review.`
+        : `Appeal ${data.appealId} is under review by our team.`,
+      eyebrow: isTeamMember ? 'Staff appeal received' : 'Appeal received',
+      sender,
+    }),
+  })
+}
+
+/**
+ * Sent when an admin approves or declines a suspension appeal.
+ */
+export async function sendAppealDecisionEmail(data: {
+  email: string
+  firstName?: string | null
+  role?: 'user' | 'staff' | 'admin' | string | null
+  decision: 'approved' | 'rejected'
+  reviewNote?: string | null
+}): Promise<boolean> {
+  const safeName = escapeHtml(data.firstName?.trim() || 'there')
+  const isTeamMember = data.role === 'staff' || data.role === 'admin'
+  const sender: EmailSenderCategory = isTeamMember ? 'team_security' : 'security'
+  const approved = data.decision === 'approved'
+  const safeNote = data.reviewNote?.trim() ? escapeHtml(data.reviewNote.trim()) : null
+  const signInUrl = `${PUBLIC_ORIGIN}/signin`
+
+  const content = `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      ${
+        approved
+          ? isTeamMember
+            ? 'Your staff access has been reinstated'
+            : 'Your account has been reinstated'
+          : isTeamMember
+            ? 'Update on your staff access appeal'
+            : 'Update on your account appeal'
+      }
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 18px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      ${
+        approved
+          ? isTeamMember
+            ? 'Following our review of your staff appeal, your Dermaspace team account is now active again. You can sign back in to your workspace immediately.'
+            : 'Following our review of your appeal, your Dermaspace account has been reinstated. You can sign back in right away.'
+          : isTeamMember
+            ? 'After reviewing your staff appeal, Dermaspace Leadership is unable to reinstate your team access at this time.'
+            : 'After reviewing your appeal, we are unable to reinstate your account at this time.'
+      }
+    </p>
+
+    ${
+      safeNote
+        ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #FAF6FB; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Reviewer Note</p>
+          <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">${safeNote}</p>
+        </td>
+      </tr>
+    </table>
+    `
+        : ''
+    }
+
+    ${
+      approved
+        ? `
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${signInUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            ${isTeamMember ? 'Sign In to Staff Workspace' : 'Sign In to Dermaspace'}
+          </a>
+        </td>
+      </tr>
+    </table>
+    `
+        : ''
+    }
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      ${
+        isTeamMember
+          ? 'For further questions, contact your Dermaspace administrator.'
+          : `For assistance, email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.`
+      }
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: approved
+      ? isTeamMember
+        ? 'Your Dermaspace staff access has been reinstated'
+        : 'Your Dermaspace account has been reinstated'
+      : isTeamMember
+        ? 'Update on your Dermaspace staff access appeal'
+        : 'Update on your Dermaspace account appeal',
+    sender,
+    html: getEmailTemplate(content, {
+      preheader: approved
+        ? isTeamMember
+          ? 'Your staff appeal was approved — you can sign back in to the workspace now.'
+          : 'Your appeal was approved — you can sign back into Dermaspace now.'
+        : 'A decision has been reached regarding your Dermaspace appeal.',
+      eyebrow: approved
+        ? isTeamMember
+          ? 'Staff access reinstated'
+          : 'Account reinstated'
+        : isTeamMember
+          ? 'Staff appeal decision'
+          : 'Appeal decision',
+      sender,
+    }),
+  })
+}
+
+/**
+ * Sent when an admin manually reinstates a suspended client or staff account.
+ */
+export async function sendAccountReinstatedEmail(data: {
+  email: string
+  firstName?: string | null
+  role?: 'user' | 'staff' | 'admin' | string | null
+  reason?: string | null
+}): Promise<boolean> {
+  const safeName = escapeHtml(data.firstName?.trim() || 'there')
+  const isTeamMember = data.role === 'staff' || data.role === 'admin'
+  const sender: EmailSenderCategory = isTeamMember ? 'team_security' : 'security'
+  const signInUrl = `${PUBLIC_ORIGIN}/signin`
+  const cleanedReason =
+    typeof data.reason === 'string'
+      ? data.reason
+          .replace(/\r\n?/g, '\n')
+          .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+          .trim()
+          .slice(0, 500)
+      : ''
+  const safeNote = cleanedReason
+    ? escapeHtml(cleanedReason).replace(/\n/g, '<br />')
+    : null
+
+  const content = `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      ${isTeamMember ? 'Your staff access is active again' : 'Your account is active again'}
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 20px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      ${
+        isTeamMember
+          ? 'Your Dermaspace staff account has been reactivated by an administrator. You can sign back in to the team console anytime.'
+          : 'Your Dermaspace account has been reactivated by our team. You can sign back in anytime.'
+      }
+    </p>
+
+    ${
+      safeNote
+        ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #FAF6FB; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Note from Dermaspace</p>
+          <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">${safeNote}</p>
+        </td>
+      </tr>
+    </table>
+    `
+        : ''
+    }
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${signInUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            ${isTeamMember ? 'Sign In to Staff Workspace' : 'Sign In to Dermaspace'}
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      ${
+        isTeamMember
+          ? 'Reach your Dermaspace administrator if you have questions about your access.'
+          : `If you need assistance, email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.`
+      }
+    </p>
+  `
+
+  return sendEmail({
+    to: data.email,
+    subject: isTeamMember
+      ? 'Your Dermaspace staff access has been reactivated'
+      : 'Your Dermaspace account has been reactivated',
+    sender,
+    html: getEmailTemplate(content, {
+      preheader: isTeamMember
+        ? 'Your Dermaspace staff workspace access is active again — sign in anytime.'
+        : 'Your Dermaspace account is active again — sign in anytime.',
+      eyebrow: isTeamMember ? 'Staff access reactivated' : 'Account reactivated',
+      sender,
+    }),
+  })
+}
+
+/**
+ * Builds the HTML for the staff/admin promotion notification using the
+ * exact existing Dermaspace transactional email shell untouched.
+ */
+export function buildStaffPromotedEmailHtml(data: {
+  firstName?: string | null
+  newRole: 'staff' | 'admin'
+  previousRole?: string | null
+  promotedByName?: string | null
+}): { subject: string; html: string } {
+  const safeName = escapeHtml(data.firstName?.trim() || 'there')
+  const isAdmin = data.newRole === 'admin'
+  const roleLabel = isAdmin ? 'Admin' : 'Staff'
+  const safePromoter = data.promotedByName?.trim()
+    ? escapeHtml(data.promotedByName.trim())
+    : null
+  const dashboardPath = isAdmin ? '/admin' : '/staff'
+  const signInUrl = `${PUBLIC_ORIGIN}/signin?next=${encodeURIComponent(dashboardPath)}`
+  const wasRegularUser = !data.previousRole || data.previousRole === 'user'
+
+  const heading = isAdmin
+    ? 'You have been promoted to Admin'
+    : 'Welcome to the Dermaspace team'
+
+  const introCopy = isAdmin
+    ? wasRegularUser
+      ? 'Your Dermaspace account has been upgraded to an Administrator role. You now have access to the Admin and Staff workspaces to manage operations, bookings, live support, and team settings.'
+      : 'Your Dermaspace team account has been promoted to Administrator. You now have access to the full Admin dashboard in addition to the Staff workspace.'
+    : 'Congratulations! Your Dermaspace account has been promoted to Staff. You now have access to the Staff Console to assist clients, respond to live chats, and manage assigned requests.'
+
+  const roleDescription = isAdmin
+    ? 'Administrator — Full access to the Admin dashboard, client requests, live chat oversight, and team management.'
+    : 'Staff — Access to the Staff workspace, customer live chat queue, bookings, and assigned support requests.'
+
+  const content = `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      ${heading}
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 18px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      ${introCopy}
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #FAF6FB; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Your New Role</p>
+          <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">${roleDescription}</p>
+          ${
+            safePromoter
+              ? `<p style="margin: 10px 0 0; font-size: 12px; color: #666;">Updated by ${safePromoter}</p>`
+              : ''
+          }
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0 0 20px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
+      For security, your previous sessions have been refreshed. Sign back in below to activate your ${roleLabel.toLowerCase()} workspace.
+    </p>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${escapeHtml(signInUrl)}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            Sign In to ${roleLabel} Workspace
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      Reach your Dermaspace administrator or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> if you have questions about your access.
+    </p>
+  `
+
+  const subject = isAdmin
+    ? 'You have been promoted to Admin at Dermaspace'
+    : 'You have been promoted to Staff at Dermaspace'
+
+  return {
+    subject,
+    html: getEmailTemplate(content, {
+      preheader: isAdmin
+        ? 'Your Dermaspace account now has Admin access. Sign in to open the dashboard.'
+        : 'Welcome to the Dermaspace team! Sign in to open your Staff workspace.',
+      eyebrow: isAdmin ? 'Team role update' : 'Welcome to the team',
+      sender: 'team',
+    }),
+  }
+}
+
+/**
+ * Sent immediately when an admin promotes a user to staff (or promotes
+ * a user/staff member to admin).
+ */
+export async function sendStaffPromotedEmail(data: {
+  email: string
+  firstName?: string | null
+  newRole: 'staff' | 'admin'
+  previousRole?: string | null
+  promotedByName?: string | null
+}): Promise<boolean> {
+  const { subject, html } = buildStaffPromotedEmailHtml(data)
+  return sendEmail({
+    to: data.email,
+    subject,
+    sender: 'team',
+    html,
+  })
+}
+
+export interface LiveChatTranscriptEmailMessage {
+  senderRole: 'user' | 'staff' | 'system'
+  senderName?: string | null
+  body: string
+  createdAt: string
+}
+
+/**
+ * Pure HTML builder for live chat conversation transcripts sent to the
+ * customer (logged-in or guest) after a live chat ends. Uses the exact
+ * existing Dermaspace `getEmailTemplate` shell and `#7B2D8E` palette.
+ */
+export function buildLiveChatTranscriptEmailHtml(data: {
+  firstName?: string | null
+  supportCode: string
+  topic?: string | null
+  startedAt?: string | null
+  closedAt?: string | null
+  representatives?: string[]
+  messages: LiveChatTranscriptEmailMessage[]
+}): { subject: string; html: string } {
+  const safeName = escapeHtml((data.firstName || '').trim() || 'there')
+  const safeCode = escapeHtml(data.supportCode.trim() || 'DS-LC')
+  const safeTopic = data.topic ? escapeHtml(data.topic.trim()) : ''
+
+  const formatTime = (iso?: string | null) => {
+    if (!iso) return ''
+    try {
+      return new Date(iso).toLocaleTimeString('en-NG', {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: 'Africa/Lagos',
+      })
+    } catch {
+      return ''
+    }
+  }
+
+  const formatDate = (iso?: string | null) => {
+    if (!iso) return ''
+    try {
+      return new Date(iso).toLocaleDateString('en-NG', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Africa/Lagos',
+      })
+    } catch {
+      return ''
+    }
+  }
+
+  const uniqueReps = Array.from(
+    new Set(
+      (data.representatives || [])
+        .map((r) => r.trim())
+        .filter(Boolean),
+    ),
+  )
+
+  const sessionDate = formatDate(data.closedAt || data.startedAt || data.messages[0]?.createdAt)
+
+  const rowsHtml = data.messages
+    .map((m) => {
+      const time = escapeHtml(formatTime(m.createdAt))
+      const bodyHtml = escapeHtml(m.body).replace(/\n/g, '<br>')
+
+      if (m.senderRole === 'system') {
+        return `
+          <tr>
+            <td style="padding: 6px 0; text-align: center;">
+              <span style="display: inline-block; padding: 5px 12px; background-color: #f8f5fa; border: 1px solid #ece5f0; border-radius: 16px; font-size: 12px; color: #7B2D8E;">
+                ${bodyHtml}${time ? ` &middot; ${time}` : ''}
+              </span>
+            </td>
+          </tr>
+        `
+      }
+
+      if (m.senderRole === 'staff') {
+        const repLabel = escapeHtml((m.senderName || '').trim() || 'Dermaspace Customer Care')
+        return `
+          <tr>
+            <td style="padding: 6px 0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #ffffff; border: 1px solid #ece5f0; border-radius: 12px;">
+                <tr>
+                  <td style="padding: 12px 14px;">
+                    <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; letter-spacing: 0.3px;">
+                      ${repLabel}${time ? ` <span style="font-weight: 400; color: #8c8c8c;">&middot; ${time}</span>` : ''}
+                    </p>
+                    <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">
+                      ${bodyHtml}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        `
+      }
+
+      return `
+        <tr>
+          <td style="padding: 6px 0;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8f5fa; border: 1px solid #e4d4ea; border-radius: 12px;">
+              <tr>
+                <td style="padding: 12px 14px;">
+                  <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #7B2D8E; letter-spacing: 0.3px;">
+                    You${time ? ` <span style="font-weight: 400; color: #8c8c8c;">&middot; ${time}</span>` : ''}
+                  </p>
+                  <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.55;">
+                    ${bodyHtml}
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      `
+    })
+    .join('')
+
+  const contactUrl = `${PUBLIC_ORIGIN}/contact`
+
+  const content = `
+    <h1 class="ds-h1" style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #1c1e21; line-height: 1.3;">
+      Your Dermaspace Chat Transcript
+    </h1>
+
+    <p style="margin: 0 0 16px; font-size: 15px; color: #1c1e21; line-height: 1.6;">
+      Hi ${safeName},
+    </p>
+
+    <p style="margin: 0 0 18px; font-size: 15px; color: #4a4a4a; line-height: 1.65;">
+      Thank you for chatting with Dermaspace Customer Care. Here is a copy of your conversation for your records. If you ever need to follow up, simply share your Support ID below and any representative can pick up right where we left off.
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 20px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #ece5f0;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 8px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Conversation Summary</p>
+          <p style="margin: 0 0 4px; font-size: 14px; color: #1c1e21;">
+            <strong>Support ID:</strong> <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: ${BRAND_COLOR}; font-weight: 700;">${safeCode}</span>
+          </p>
+          ${
+            sessionDate
+              ? `<p style="margin: 0 0 4px; font-size: 13px; color: #4a4a4a;"><strong>Date:</strong> ${escapeHtml(sessionDate)}</p>`
+              : ''
+          }
+          ${
+            uniqueReps.length > 0
+              ? `<p style="margin: 0 0 4px; font-size: 13px; color: #4a4a4a;"><strong>Assisted by:</strong> ${escapeHtml(uniqueReps.join(', '))}</p>`
+              : ''
+          }
+          ${
+            safeTopic
+              ? `<p style="margin: 0; font-size: 13px; color: #4a4a4a;"><strong>Topic:</strong> ${safeTopic}</p>`
+              : ''
+          }
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">
+      Transcript
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px;">
+      ${rowsHtml}
+    </table>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 18px;">
+      <tr>
+        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
+          <a href="${escapeHtml(contactUrl)}" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
+            Need More Help? Contact Us
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
+      Quote Support ID <strong>${safeCode}</strong> anytime in Derma AI or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.
+    </p>
+  `
+
+  const subject = `Your Dermaspace Chat Transcript (${data.supportCode})`
+
+  return {
+    subject,
+    html: getEmailTemplate(content, {
+      preheader: `Copy of your Dermaspace live support conversation (${data.supportCode}).`,
+      eyebrow: 'Live support transcript',
+      sender: 'support',
+    }),
+  }
+}
+
+export async function sendLiveChatTranscriptEmail(data: {
+  email: string
+  firstName?: string | null
+  supportCode: string
+  topic?: string | null
+  startedAt?: string | null
+  closedAt?: string | null
+  representatives?: string[]
+  messages: LiveChatTranscriptEmailMessage[]
+}): Promise<boolean> {
+  const { subject, html } = buildLiveChatTranscriptEmailHtml(data)
+  return sendEmail({
+    to: data.email,
+    subject,
+    sender: 'support',
+    html,
+  })
+}
+
+
+

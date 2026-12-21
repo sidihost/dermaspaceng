@@ -1,47 +1,96 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 import {
   addMessage,
   ensureStaffProfile,
+  getMessages,
   getSessionById,
+  markUserMessagesRead,
   pickDefaultAvatarSlug,
+  resolveStaffAvatarUrl,
+  staffDisplayName,
 } from '@/lib/live-chat'
-
-// ---------------------------------------------------------------------------
-// POST /api/admin/live-chat/sessions/[id]/messages
-//
-// Lets an admin reply directly inside any waiting/active live-chat session
-// — the team flagged that admins were stuck in read-only mode and could
-// only "peek". On first send the admin picks a public-facing display name
-// (Juwon / Itunu / Franca per the brief, or any custom string) and the
-// route:
-//
-//   1. Lazy-creates a `staff_profiles` row for the admin so the chat
-//      framework treats them like any other front-desk rep.
-//   2. Updates that row's `display_name` to the admin's chosen alias so
-//      the customer-facing header, the "X joined the chat" system event,
-//      and every subsequent message all read the same name.
-//   3. If the session isn't already assigned to this admin, takes it
-//      over: sets `assigned_staff_id`, flips the status to `active`
-//      (covers both fresh `waiting` chats and admin handovers from
-//      another rep), and inserts a "{display name} joined the chat"
-//      system event so the customer sees the handoff. If the session
-//      had a different rep assigned we also drop a "{previous name}
-//      left the chat" event so the transcript reads naturally.
-//   4. Posts the actual message as `'staff'` role from the admin's
-//      user_id — same shape the staff endpoint uses, so the customer
-//      overlay and staff queue see it identically.
-//
-// Body shape: `{ body: string, displayName?: string }`. `displayName`
-// is required the first time an admin posts (the client picks one of
-// the curated aliases). On subsequent sends the persisted name is
-// reused, but the client may still pass a fresh value to change the
-// alias mid-session.
-// ---------------------------------------------------------------------------
+import { sendLiveChatReplyPush } from '@/lib/notifications'
+import { invalidateAdminStats } from '@/lib/stats-cache'
+import { logStaffActivity } from '@/lib/activity-log'
+import { isCustomerInactiveForPush } from '@/lib/support-and-chat'
+import { getVisitorPresence, isTypingActive } from '@/lib/visitor-telemetry'
 
 interface Params {
   params: Promise<{ id: string }>
+}
+
+export async function GET(req: Request, { params }: Params) {
+  try {
+    await requireAdmin()
+  } catch {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  }
+
+  const { id } = await params
+  const session = await getSessionById(id)
+  if (!session) return NextResponse.json({ error: 'not found' }, { status: 404 })
+
+  const url = new URL(req.url)
+  const since = url.searchParams.get('since') || undefined
+  const messages = await getMessages(session.id, since)
+
+  if (session.status === 'waiting' || session.status === 'active') {
+    await markUserMessagesRead(session.id).catch(() => {})
+  }
+
+  let staff: { id: string; displayName: string; avatarUrl: string } | null = null
+  if (session.assigned_staff_id) {
+    const staffRows = (await sql`
+      SELECT u.first_name, u.last_name, u.avatar_url, sp.display_name, sp.avatar_slug
+        FROM users u
+        LEFT JOIN staff_profiles sp ON sp.user_id = u.id
+       WHERE u.id = ${session.assigned_staff_id}
+       LIMIT 1
+    `) as Array<{
+      first_name: string | null
+      last_name: string | null
+      avatar_url: string | null
+      display_name: string | null
+      avatar_slug: string | null
+    }>
+    const s = staffRows[0]
+    if (s) {
+      staff = {
+        id: session.assigned_staff_id,
+        displayName: staffDisplayName({
+          display_name: s.display_name,
+          first_name: s.first_name,
+          last_name: s.last_name,
+        }),
+        avatarUrl: resolveStaffAvatarUrl({
+          avatarUrl: s.avatar_url,
+          avatarSlug: s.avatar_slug,
+          staffId: session.assigned_staff_id,
+        }),
+      }
+    }
+  }
+
+  return NextResponse.json(
+    {
+      messages,
+      sessionStatus: session.status,
+      closedBy: session.closed_by ?? null,
+      assignedStaffId: session.assigned_staff_id ?? null,
+      staff,
+      customerTyping: isTypingActive(session.customer_typing_at),
+      customerLastSeenAt:
+        session.customer_last_seen_at ?? session.last_activity_at ?? null,
+      presence: getVisitorPresence({
+        status: session.status,
+        lastSeenAt: session.customer_last_seen_at,
+        lastActivityAt: session.last_activity_at,
+      }),
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -78,7 +127,6 @@ export async function POST(req: Request, { params }: Params) {
   const requestedName =
     typeof body.displayName === 'string' ? body.displayName.trim().slice(0, 60) : ''
 
-  // ---- Resolve the admin's display name + ensure staff_profiles row -----
   await ensureStaffProfile(
     user.id,
     `${user.first_name} ${user.last_name}`.trim(),
@@ -90,11 +138,6 @@ export async function POST(req: Request, { params }: Params) {
   const currentDisplay = profileRows[0]?.display_name?.trim() || ''
   const finalDisplay = requestedName || currentDisplay
   if (!finalDisplay) {
-    // First-time admin send with no displayName posted — the client
-    // forgot to render the picker. We refuse politely so the UI knows
-    // to show the picker, rather than silently posting under the
-    // admin's real legal name (which is what would happen if we
-    // fell back on `${user.first_name} ${user.last_name}`).
     return NextResponse.json(
       {
         error: 'displayNameRequired',
@@ -111,14 +154,9 @@ export async function POST(req: Request, { params }: Params) {
     `
   }
 
-  // ---- Take over the session if it isn't already ours -------------------
   const previousAssigned = session.assigned_staff_id
   const isFirstAdminMessage = previousAssigned !== user.id
   if (isFirstAdminMessage) {
-    // If a different rep currently owns this chat, drop a "{name}
-    // left the chat" event for them first. This mirrors what
-    // `closeSession` does in the staff route so the transcript
-    // tells a coherent story when admin overrides a stuck chat.
     if (previousAssigned && previousAssigned !== user.id) {
       const prev = (await sql`
         SELECT u.first_name, u.last_name, sp.display_name
@@ -135,7 +173,7 @@ export async function POST(req: Request, { params }: Params) {
         (prev[0]?.display_name && prev[0].display_name.trim()) ||
         [prev[0]?.first_name, prev[0]?.last_name].filter(Boolean).join(' ').trim() ||
         'A representative'
-      await addMessage(id, 'system', null, `${prevName} left the chat`)
+      await addMessage(session.id, 'system', null, `${prevName} left the chat`)
     }
 
     await sql`
@@ -144,25 +182,44 @@ export async function POST(req: Request, { params }: Params) {
              status = 'active',
              accepted_at = COALESCE(accepted_at, NOW()),
              last_activity_at = NOW()
-       WHERE id = ${id}
+       WHERE id = ${session.id}
     `
 
-    // System "joined" event using the admin's chosen alias. The
-    // customer-side overlay renders this with a centred avatar +
-    // name, matching the existing handoff treatment.
-    await addMessage(id, 'system', null, `${finalDisplay} joined the chat`)
+    await addMessage(session.id, 'system', null, `${finalDisplay} joined the chat`)
+    await invalidateAdminStats().catch(() => {})
+    await logStaffActivity({
+      staffId: user.id,
+      userId: session.user_id,
+      actionType: 'live_chat_takeover',
+      entityType: 'live_chat_session',
+      entityId: session.id,
+      description: `Joined live chat as ${finalDisplay}${session.guest_name ? ` (${session.guest_name})` : ''}`,
+    })
   }
 
-  // ---- Post the actual message as 'staff' from the admin ----------------
-  const message = await addMessage(id, 'staff', user.id, text)
+  const message = await addMessage(session.id, 'staff', user.id, text)
 
-  // Touch last_activity so the queue ordering reflects the freshly
-  // active conversation.
   await sql`
     UPDATE live_chat_sessions
        SET last_activity_at = NOW()
-     WHERE id = ${id}
+     WHERE id = ${session.id}
   `
+
+  if (
+    session.user_id &&
+    isCustomerInactiveForPush(session.customer_last_seen_at)
+  ) {
+    const targetUserId = session.user_id
+    after(async () => {
+      await sendLiveChatReplyPush({
+        userId: targetUserId,
+        senderName: finalDisplay,
+        body: text,
+        sessionId: session.id,
+        actionUrl: '/?openLiveChat=1',
+      })
+    })
+  }
 
   return NextResponse.json({
     message,

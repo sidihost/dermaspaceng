@@ -24,10 +24,18 @@
  */
 
 import { Check, X } from 'lucide-react'
-import { evaluatePasswordStrength, type StrengthLevel } from '@/lib/password-strength'
+import {
+  evaluatePassword,
+  evaluatePasswordStrength,
+  type StrengthLevel,
+} from '@/lib/password-strength'
 
 interface Props {
   password: string
+  /** Optional personal terms (name, email local-part) to flag live before submit. */
+  personalTerms?: string[]
+  /** Optional wrapper className override/addition. */
+  className?: string
   /** Optional. When set, renders a red breach warning above the
    *  checklist. The parent fetches this from /api/auth/password-check
    *  on a debounce; we don't run it ourselves to keep this
@@ -62,10 +70,20 @@ const LEVEL_TO_TEXT: Record<StrengthLevel, string> = {
 
 export default function PasswordStrengthMeter({
   password,
+  personalTerms,
+  className,
   breachWarning,
   showChecklist = true,
 }: Props) {
   const result = evaluatePasswordStrength(password)
+  const personalEval =
+    personalTerms && personalTerms.length > 0
+      ? evaluatePassword(password, personalTerms)
+      : null
+  const personalWarning =
+    personalEval?.failedRequirements.find((msg) =>
+      msg.toLowerCase().includes('name or email'),
+    ) ?? null
   const bar = LEVEL_TO_BAR[result.level]
   const labelColor = LEVEL_TO_TEXT[result.level]
 
@@ -83,7 +101,7 @@ export default function PasswordStrengthMeter({
   ]
 
   return (
-    <div className="mt-2" aria-live="polite">
+    <div className={className || 'mt-2'} aria-live="polite">
       {/* Segmented bar — four pills. We render four equal-width
           divs and colour the first `fill` of them. */}
       <div className="flex items-center gap-1.5">
@@ -102,12 +120,10 @@ export default function PasswordStrengthMeter({
         )}
       </div>
 
-      {/* HIBP breach warning — only shown when the parent has
-          confirmed via the server-side range API. Bright but not
-          alarming; the user can still type a different password. */}
-      {breachWarning && (
+      {/* HIBP breach or personal-term warning */}
+      {(breachWarning || personalWarning) && (
         <p className="mt-2 text-[12px] leading-snug text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
-          {breachWarning}
+          {breachWarning || personalWarning}
         </p>
       )}
 

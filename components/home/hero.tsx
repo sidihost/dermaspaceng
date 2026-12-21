@@ -1,11 +1,42 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Star } from 'lucide-react'
+import useSWR from 'swr'
+import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Snowflake, Star } from 'lucide-react'
+import { ChristmasHeroIllustration } from './christmas-hero-illustration'
 
-const slides = [
+// Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
+const CHRISTMAS_HERO_SLIDE_ENABLED = true
+
+const festiveFetcher = (url: string) =>
+  fetch(url, { cache: 'no-store' }).then((r) => r.json())
+
+interface HeroSlide {
+  image: string
+  eyebrow: string
+  title: string
+  highlight: string
+  description: string
+  secondaryLabel: string
+  secondaryHref: string
+  festive?: boolean
+}
+
+const CHRISTMAS_SLIDE: HeroSlide = {
+  image: '/images/hero-christmas-luxury-3d.jpg',
+  eyebrow: 'Christmas at Dermaspace',
+  title: 'Wrapped in calm,',
+  highlight: 'gifted with glow',
+  description:
+    'Treat yourself or someone special to restorative spa rituals, festive packages, and gift cards this season.',
+  secondaryLabel: 'Explore Packages',
+  secondaryHref: '/packages',
+  festive: true,
+}
+
+const BASE_SLIDES: HeroSlide[] = [
   {
     image: '/images/hero-1.jpg',
     eyebrow: 'Skin Care',
@@ -13,6 +44,8 @@ const slides = [
     highlight: 'like yours',
     description:
       'Facials, peels and treatments for Lagos weather and Lagos skin. No gimmicks, just results you can see.',
+    secondaryLabel: 'View Services',
+    secondaryHref: '/services',
   },
   {
     image: '/images/hero-2.jpg',
@@ -21,6 +54,8 @@ const slides = [
     highlight: 'off your shoulders',
     description:
       'Massages, scrubs and steam in a quiet room. You walk out lighter than you walked in.',
+    secondaryLabel: 'View Services',
+    secondaryHref: '/services',
   },
   {
     image: '/images/hero-3.jpg',
@@ -29,6 +64,8 @@ const slides = [
     highlight: 'knows your skin',
     description:
       'We listen first, recommend second, and build a plan that fits your life.',
+    secondaryLabel: 'View Services',
+    secondaryHref: '/services',
   },
 ]
 
@@ -50,73 +87,127 @@ function AnimatedText({
   italic?: boolean
   className?: string
 }) {
+  const words = text.split(' ')
+  let charOffset = 0
+
   return (
     <span
       className={`inline-block ${className}`}
       aria-label={text}
     >
-      {text.split('').map((char, i) => (
-        <span
-          key={`${char}-${i}`}
-          aria-hidden="true"
-          className="inline-block overflow-hidden align-baseline"
-          style={{
-            // Mask wrapper — the inner span slides up from below
-            height: '1.05em',
-            lineHeight: '1.05em',
-          }}
-        >
-          <span
-            className={`inline-block ${italic ? 'italic' : ''}`}
-            style={{
-              animation: `hero-char-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both`,
-              animationDelay: `${baseDelay + i * step}ms`,
-            }}
-          >
-            {char === ' ' ? '\u00A0' : char}
+      {words.map((word, wordIdx) => {
+        const wordStart = charOffset
+        charOffset += word.length + 1
+        return (
+          <span key={`word-${wordIdx}`}>
+            <span className="inline-block whitespace-nowrap">
+              {word.split('').map((char, i) => (
+                <span
+                  key={`${char}-${wordStart + i}`}
+                  aria-hidden="true"
+                  className="inline-block overflow-hidden align-baseline -my-[0.08em]"
+                  style={{
+                    padding: '0.08em 0.03em 0.14em',
+                    lineHeight: '1.08em',
+                  }}
+                >
+                  <span
+                    className={`inline-block ${italic ? 'italic' : ''}`}
+                    style={{
+                      animationName: 'hero-char-in',
+                      animationDuration: '600ms',
+                      animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+                      animationFillMode: 'both',
+                      animationDelay: `${baseDelay + (wordStart + i) * step}ms`,
+                    }}
+                  >
+                    {char}
+                  </span>
+                </span>
+              ))}
+            </span>
+            {wordIdx < words.length - 1 ? '\u00A0' : null}
           </span>
-        </span>
-      ))}
+        )
+      })}
     </span>
   )
 }
 
 export default function Hero() {
+  const { data: festiveData } = useSWR<{ enabled: boolean }>(
+    CHRISTMAS_HERO_SLIDE_ENABLED ? '/api/festive' : null,
+    festiveFetcher,
+    {
+      revalidateOnFocus: false,
+      revalidateOnMount: true,
+      dedupingInterval: 60_000,
+    },
+  )
+
+  const showChristmasSlide =
+    CHRISTMAS_HERO_SLIDE_ENABLED && (festiveData ? festiveData.enabled !== false : true)
+
+  const slides = useMemo(
+    () => (showChristmasSlide ? [CHRISTMAS_SLIDE, ...BASE_SLIDES] : BASE_SLIDES),
+    [showChristmasSlide],
+  )
+
   const [currentSlide, setCurrentSlide] = useState(0)
-  const [isTransitioning, setIsTransitioning] = useState(false)
-  const [progress, setProgress] = useState(0)
+  const [prevSlideIndex, setPrevSlideIndex] = useState<number | null>(null)
+  const [isPaused, setIsPaused] = useState(false)
+  const [isInView, setIsInView] = useState(true)
+  const [isDocHidden, setIsDocHidden] = useState(false)
+  const sectionRef = useRef<HTMLElement | null>(null)
+
+  const safeSlideIndex = currentSlide % slides.length
 
   const goToSlide = useCallback(
     (index: number) => {
-      if (isTransitioning || index === currentSlide) return
-      setIsTransitioning(true)
+      if (index === safeSlideIndex) return
+      setPrevSlideIndex(safeSlideIndex)
       setCurrentSlide(index)
-      setProgress(0)
-      setTimeout(() => setIsTransitioning(false), 600)
     },
-    [isTransitioning, currentSlide],
+    [safeSlideIndex],
   )
 
   const nextSlide = useCallback(() => {
-    goToSlide((currentSlide + 1) % slides.length)
-  }, [currentSlide, goToSlide])
+    setPrevSlideIndex(safeSlideIndex)
+    setCurrentSlide((prev) => (prev + 1) % slides.length)
+  }, [safeSlideIndex, slides.length])
 
   const prevSlide = useCallback(() => {
-    goToSlide((currentSlide - 1 + slides.length) % slides.length)
-  }, [currentSlide, goToSlide])
+    setPrevSlideIndex(safeSlideIndex)
+    setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length)
+  }, [safeSlideIndex, slides.length])
 
   useEffect(() => {
-    const progressInterval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          nextSlide()
-          return 0
-        }
-        return prev + 1.67
-      })
-    }, 100)
-    return () => clearInterval(progressInterval)
-  }, [nextSlide])
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(entry.isIntersecting),
+      { threshold: 0.05 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const onVis = () => setIsDocHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  const isRunning = !isPaused && isInView && !isDocHidden
+
+  useEffect(() => {
+    if (!isRunning) return
+    const timer = window.setTimeout(() => {
+      setPrevSlideIndex(safeSlideIndex)
+      setCurrentSlide((prev) => (prev + 1) % slides.length)
+    }, 6000)
+    return () => window.clearTimeout(timer)
+  }, [isRunning, safeSlideIndex, slides.length])
 
   const scrollToBooking = () => {
     const bookingSection = document.getElementById('booking-section')
@@ -125,7 +216,7 @@ export default function Hero() {
     }
   }
 
-  const active = slides[currentSlide]
+  const active = slides[safeSlideIndex]
 
   // Duration to finish the character stagger before drawing the underline
   const titleStepMs = 28
@@ -133,149 +224,90 @@ export default function Hero() {
   const underlineDelay = highlightDelay + active.highlight.length * titleStepMs + 120
 
   return (
-    <section className="relative h-[480px] sm:h-[520px] lg:h-[560px] bg-white overflow-hidden">
+    <section
+      ref={sectionRef}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      className="relative h-[500px] sm:h-[520px] lg:h-[560px] bg-white overflow-hidden"
+    >
       {/* Background Slider */}
-      <div className="absolute inset-0">
-        {slides.map((slide, index) => (
+      <div className="absolute inset-0 bg-[#7B2D8E]">
+        {(() => {
+          const firstPhotoSlideIndex = slides.findIndex((s) => !s.festive)
+          return slides.map((slide, index) => {
+            const isActiveSlide = index === safeSlideIndex
+            const shouldMountPhoto = isActiveSlide || index === prevSlideIndex
+            return (
+              <div
+                key={slide.eyebrow}
+                className={`absolute inset-0 transition-opacity duration-[900ms] ease-in-out ${
+                  isActiveSlide ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {slide.festive ? (
+                  <ChristmasHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
+                ) : shouldMountPhoto ? (
+                  <Image
+                    src={slide.image}
+                    alt={slide.title}
+                    fill
+                    sizes="100vw"
+                    referrerPolicy="no-referrer"
+                    className={`object-cover object-[center_28%] transition-transform duration-[6000ms] ease-out ${
+                      isActiveSlide ? 'scale-105' : 'scale-100'
+                    }`}
+                    priority={index === firstPhotoSlideIndex && isActiveSlide}
+                  />
+                ) : null}
+              </div>
+            )
+          })
+        })()}
+
+        {/* Clean solid contrast veil on photographic slides only (zero CSS gradients, zero CSS shadows) */}
+        {!active.festive && (
           <div
-            key={index}
-            className={`absolute inset-0 transition-opacity duration-[900ms] ease-in-out ${
-              index === currentSlide ? 'opacity-100' : 'opacity-0'
-            }`}
-          >
-            <Image
-              src={slide.image}
-              alt={slide.title}
-              fill
-              className={`object-cover transition-transform duration-[6000ms] ease-out ${
-                index === currentSlide ? 'scale-105' : 'scale-100'
-              }`}
-              priority={index === 0}
-            />
-          </div>
-        ))}
-
-        {/* Cinematic overlays — tinted with deep Dermaspace plum instead
-            of neutral black so the hero reads as brand colour at a
-            glance. The plum is dark enough (≈ #2A0C3A) to keep white
-            copy legible on bright photography while still carrying the
-            purple warmth of #7B2D8E. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{ background: 'rgba(42, 12, 58, 0.35)' }}
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(100deg, rgba(42,12,58,0.65) 0%, rgba(42,12,58,0.32) 45%, rgba(42,12,58,0.05) 100%)',
-          }}
-        />
-        {/* Top fade — ensures the eyebrow stays legible on slides
-            where the upper portion of the photo is a warm skin tone
-            or bright background. Without this, text-white/95 blends
-            into the image and reads as dull brown. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-28 sm:h-32"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(42,12,58,0.48) 0%, rgba(42,12,58,0) 100%)',
-          }}
-        />
-        {/* Edge vignette */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(120% 80% at 50% 50%, transparent 55%, rgba(42,12,58,0.38) 100%)',
-          }}
-        />
-        {/* Soft spotlight anchored to the left content column — a warm
-            plum-tinted glow that lifts the headline and CTAs off the
-            photography and adds a little depth, without darkening the
-            image like another flat overlay would. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(60% 90% at 22% 60%, rgba(123,45,142,0.30) 0%, transparent 60%)',
-          }}
-        />
-      </div>
-
-      {/* --- Signature spa ambient layers --- */}
-
-      {/* Rising steam wisps (right side) */}
-      <div
-        aria-hidden="true"
-        className="absolute bottom-0 right-0 w-1/2 h-full pointer-events-none overflow-hidden"
-      >
-        {[
-          { left: '18%', delay: '0s', dur: '9s', size: 180, opacity: 0.09 },
-          { left: '42%', delay: '2.2s', dur: '11s', size: 220, opacity: 0.08 },
-          { left: '68%', delay: '4.6s', dur: '10s', size: 160, opacity: 0.07 },
-          { left: '85%', delay: '6.8s', dur: '12s', size: 200, opacity: 0.06 },
-        ].map((s, i) => (
-          <span
-            key={i}
-            className="absolute bottom-[-40px] rounded-full blur-2xl"
-            style={{
-              left: s.left,
-              width: s.size,
-              height: s.size,
-              background: `radial-gradient(circle, rgba(255,255,255,${s.opacity + 0.1}) 0%, rgba(255,255,255,${s.opacity}) 40%, transparent 70%)`,
-              animation: `hero-steam ${s.dur} ease-out ${s.delay} infinite`,
-            }}
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none bg-[#240933]/48 transition-opacity duration-700"
           />
-        ))}
+        )}
       </div>
 
-      {/* Drifting petals — larger, more numerous, with a soft halo so
-          they stay visible against both bright skin tones and dark
-          backgrounds in the spa photography. A gentle drop-shadow on
-          each SVG acts as the halo without the overhead of a second
-          element per petal. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none overflow-hidden"
-      >
-        {[
-          { top: '-6%',  left: '12%', delay: '0s',    dur: '16s', size: 11 },
-          { top: '-8%',  left: '28%', delay: '3.5s',  dur: '20s', size: 9  },
-          { top: '-10%', left: '46%', delay: '1.2s', dur: '22s', size: 12 },
-          { top: '-6%',  left: '62%', delay: '7s',    dur: '18s', size: 9  },
-          { top: '-10%', left: '78%', delay: '4.2s', dur: '24s', size: 10 },
-          { top: '-8%',  left: '90%', delay: '10s',   dur: '19s', size: 11 },
-        ].map((p, i) => (
-          <span
-            key={i}
-            className="absolute block"
-            style={{
-              top: p.top,
-              left: p.left,
-              width: p.size,
-              height: p.size * 1.4,
-              animation: `hero-petal ${p.dur} linear ${p.delay} infinite`,
-              // Soft white halo keeps brand-purple petals readable on
-              // darker parts of the photography without changing colour.
-              filter:
-                'drop-shadow(0 0 5px rgba(255,255,255,0.55)) drop-shadow(0 1px 2px rgba(0,0,0,0.2))',
-            }}
-          >
-            <svg viewBox="0 0 10 14" className="w-full h-full">
-              <path
-                d="M5 0 C8 3, 9 8, 5 14 C1 8, 2 3, 5 0 Z"
-                fill="rgba(123, 45, 142, 0.78)"
-              />
-            </svg>
-          </span>
-        ))}
-      </div>
+      {/* --- Standard slide ambient petals (solid SVG fills, zero shadows/gradients) --- */}
+      {!active.festive && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none overflow-hidden"
+        >
+          {[
+            { top: '-6%',  left: '12%', delay: '0s',    dur: '16s', size: 11 },
+            { top: '-8%',  left: '28%', delay: '3.5s',  dur: '20s', size: 9  },
+            { top: '-10%', left: '46%', delay: '1.2s', dur: '22s', size: 12 },
+            { top: '-6%',  left: '62%', delay: '7s',    dur: '18s', size: 9  },
+            { top: '-10%', left: '78%', delay: '4.2s', dur: '24s', size: 10 },
+            { top: '-8%',  left: '90%', delay: '10s',   dur: '19s', size: 11 },
+          ].map((p, i) => (
+            <span
+              key={i}
+              className="hero-ambient absolute block"
+              style={{
+                top: p.top,
+                left: p.left,
+                width: p.size,
+                height: p.size * 1.4,
+                animation: `hero-petal ${p.dur} linear ${p.delay} infinite`,
+              }}
+            >
+              <svg viewBox="0 0 10 14" className="w-full h-full">
+                <path
+                  d="M5 0 C8 3, 9 8, 5 14 C1 8, 2 3, 5 0 Z"
+                  fill="rgba(216, 180, 254, 0.55)"
+                />
+              </svg>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Left edge vertical wordmark (desktop only) */}
       <div
@@ -286,37 +318,44 @@ export default function Hero() {
           className="text-[10px] font-medium uppercase tracking-[0.5em] text-white/50 whitespace-nowrap"
           style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
         >
-          Dermaspace · Estd. 2014
+          Dermaspace · Estd. 2019
         </span>
       </div>
 
-      {/* Right edge vertical slide meter (desktop only) */}
+      {/* Right edge vertical slide meter (desktop only, interactive) */}
       <div
-        aria-hidden="true"
-        className="hidden lg:flex absolute right-6 top-1/2 -translate-y-1/2 flex-col items-center gap-3 pointer-events-none"
+        className="hidden lg:flex absolute right-6 top-1/2 -translate-y-1/2 z-20 flex-col items-end gap-2.5"
       >
-        {slides.map((_, i) => (
-          <div key={i} className="flex items-center gap-2">
+        {slides.map((slide, i) => (
+          <button
+            key={slide.eyebrow}
+            type="button"
+            onClick={() => goToSlide(i)}
+            aria-label={`Jump to slide ${i + 1}: ${slide.eyebrow}`}
+            className="group/meter flex items-center gap-2 py-0.5 cursor-pointer"
+          >
             <span
-              className={`font-mono text-[10px] tabular-nums transition-colors duration-500 ${
-                i === currentSlide ? 'text-white' : 'text-white/40'
+              className={`font-mono text-[10px] tabular-nums transition-colors duration-300 ${
+                i === safeSlideIndex
+                  ? 'text-white font-semibold'
+                  : 'text-white/45 group-hover/meter:text-white/80'
               }`}
             >
               {String(i + 1).padStart(2, '0')}
             </span>
             <span
               className={`block w-px origin-center transition-all duration-500 ${
-                i === currentSlide
+                i === safeSlideIndex
                   ? 'h-10 bg-white'
-                  : 'h-4 bg-white/40'
+                  : 'h-4 bg-white/40 group-hover/meter:bg-white/75'
               }`}
               style={
-                i === currentSlide
+                i === safeSlideIndex
                   ? { animation: 'hero-tick-pulse 2.8s ease-in-out infinite' }
                   : undefined
               }
             />
-          </div>
+          </button>
         ))}
       </div>
 
@@ -325,41 +364,57 @@ export default function Hero() {
         <div className="flex-1 flex items-center">
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
             <div className="max-w-2xl">
-              {/* Eyebrow — hairlines grow on both sides */}
+              {/* Eyebrow */}
               <div
-                key={`eyebrow-${currentSlide}`}
-                className="relative mb-3 sm:mb-4 flex items-center gap-3"
+                key={`eyebrow-${safeSlideIndex}`}
+                className="relative mb-3 sm:mb-4 flex items-center gap-2.5 sm:gap-3"
               >
-                <span
-                  className="h-px bg-white/70"
-                  style={{
-                    animation: 'hero-char-in 520ms ease-out both',
-                    width: '32px',
-                  }}
-                />
-                <span
-                  className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.32em] text-white"
-                  style={{
-                    animation: 'hero-char-in 520ms ease-out 120ms both',
-                    // Soft shadow keeps the eyebrow readable on any
-                    // photo the slider lands on, regardless of the
-                    // background tone under its position.
-                    textShadow: '0 1px 10px rgba(0,0,0,0.6)',
-                  }}
-                >
-                  {active.eyebrow}
-                </span>
-                <span
-                  className="h-px bg-white/20 flex-1 max-w-[80px]"
-                  style={{
-                    animation: 'hero-char-in 520ms ease-out 220ms both',
-                  }}
-                />
+                {active.festive ? (
+                  <>
+                    <Snowflake
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 text-[#E9D5FF] shrink-0"
+                      style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
+                    />
+                    <span
+                      className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.28em] text-[#F5ECF8]"
+                      style={{
+                        animation: 'hero-char-in 520ms ease-out 100ms both',
+                      }}
+                    >
+                      {active.eyebrow}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="h-px bg-white/70"
+                      style={{
+                        animation: 'hero-char-in 520ms ease-out both',
+                        width: '32px',
+                      }}
+                    />
+                    <span
+                      className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.32em] text-white"
+                      style={{
+                        animation: 'hero-char-in 520ms ease-out 120ms both',
+                      }}
+                    >
+                      {active.eyebrow}
+                    </span>
+                    <span
+                      className="h-px bg-white/20 flex-1 max-w-[80px]"
+                      style={{
+                        animation: 'hero-char-in 520ms ease-out 220ms both',
+                      }}
+                    />
+                  </>
+                )}
               </div>
 
               {/* Title with per-character reveal */}
               <div
-                key={`title-${currentSlide}`}
+                key={`title-${safeSlideIndex}`}
                 className="relative mb-3 sm:mb-4"
               >
                 <h1 className="font-sans text-3xl sm:text-4xl md:text-5xl lg:text-[3.5rem] font-semibold text-white leading-[1.08] tracking-tight text-balance">
@@ -369,14 +424,7 @@ export default function Hero() {
                     step={titleStepMs}
                   />
                   <br />
-                  <span
-                    className="relative inline-block pb-3 sm:pb-4"
-                    style={{
-                      // Soft shadow so the italic text stays legible over
-                      // bright highlights in the photography.
-                      textShadow: '0 2px 20px rgba(0,0,0,0.35)',
-                    }}
-                  >
+                  <span className="relative inline-block pb-3 sm:pb-4">
                     <span className="font-serif italic font-normal text-white">
                       <AnimatedText
                         text={active.highlight}
@@ -385,7 +433,9 @@ export default function Hero() {
                         italic
                       />
                       <span
-                        className="text-[#7B2D8E] inline-block"
+                        className={`${
+                          active.festive ? 'text-[#E9D5FF]' : 'text-[#7B2D8E]'
+                        } inline-block`}
                         style={{
                           animation: `hero-char-in 500ms ease-out ${underlineDelay}ms both`,
                         }}
@@ -394,24 +444,37 @@ export default function Hero() {
                       </span>
                     </span>
 
-                    {/* Ornate hand-drawn underline — sits below descenders */}
+                    {/* Clean highlight flourish — clip-path reveal on Christmas slide (zero dashes) */}
                     <svg
                       aria-hidden="true"
                       className="absolute left-0 bottom-0 w-full h-3 pointer-events-none"
                       viewBox="0 0 240 12"
                       preserveAspectRatio="none"
                     >
-                      <path
-                        d="M2 8 C 40 2, 90 12, 130 5 S 210 2, 238 7"
-                        fill="none"
-                        stroke="#7B2D8E"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeDasharray="240"
-                        style={{
-                          animation: `hero-draw 900ms cubic-bezier(0.22, 1, 0.36, 1) ${underlineDelay}ms both`,
-                        }}
-                      />
+                      {active.festive ? (
+                        <path
+                          d="M2 8 C 40 3, 95 10, 140 5 S 212 3, 238 7"
+                          fill="none"
+                          stroke="#E9D5FF"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          style={{
+                            animation: `hero-underline-reveal 750ms cubic-bezier(0.22, 1, 0.36, 1) ${underlineDelay}ms both`,
+                          }}
+                        />
+                      ) : (
+                        <path
+                          d="M2 8 C 40 2, 90 12, 130 5 S 210 2, 238 7"
+                          fill="none"
+                          stroke="#7B2D8E"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeDasharray="240"
+                          style={{
+                            animation: `hero-draw 900ms cubic-bezier(0.22, 1, 0.36, 1) ${underlineDelay}ms both`,
+                          }}
+                        />
+                      )}
                     </svg>
                   </span>
                 </h1>
@@ -419,7 +482,7 @@ export default function Hero() {
 
               {/* Description */}
               <div
-                key={`desc-${currentSlide}`}
+                key={`desc-${safeSlideIndex}`}
                 className="relative mb-4 sm:mb-5 min-h-[48px] sm:min-h-[52px]"
               >
                 <p
@@ -434,7 +497,7 @@ export default function Hero() {
 
               {/* CTA Buttons */}
               <div
-                key={`cta-${currentSlide}`}
+                key={`cta-${safeSlideIndex}`}
                 className="flex flex-wrap items-center gap-2 sm:gap-3 mb-3 sm:mb-5"
                 style={{
                   animation: `hero-char-in 700ms ease-out ${underlineDelay + 280}ms both`,
@@ -442,29 +505,24 @@ export default function Hero() {
               >
                 <button
                   onClick={scrollToBooking}
-                  className="group relative overflow-hidden inline-flex items-center gap-2 pl-5 pr-2 py-2 bg-white hover:bg-white text-[#7B2D8E] text-sm font-semibold rounded-full transition-all duration-300 shadow-sm hover:shadow-md"
+                  className="group relative inline-flex items-center gap-2 pl-5 pr-2 py-2 bg-white hover:bg-[#F5ECF8] text-[#7B2D8E] text-sm font-semibold rounded-full transition-colors duration-300"
                 >
-                  {/* Diagonal shine that sweeps across the button on hover */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 -left-3/4 h-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#7B2D8E]/15 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[260%]"
-                  />
                   <span className="relative">Book Appointment</span>
                   <span className="relative flex items-center justify-center w-8 h-8 rounded-full bg-[#7B2D8E] text-white transition-transform duration-300 group-hover:translate-x-0.5">
                     <ArrowRight className="w-4 h-4" />
                   </span>
                 </button>
                 <Link
-                  href="/services"
+                  href={active.secondaryHref}
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-white text-sm font-semibold rounded-full border border-white/40 hover:bg-white/10 hover:border-white/60 transition-all duration-300"
                 >
-                  View Services
+                  {active.secondaryLabel}
                 </Link>
               </div>
 
               {/* Trust Indicators - Hidden on mobile */}
               <div
-                key={`trust-${currentSlide}`}
+                key={`trust-${safeSlideIndex}`}
                 className="hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2"
                 style={{
                   animation: `hero-char-in 700ms ease-out ${underlineDelay + 400}ms both`,
@@ -478,6 +536,7 @@ export default function Hero() {
                         alt="Happy client"
                         width={28}
                         height={28}
+                        referrerPolicy="no-referrer"
                         className="object-cover w-full h-full"
                       />
                     </div>
@@ -487,6 +546,7 @@ export default function Hero() {
                         alt="Happy client"
                         width={28}
                         height={28}
+                        referrerPolicy="no-referrer"
                         className="object-cover w-full h-full"
                       />
                     </div>
@@ -496,6 +556,7 @@ export default function Hero() {
                         alt="Happy client"
                         width={28}
                         height={28}
+                        referrerPolicy="no-referrer"
                         className="object-cover w-full h-full"
                       />
                     </div>
@@ -544,12 +605,16 @@ export default function Hero() {
               {/* Slide Counter + Progress */}
               <div className="flex items-center gap-3">
                 <span className="font-serif text-2xl font-semibold text-[#7B2D8E] tabular-nums">
-                  {String(currentSlide + 1).padStart(2, '0')}
+                  {String(safeSlideIndex + 1).padStart(2, '0')}
                 </span>
                 <div className="w-16 sm:w-24 h-[3px] bg-gray-200 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#7B2D8E] transition-all duration-100 ease-linear rounded-full"
-                    style={{ width: `${progress}%` }}
+                    key={safeSlideIndex}
+                    className="h-full w-full bg-[#7B2D8E] rounded-full origin-left"
+                    style={{
+                      animation: 'hero-slide-progress 6000ms linear forwards',
+                      animationPlayState: isRunning ? 'running' : 'paused',
+                    }}
                   />
                 </div>
                 <span className="text-xs font-medium text-gray-400 tabular-nums">
@@ -557,28 +622,37 @@ export default function Hero() {
                 </span>
               </div>
 
-              {/* Current Slide Label — desktop only */}
-              <div className="hidden md:flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-[0.22em] font-medium text-gray-400">
-                  Now showing
-                </span>
-                <span className="text-sm font-medium text-gray-900">
-                  {active.eyebrow}
-                </span>
+              {/* Mobile Slide Dots */}
+              <div className="flex md:hidden items-center gap-1.5" aria-label="Hero slide pagination">
+                {slides.map((slide, i) => (
+                  <button
+                    key={slide.eyebrow}
+                    type="button"
+                    onClick={() => goToSlide(i)}
+                    aria-label={`Go to slide ${i + 1}: ${slide.eyebrow}`}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      i === safeSlideIndex
+                        ? 'w-6 bg-[#7B2D8E]'
+                        : 'w-1.5 bg-gray-300 hover:bg-gray-400'
+                    }`}
+                  />
+                ))}
               </div>
 
               {/* Navigation Arrows */}
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={prevSlide}
-                  className="w-10 h-10 rounded-full border border-gray-200 hover:border-[#7B2D8E] hover:text-[#7B2D8E] flex items-center justify-center text-gray-600 transition-all duration-300"
+                  className="w-10 h-10 rounded-full border border-gray-200 hover:border-[#7B2D8E] hover:text-[#7B2D8E] flex items-center justify-center text-gray-600 transition-colors duration-200"
                   aria-label="Previous slide"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
+                  type="button"
                   onClick={nextSlide}
-                  className="w-10 h-10 rounded-full bg-[#7B2D8E] hover:bg-[#6A2579] flex items-center justify-center text-white transition-all duration-300"
+                  className="w-10 h-10 rounded-full bg-[#7B2D8E] hover:bg-[#5A1D6A] flex items-center justify-center text-white transition-colors duration-200"
                   aria-label="Next slide"
                 >
                   <ChevronRight className="w-5 h-5" />

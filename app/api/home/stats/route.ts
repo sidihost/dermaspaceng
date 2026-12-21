@@ -27,7 +27,7 @@ import { homeStatsKey } from "@/lib/stats-cache"
 // to the calendar year of the original Victoria Island opening and
 // derive the rest so the home page never says "7 years" when we've
 // rolled into year 8.
-const FOUNDED_YEAR = 2018
+const FOUNDED_YEAR = 2019
 
 const TTL_SECONDS = 60
 
@@ -42,7 +42,8 @@ export async function GET() {
         const r = (await sql`
           SELECT COUNT(*)::int AS count
             FROM users
-           WHERE role = 'user'
+           WHERE COALESCE(role, 'user') = 'user'
+             AND deleted_at IS NULL
         `) as Array<{ count: number }>
         clients = Number(r[0]?.count ?? 0)
       } catch {
@@ -100,7 +101,7 @@ export async function GET() {
       },
     })
   } catch (error) {
-    console.error("[v0] /api/home/stats failed:", error)
+    console.error("/api/home/stats failed:", error)
     // Hard fail-safe — return brand defaults so the home page never
     // breaks because of a stats endpoint.
     return NextResponse.json(

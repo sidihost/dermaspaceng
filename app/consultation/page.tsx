@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Header from '@/components/layout/header'
@@ -21,8 +21,10 @@ import {
   Heart,
   Stethoscope,
 } from 'lucide-react'
-import HCaptcha from '@/components/shared/hcaptcha'
+import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
 import { resolvePreferredLocationId } from '@/lib/location-pref'
+import { resolveSignedInConsultationIdentity } from '@/lib/consultation-mode'
+import { formatAccountSubtitle } from '@/lib/auth-onboarding'
 
 // ---------------------------------------------------------------------------
 // /consultation — book a free dermatology consultation.
@@ -176,11 +178,13 @@ export default function ConsultationPage() {
   const [submissionError, setSubmissionError] = useState('')
   const [isSubmitted, setIsSubmitted] = useState(false)
   // Set from the submit response so the confirmation screen can offer
-  // a private tracking link (anonymous) or the dashboard (signed-in).
+  // a private tracking link (anonymous) or the dashboard detail page (signed-in).
+  const [consultationId, setConsultationId] = useState<string | null>(null)
   const [trackToken, setTrackToken] = useState<string | null>(null)
   const [submittedAnonymous, setSubmittedAnonymous] = useState(false)
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [captchaToken, setCaptchaToken] = useState('')
+  const captchaRef = useRef<HCaptchaRef>(null)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
   const [draftRestored, setDraftRestored] = useState(false)
@@ -220,7 +224,7 @@ export default function ConsultationPage() {
       }
 
       try {
-        const res = await fetch('/api/auth/me')
+        const res = await fetch('/api/auth/me', { cache: 'no-store' })
         if (!cancelled && res.ok) {
           const data = await res.json()
           if (data.user) setUser(data.user as AuthUser)
@@ -254,12 +258,16 @@ export default function ConsultationPage() {
             : mappedConcerns
 
           if (data.user && !cancelled) {
+            const identity = resolveSignedInConsultationIdentity({
+              user: data.user,
+              draft,
+            })
             setFormData((prev) => ({
               ...prev,
-              firstName: draft?.firstName || data.user.firstName || prev.firstName,
-              lastName: draft?.lastName || data.user.lastName || prev.lastName,
-              email: draft?.email || data.user.email || prev.email,
-              phone: draft?.phone || data.user.phone || prev.phone,
+              firstName: identity.firstName || prev.firstName,
+              lastName: identity.lastName || prev.lastName,
+              email: identity.email || prev.email,
+              phone: identity.phone || prev.phone,
               location: resolvedLocation || prev.location,
               date: draft?.date ?? prev.date,
               time: draft?.time ?? prev.time,
@@ -375,13 +383,27 @@ export default function ConsultationPage() {
     setStep((s) => Math.min(TOTAL_STEPS, s + 1))
   }
   const goBack = () => {
+    if (step === TOTAL_STEPS) {
+      setCaptchaToken('')
+      setSubmissionError('')
+    }
     if (step > 1) setStep((s) => s - 1)
     else router.back()
   }
 
+  const requiresCaptcha = authChecked && !user
+  const isCaptchaSatisfied = !requiresCaptcha || Boolean(captchaToken.trim())
+
   const handleSubmit = async () => {
+    if (!authChecked) return
+
     if (!formData.date || !isConsultationBookingDate(formData.date)) {
       setSubmissionError('Please select a Wednesday through Saturday appointment date.')
+      return
+    }
+
+    if (requiresCaptcha && !captchaToken.trim()) {
+      setSubmissionError('Please complete the captcha verification before confirming your booking.')
       return
     }
 
@@ -394,7 +416,7 @@ export default function ConsultationPage() {
         body: JSON.stringify({
           ...formData,
           date: toAppointmentDate(formData.date),
-          captchaToken,
+          captchaToken: captchaToken.trim(),
         }),
       })
       if (res.ok) {
@@ -405,6 +427,7 @@ export default function ConsultationPage() {
         }
         try {
           const data = await res.json()
+          setConsultationId(data.consultationId ?? null)
           setTrackToken(data.trackToken ?? null)
           // Fall back to the client-side auth check if the API doesn't
           // report it, so signed-in users always see the dashboard CTA.
@@ -420,9 +443,17 @@ export default function ConsultationPage() {
         setSubmissionError(
           data?.error || 'We could not submit your consultation. Please try again.',
         )
+        if (requiresCaptcha) {
+          setCaptchaToken('')
+          captchaRef.current?.reset()
+        }
       }
     } catch {
       setSubmissionError('Something went wrong. Please check your connection and try again.')
+      if (requiresCaptcha) {
+        setCaptchaToken('')
+        captchaRef.current?.reset()
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -546,20 +577,30 @@ export default function ConsultationPage() {
                 )}
               </>
             ) : (
-              <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
-                <Link
-                  href="/"
-                  className="px-6 py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors text-center"
-                >
-                  Back to Home
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className="px-6 py-3 border-2 border-[#7B2D8E] text-[#7B2D8E] text-sm font-semibold rounded-full hover:bg-[#7B2D8E]/5 transition-colors text-center"
-                >
-                  Go to Dashboard
-                </Link>
-              </div>
+              <>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
+                  <Link
+                    href={
+                      consultationId
+                        ? `/dashboard/consultations/${consultationId}`
+                        : '/dashboard/consultations'
+                    }
+                    className="px-6 py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors text-center"
+                  >
+                    View in Dashboard
+                  </Link>
+                  <Link
+                    href="/"
+                    className="px-6 py-3 border-2 border-[#7B2D8E] text-[#7B2D8E] text-sm font-semibold rounded-full hover:bg-[#7B2D8E]/5 transition-colors text-center"
+                  >
+                    Back to Home
+                  </Link>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-4 text-pretty">
+                  Your consultation and personalised AI skin analysis are saved
+                  to your Dermaspace account.
+                </p>
+              </>
             )}
           </div>
         </div>
@@ -635,28 +676,38 @@ export default function ConsultationPage() {
       {/* Form — tight top padding so the first step sits right
           under the progress dots, no dead space between sections. */}
       <div className="max-w-2xl mx-auto px-4 py-4 md:py-6">
-        {/* Auth + draft hint chips — only on the first visible step */}
-        {(draftRestored || locationPrefilled || user) && step === 1 && (
+        {/* Persistent signed-in account indicator across all steps */}
+        {user && (
+          <div className="mb-4 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] px-4 py-3 flex items-start gap-3">
+            <span className="w-8 h-8 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0 mt-0.5">
+              <Heart className="w-4 h-4 fill-[#7B2D8E]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-gray-900">
+                Booking as {user.firstName} {user.lastName}
+                {formatAccountSubtitle(user) ? ` (${formatAccountSubtitle(user)})` : ''}
+              </p>
+              <p className="text-[11px] text-gray-600 mt-0.5 text-pretty">
+                Your consultation and AI skin analysis will save directly to your dashboard — no tracking link needed.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Draft + preferred-clinic hint chips */}
+        {((draftRestored && step === 1) || (locationPrefilled && step === 2)) && (
           <div className="mb-4 flex flex-wrap gap-2">
-            {user && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-[#7B2D8E] bg-[#7B2D8E]/8 border border-[#7B2D8E]/15 rounded-full">
-                <Heart className="w-3 h-3 fill-[#7B2D8E]" aria-hidden="true" />
-                Personalised for {user.firstName}
-              </span>
-            )}
-            {draftRestored && (
+            {draftRestored && step === 1 && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
                 Picked up where you left off
               </span>
             )}
-          </div>
-        )}
-        {locationPrefilled && step === 2 && (
-          <div className="mb-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
-              <MapPin className="w-3 h-3" aria-hidden="true" />
-              Using your preferred clinic
-            </span>
+            {locationPrefilled && step === 2 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
+                <MapPin className="w-3 h-3" aria-hidden="true" />
+                Using your preferred branch
+              </span>
+            )}
           </div>
         )}
 
@@ -665,7 +716,7 @@ export default function ConsultationPage() {
           <div className="space-y-4">
             <div className="text-center mb-6">
               <h2 className="text-lg font-bold text-gray-900 mb-1">
-                Choose your clinic
+                Choose your branch
               </h2>
               <p className="text-sm text-gray-500">
                 Pick the Dermaspace location that&apos;s closest to you
@@ -1031,12 +1082,34 @@ export default function ConsultationPage() {
               )}
             </div>
 
-            <HCaptcha onVerify={setCaptchaToken} />
+            {requiresCaptcha && (
+              <div className="space-y-2">
+                <HCaptcha
+                  ref={captchaRef}
+                  onVerify={(token) => {
+                    setCaptchaToken(token)
+                    setSubmissionError('')
+                  }}
+                  onExpire={() => setCaptchaToken('')}
+                  onError={() => {
+                    setCaptchaToken('')
+                    setSubmissionError(
+                      'Security check could not load. Please retry the captcha before submitting.',
+                    )
+                  }}
+                />
+                {!captchaToken.trim() && (
+                  <p className="text-center text-xs text-gray-500">
+                    Complete the security check above to confirm your booking.
+                  </p>
+                )}
+              </div>
+            )}
 
             {submissionError && (
               <p
                 role="alert"
-                className="rounded-lg bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-700"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-700"
               >
                 {submissionError}
               </p>
@@ -1078,7 +1151,7 @@ export default function ConsultationPage() {
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !authChecked || !isCaptchaSatisfied}
               className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (

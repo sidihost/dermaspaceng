@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
+import { invalidateUserMe } from '@/lib/redis'
+import {
+  dispatchReinstatementNotification,
+  dispatchSuspensionNotification,
+} from '@/lib/suspension-appeals-db'
+import { sendStaffPromotedEmail } from '@/lib/email'
+import { isPlaceholderEmail } from '@/lib/auth-onboarding'
+import { ensureStaffProfile } from '@/lib/live-chat'
+import { invalidateAfterSignup } from '@/lib/stats-cache'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,15 +25,6 @@ export async function GET(request: NextRequest) {
     // default. Pass ?archived=true to review the archive and restore them.
     const includeArchived = searchParams.get('archived') === 'true'
     const offset = (page - 1) * limit
-
-    // Build query conditions
-    let whereClause = 'WHERE 1=1'
-    if (search) {
-      whereClause += ` AND (LOWER(email) LIKE LOWER('%${search}%') OR LOWER(first_name) LIKE LOWER('%${search}%') OR LOWER(last_name) LIKE LOWER('%${search}%'))`
-    }
-    if (role) {
-      whereClause += ` AND role = '${role}'`
-    }
 
     // Get users with pagination.
     //
@@ -105,6 +104,9 @@ export async function GET(request: NextRequest) {
       }
     })
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Unauthorized:')) {
+      return NextResponse.json({ error: error.message }, { status: 401 })
+    }
     console.error('Get users error:', error)
     return NextResponse.json(
       { error: 'Failed to fetch users' },
@@ -117,7 +119,7 @@ export async function PUT(request: NextRequest) {
   try {
     const admin = await requireAdmin()
 
-    const { userId, action, value } = await request.json()
+    const { userId, action, value, reason } = await request.json()
 
     if (!userId || !action) {
       return NextResponse.json(
@@ -224,20 +226,75 @@ export async function PUT(request: NextRequest) {
         }
         break
       }
-      case 'toggle_active':
-        await sql`UPDATE users SET is_active = ${value} WHERE id = ${userId}`
+      case 'toggle_active': {
+        if (typeof value !== 'boolean') {
+          return NextResponse.json(
+            { error: 'Invalid status value.' },
+            { status: 400 },
+          )
+        }
+        if (value === false && String(userId) === String(admin.id)) {
+          return NextResponse.json(
+            { error: 'You cannot suspend your own account.' },
+            { status: 400 },
+          )
+        }
+
+        const prevRows = (await sql`
+          SELECT
+            COALESCE(is_active, TRUE) AS is_active,
+            COALESCE(is_super_admin, FALSE) AS is_super_admin,
+            deleted_at
+          FROM users
+          WHERE id = ${userId}
+          LIMIT 1
+        `) as Array<{
+          is_active: boolean
+          is_super_admin: boolean
+          deleted_at: string | null
+        }>
+
+        const target = prevRows[0]
+        if (!target) {
+          return NextResponse.json({ error: 'User not found' }, { status: 404 })
+        }
+        if (target.deleted_at !== null) {
+          return NextResponse.json(
+            { error: 'Archived accounts must be restored from archive first.' },
+            { status: 409 },
+          )
+        }
+        if (value === false && target.is_super_admin) {
+          return NextResponse.json(
+            { error: 'Super admins cannot be suspended. Transfer the super admin role first.' },
+            { status: 409 },
+          )
+        }
+
+        const wasActive = target.is_active !== false
+
+        const safeReason =
+          typeof reason === 'string' && reason.trim()
+            ? reason.trim().slice(0, 500)
+            : null
+
+        await sql`UPDATE users SET is_active = ${value}, updated_at = NOW() WHERE id = ${userId}`
         // Suspending a user must take effect immediately on THEIR
-        // device — until now we only flipped the column, which left
-        // suspended customers with a perfectly valid session cookie
-        // and no visible change in the app. We now wipe every active
-        // session for the affected user, so the next request they
-        // make 401s and their UI redirects to /signin (or shows the
-        // "account suspended" message on signin). Reactivating
-        // doesn't need session work — the user just signs back in.
+        // device — wipe every active session so the next request 401s.
         if (value === false) {
           await sql`DELETE FROM sessions WHERE user_id = ${userId}`
+          await dispatchSuspensionNotification({
+            userId: String(userId),
+            reason: safeReason,
+          })
+        } else if (value === true && !wasActive) {
+          await dispatchReinstatementNotification({
+            userId: String(userId),
+            reason: safeReason,
+          })
         }
         break
+      }
       case 'delete_user':
         // Soft-delete a user account: change role to 'user', deactivate,
         // clear sessions, revoke special flags. Creates an approval request
@@ -287,11 +344,31 @@ export async function PUT(request: NextRequest) {
         }
         break
 
-      case 'change_role':
+      case 'change_role': {
         if (!['user', 'staff', 'admin'].includes(value)) {
           return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
         }
-        await sql`UPDATE users SET role = ${value} WHERE id = ${userId}`
+
+        const prevRows = (await sql`
+          SELECT id, email, first_name, last_name, role
+          FROM users
+          WHERE id = ${userId}
+          LIMIT 1
+        `) as Array<{
+          id: string
+          email: string | null
+          first_name: string | null
+          last_name: string | null
+          role: string | null
+        }>
+
+        const targetUser = prevRows[0]
+        if (!targetUser) {
+          return NextResponse.json({ error: 'User not found' }, { status: 404 })
+        }
+
+        const previousRole = targetUser.role || 'user'
+        await sql`UPDATE users SET role = ${value}, updated_at = NOW() WHERE id = ${userId}`
         // Role changes need a fresh session so the user's cached
         // client-side `useAuth` payload picks up the new role and
         // route guards (e.g. /staff, /admin) gate correctly. Without
@@ -301,7 +378,36 @@ export async function PUT(request: NextRequest) {
         // their cookie expired. Wiping sessions is the simplest
         // reliable invalidation.
         await sql`DELETE FROM sessions WHERE user_id = ${userId}`
+
+        const isPromotionToTeam =
+          previousRole !== value && (value === 'staff' || value === 'admin')
+
+        if (isPromotionToTeam) {
+          const fullName = `${targetUser.first_name || ''} ${targetUser.last_name || ''}`.trim() || 'Team Member'
+          await ensureStaffProfile(String(userId), fullName).catch((err) => {
+            console.error('[admin/users] ensureStaffProfile failed:', err)
+          })
+
+          if (targetUser.email && !isPlaceholderEmail(targetUser.email)) {
+            const promoterName =
+              `${admin.first_name || ''} ${admin.last_name || ''}`.trim() ||
+              admin.email ||
+              'Dermaspace Admin'
+            try {
+              await sendStaffPromotedEmail({
+                email: targetUser.email,
+                firstName: targetUser.first_name,
+                newRole: value as 'staff' | 'admin',
+                previousRole,
+                promotedByName: promoterName,
+              })
+            } catch (mailErr) {
+              console.error('[admin/users] staff promotion email failed:', mailErr)
+            }
+          }
+        }
         break
+      }
 
       case 'archive_user':
         // Recoverable soft-delete. The client is hidden from the default
@@ -364,8 +470,20 @@ export async function PUT(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
 
+    if (
+      ['update_profile', 'toggle_active', 'change_role', 'archive_user', 'restore_user'].includes(
+        action,
+      )
+    ) {
+      await invalidateUserMe(String(userId))
+      await invalidateAfterSignup().catch(() => {})
+    }
+
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Unauthorized:')) {
+      return NextResponse.json({ error: error.message }, { status: 401 })
+    }
     console.error('Update user error:', error)
     return NextResponse.json(
       { error: 'Failed to update user' },

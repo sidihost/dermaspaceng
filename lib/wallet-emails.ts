@@ -1,26 +1,19 @@
-import nodemailer from 'nodemailer'
+import { sendTransactionalEmail } from './email-transport'
 
-const SMTP_PASSWORD = process.env.ZEPTO_MAIL_PASSWORD
 const FROM_EMAIL = 'hello@dermaspaceng.com'
 const FROM_NAME = 'Dermaspace'
 // Brand color
 const BRAND_COLOR = '#7B2D8E'
-
-const transporter = nodemailer.createTransport({
-  host: 'smtp.zeptomail.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: 'emailapikey',
-    pass: SMTP_PASSWORD
-  }
-})
 
 interface EmailOptions {
   to: string
   subject: string
   html: string
 }
+
+import { resolveEmailOrigin } from './email-url'
+
+const PUBLIC_ORIGIN = resolveEmailOrigin()
 
 // Clean, full-width email template like Facebook
 function getEmailTemplate(content: string) {
@@ -45,7 +38,7 @@ function getEmailTemplate(content: string) {
           <!-- Header with Logo -->
           <tr>
             <td style="padding: 16px 24px; border-bottom: 1px solid #e5e5e5;">
-              <img src="https://www.dermaspaceng.com/images/dermaspace-logo.png" alt="Dermaspace Esthetic And Wellness Centre" width="80" height="auto" style="display: block; max-width: 80px; height: auto;" />
+              <img src="${PUBLIC_ORIGIN}/images/dermaspace-logo.png" alt="Dermaspace Esthetic &amp; Wellness Centre" width="138" height="28" style="display: block; width: 138px; max-width: 138px; height: 28px; border: 0; outline: none;" />
             </td>
           </tr>
           
@@ -85,23 +78,17 @@ function getEmailTemplate(content: string) {
 }
 
 async function sendEmail({ to, subject, html }: EmailOptions): Promise<boolean> {
-  if (!SMTP_PASSWORD) {
-    console.error('ZEPTO_MAIL_PASSWORD not configured')
-    return false
-  }
-  
-  try {
-    await transporter.sendMail({
-      from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
-      to,
-      subject,
-      html
-    })
-    return true
-  } catch (error) {
-    console.error('Email send error:', error)
-    return false
-  }
+  const safeSubject = String(subject ?? '')
+    .replace(/[\r\n\0\u2028\u2029]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300)
+  return sendTransactionalEmail({
+    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    to,
+    subject: safeSubject,
+    html,
+  })
 }
 
 function formatCurrency(amount: number): string {
@@ -128,14 +115,14 @@ export async function sendWalletFundingConfirmation(data: {
       Your Dermaspace wallet has been funded successfully. You can now use your wallet balance to book services and purchase gift cards.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f0fdf4; border-radius: 12px; border: 1px solid #bbf7d0;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #ece5f0;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #166534; text-transform: uppercase; letter-spacing: 1px;">Transaction Details</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E; text-transform: uppercase; letter-spacing: 1px;">Transaction Details</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Amount Funded:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #166534; font-weight: 600;">${formatCurrency(data.amount)}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">${formatCurrency(data.amount)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">New Balance:</td>
@@ -153,7 +140,7 @@ export async function sendWalletFundingConfirmation(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             View Wallet
           </a>
         </td>
@@ -343,7 +330,7 @@ export async function sendPaymentFailedEmail(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             Try Again
           </a>
         </td>
@@ -468,7 +455,7 @@ export async function sendBudgetAlert(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard/settings" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/dashboard/settings" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             Manage Budget Settings
           </a>
         </td>
@@ -513,7 +500,7 @@ export async function sendLowBalanceAlert(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             Top Up Wallet
           </a>
         </td>
@@ -563,7 +550,7 @@ export async function sendWalletWelcomeEmail(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td>
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard/wallet" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
+          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
             Fund Your Wallet
           </a>
         </td>
@@ -721,7 +708,7 @@ export async function sendMembershipConfirmation(data: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="background-color: ${BRAND_COLOR}; border-radius: 999px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/dashboard" style="display: inline-block; padding: 12px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+          <a href="${PUBLIC_ORIGIN}/dashboard" style="display: inline-block; padding: 12px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
             Go to dashboard
           </a>
         </td>
@@ -730,7 +717,7 @@ export async function sendMembershipConfirmation(data: {
 
     <p style="margin: 0; font-size: 13px; color: #888; line-height: 1.6;">
       You can review your receipt anytime at
-      <a href="${process.env.NEXT_PUBLIC_APP_URL}/membership/receipt/${data.reference}" style="color: ${BRAND_COLOR}; font-weight: 600;">your membership receipt page</a>.
+      <a href="${PUBLIC_ORIGIN}/membership/receipt/${data.reference}" style="color: ${BRAND_COLOR}; font-weight: 600;">your membership receipt page</a>.
     </p>
   `
 

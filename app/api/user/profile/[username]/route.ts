@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { isDatabaseConfigured, sql } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
-
-const sql = neon(process.env.DATABASE_URL!)
+import { classifyProfileSegment } from '@/lib/profile-route-guard'
 
 export async function GET(
   _request: Request,
@@ -13,6 +12,21 @@ export async function GET(
 
     if (!username || username.trim() === '') {
       return NextResponse.json({ error: 'Username required' }, { status: 400 })
+    }
+
+    const decision = classifyProfileSegment(username)
+    if (decision.kind !== 'lookup') {
+      return NextResponse.json(
+        { error: 'User not found', suggestions: [] },
+        { status: 404 },
+      )
+    }
+
+    if (!isDatabaseConfigured()) {
+      return NextResponse.json(
+        { error: 'User not found', suggestions: [] },
+        { status: 404 },
+      )
     }
 
     const cleanUsername = username.trim().toLowerCase()

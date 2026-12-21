@@ -147,7 +147,7 @@ export async function logoutAndRedirect(redirectTo: string = '/'): Promise<void>
   // painting, then hand off. The overlay is torn down by the full
   // navigation that follows.
   showSigningOutOverlay()
-  window.location.href = `/logout?redirect=${encodeURIComponent(redirectTo)}`
+  window.location.replace(`/logout?redirect=${encodeURIComponent(redirectTo)}`)
 }
 
 /**
@@ -164,6 +164,70 @@ export async function logoutAndRedirect(redirectTo: string = '/'): Promise<void>
  * Errors are swallowed deliberately: a failed network call must never
  * leave the user stranded on a "logging out" screen forever.
  */
+async function cleanupPushSubscriptionOnLogout(): Promise<void> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+  try {
+    const reg = await navigator.serviceWorker.getRegistration()
+    const sub = await reg?.pushManager?.getSubscription().catch(() => null)
+    if (!sub) return
+    await Promise.race([
+      Promise.allSettled([
+        fetch('/api/push/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          keepalive: true,
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }),
+        sub.unsubscribe(),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 400)),
+    ])
+  } catch {
+    /* best-effort cleanup */
+  }
+}
+
+async function clearOfflineCachesOnLogout(): Promise<void> {
+  if (typeof window === 'undefined') return
+  try {
+    const tasks: Promise<unknown>[] = []
+    if ('serviceWorker' in navigator) {
+      tasks.push(
+        navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => {
+            reg?.active?.postMessage({ type: 'ds.clearCache' })
+            navigator.serviceWorker.controller?.postMessage({ type: 'ds.clearCache' })
+          })
+          .catch(() => {}),
+      )
+    }
+    if ('caches' in window) {
+      tasks.push(
+        caches
+          .keys()
+          .then((names) =>
+            Promise.all(
+              names
+                .filter((name) => name.startsWith('dermaspace-'))
+                .map((name) => caches.delete(name).catch(() => {})),
+            ),
+          )
+          .catch(() => {}),
+      )
+    }
+    if (tasks.length > 0) {
+      await Promise.race([
+        Promise.allSettled(tasks),
+        new Promise((resolve) => setTimeout(resolve, 250)),
+      ])
+    }
+  } catch {
+    /* best-effort cache cleanup */
+  }
+}
+
 export async function performLogout(redirectTo: string = '/'): Promise<void> {
   // The logout page is deliberately visible for a short moment. Clear local
   // auth state first so a slow network request cannot preserve a stale user
@@ -175,11 +239,24 @@ export async function performLogout(redirectTo: string = '/'): Promise<void> {
     /* browser globals unavailable — continue with the server logout */
   }
 
+  await Promise.all([
+    cleanupPushSubscriptionOnLogout(),
+    clearOfflineCachesOnLogout(),
+  ])
+
   try {
-    await fetch('/api/auth/logout', { method: 'POST' })
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      keepalive: true,
+    })
   } catch {
     /* network failure — proceed to local cleanup anyway */
   }
 
-  window.location.href = redirectTo
+  // Clear again in case another tab re-wrote the cache mid-request, then
+  // `replace` so Back can't restore a signed-in page from history.
+  clearCachedUser()
+  window.location.replace(redirectTo)
 }

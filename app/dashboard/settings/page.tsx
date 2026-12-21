@@ -12,19 +12,38 @@ import {
   Camera, Pencil, X as XIcon, ShieldCheck, KeyRound, ScanFace, LockKeyhole, Info, Globe, Lock,
 } from 'lucide-react'
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
-import { PermissionsPanel } from '@/components/shared/permissions-panel'
+import { PermissionsPanel, syncBrowserPushSubscription } from '@/components/shared/permissions-panel'
 import { DatePicker } from '@/components/ui/date-picker'
 import { startRegistration } from '@simplewebauthn/browser'
 import { AvatarPicker } from '@/components/profile/avatar-picker'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useNotify } from '@/components/shared/notify'
+import { isSoundMuted, setSoundMuted } from '@/lib/notification-sound'
 import PageLoader from '@/components/shared/page-loader'
+import { UserAvatar } from '@/components/shared/user-avatar'
+import {
+  broadcastUserUpdated,
+  clearCachedUser,
+  readCachedUser,
+  writeCachedUser,
+} from '@/lib/auth-cache'
+import {
+  formatAccountSubtitle,
+  getVisibleEmail,
+  shouldPromptEmailVerification,
+} from '@/lib/auth-onboarding'
+import { isBirthdayTodayLagos } from '@/lib/birthday'
 
 interface UserData {
   id: string
   firstName: string
   lastName: string
   email: string
+  xUsername?: string | null
+  emailIsPlaceholder?: boolean
+  emailVerified?: boolean
+  mustChangePassword?: boolean
+  needsProfileCompletion?: boolean
   phone?: string
   avatarUrl?: string
   username?: string
@@ -78,12 +97,40 @@ function SettingsPageContent() {
   const [isLoading, setIsLoading] = useState(true)
   const [user, setUser] = useState<UserData | null>(null)
   const [activeSection, setActiveSection] = useState<'account' | 'security' | 'wallet' | 'notifications' | 'permissions' | 'assistant'>('account')
+  const [guidePermId, setGuidePermId] = useState<string | null>(null)
+  const [browserNotifPerm, setBrowserNotifPerm] = useState<'granted' | 'denied' | 'default' | 'unsupported'>('default')
+
+  const refreshBrowserNotifPerm = React.useCallback(() => {
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+      setBrowserNotifPerm('unsupported')
+      return
+    }
+    setBrowserNotifPerm(Notification.permission)
+  }, [])
+
+  useEffect(() => {
+    refreshBrowserNotifPerm()
+    window.addEventListener('focus', refreshBrowserNotifPerm)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshBrowserNotifPerm()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('focus', refreshBrowserNotifPerm)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [refreshBrowserNotifPerm])
   
   // Handle tab/section parameter from URL and trigger actions
   useEffect(() => {
     const tab = searchParams.get('tab') || searchParams.get('section')
     const action = searchParams.get('action')
+    const guide = searchParams.get('guide')
     
+    if (guide) {
+      setGuidePermId(guide)
+    }
+
     if (tab && ['account', 'security', 'wallet', 'notifications', 'permissions', 'assistant'].includes(tab)) {
       setActiveSection(tab as 'account' | 'security' | 'wallet' | 'notifications' | 'permissions' | 'assistant')
     }
@@ -224,6 +271,11 @@ function SettingsPageContent() {
   })
   const [settingsLoading, setSettingsLoading] = useState(false)
   const [settingsMessage, setSettingsMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [soundEnabled, setSoundEnabled] = useState(true)
+
+  useEffect(() => {
+    setSoundEnabled(!isSoundMuted() && notify.isSoundEnabled())
+  }, [notify])
 
   // Quiet auto-dismiss for wallet/notification settings saves so the
   // banner doesn't stick around covering the toggle row. (This effect
@@ -440,15 +492,69 @@ function SettingsPageContent() {
   }
 
   useEffect(() => {
+    const cached = readCachedUser()
+    if (cached) {
+      setUser({
+        id: cached.id,
+        firstName: cached.firstName,
+        lastName: cached.lastName,
+        email: '',
+        avatarUrl: cached.avatarUrl ?? undefined,
+        username: cached.username ?? undefined,
+        isPublic: cached.isPublic === false ? false : true,
+        gender: cached.gender ?? null,
+        role: cached.role ?? undefined,
+      })
+      setEditFirstName(cached.firstName || '')
+      setEditLastName(cached.lastName || '')
+      setAvatarUrl(cached.avatarUrl || null)
+      setEditUsername(cached.username || '')
+      setIsPublic(cached.isPublic === false ? false : true)
+      setIsLoading(false)
+    }
+
     const init = async () => {
       try {
-        // Check auth
-        const authRes = await fetch('/api/auth/me')
+        const reqOpts: RequestInit = { credentials: 'include', cache: 'no-store' }
+        const [
+          authRes,
+          passRes,
+          passkeysRes,
+          twoFARes,
+          walletRes,
+          settingsRes,
+        ] = await Promise.all([
+          fetch('/api/auth/me', reqOpts),
+          fetch('/api/auth/password', reqOpts).catch(() => null),
+          fetch('/api/auth/passkey/list', reqOpts).catch(() => null),
+          fetch('/api/auth/2fa/status', reqOpts).catch(() => null),
+          fetch('/api/wallet', reqOpts).catch(() => null),
+          fetch('/api/wallet/settings', reqOpts).catch(() => null),
+        ])
+
+        if (authRes.status === 401) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/settings')
+          return
+        }
         if (!authRes.ok) {
-          router.push('/signin')
           return
         }
         const authData = await authRes.json()
+        if (!authData?.user) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/settings')
+          return
+        }
+        const changed =
+          !cached ||
+          cached.id !== authData.user.id ||
+          cached.avatarUrl !== authData.user.avatarUrl ||
+          cached.role !== authData.user.role
+        writeCachedUser(authData.user)
+        if (changed) {
+          broadcastUserUpdated()
+        }
         setUser(authData.user)
         // Initialize profile edit fields
         setEditFirstName(authData.user.firstName || '')
@@ -467,61 +573,39 @@ function SettingsPageContent() {
           linkedin: authData.user.linkedin || '',
           youtube: authData.user.youtube || '',
         })
-        // DB default is `true`. We only flip to `false` when the
-        // server explicitly says so, so legacy rows / any failure to
-        // read the column stay visible (safe default for the user's
-        // intent — they did set up a profile to be seen).
         setIsPublic(authData.user.isPublic === false ? false : true)
 
-        // Check password status
-        const passRes = await fetch('/api/auth/password')
-        if (passRes.ok) {
+        if (passRes && passRes.ok) {
           const passData = await passRes.json()
           setHasPassword(passData.hasPassword)
           setAuthProvider(passData.authProvider)
         }
 
-        // Fetch passkeys
-        const passkeysRes = await fetch('/api/auth/passkey/list')
-        if (passkeysRes.ok) {
+        if (passkeysRes && passkeysRes.ok) {
           const passkeysData = await passkeysRes.json()
           setPasskeys(passkeysData.passkeys || [])
         }
 
-        // Fetch 2FA status
-        const twoFARes = await fetch('/api/auth/2fa/status')
-        if (twoFARes.ok) {
+        if (twoFARes && twoFARes.ok) {
           const twoFAData = await twoFARes.json()
           setTwoFAEnabled(twoFAData.isEnabled)
           setBackupCodesRemaining(twoFAData.backupCodesRemaining)
         }
 
-        // Fetch wallet and settings
-        const [walletRes, settingsRes] = await Promise.all([
-          fetch('/api/wallet'),
-          fetch('/api/wallet/settings')
-        ])
-
-        if (walletRes.ok) {
+        if (walletRes && walletRes.ok) {
           const walletData = await walletRes.json()
           setWallet(walletData.wallet)
         }
 
-        if (settingsRes.ok) {
-          // The route returns `{ success: true, settings: {...} }` — we
-          // previously spread the wrapper object itself, which meant the
-          // toggles ignored the persisted values and always rendered
-          // the in-memory defaults. Read `.settings` directly so the
-          // saved preferences (including the new `transaction_alerts`
-          // column) hydrate correctly.
+        if (settingsRes && settingsRes.ok) {
           const settingsData = await settingsRes.json()
           const persisted = settingsData?.settings ?? settingsData
           if (persisted && typeof persisted === 'object') {
             setWalletSettings(prev => ({ ...prev, ...persisted }))
           }
         }
-      } catch {
-        router.push('/signin')
+      } catch (err) {
+        console.error('[settings] init error:', err)
       } finally {
         setIsLoading(false)
       }
@@ -556,7 +640,7 @@ function SettingsPageContent() {
       const data = await res.json()
 
       if (res.ok) {
-        setUser({
+        const updatedUser = {
           ...user!,
           firstName: data.user.firstName,
           lastName: data.user.lastName,
@@ -571,7 +655,12 @@ function SettingsPageContent() {
           facebook: data.user.facebook,
           linkedin: data.user.linkedin,
           youtube: data.user.youtube,
-        })
+        }
+        setUser(updatedUser)
+        writeCachedUser(updatedUser)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('user-updated'))
+        }
         // Success now fires a branded toast instead of the inline
         // banner — the banner lingered after the user had already
         // moved on, and a floating notification reads as a clean
@@ -631,11 +720,16 @@ function SettingsPageContent() {
       })
       if (!res.ok) throw new Error('gender save failed')
       const data = await res.json()
-      setUser((prev) =>
-        prev
-          ? { ...prev, gender: data.user.gender, avatarUrl: data.user.avatarUrl }
-          : prev,
-      )
+      const updatedFromGender = user
+        ? { ...user, gender: data.user.gender, avatarUrl: data.user.avatarUrl }
+        : null
+      if (updatedFromGender) {
+        setUser(updatedFromGender)
+        writeCachedUser(updatedFromGender)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('user-updated'))
+        }
+      }
       setProfileMessage({ type: 'success', text: 'Saved' })
     } catch {
       setUser((prev) => (prev ? { ...prev, gender: previous } : prev))
@@ -668,9 +762,13 @@ function SettingsPageContent() {
       })
       if (!res.ok) throw new Error('avatar save failed')
       const data = await res.json()
-      setUser((prev) =>
-        prev ? { ...prev, avatarUrl: data.user.avatarUrl } : prev,
-      )
+      const updatedWithAvatar = user
+        ? { ...user, avatarUrl: data.user.avatarUrl }
+        : null
+      if (updatedWithAvatar) {
+        setUser(updatedWithAvatar)
+        writeCachedUser(updatedWithAvatar)
+      }
       // Notify the header (and any other consumer) that the user's
       // avatar has changed so they can refresh without a page reload.
       if (typeof window !== 'undefined') {
@@ -969,7 +1067,7 @@ function SettingsPageContent() {
     setPasskeyMessage(null)
 
     try {
-      console.log('[v0] Starting passkey setup from settings...')
+      console.log('Starting passkey setup from settings...')
       
       const optionsRes = await fetch('/api/auth/passkey/register/options', { method: 'POST' })
       if (!optionsRes.ok) {
@@ -978,10 +1076,10 @@ function SettingsPageContent() {
       }
 
       const options = await optionsRes.json()
-      console.log('[v0] Got options, starting WebAuthn...')
+      console.log('Got options, starting WebAuthn...')
       
       const credential = await startRegistration({ optionsJSON: options })
-      console.log('[v0] WebAuthn completed, verifying...')
+      console.log('WebAuthn completed, verifying...')
 
       const verifyRes = await fetch('/api/auth/passkey/register/verify', {
         method: 'POST',
@@ -1005,7 +1103,7 @@ function SettingsPageContent() {
       setShowAddPasskey(false)
       setNewPasskeyName('')
     } catch (err) {
-      console.error('[v0] Passkey error:', err)
+      console.error('Passkey error:', err)
       let errorMessage = 'Failed to add passkey'
       if (err instanceof Error) {
         if (err.name === 'NotAllowedError') {
@@ -1050,18 +1148,18 @@ function SettingsPageContent() {
     setTwoFAMessage(null)
 
     try {
-      console.log('[v0] handleSetup2FA: Starting 2FA setup')
+      console.log('handleSetup2FA: Starting 2FA setup')
       const res = await fetch('/api/auth/2fa/setup', { method: 'POST' })
-      console.log('[v0] handleSetup2FA: Response status', res.status)
+      console.log('handleSetup2FA: Response status', res.status)
       
       if (!res.ok) {
         const errorText = await res.text()
-        console.log('[v0] handleSetup2FA: Error response', errorText)
+        console.log('handleSetup2FA: Error response', errorText)
         throw new Error('Failed to setup 2FA')
       }
 
       const data = await res.json()
-      console.log('[v0] handleSetup2FA: Response data', {
+      console.log('handleSetup2FA: Response data', {
         hasQrCodeUrl: !!data.qrCodeUrl,
         qrCodeUrlLength: data.qrCodeUrl?.length,
         hasSecret: !!data.secret,
@@ -1072,7 +1170,7 @@ function SettingsPageContent() {
       setTotpSecret(data.secret)
       setShowSetup2FA(true)
     } catch (error) {
-      console.log('[v0] handleSetup2FA: Error', error)
+      console.log('handleSetup2FA: Error', error)
       setTwoFAMessage({ type: 'error', text: 'Failed to setup 2FA' })
     } finally {
       setTwoFALoading(false)
@@ -1241,20 +1339,19 @@ function SettingsPageContent() {
                         <button
                           type="button"
                           onClick={() => setShowAvatarPicker(true)}
-                          className="group block w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden bg-[#7B2D8E] hover:ring-4 hover:ring-[#7B2D8E]/20 transition-all"
+                          className="group flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden bg-[#7B2D8E] text-white text-lg sm:text-2xl font-semibold hover:ring-4 hover:ring-[#7B2D8E]/20 transition-all"
                           aria-label="Change avatar"
                         >
-                          {avatarUrl ? (
-                            <img
-                              src={avatarUrl}
-                              alt="Profile"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span className="w-full h-full flex items-center justify-center text-white text-lg sm:text-2xl font-semibold">
-                              {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
-                            </span>
-                          )}
+                          <UserAvatar
+                            avatarUrl={avatarUrl}
+                            firstName={user?.firstName}
+                            lastName={user?.lastName}
+                            role={user?.role}
+                            gender={user?.gender}
+                            sizePx={160}
+                            priority
+                            alt="Profile"
+                          />
                         </button>
                         <button
                           type="button"
@@ -1275,7 +1372,7 @@ function SettingsPageContent() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-base sm:text-lg font-medium text-gray-900 truncate">{user?.firstName} {user?.lastName}</p>
-                        <p className="text-xs sm:text-sm text-gray-500 truncate">{user?.email}</p>
+                        <p className="text-xs sm:text-sm text-gray-500 truncate">{formatAccountSubtitle(user)}</p>
                         {authProvider === 'google' && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 text-xs font-medium rounded-full mt-1">
                             <svg className="w-3 h-3" viewBox="0 0 24 24">
@@ -1440,17 +1537,53 @@ function SettingsPageContent() {
                           />
                           <p className="text-xs text-gray-400 mt-1">
                             We&apos;ll send a little something on your birthday
+                            {isBirthdayTodayLagos(user?.dateOfBirth) && (
+                              <>
+                                {' '}&mdash;{' '}
+                                <Link href="/birthday" className="font-semibold text-[#7B2D8E] hover:underline">
+                                  Open your Glow Year recap
+                                </Link>
+                              </>
+                            )}
                           </p>
                         </div>
                         <div>
                           <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Email Address</label>
                           <input
                             type="email"
-                            value={user?.email || ''}
+                            value={getVisibleEmail(user)}
+                            placeholder={user?.emailIsPlaceholder ? 'Add your email in profile setup' : ''}
                             disabled
                             className="w-full px-3 sm:px-4 py-2.5 sm:py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed"
                           />
-                          <p className="text-xs text-gray-400 mt-1">Email cannot be changed</p>
+                          {user?.emailIsPlaceholder ? (
+                            <p className="text-xs text-[#7B2D8E] mt-1">
+                              <Link href="/complete-profile" className="font-medium hover:underline">
+                                Finish profile setup
+                              </Link>{' '}
+                              to add your email address
+                            </p>
+                          ) : shouldPromptEmailVerification(user) ? (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] font-medium">
+                                Unverified
+                              </span>
+                              <Link
+                                href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
+                                className="font-semibold text-[#7B2D8E] hover:underline"
+                              >
+                                Verify your email
+                              </Link>
+                            </div>
+                          ) : (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] font-medium">
+                                <Check className="w-3 h-3" />
+                                Email verified
+                              </span>
+                              <span className="text-gray-400">Email cannot be changed</span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -2380,9 +2513,67 @@ function SettingsPageContent() {
                     </div>
                   )}
 
+                  {browserNotifPerm === 'default' && (
+                    <div className="mb-4 rounded-xl border border-[#7B2D8E]/20 bg-[#FAF6FB] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
+                          Browser notifications are turned off
+                        </p>
+                        <p className="text-xs text-gray-600 mt-0.5">
+                          Allow browser alerts so you don&apos;t miss support replies or booking updates.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (typeof Notification === 'undefined') return
+                          const p = await Notification.requestPermission()
+                          setBrowserNotifPerm(p)
+                          if (p === 'granted') {
+                            void syncBrowserPushSubscription()
+                            notify.success('Notifications enabled', 'You will now receive browser alerts.')
+                          } else if (p === 'denied') {
+                            setGuidePermId('notifications')
+                            setActiveSection('permissions')
+                          }
+                        }}
+                        className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors flex-shrink-0"
+                      >
+                        Turn on notifications
+                      </button>
+                    </div>
+                  )}
+
+                  {browserNotifPerm === 'denied' && (
+                    <div className="mb-4 rounded-xl border border-[#7B2D8E]/25 bg-[#FAF6FB] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
+                          Browser notifications are blocked
+                        </p>
+                        <p className="text-xs text-[#5A1D6A] mt-0.5">
+                          Your browser is currently blocking alerts for Dermaspace. Re-enable them in site settings.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuidePermId('notifications')
+                          setActiveSection('permissions')
+                          router.replace('/dashboard/settings?section=permissions&guide=notifications', {
+                            scroll: false,
+                          })
+                        }}
+                        className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 bg-white text-[#5A1D6A] text-xs font-semibold hover:bg-[#7B2D8E]/5 transition-colors flex-shrink-0"
+                      >
+                        Open settings
+                      </button>
+                    </div>
+                  )}
+
                   <div className="space-y-2.5 sm:space-y-3">
                     {[
                       { key: 'email_notifications', label: 'Email Notifications', description: 'Receive notifications via email' },
+                      { key: 'push_notifications', label: 'Push Notifications', description: 'Receive real-time device & browser push alerts' },
                       { key: 'transaction_alerts', label: 'Transaction Alerts', description: 'Get notified for all wallet transactions' },
                       { key: 'budget_alerts', label: 'Budget Alerts', description: 'Receive alerts when approaching budget limits' },
                       { key: 'promotional_emails', label: 'Promotional Emails', description: 'Receive offers and promotional content' },
@@ -2393,10 +2584,23 @@ function SettingsPageContent() {
                           <p className="text-xs text-gray-500 leading-snug">{item.description}</p>
                         </div>
                         <button
-                          onClick={() => setWalletSettings(prev => ({ 
-                            ...prev, 
-                            [item.key]: !prev[item.key as keyof WalletSettings] 
-                          }))}
+                          type="button"
+                          onClick={async () => {
+                            const nextVal = !walletSettings[item.key as keyof WalletSettings]
+                            setWalletSettings(prev => ({ 
+                              ...prev, 
+                              [item.key]: nextVal 
+                            }))
+                            if (item.key === 'push_notifications' && nextVal && typeof Notification !== 'undefined') {
+                              if (Notification.permission === 'default') {
+                                const p = await Notification.requestPermission()
+                                setBrowserNotifPerm(p)
+                                if (p === 'granted') void syncBrowserPushSubscription()
+                              } else if (Notification.permission === 'granted') {
+                                void syncBrowserPushSubscription()
+                              }
+                            }
+                          }}
                           className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
                             walletSettings[item.key as keyof WalletSettings] 
                               ? 'bg-[#7B2D8E]' 
@@ -2406,7 +2610,7 @@ function SettingsPageContent() {
                           aria-label={item.label}
                         >
                           <span 
-                            className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+                            className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full border border-gray-200 transition-transform ${
                               walletSettings[item.key as keyof WalletSettings] 
                                 ? 'translate-x-5' 
                                 : 'translate-x-0'
@@ -2415,6 +2619,33 @@ function SettingsPageContent() {
                         </button>
                       </div>
                     ))}
+
+                    <div className="flex items-center justify-between gap-3 p-3 sm:p-4 border border-gray-200 rounded-xl">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-gray-900">Notification Sounds</p>
+                        <p className="text-xs text-gray-500 leading-snug">Play a subtle chime when new notifications arrive</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !soundEnabled
+                          setSoundEnabled(next)
+                          setSoundMuted(!next)
+                          notify.setSoundEnabled(next)
+                        }}
+                        className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
+                          soundEnabled ? 'bg-[#7B2D8E]' : 'bg-gray-200'
+                        }`}
+                        aria-pressed={soundEnabled}
+                        aria-label="Notification Sounds"
+                      >
+                        <span
+                          className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full border border-gray-200 transition-transform ${
+                            soundEnabled ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
 
                     <button
                       onClick={handleWalletSettingsSave}
@@ -2446,7 +2677,11 @@ function SettingsPageContent() {
                       <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Manage what Dermaspace can access on your device</p>
                     </div>
                   </div>
-                  <PermissionsPanel onClose={() => { /* dashboard owns navigation */ }} />
+                  <PermissionsPanel
+                    initialGuideId={guidePermId}
+                    onNotificationGranted={refreshBrowserNotifPerm}
+                    onClose={() => { /* dashboard owns navigation */ }}
+                  />
                 </div>
               )}
 
@@ -2478,7 +2713,7 @@ function SettingsPageContent() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-white/70">
-                          Derma AI · Concierge
+                          Derma AI
                         </p>
                         <h2 className="text-base sm:text-lg font-semibold leading-tight mt-0.5 truncate">
                           {user?.firstName

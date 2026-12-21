@@ -43,73 +43,219 @@
 
 import type { ResponseCookie } from 'next/dist/compiled/@edge-runtime/cookies'
 
-/**
- * Returns TRUE everywhere except local development.
- *
- * - `next dev` on localhost: NODE_ENV === 'development' → false
- *   (browsers would silently drop a Secure cookie sent over
- *   http://localhost, so we can't enforce it here without
- *   breaking sign-in for engineers working locally).
- * - Vercel preview / production: NODE_ENV === 'production' → true.
- * - Test runners: NODE_ENV === 'test' → true (defensive: we'd
- *   rather a unit test break loudly than ship a non-Secure cookie
- *   because someone forgot to mock an env var).
- */
-function isSecureContext(): boolean {
+export interface CookieRequestHint {
+  url?: string
+  headers?: { get(name: string): string | null }
+  nextUrl?: { protocol?: string; hostname?: string }
+}
+
+function parseRequestUrl(
+  request?: CookieRequestHint,
+): { protocol?: string; hostname?: string } {
+  if (!request) return {}
+  if (request.nextUrl?.protocol || request.nextUrl?.hostname) {
+    return {
+      protocol: request.nextUrl.protocol,
+      hostname: request.nextUrl.hostname,
+    }
+  }
+  if (typeof request.url === 'string' && request.url) {
+    try {
+      const parsed = new URL(request.url)
+      return { protocol: parsed.protocol, hostname: parsed.hostname }
+    } catch {
+      return {}
+    }
+  }
+  return {}
+}
+
+function stripPortFromHost(rawHost: string): string {
+  const trimmed = rawHost.split(',')[0]?.trim().toLowerCase() ?? ''
+  if (!trimmed) return ''
+  if (trimmed.startsWith('[')) {
+    const endIdx = trimmed.indexOf(']')
+    return endIdx !== -1 ? trimmed.slice(1, endIdx) : trimmed
+  }
+  const colonIdx = trimmed.indexOf(':')
+  return colonIdx !== -1 ? trimmed.slice(0, colonIdx) : trimmed
+}
+
+export function isLocalOrPrivateHostname(rawHost: string): boolean {
+  const hostname = stripPortFromHost(rawHost)
+  if (!hostname) return false
+  if (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '0.0.0.0' ||
+    hostname === '::1' ||
+    hostname.startsWith('127.') ||
+    hostname.startsWith('10.') ||
+    hostname.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+  ) {
+    return true
+  }
+  return !hostname.includes('.')
+}
+
+function extractForwardedProto(request?: CookieRequestHint): 'https' | 'http' | null {
+  if (!request?.headers) return null
+  const forwardedProto = request.headers
+    .get('x-forwarded-proto')
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase()
+  if (forwardedProto === 'https' || forwardedProto === 'http') {
+    return forwardedProto
+  }
+  const forwardedScheme = request.headers
+    .get('x-forwarded-scheme')
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase()
+  if (forwardedScheme === 'https' || forwardedScheme === 'http') {
+    return forwardedScheme
+  }
+  const cfVisitor = request.headers.get('cf-visitor')
+  if (cfVisitor) {
+    if (/"scheme"\s*:\s*"https"/i.test(cfVisitor)) return 'https'
+    if (/"scheme"\s*:\s*"http"/i.test(cfVisitor)) return 'http'
+  }
+  return null
+}
+
+function extractBrowserOriginProto(request?: CookieRequestHint): 'https' | 'http' | null {
+  if (!request?.headers) return null
+  for (const headerName of ['origin', 'referer'] as const) {
+    const val = request.headers.get(headerName)?.trim().toLowerCase()
+    if (!val) continue
+    if (val.startsWith('https://')) return 'https'
+    if (val.startsWith('http://')) return 'http'
+  }
+  return null
+}
+
+function isPlainHttpRequest(request?: CookieRequestHint): boolean {
+  if (!request) return false
+  const forwardedProto = extractForwardedProto(request)
+  if (forwardedProto === 'https') return false
+  if (forwardedProto === 'http') return true
+
+  const browserProto = extractBrowserOriginProto(request)
+  if (browserProto === 'https') return false
+  if (browserProto === 'http') return true
+
+  const parsedUrl = parseRequestUrl(request)
+  if (parsedUrl.protocol === 'https:') return false
+
+  const host =
+    request.headers?.get('x-forwarded-host') ||
+    request.headers?.get('host') ||
+    parsedUrl.hostname ||
+    ''
+  if (isLocalOrPrivateHostname(host)) {
+    return true
+  }
+  return false
+}
+
+export function isSecureContext(request?: CookieRequestHint): boolean {
+  if (request) {
+    if (extractForwardedProto(request) === 'https') return true
+    if (extractBrowserOriginProto(request) === 'https') return true
+    const parsedUrl = parseRequestUrl(request)
+    if (parsedUrl.protocol === 'https:') return true
+    if (isPlainHttpRequest(request)) return false
+  }
+  const configuredOrigin = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    ''
+  )
+    .trim()
+    .toLowerCase()
+  if (configuredOrigin.startsWith('https://')) {
+    return true
+  }
   return process.env.NODE_ENV !== 'development'
+}
+
+export function isCrossOriginIframeContext(request?: CookieRequestHint): boolean {
+  if (isPlainHttpRequest(request)) return false
+  if (!isSecureContext(request)) return false
+
+  const secFetchDest = request?.headers?.get('sec-fetch-dest')?.trim().toLowerCase()
+  const secFetchSite = request?.headers?.get('sec-fetch-site')?.trim().toLowerCase()
+
+  if (secFetchDest === 'iframe') return true
+  if (secFetchSite === 'cross-site' && secFetchDest && secFetchDest !== 'document') {
+    return true
+  }
+
+  const hasConfiguredIframeAppUrl = Boolean(
+    process.env.APP_URL?.trim().toLowerCase().startsWith('https://'),
+  )
+  if (!hasConfiguredIframeAppUrl) return false
+
+  // When APP_URL is configured (e.g. AI Studio container), still use regular
+  // SameSite=Lax if the browser explicitly reports a top-level same-origin tab.
+  if (secFetchSite === 'same-origin' && secFetchDest && secFetchDest !== 'iframe') {
+    return false
+  }
+  return true
 }
 
 /**
  * Options for cookies that hold authentication state or other
- * server-only secrets. Sets HttpOnly + Secure + SameSite=Lax +
- * path=/ as non-negotiable defaults. Callers supply `maxAge` or
- * `expires` to control lifetime.
- *
- * The returned object is shaped to satisfy both `cookies().set(...)`
- * in route handlers AND `response.cookies.set(...)` in middleware /
- * NextResponse code — the two APIs share the same option type under
- * the hood.
+ * server-only secrets. Sets HttpOnly + Secure + SameSite=Lax (or
+ * SameSite=None + Partitioned in cross-origin HTTPS iframe preview
+ * contexts like AI Studio) + path=/ as defaults.
  */
 export function getAuthCookieOptions(
   overrides: Partial<Omit<ResponseCookie, 'name' | 'value'>> = {},
+  request?: CookieRequestHint,
 ): Omit<ResponseCookie, 'name' | 'value'> {
-  // Spread overrides FIRST so the security defaults below win on any
-  // conflict. A caller can adjust maxAge / expires / sameSite, but
-  // can never accidentally (or deliberately) drop HttpOnly or
-  // Secure. If a future need genuinely requires `httpOnly: false`,
-  // the caller must reach for `getClientReadableCookieOptions`
-  // instead — the explicit choice of helper is the audit signal.
+  const secure = isSecureContext(request)
+  const crossOriginIframe = secure && isCrossOriginIframeContext(request)
+  const defaultSameSite = crossOriginIframe ? 'none' : 'lax'
+  const effectiveSameSite = overrides.sameSite ?? defaultSameSite
+  const partitioned =
+    secure && effectiveSameSite === 'none'
+      ? (overrides.partitioned ?? true)
+      : overrides.partitioned
   return {
-    sameSite: 'lax',
+    sameSite: defaultSameSite,
     path: '/',
+    ...(partitioned !== undefined ? { partitioned } : {}),
     ...overrides,
     httpOnly: true,
-    secure: isSecureContext(),
+    secure,
   }
 }
 
 /**
  * Options for cookies whose VALUE the client legitimately needs to
- * read from JavaScript (e.g. geo hints surfaced in the UI). Keeps
- * the Secure + SameSite + path defaults but allows JS access.
- *
- * Even when readable from JS, these cookies still only travel over
- * HTTPS in any deployed environment, so a network observer can't
- * see them and the browser refuses to attach them to insecure
- * requests.
+ * read from JavaScript (e.g. geo hints or non-sensitive UID cache sync).
  */
 export function getClientReadableCookieOptions(
   overrides: Partial<Omit<ResponseCookie, 'name' | 'value'>> = {},
+  request?: CookieRequestHint,
 ): Omit<ResponseCookie, 'name' | 'value'> {
-  // Same pattern as getAuthCookieOptions: spread overrides first
-  // so Secure can never be silently dropped. HttpOnly is allowed
-  // to be `false` here because — by definition — these cookies are
-  // meant to be readable from JavaScript.
+  const secure = isSecureContext(request)
+  const crossOriginIframe = secure && isCrossOriginIframeContext(request)
+  const defaultSameSite = crossOriginIframe ? 'none' : 'lax'
+  const effectiveSameSite = overrides.sameSite ?? defaultSameSite
+  const partitioned =
+    secure && effectiveSameSite === 'none'
+      ? (overrides.partitioned ?? true)
+      : overrides.partitioned
   return {
     httpOnly: false,
-    sameSite: 'lax',
+    sameSite: defaultSameSite,
     path: '/',
+    ...(partitioned !== undefined ? { partitioned } : {}),
     ...overrides,
-    secure: isSecureContext(),
+    secure,
   }
 }

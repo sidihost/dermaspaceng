@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 import { sendApprovalDecisionNotification } from '@/lib/email'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function POST(
   request: NextRequest,
@@ -120,7 +119,7 @@ export async function POST(
         reviewNote: body.note,
       })
     } catch (mailErr) {
-      console.error('[v0] approval decision email failed:', mailErr)
+      console.error('approval decision email failed:', mailErr)
     }
 
     return NextResponse.json({
@@ -129,7 +128,7 @@ export async function POST(
       message: `Request ${body.decision}. Notification sent to requester.`,
     })
   } catch (error) {
-    console.error('[v0] POST /api/admin/approvals/[id] failed:', error)
+    console.error('POST /api/admin/approvals/[id] failed:', error)
     const message = error instanceof Error ? error.message : 'Server error'
     return NextResponse.json({ error: message }, { status: 500 })
   }

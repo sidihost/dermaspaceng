@@ -29,6 +29,12 @@ export interface User {
    * grant it from /admin/staff.
    */
   can_manage_services: boolean
+  profile_complete?: boolean
+  x_username?: string | null
+  has_social_auth?: boolean
+  avatar_url?: string | null
+  gender?: 'male' | 'female' | null
+  username?: string | null
   created_at: Date
 }
 
@@ -39,6 +45,38 @@ export interface Session {
   ip_address: string
   created_at: Date
   expires_at: Date
+}
+
+function mapUserRow(row: Record<string, unknown>): User {
+  const role =
+    row.role === 'admin' || row.role === 'staff' || row.role === 'user'
+      ? row.role
+      : 'user'
+  const gender =
+    row.gender === 'male' || row.gender === 'female' ? row.gender : null
+
+  return {
+    id: String(row.id),
+    email: String(row.email ?? ''),
+    first_name: String(row.first_name ?? ''),
+    last_name: String(row.last_name ?? ''),
+    phone: typeof row.phone === 'string' ? row.phone : null,
+    email_verified: row.email_verified === true,
+    role,
+    is_active: row.is_active === false ? false : true,
+    is_super_admin: row.is_super_admin === true,
+    can_manage_services: row.can_manage_services === true,
+    profile_complete: row.profile_complete === true,
+    x_username: typeof row.x_username === 'string' ? row.x_username : null,
+    has_social_auth: Boolean(row.google_id || row.microsoft_id || row.x_id),
+    avatar_url: typeof row.avatar_url === 'string' ? row.avatar_url : null,
+    gender,
+    username: typeof row.username === 'string' ? row.username : null,
+    created_at:
+      row.created_at instanceof Date
+        ? row.created_at
+        : new Date(String(row.created_at ?? Date.now())),
+  }
 }
 
 // Hash password
@@ -82,8 +120,9 @@ export async function createUser(data: {
   legalAcceptedVersion?: string | null
 }): Promise<{ user: User | null; error: string | null }> {
   try {
+    const normalizedEmail = data.email.trim().toLowerCase()
     // Check if user exists
-    const existing = await sql`SELECT id FROM users WHERE email = ${data.email.toLowerCase()}`
+    const existing = await sql`SELECT id FROM users WHERE LOWER(email) = ${normalizedEmail}`
     if (existing.length > 0) {
       return { user: null, error: 'Email already registered' }
     }
@@ -137,19 +176,22 @@ export async function createUser(data: {
       INSERT INTO users (
         id, email, password_hash, first_name, last_name, phone,
         verification_token, date_of_birth, gender, avatar_url,
-        legal_accepted_version, legal_accepted_at, email_verified
+        legal_accepted_version, legal_accepted_at, email_verified, role
       )
       VALUES (
-        ${id}, ${data.email.toLowerCase()}, ${hashedPassword},
+        ${id}, ${normalizedEmail}, ${hashedPassword},
         ${data.firstName}, ${data.lastName}, ${data.phone || null},
         ${verificationToken}, ${dob}, ${gender}, ${defaultAvatar},
-        ${legalVersion}, ${legalAt}, false
+        ${legalVersion}, ${legalAt}, false, 'user'
       )
     `
 
-    const users = await sql`SELECT id, email, first_name, last_name, phone, email_verified, created_at FROM users WHERE id = ${id}`
-    
-    return { user: users[0] as User, error: null }
+    const users = await sql`SELECT * FROM users WHERE id = ${id} LIMIT 1`
+
+    return {
+      user: users[0] ? mapUserRow(users[0] as Record<string, unknown>) : null,
+      error: null,
+    }
   } catch (error) {
     console.error('Create user error:', error)
     return { user: null, error: 'Failed to create account' }
@@ -157,48 +199,56 @@ export async function createUser(data: {
 }
 
 // Authenticate user (supports email or username)
-export async function authenticateUser(identifier: string, password: string): Promise<{ user: User | null; error: string | null }> {
+export async function authenticateUser(
+  identifier: string,
+  password: string,
+): Promise<{
+  user: User | null
+  error: string | null
+  suspendedUser?: { id: string; email: string; role: string }
+}> {
   try {
     // Check if identifier is an email or username
-    const isEmail = identifier.includes('@')
-    
+    const trimmed = identifier.trim()
+    const isEmail = trimmed.includes('@')
+
     let users
     if (isEmail) {
-      users = await sql`SELECT * FROM users WHERE email = ${identifier.toLowerCase()}`
+      users = await sql`SELECT * FROM users WHERE LOWER(email) = LOWER(${trimmed}) LIMIT 1`
     } else {
-      users = await sql`SELECT * FROM users WHERE LOWER(username) = ${identifier.toLowerCase()}`
+      users = await sql`SELECT * FROM users WHERE LOWER(username) = LOWER(${trimmed}) LIMIT 1`
     }
-    
+
     if (users.length === 0) {
       return { user: null, error: 'Invalid email/username or password' }
     }
 
-    const user = users[0]
+    const user = users[0] as Record<string, unknown>
+    if (typeof user.password_hash !== 'string' || !user.password_hash) {
+      return { user: null, error: 'Invalid email/username or password' }
+    }
     const isValid = await verifyPassword(password, user.password_hash)
-    
+
     if (!isValid) {
       return { user: null, error: 'Invalid email/username or password' }
     }
 
-    // Check if account is active
+    // Check if account is active (only reached after valid password verification)
     if (user.is_active === false) {
-      return { user: null, error: 'Your account has been suspended. Please contact support.' }
+      return {
+        user: null,
+        error: 'Your account has been suspended. Please contact support.',
+        suspendedUser: {
+          id: String(user.id),
+          email: String(user.email || ''),
+          role: String(user.role || 'user'),
+        },
+      }
     }
 
-    return { 
-      user: {
-        id: user.id,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        phone: user.phone,
-        email_verified: user.email_verified,
-        role: user.role || 'user',
-        is_active: user.is_active ?? true,
-        is_super_admin: user.is_super_admin === true,
-        created_at: user.created_at
-      }, 
-      error: null 
+    return {
+      user: mapUserRow(user),
+      error: null,
     }
   } catch (error) {
     console.error('Auth error:', error)
@@ -225,34 +275,42 @@ export async function getSession(sessionId: string): Promise<Session | null> {
     const sessions = await sql`
       SELECT * FROM sessions 
       WHERE id = ${sessionId} AND expires_at > NOW()
+      LIMIT 1
     `
-    return sessions[0] as Session || null
-  } catch {
+    return (sessions[0] as Session) || null
+  } catch (err) {
+    console.error('[auth] getSession error:', err)
     return null
   }
 }
 
 // Get current user
 export async function getCurrentUser(): Promise<User | null> {
+  let sessionId: string | undefined
   try {
     const cookieStore = await cookies()
-    const sessionId = cookieStore.get('session_id')?.value
+    sessionId = cookieStore.get('session_id')?.value
+  } catch {
+    return null
+  }
 
-    if (!sessionId) return null
+  if (!sessionId) return null
 
+  try {
     const session = await getSession(sessionId)
     if (!session) return null
 
+    // Use SELECT * instead of enumerating optional migration columns so
+    // partial/drifted DB schemas never cause getCurrentUser() to fail
+    // while authenticateUser() or /api/auth/me succeeds.
     const users = await sql`
-      SELECT id, email, first_name, last_name, phone, email_verified, role, is_active,
-             COALESCE(is_super_admin, FALSE) AS is_super_admin,
-             COALESCE(can_manage_services, FALSE) AS can_manage_services,
-             created_at
-      FROM users WHERE id = ${session.user_id}
+      SELECT * FROM users WHERE id = ${session.user_id} LIMIT 1
     `
 
-    const user = users[0] as User | undefined
-    if (!user) return null
+    const rawRow = users[0] as Record<string, unknown> | undefined
+    if (!rawRow) return null
+
+    const user = mapUserRow(rawRow)
 
     // Hard gate on is_active. Without this, a customer or staff
     // member who was just suspended via the admin console would
@@ -272,7 +330,8 @@ export async function getCurrentUser(): Promise<User | null> {
     }
 
     return user
-  } catch {
+  } catch (err) {
+    console.error('[auth] getCurrentUser error:', err)
     return null
   }
 }
@@ -317,14 +376,24 @@ export async function checkNewDevice(userId: string, deviceInfo: string): Promis
 
 // Verify hCaptcha
 export async function verifyHCaptcha(token: string): Promise<boolean> {
+  const cleaned = typeof token === 'string' ? token.trim() : ''
+  const secret = process.env.HCAPTCHA_SECRET_KEY
+  if (!cleaned || !secret) {
+    return false
+  }
   try {
+    const body = new URLSearchParams({
+      response: cleaned,
+      secret,
+    })
     const response = await fetch('https://hcaptcha.com/siteverify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `response=${token}&secret=${process.env.HCAPTCHA_SECRET_KEY}`
+      body: body.toString(),
     })
+    if (!response.ok) return false
     const data = await response.json()
-    return data.success
+    return data?.success === true
   } catch {
     return false
   }
@@ -391,14 +460,12 @@ export async function requireServiceManager(): Promise<User> {
 export async function getUserById(userId: string): Promise<User | null> {
   try {
     const users = await sql`
-      SELECT id, email, first_name, last_name, phone, email_verified, role, is_active,
-             COALESCE(is_super_admin, FALSE) AS is_super_admin,
-             COALESCE(can_manage_services, FALSE) AS can_manage_services,
-             created_at
-      FROM users WHERE id = ${userId}
+      SELECT * FROM users WHERE id = ${userId} LIMIT 1
     `
-    return users[0] as User || null
-  } catch {
+    const rawRow = users[0] as Record<string, unknown> | undefined
+    return rawRow ? mapUserRow(rawRow) : null
+  } catch (err) {
+    console.error('[auth] getUserById error:', err)
     return null
   }
 }

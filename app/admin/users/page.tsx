@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { mutate as globalMutate } from 'swr'
 import { markSurfaceSeen } from '@/components/admin/sidebar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -11,6 +12,7 @@ import {
   Mail, Phone, ArrowUpRight, UserPlus, CircleDashed, CheckCircle2,
   BadgeCheck, RefreshCw, Loader2, MailCheck, MailWarning,
 } from 'lucide-react'
+import { useNotify } from '@/components/shared/notify'
 
 interface User {
   id: string
@@ -85,6 +87,7 @@ interface Pagination {
 
 export default function UsersPage() {
   const router = useRouter()
+  const notify = useNotify()
   const [users, setUsers] = useState<User[]>([])
   const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [loading, setLoading] = useState(true)
@@ -97,9 +100,6 @@ export default function UsersPage() {
   // Per-row in-flight flag for the "Resend verification" button so a slow
   // request only greys out the row it was fired from.
   const [resendingId, setResendingId] = useState<string | null>(null)
-  // Small inline banner for resend success/failure — the admin area has no
-  // global toast system, so we mirror the inline-banner pattern used on the
-  // staff page. Auto-dismisses after 5s.
   const [resendFeedback, setResendFeedback] = useState<
     { kind: 'success' | 'error'; message: string } | null
   >(null)
@@ -121,26 +121,23 @@ export default function UsersPage() {
       )
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setResendFeedback({
-          kind: 'error',
-          message: body?.error || `Could not send a code to ${fullName}.`,
-        })
+        const msg = body?.error || `Could not send a code to ${fullName}.`
+        setResendFeedback({ kind: 'error', message: msg })
+        notify.error('Could not resend verification', msg)
         return
       }
-      setResendFeedback({
-        kind: 'success',
-        message: body?.message || `Verification code sent to ${user.email}.`,
-      })
+      const msg = body?.message || `Verification code sent to ${user.email}.`
+      setResendFeedback({ kind: 'success', message: msg })
+      notify.success('Verification code sent', msg)
     } catch (error) {
-      console.error('[v0] Resend verification failed:', error)
-      setResendFeedback({
-        kind: 'error',
-        message: 'Network error. Please try again in a moment.',
-      })
+      console.error('Resend verification failed:', error)
+      const msg = 'Network error. Please try again in a moment.'
+      setResendFeedback({ kind: 'error', message: msg })
+      notify.error('Network error', msg)
     } finally {
       setResendingId(null)
     }
-  }, [])
+  }, [notify])
 
   const fetchUsers = useCallback(async () => {
     setLoading(true)
@@ -183,7 +180,10 @@ export default function UsersPage() {
         if (!res.ok) return
         const body = await res.json()
         const todayNew = Number(body?.stats?.users?.todayNew) || 0
-        if (!cancelled) markSurfaceSeen('users', todayNew)
+        if (!cancelled) {
+          markSurfaceSeen('users', todayNew)
+          void globalMutate('/api/admin/stats', body, { revalidate: false })
+        }
       } catch {
         /* non-critical — badge simply clears on next poll */
       }

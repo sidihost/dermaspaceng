@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -54,14 +54,14 @@ const SHOTS: Shot[] = [
   {
     id: 'welcome',
     label: 'Welcome',
-    path: 'Derma AI · Concierge',
+    path: 'Derma AI',
     src: '/images/mockups/derma-ai-welcome.png',
     alt: 'Derma AI welcome screen greeting the user with quick suggestions like popular services, skin advice and finding a branch',
   },
   {
     id: 'chat',
     label: 'Ask anything',
-    path: 'Derma AI · Concierge',
+    path: 'Derma AI',
     src: '/images/mockups/derma-ai-chat.png',
     alt: 'Derma AI chat showing the assistant greeting with quick action cards to book an appointment or browse services',
   },
@@ -86,7 +86,7 @@ const DESKTOP_SHOTS: Shot[] = [
     label: 'Welcome',
     path: 'dermaspace.ng',
     src: '/images/mockups/derma-ai-desktop-welcome.png',
-    alt: 'Derma AI concierge docked on the right of the Dermaspace website on desktop, greeting the visitor with quick suggestions',
+    alt: 'Derma AI docked on the right of the Dermaspace website on desktop, greeting the visitor with quick suggestions',
   },
   {
     id: 'desktop-voice',
@@ -157,9 +157,6 @@ export default function AISection() {
               <div className="min-w-0">
                 <p className="text-base font-bold text-gray-900 leading-tight">
                   Derma AI
-                </p>
-                <p className="text-[11px] text-gray-500 leading-none mt-1">
-                  Your Dermaspace concierge
                 </p>
               </div>
             </div>
@@ -257,25 +254,41 @@ function AppShowcase({
   variant: 'phone' | 'desktop'
 }) {
   const [idx, setIdx] = useState(0)
+  const [isInView, setIsInView] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const isDesktop = variant === 'desktop'
 
-  // Auto-advance through the screenshots. Pauses are unnecessary — each
-  // shot is a static image so there's nothing to "finish" before moving
-  // on, unlike the old bubble-by-bubble chat reveal.
   useEffect(() => {
-    if (shots.length < 2) return
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsInView(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(entry.isIntersecting),
+      { threshold: 0.1 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Auto-advance through the screenshots only while visible in the viewport.
+  useEffect(() => {
+    if (shots.length < 2 || !isInView) return
     const tick = setTimeout(() => {
-      setIdx((i) => (i + 1) % shots.length)
+      if (!document.hidden) {
+        setIdx((i) => (i + 1) % shots.length)
+      }
     }, 4200)
     return () => clearTimeout(tick)
-  }, [idx, shots.length])
+  }, [idx, isInView, shots.length])
 
   // Keep the index valid if the shot set ever changes length.
   const safeIdx = idx % shots.length
   const active = shots[safeIdx]
 
   return (
-    <div className="w-full flex flex-col items-center gap-5 md:gap-6">
+    <div ref={containerRef} className="w-full flex flex-col items-center gap-5 md:gap-6">
       <div
         className={`relative w-full mx-auto pb-6 ${
           isDesktop
@@ -322,7 +335,8 @@ function AppShowcase({
                 key={shot.id}
                 src={shot.src || '/placeholder.svg'}
                 alt={shot.alt}
-                loading={i === 0 ? 'eager' : 'lazy'}
+                loading="lazy"
+                decoding="async"
                 className={`absolute inset-0 w-full h-full transition-opacity duration-700 ${
                   isDesktop ? 'object-cover object-top' : 'object-contain'
                 } ${i === safeIdx ? 'opacity-100' : 'opacity-0'}`}

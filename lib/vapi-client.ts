@@ -55,7 +55,7 @@ export async function getVapi(): Promise<{
         // Package not installed, offline, or SDK init failure. We
         // intentionally keep this quiet and let callers degrade to
         // the legacy voice path.
-        console.warn('[v0] Vapi SDK unavailable:', err)
+        console.warn('Vapi SDK unavailable:', err)
         singleton = null
         loaderPromise = null
         return null
@@ -81,6 +81,6 @@ export function voiceToVapiOverrides(voiceElevenLabsId: string): Record<string, 
       similarityBoost: 0.8,
     },
     firstMessage:
-      "Hi, I'm your Derma AI Live concierge. You can ask me about services, bookings, or your skin goals. Tap or talk to interrupt me anytime.",
+      "Hi, I'm Derma AI Live. You can ask me about services, bookings, or your skin goals. Tap or talk to interrupt me anytime.",
   }
 }

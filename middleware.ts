@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { neon } from '@neondatabase/serverless'
+import { isDatabaseConfigured } from '@/lib/db'
+import { getClientReadableCookieOptions } from '@/lib/cookie-options'
 import { aliasFor } from '@/lib/reserved-usernames'
 import { inspectRequest } from '@/lib/firewall'
+import { isOnboardingGatedPath, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
+import {
+  extractPublicClientIp,
+  isCountryBlocked,
+  isGeoBlockExemptApiPath,
+  lookupCountryByIp,
+  normalizeCountryCode,
+  resolveRequestCountry,
+} from '@/lib/geo-blocking'
 
 // Supported countries with their currencies
 const SUPPORTED_COUNTRIES: Record<string, { currency: string; symbol: string; name: string }> = {
@@ -12,9 +23,6 @@ const SUPPORTED_COUNTRIES: Record<string, { currency: string; symbol: string; na
   GH: { currency: 'GHS', symbol: '₵', name: 'Ghana' },
   ZA: { currency: 'ZAR', symbol: 'R', name: 'South Africa' },
 }
-
-// Blocked countries
-const BLOCKED_COUNTRIES = ['IN']
 
 // ---------------------------------------------------------------------------
 // Maintenance-mode gate
@@ -43,12 +51,12 @@ async function isMaintenanceEnabled(): Promise<boolean> {
   // production database, so without this a dev preview would be
   // locked out whenever the live site is under maintenance.
   if (process.env.NODE_ENV === 'development') return false
-  if (!process.env.DATABASE_URL) return false
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return false
   if (maintenanceCache && maintenanceCache.expiresAt > Date.now()) {
     return maintenanceCache.enabled
   }
   try {
-    const sql = neon(process.env.DATABASE_URL)
+    const sql = neon(process.env.DATABASE_URL!)
     const rows = await sql`SELECT value FROM app_settings WHERE key = 'maintenance' LIMIT 1`
     const value = rows[0]?.value as { enabled?: boolean } | undefined
     const enabled = value?.enabled === true
@@ -78,13 +86,13 @@ const roleCache = new Map<string, RoleCacheEntry>()
 const ROLE_CACHE_TTL_MS = 30_000
 
 async function getSessionRole(sessionId: string): Promise<string | null> {
-  if (!process.env.DATABASE_URL) return null
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return null
   const cached = roleCache.get(sessionId)
   if (cached && cached.expiresAt > Date.now()) {
     return cached.role
   }
   try {
-    const sql = neon(process.env.DATABASE_URL)
+    const sql = neon(process.env.DATABASE_URL!)
     const rows = await sql`
       SELECT u.role
       FROM sessions s
@@ -103,6 +111,37 @@ async function getSessionRole(sessionId: string): Promise<string | null> {
   }
 }
 
+async function needsOnboardingCompletion(sessionId: string): Promise<boolean> {
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return false
+  try {
+    const sql = neon(process.env.DATABASE_URL!)
+    const rows = await sql`
+      SELECT to_jsonb(u) AS u_json
+      FROM sessions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.id = ${sessionId} AND s.expires_at > NOW()
+      LIMIT 1
+    `
+    const rawJson = rows[0]?.u_json
+    const u =
+      typeof rawJson === 'string'
+        ? (JSON.parse(rawJson) as Record<string, unknown>)
+        : rawJson && typeof rawJson === 'object'
+          ? (rawJson as Record<string, unknown>)
+          : null
+    if (!u || u.is_active === false) return false
+    return shouldRequireProfileCompletion({
+      role: typeof u.role === 'string' ? u.role : null,
+      profileComplete: u.profile_complete === true,
+      hasSocialAuth: Boolean(u.google_id || u.microsoft_id || u.x_id),
+      email: typeof u.email === 'string' ? u.email : null,
+    })
+  } catch (err) {
+    console.warn('[middleware] onboarding lookup failed:', err)
+    return false
+  }
+}
+
 // Routes that stay reachable even while maintenance is enabled. We
 // keep the admin surface open (so admins can flip the flag back off
 // from a phone) and the public auth screens (so an admin who isn't
@@ -115,6 +154,7 @@ function isMaintenanceExempt(pathname: string): boolean {
     pathname.startsWith('/signup') ||
     pathname.startsWith('/forgot-password') ||
     pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/appeal') ||
     pathname.startsWith('/blocked') ||
     // Static + framework — already excluded by the matcher below, but
     // listing them here makes the intent explicit and protects us if
@@ -134,7 +174,7 @@ export async function middleware(request: NextRequest) {
   // so even legitimate hot paths only pay ~µs in regex evaluation.
   // -----------------------------------------------------------------
   const verdict = inspectRequest(request)
-  if (!verdict.allow) {
+  if (!verdict.allow && 'reason' in verdict) {
     // Fire-and-forget record into the firewall_blocks log so the
     // admin Security Log section has something to render. We
     // intentionally don't AWAIT this — the 403 response should
@@ -142,15 +182,16 @@ export async function middleware(request: NextRequest) {
     // adding 50ms of latency to a request we're already rejecting.
     // The dedupe trigger in 610-firewall-blocks.sql keeps repeat
     // probes from the same IP from filling the table.
-    if (process.env.DATABASE_URL) {
+    if (isDatabaseConfigured(process.env.DATABASE_URL)) {
       const ip =
         request.headers.get('x-real-ip') ||
         request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
         '0.0.0.0'
       const ua = (request.headers.get('user-agent') || '').slice(0, 500)
       const path = pathname.slice(0, 500)
+      const reqGeo = (request as NextRequest & { geo?: { country?: string } }).geo?.country
       try {
-        const sql = neon(process.env.DATABASE_URL)
+        const sql = neon(process.env.DATABASE_URL!)
         // Column names match scripts/610-firewall-blocks.sql:
         // ip (TEXT), reason (TEXT), path, method, user_agent,
         // status_code, country, blocked_at (defaults to NOW()).
@@ -164,7 +205,7 @@ export async function middleware(request: NextRequest) {
             ${path},
             ${verdict.reason},
             ${verdict.status},
-            ${request.geo?.country || request.headers.get('x-vercel-ip-country') || null}
+            ${reqGeo || request.headers.get('x-vercel-ip-country') || null}
           )
         `.catch((err) => console.warn('[middleware] firewall log insert failed:', err))
       } catch (err) {
@@ -186,8 +227,55 @@ export async function middleware(request: NextRequest) {
     )
   }
 
+  // Resolve visitor country from Vercel / Cloudflare / CloudFront / GCP geo
+  // headers first; if the host proxy (e.g. Cloud Run) does not inject a geo
+  // header, fall back to a cached public-IP lookup from `x-forwarded-for` so
+  // VPN switches and geo-blocking work accurately on every host.
+  const requestGeoCountry = (request as NextRequest & { geo?: { country?: string } }).geo?.country
+  const clientIp = extractPublicClientIp(request.headers)
+  let detectedCountry = resolveRequestCountry(request.headers, requestGeoCountry)
+
+  if (!detectedCountry && clientIp) {
+    const cookieIp = request.cookies.get('geo_ip')?.value?.trim()
+    const cookieCountry = normalizeCountryCode(request.cookies.get('geo_country')?.value)
+    const cookieDetected = request.cookies.get('geo_detected')?.value === '1'
+    if (cookieDetected && cookieIp === clientIp && cookieCountry) {
+      detectedCountry = cookieCountry
+    } else {
+      detectedCountry = await lookupCountryByIp(clientIp)
+    }
+  }
+
+  const blockedRegion = isCountryBlocked(detectedCountry)
+
+  if (blockedRegion) {
+    if (pathname.startsWith('/api')) {
+      if (!isGeoBlockExemptApiPath(pathname)) {
+        return new NextResponse(
+          JSON.stringify({
+            error: 'Dermaspace is not available in your region.',
+          }),
+          {
+            status: 451,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Robots-Tag': 'noindex',
+            },
+          },
+        )
+      }
+    } else if (
+      !pathname.startsWith('/_next') &&
+      !pathname.startsWith('/blocked') &&
+      !pathname.includes('.') &&
+      pathname !== '/favicon.ico'
+    ) {
+      return NextResponse.redirect(new URL('/blocked', request.url), 307)
+    }
+  }
+
   // Skip the rest of the middleware for API routes, static files,
-  // and asset paths. The firewall above still covered them.
+  // and asset paths. The firewall and geo-block above still covered them.
   if (
     pathname.startsWith('/api') ||
     pathname.startsWith('/_next') ||
@@ -196,6 +284,14 @@ export async function middleware(request: NextRequest) {
     pathname === '/favicon.ico'
   ) {
     return NextResponse.next()
+  }
+
+  // Legacy /appeal/staff links → unified /appeal portal (the backend
+  // automatically detects staff/admin/client roles from the token or DB).
+  if (pathname === '/appeal/staff' || pathname.startsWith('/appeal/staff/')) {
+    const url = new URL('/appeal', request.url)
+    url.search = request.nextUrl.search
+    return NextResponse.redirect(url, 308)
   }
 
   // Redirect well-known aliases to their canonical routes BEFORE the
@@ -219,13 +315,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Get country from Vercel's geo headers (works on Vercel deployment)
-  const country = request.geo?.country || request.headers.get('x-vercel-ip-country') || 'NG'
-
-  // Block India
-  if (BLOCKED_COUNTRIES.includes(country) && !pathname.startsWith('/blocked')) {
-    return NextResponse.redirect(new URL('/blocked', request.url))
-  }
+  const country = detectedCountry || 'NG'
 
   // Maintenance gate — runs after geo-blocking so an admin in a
   // blocked country still hits /blocked first (which is the policy
@@ -238,34 +328,33 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // Onboarding persistence gate — if an authenticated user started via a
+  // social provider (Google, Microsoft, or X) and moved away or closed the
+  // tab before submitting /complete-profile, keep routing them back to
+  // /complete-profile whenever they visit dashboard, auth, or booking routes.
+  if (isOnboardingGatedPath(pathname)) {
+    const sessionId = request.cookies.get('session_id')?.value
+    if (sessionId && (await needsOnboardingCompletion(sessionId))) {
+      return NextResponse.redirect(new URL('/complete-profile', request.url), 307)
+    }
+  }
+
   // Set geo cookies for client-side access
   const response = NextResponse.next()
 
   const countryData = SUPPORTED_COUNTRIES[country] || SUPPORTED_COUNTRIES['NG']
+  const cookieOpts = getClientReadableCookieOptions(
+    { maxAge: 60 * 60 * 24 },
+    request,
+  )
 
-  response.cookies.set('geo_country', country, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24, // 24 hours
-    path: '/',
-  })
-
-  response.cookies.set('geo_currency', countryData.currency, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24,
-    path: '/',
-  })
-
-  response.cookies.set('geo_country_name', countryData.name, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24,
-    path: '/',
-  })
+  response.cookies.set('geo_country', country, cookieOpts)
+  response.cookies.set('geo_currency', countryData.currency, cookieOpts)
+  response.cookies.set('geo_country_name', countryData.name, cookieOpts)
+  response.cookies.set('geo_detected', detectedCountry ? '1' : '0', cookieOpts)
+  if (clientIp) {
+    response.cookies.set('geo_ip', clientIp, cookieOpts)
+  }
 
   return response
 }

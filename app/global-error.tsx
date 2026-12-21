@@ -38,7 +38,6 @@
 import { useEffect, useState } from "react"
 
 const BRAND = "#7B2D8E"
-const BRAND_DARK = "#5A1D6A"
 
 export default function GlobalError({
   error,
@@ -112,175 +111,151 @@ export default function GlobalError({
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
-        <title>{isOffline ? "You're offline" : "Something went wrong"}</title>
+        <title>
+          {isOffline
+            ? "You're offline · Dermaspace"
+            : "Something went wrong · Dermaspace"}
+        </title>
         <meta name="theme-color" content={BRAND} />
-      </head>
-      <body
-        style={{
-          margin: 0,
-          padding: 0,
-          background: "#F7F5F9",
-          color: "#0F172A",
-          fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <main
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            maxWidth: 480,
-            margin: "0 auto",
-            padding: "0 20px",
-            width: "100%",
-            boxSizing: "border-box",
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              *,*::before,*::after{box-sizing:border-box}
+              html,body{margin:0;padding:0;background:#FAF6FB;color:#1A0D1F;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+              .ds-wrap{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:32px 16px}
+              .ds-card{width:100%;max-width:540px;background:#fff;border:1px solid #E5E0EA;border-radius:16px;overflow:hidden}
+              .ds-strip{height:2px;background:${BRAND}}
+              .ds-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;border-bottom:1px solid #F1ECF5}
+              .ds-brand{display:inline-flex;align-items:center;gap:10px;min-width:0}
+              .ds-brand-mark{width:32px;height:32px;border-radius:8px;background:rgba(123,45,142,.1);color:${BRAND};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+              .ds-brand-name{font-family:Georgia,"Times New Roman",serif;font-size:16px;font-weight:600;color:#1A0D1F;letter-spacing:-.01em}
+              .ds-tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:#4B5563;white-space:nowrap}
+              .ds-dot{width:6px;height:6px;border-radius:999px;background:${BRAND};display:inline-block}
+              .ds-dot-muted{background:#9CA3AF}
+              .ds-main{padding:32px 24px 28px}
+              .ds-icon{width:48px;height:48px;border-radius:16px;background:#FAF6FB;border:1px solid #E5E0EA;color:${BRAND};display:flex;align-items:center;justify-content:center}
+              .ds-h1{margin:20px 0 0;font-family:Georgia,"Times New Roman",serif;font-size:26px;line-height:1.2;font-weight:600;color:#1A0D1F;letter-spacing:-.01em}
+              .ds-p{margin:10px 0 0;max-width:440px;font-size:14px;line-height:1.65;color:#4B5563}
+              .ds-actions{margin-top:24px;display:flex;flex-direction:column;gap:10px}
+              .ds-btn{appearance:none;width:100%;height:44px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+              .ds-btn-primary{background:${BRAND};color:#fff;border:1px solid ${BRAND}}
+              .ds-btn-primary:hover{opacity:.92}
+              .ds-btn-secondary{background:#fff;color:#1A0D1F;border:1px solid #E5E0EA}
+              .ds-btn-secondary:hover{border-color:rgba(123,45,142,.4);color:${BRAND}}
+              .ds-foot{padding:24px;border-top:1px solid #F1ECF5}
+              .ds-foot-title{margin:0;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#6B7280}
+              .ds-branches{margin-top:16px;display:grid;grid-template-columns:1fr;gap:18px;text-align:left}
+              .ds-branch-name{margin:0;font-size:14px;font-weight:600;color:#1A0D1F}
+              .ds-branch-addr{margin:3px 0 0;font-size:12px;line-height:1.5;color:#6B7280}
+              .ds-link{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;font-weight:600;color:${BRAND};text-decoration:none}
+              .ds-link:hover{text-decoration:underline}
+              .ds-email-row{margin-top:20px;padding-top:16px;border-top:1px solid #F1ECF5;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#6B7280}
+              .ds-email{font-weight:500;color:#1A0D1F;text-decoration:none;word-break:break-all}
+              .ds-email:hover{color:${BRAND};text-decoration:underline}
+              @media (min-width:560px){
+                .ds-wrap{padding:48px 24px}
+                .ds-top{padding:16px 36px}
+                .ds-main{padding:32px 36px 28px}
+                .ds-foot{padding:24px 36px}
+                .ds-h1{font-size:28px}
+                .ds-p{font-size:15px}
+                .ds-actions{flex-direction:row}
+                .ds-btn{flex:1}
+                .ds-branches{grid-template-columns:1fr 1fr;gap:0}
+                .ds-branch-first{padding-right:24px;border-right:1px solid #F1ECF5}
+                .ds-branch-second{padding-left:24px}
+              }
+            `,
           }}
-        >
-          <div style={{ paddingTop: 64, textAlign: "center" }}>
-            <div
-              aria-hidden
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: 64,
-                height: 64,
-                borderRadius: 16,
-                background: "rgba(123, 45, 142, 0.1)",
-                color: BRAND,
-                marginBottom: 24,
-              }}
-            >
-              {isOffline ? <OfflineGlyph /> : <SpaceGlyph />}
+        />
+      </head>
+      <body>
+        <main className="ds-wrap">
+          <div className="ds-card">
+            <div aria-hidden className="ds-strip" />
+            <div className="ds-top">
+              <div className="ds-brand">
+                <span className="ds-brand-mark" aria-hidden>
+                  <svg width={18} height={18} viewBox="0 0 64 64" fill="none">
+                    <path
+                      d="M21 8C10.5 16.5 6.5 31 11.5 43.2C16.8 56 32 61.5 45.5 55.2C50.2 53 54 49.6 56.8 45.4C52.6 49.4 47.2 52 41 52.8C27.2 54.6 15.2 44.8 13.8 31.2C12.9 22.5 15.8 14.2 21 8Z"
+                      fill="currentColor"
+                    />
+                    <path
+                      d="M24.2 14.8C29.4 15.6 36.2 19.6 39.2 26.8C40.5 30 40.3 33.4 39.2 35.6C35.8 35.8 30.8 34.8 27 31.6C22.4 27.7 21.8 20.6 24.2 14.8Z"
+                      fill="currentColor"
+                    />
+                    <path
+                      d="M41.2 28.4C41.8 22.8 45.6 16.8 52.6 14.8C53.6 20.4 51.4 26.8 46.6 30.2C44.8 31.4 42.8 31.9 41.2 31.7C41 30.6 41 29.5 41.2 28.4Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </span>
+                <span className="ds-brand-name">Dermaspace</span>
+              </div>
+              <span className="ds-tag">
+                <span
+                  aria-hidden
+                  className={isOffline ? "ds-dot ds-dot-muted" : "ds-dot"}
+                />
+                {isOffline ? "Offline" : "Service notice"}
+              </span>
             </div>
 
-            <h1
-              style={{
-                fontSize: 24,
-                fontWeight: 700,
-                margin: "0 0 8px 0",
-                color: "#0F172A",
-              }}
-            >
-              {isOffline ? "You\u2019re offline" : "Something went sideways"}
-            </h1>
-            <p
-              style={{
-                fontSize: 14,
-                lineHeight: 1.55,
-                color: "#475569",
-                margin: "0 0 24px 0",
-              }}
-            >
-              {isOffline
-                ? "We can\u2019t reach Dermaspace right now because your device has lost its internet connection. Check your Wi-Fi or mobile data and we\u2019ll be right back."
-                : "We hit an unexpected hiccup loading the page. It\u2019s on us, not you. Give it another go \u2014 most issues clear up with a quick retry."}
-            </p>
-
-            {isOffline ? (
-              <div
-                style={{
-                  background: "rgba(123, 45, 142, 0.05)",
-                  border: "1px solid rgba(123, 45, 142, 0.1)",
-                  borderRadius: 16,
-                  padding: 16,
-                  textAlign: "left",
-                }}
-              >
-                <p
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    margin: "0 0 8px 0",
-                    color: "#0F172A",
-                  }}
-                >
-                  Need to reach us?
-                </p>
-                <a
-                  href="tel:+2349061836625"
-                  style={{
-                    display: "block",
-                    fontSize: 14,
-                    color: BRAND,
-                    fontWeight: 500,
-                    textDecoration: "none",
-                  }}
-                >
-                  +234 906 183 6625
-                </a>
-                <p
-                  style={{
-                    fontSize: 12,
-                    color: "#64748B",
-                    margin: "8px 0 0 0",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Victoria Island: 237B Muri Okunola St
-                  <br />
-                  Ikoyi: 9 Agbeke Rotinwa Cl, Dolphin Estate
-                </p>
+            <div className="ds-main">
+              <div className="ds-icon" aria-hidden>
+                {isOffline ? <OfflineGlyph /> : <AlertCircleGlyph />}
               </div>
-            ) : null}
-          </div>
+              <h1 className="ds-h1">
+                {isOffline ? "You\u2019re offline" : "Something went wrong"}
+              </h1>
+              <p className="ds-p">
+                {isOffline
+                  ? "Your connection dropped. Pages you\u2019ve already visited still work offline."
+                  : "We hit an unexpected snag loading this page. It\u2019s on us, not you \u2014 a quick retry usually clears it right up."}
+              </p>
 
-          <div
-            style={{
-              padding: "24px 0 calc(env(safe-area-inset-bottom) + 16px) 0",
-            }}
-          >
-            <button
-              type="button"
-              onClick={tryAgain}
-              style={{
-                display: "block",
-                width: "100%",
-                height: 48,
-                borderRadius: 16,
-                background: BRAND,
-                color: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                border: "none",
-                cursor: "pointer",
-                marginBottom: 8,
-              }}
-              onMouseDown={(e) => {
-                ;(e.currentTarget as HTMLButtonElement).style.background =
-                  BRAND_DARK
-              }}
-              onMouseUp={(e) => {
-                ;(e.currentTarget as HTMLButtonElement).style.background =
-                  BRAND
-              }}
-            >
-              Try again
-            </button>
-            <a
-              href="/"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "100%",
-                height: 48,
-                borderRadius: 16,
-                background: "#F1F5F9",
-                color: "#1E293B",
-                fontSize: 14,
-                fontWeight: 600,
-                textDecoration: "none",
-                boxSizing: "border-box",
-              }}
-            >
-              Back to Home
-            </a>
+              <div className="ds-actions">
+                <button
+                  type="button"
+                  onClick={tryAgain}
+                  className="ds-btn ds-btn-primary"
+                >
+                  Try again
+                </button>
+                <a href="/" className="ds-btn ds-btn-secondary">
+                  Back to Home
+                </a>
+              </div>
+            </div>
+
+            <div className="ds-foot">
+              <p className="ds-foot-title">Reach our sanctuaries</p>
+              <div className="ds-branches">
+                <div className="ds-branch-first">
+                  <p className="ds-branch-name">Victoria Island</p>
+                  <p className="ds-branch-addr">237B Muri Okunola St, VI</p>
+                  <a href="tel:+2349061836625" className="ds-link">
+                    +234 906 183 6625
+                  </a>
+                </div>
+                <div className="ds-branch-second">
+                  <p className="ds-branch-name">Ikoyi</p>
+                  <p className="ds-branch-addr">
+                    9 Agbeke Rotinwa Cl, Dolphin Estate
+                  </p>
+                  <a href="tel:+2349013134945" className="ds-link">
+                    +234 901 313 4945
+                  </a>
+                </div>
+              </div>
+              <div className="ds-email-row">
+                <span>Prefer email?</span>
+                <a href="mailto:info@dermaspaceng.com" className="ds-email">
+                  info@dermaspaceng.com
+                </a>
+              </div>
+            </div>
           </div>
         </main>
       </body>
@@ -288,13 +263,11 @@ export default function GlobalError({
   )
 }
 
-// Tiny inline SVG glyphs — no lucide dep so this still renders if every
-// chunk failed to load.
 function OfflineGlyph() {
   return (
-    <svg width={32} height={32} viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
-        d="M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0M2 2l20 20"
+        d="M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0M12 20h.01M2 2l20 20"
         stroke="currentColor"
         strokeWidth={2}
         strokeLinecap="round"
@@ -304,11 +277,12 @@ function OfflineGlyph() {
   )
 }
 
-function SpaceGlyph() {
+function AlertCircleGlyph() {
   return (
-    <svg width={32} height={32} viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={2} />
       <path
-        d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+        d="M12 8v4M12 16h.01"
         stroke="currentColor"
         strokeWidth={2}
         strokeLinecap="round"

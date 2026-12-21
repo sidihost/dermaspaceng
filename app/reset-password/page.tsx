@@ -2,15 +2,15 @@
 
 import { useState, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Lock, Eye, EyeOff, Check, AlertCircle } from 'lucide-react'
 import PageLoader from '@/components/shared/page-loader'
+import { clearCachedUser } from '@/lib/auth-cache'
 
 function ResetPasswordForm() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
-  
+
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -67,6 +67,7 @@ function ResetPasswordForm() {
     try {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password })
       })
@@ -78,6 +79,7 @@ function ResetPasswordForm() {
         return
       }
 
+      clearCachedUser()
       setIsSuccess(true)
     } catch {
       setError('Something went wrong. Please try again.')
@@ -109,7 +111,7 @@ function ResetPasswordForm() {
               Your password has been reset. You can now sign in with your new password.
             </p>
             <button
-              onClick={() => router.push('/signin')}
+              onClick={() => window.location.replace('/signin')}
               className="w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
             >
               Sign In

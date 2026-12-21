@@ -129,6 +129,10 @@ export default function AdminTransactionsPage() {
   const [total, setTotal] = useState(0)
   const limit = 20
 
+  // Bulk reconciliation
+  const [reconcilingAll, setReconcilingAll] = useState(false)
+  const [reconcileSummary, setReconcileSummary] = useState<string | null>(null)
+
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -158,8 +162,8 @@ export default function AdminTransactionsPage() {
       params.append('limit', limit.toString())
       params.append('offset', ((page - 1) * limit).toString())
       if (search) params.append('search', search)
-      if (statusFilter) params.append('status', statusFilter)
-      if (typeFilter) params.append('type', typeFilter)
+      if (statusFilter && statusFilter !== 'all') params.append('status', statusFilter)
+      if (typeFilter && typeFilter !== 'all') params.append('type', typeFilter)
       if (dateFrom) params.append('startDate', dateFrom)
       if (dateTo) params.append('endDate', dateTo)
 
@@ -190,7 +194,7 @@ export default function AdminTransactionsPage() {
   }
 
   // ---- Derived chart data (built from the loaded page) ------------------
-  // 7-day revenue trend — sum of completed credit/refund amounts per day.
+  // 7-day revenue trend — completed payments (debits) minus refunds in NGN.
   const revenueTrend = useMemo(() => {
     const days: { key: string; label: string; revenue: number }[] = []
     const now = new Date()
@@ -207,12 +211,15 @@ export default function AdminTransactionsPage() {
     const byKey = new Map(days.map((d) => [d.key, d]))
     for (const t of transactions) {
       if (t.status !== 'completed') continue
-      if (t.type === 'debit') continue
+      if (t.type !== 'debit' && t.type !== 'refund') continue
       const key = new Date(t.created_at).toISOString().split('T')[0]
       const bucket = byKey.get(key)
-      if (bucket) bucket.revenue += t.amount / 100
+      if (bucket) {
+        const amt = Number(t.amount) || 0
+        bucket.revenue += t.type === 'refund' ? -amt : amt
+      }
     }
-    return days
+    return days.map((d) => ({ ...d, revenue: Math.max(0, d.revenue) }))
   }, [transactions])
 
   // Payment-method mix across the loaded transactions.
@@ -299,6 +306,32 @@ export default function AdminTransactionsPage() {
     a.click()
   }
 
+  const handleReconcileAll = async () => {
+    if (reconcilingAll) return
+    setReconcilingAll(true)
+    setReconcileSummary(null)
+    try {
+      const res = await fetch('/api/admin/transactions/reconcile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reconcile_all' }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setReconcileSummary(data.error || 'Reconciliation failed')
+      } else {
+        setReconcileSummary(
+          `Checked ${data.checked ?? 0}: ${data.credited ?? 0} confirmed, ${data.failed ?? 0} failed, ${data.cancelled ?? 0} cancelled, ${data.stillPending ?? 0} still pending.`,
+        )
+        await fetchTransactions()
+      }
+    } catch {
+      setReconcileSummary('Failed to reconcile pending transactions')
+    } finally {
+      setReconcilingAll(false)
+    }
+  }
+
   const totalPages = Math.ceil(total / limit) || 1
 
   return (
@@ -314,11 +347,34 @@ export default function AdminTransactionsPage() {
             Monitor all payment transactions and wallet activities across every customer.
           </p>
         </div>
-        <Button onClick={exportToCSV} variant="outline" className="gap-2 self-start sm:self-auto">
-          <Download className="h-4 w-4" />
-          Export CSV
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Button
+            onClick={handleReconcileAll}
+            disabled={reconcilingAll}
+            className="gap-2 bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white"
+          >
+            <RefreshCw className={cn('h-4 w-4', reconcilingAll && 'animate-spin')} />
+            {reconcilingAll ? 'Reconciling…' : 'Reconcile Pending'}
+          </Button>
+          <Button onClick={exportToCSV} variant="outline" className="gap-2">
+            <Download className="h-4 w-4" />
+            Export CSV
+          </Button>
+        </div>
       </header>
+
+      {reconcileSummary && (
+        <div className="rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/5 px-4 py-3 text-sm text-[#5A1D6A] flex items-center justify-between gap-3">
+          <span>{reconcileSummary}</span>
+          <button
+            type="button"
+            onClick={() => setReconcileSummary(null)}
+            className="text-xs font-semibold hover:underline flex-shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* KPI tiles */}
       {stats && (
@@ -360,7 +416,7 @@ export default function AdminTransactionsPage() {
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-5"
+          className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 p-5"
         >
           <div className="flex items-center justify-between mb-1">
             <div>
@@ -378,12 +434,6 @@ export default function AdminTransactionsPage() {
               className="h-[200px] w-full"
             >
               <AreaChart data={revenueTrend} margin={{ left: 4, right: 8, top: 8, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={PLUM} stopOpacity={0.28} />
-                    <stop offset="100%" stopColor={PLUM} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#F1F1F4" />
                 <XAxis
                   dataKey="label"
@@ -407,7 +457,8 @@ export default function AdminTransactionsPage() {
                   dataKey="revenue"
                   stroke={PLUM}
                   strokeWidth={2.5}
-                  fill="url(#revFill)"
+                  fill={PLUM}
+                  fillOpacity={0.12}
                   dot={{ r: 3, fill: PLUM, strokeWidth: 0 }}
                   activeDot={{ r: 5 }}
                 />
@@ -426,7 +477,7 @@ export default function AdminTransactionsPage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.08 }}
-          className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5"
+          className="bg-white rounded-2xl border border-gray-100 p-5"
         >
           <h2 className="text-sm font-semibold text-gray-900">Payment methods</h2>
           <p className="text-xs text-gray-500 mb-2">Across loaded transactions</p>
@@ -474,7 +525,7 @@ export default function AdminTransactionsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4">
         <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
           <div className="w-full sm:flex-1 sm:min-w-[220px]">
             <div className="relative">
@@ -540,7 +591,7 @@ export default function AdminTransactionsPage() {
       </div>
 
       {/* Transactions table */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {isLoading ? (
           <div className="p-12 text-center">
             <div className="w-8 h-8 border-2 border-[#7B2D8E] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
@@ -734,17 +785,18 @@ function KpiTile({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5 shadow-sm"
+      className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5 flex flex-col justify-between gap-2.5"
     >
-      <div className="flex items-center gap-3">
-        <div className={cn('flex h-11 w-11 items-center justify-center rounded-xl shrink-0', tint)}>
-          <Icon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs sm:text-sm text-gray-500 truncate">{label}</p>
-          <p className="text-lg sm:text-xl font-bold text-gray-900 truncate">{value}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs sm:text-sm font-medium text-gray-500 leading-snug">{label}</p>
+        <div className={cn('flex h-8 w-8 items-center justify-center rounded-lg shrink-0', tint)}>
+          <Icon className="h-4 w-4" />
         </div>
       </div>
+      <p className="text-base sm:text-xl font-bold text-gray-900 tabular-nums leading-tight break-words">
+        {value}
+      </p>
     </motion.div>
   )
 }
+

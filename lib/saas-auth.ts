@@ -1,8 +1,10 @@
 import { sql } from '@/lib/db'
 import { cookies } from 'next/headers'
+import type { NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { ensureSaasSchema } from '@/lib/saas-db'
+import { getAuthCookieOptions, type CookieRequestHint } from '@/lib/cookie-options'
 
 // ---------------------------------------------------------------------------
 // lib/saas-auth.ts
@@ -38,12 +40,34 @@ export interface Tenant {
   activated_at: string | null
 }
 
-const TENANT_COLUMNS = sql`
-  id, company_name, contact_name, contact_email, public_key, status,
-  plan_price_kobo, subscription_expires_at, brand_name, assistant_name,
-  brand_color, welcome_message, logo_url, business_context, launcher_label,
-  allowed_domains, created_at, activated_at
-`
+function mapTenantRow(row: Record<string, unknown>): Tenant {
+  return {
+    id: String(row.id),
+    company_name: String(row.company_name ?? ''),
+    contact_name: String(row.contact_name ?? ''),
+    contact_email: String(row.contact_email ?? ''),
+    public_key: String(row.public_key ?? ''),
+    status:
+      row.status === 'active' || row.status === 'suspended' || row.status === 'pending'
+        ? row.status
+        : 'pending',
+    plan_price_kobo: Number(row.plan_price_kobo ?? 0) || 0,
+    subscription_expires_at:
+      row.subscription_expires_at != null ? String(row.subscription_expires_at) : null,
+    brand_name: String(row.brand_name ?? ''),
+    assistant_name: String(row.assistant_name ?? 'Assistant'),
+    brand_color: String(row.brand_color ?? '#7B2D8E'),
+    welcome_message: String(row.welcome_message ?? ''),
+    logo_url: typeof row.logo_url === 'string' ? row.logo_url : null,
+    business_context:
+      typeof row.business_context === 'string' ? row.business_context : null,
+    launcher_label: String(row.launcher_label ?? 'Ask AI'),
+    allowed_domains:
+      typeof row.allowed_domains === 'string' ? row.allowed_domains : null,
+    created_at: String(row.created_at ?? ''),
+    activated_at: row.activated_at != null ? String(row.activated_at) : null,
+  }
+}
 
 export function generatePublicKey(): string {
   // URL-safe, non-secret identifier embedded in customer HTML.
@@ -63,7 +87,9 @@ export async function createTenant(data: {
   await ensureSaasSchema()
   const email = data.contactEmail.trim().toLowerCase()
   try {
-    const existing = await sql`SELECT id FROM derma_saas_tenants WHERE contact_email = ${email}`
+    const existing = await sql`
+      SELECT id FROM derma_saas_tenants WHERE LOWER(contact_email) = ${email} LIMIT 1
+    `
     if (existing.length > 0) {
       return { tenant: null, error: 'An account with this email already exists.' }
     }
@@ -81,9 +107,10 @@ export async function createTenant(data: {
         ${data.companyName.trim()}, 'Assistant',
         ${'Hi! Welcome to ' + data.companyName.trim() + '. How can I help you today?'}
       )
-      RETURNING ${TENANT_COLUMNS}
+      RETURNING *
     `
-    return { tenant: rows[0] as Tenant, error: null }
+    const raw = rows[0] as Record<string, unknown> | undefined
+    return { tenant: raw ? mapTenantRow(raw) : null, error: null }
   } catch (err) {
     console.error('[saas-auth] createTenant failed:', err)
     return { tenant: null, error: 'Could not create your account. Please try again.' }
@@ -98,16 +125,17 @@ export async function authenticateTenant(
   try {
     const rows = await sql`
       SELECT id, password_hash FROM derma_saas_tenants
-      WHERE contact_email = ${email.trim().toLowerCase()}
+      WHERE LOWER(contact_email) = ${email.trim().toLowerCase()}
+      LIMIT 1
     `
     if (rows.length === 0) {
       return { tenant: null, error: 'Invalid email or password.' }
     }
-    const ok = await bcrypt.compare(password, rows[0].password_hash as string)
+    const ok = await bcrypt.compare(password, String(rows[0].password_hash || ''))
     if (!ok) {
       return { tenant: null, error: 'Invalid email or password.' }
     }
-    const tenant = await getTenantById(rows[0].id as string)
+    const tenant = await getTenantById(String(rows[0].id))
     return { tenant, error: tenant ? null : 'Account not found.' }
   } catch (err) {
     console.error('[saas-auth] authenticateTenant failed:', err)
@@ -117,9 +145,11 @@ export async function authenticateTenant(
 
 export async function getTenantById(id: string): Promise<Tenant | null> {
   try {
-    const rows = await sql`SELECT ${TENANT_COLUMNS} FROM derma_saas_tenants WHERE id = ${id}`
-    return (rows[0] as Tenant) ?? null
-  } catch {
+    const rows = await sql`SELECT * FROM derma_saas_tenants WHERE id = ${id} LIMIT 1`
+    const raw = rows[0] as Record<string, unknown> | undefined
+    return raw ? mapTenantRow(raw) : null
+  } catch (err) {
+    console.error('[saas-auth] getTenantById failed:', err)
     return null
   }
 }
@@ -127,9 +157,13 @@ export async function getTenantById(id: string): Promise<Tenant | null> {
 export async function getTenantByPublicKey(publicKey: string): Promise<Tenant | null> {
   await ensureSaasSchema()
   try {
-    const rows = await sql`SELECT ${TENANT_COLUMNS} FROM derma_saas_tenants WHERE public_key = ${publicKey}`
-    return (rows[0] as Tenant) ?? null
-  } catch {
+    const rows = await sql`
+      SELECT * FROM derma_saas_tenants WHERE public_key = ${publicKey} LIMIT 1
+    `
+    const raw = rows[0] as Record<string, unknown> | undefined
+    return raw ? mapTenantRow(raw) : null
+  } catch (err) {
+    console.error('[saas-auth] getTenantByPublicKey failed:', err)
     return null
   }
 }
@@ -141,45 +175,77 @@ export async function createTenantSession(tenantId: string): Promise<string> {
     VALUES (${tenantId}, ${expiresAt.toISOString()})
     RETURNING id
   `
-  return rows[0].id as string
+  return String(rows[0].id)
 }
 
-export async function setTenantSessionCookie(sessionId: string): Promise<void> {
+export function applyTenantSessionCookie(
+  response: NextResponse,
+  sessionId: string,
+  request?: CookieRequestHint,
+): void {
+  response.cookies.set(
+    SAAS_SESSION_COOKIE,
+    sessionId,
+    getAuthCookieOptions({ maxAge: SESSION_TTL_DAYS * 24 * 60 * 60 }, request),
+  )
+}
+
+export async function setTenantSessionCookie(
+  sessionId: string,
+  request?: CookieRequestHint,
+): Promise<void> {
   const cookieStore = await cookies()
-  cookieStore.set(SAAS_SESSION_COOKIE, sessionId, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
-  })
+  cookieStore.set(
+    SAAS_SESSION_COOKIE,
+    sessionId,
+    getAuthCookieOptions({ maxAge: SESSION_TTL_DAYS * 24 * 60 * 60 }, request),
+  )
 }
 
 export async function getCurrentTenant(): Promise<Tenant | null> {
+  let sessionId: string | undefined
   try {
     const cookieStore = await cookies()
-    const sessionId = cookieStore.get(SAAS_SESSION_COOKIE)?.value
-    if (!sessionId) return null
+    sessionId = cookieStore.get(SAAS_SESSION_COOKIE)?.value
+  } catch {
+    return null
+  }
+  if (!sessionId) return null
+
+  try {
     await ensureSaasSchema()
     const rows = await sql`
       SELECT tenant_id FROM derma_saas_sessions
       WHERE id = ${sessionId} AND expires_at > NOW()
+      LIMIT 1
     `
     if (rows.length === 0) return null
-    return getTenantById(rows[0].tenant_id as string)
-  } catch {
+    return getTenantById(String(rows[0].tenant_id))
+  } catch (err) {
+    console.error('[saas-auth] getCurrentTenant failed:', err)
     return null
   }
 }
 
-export async function destroyTenantSession(): Promise<void> {
+export async function destroyTenantSession(
+  response?: NextResponse,
+  request?: CookieRequestHint,
+): Promise<void> {
   try {
     const cookieStore = await cookies()
     const sessionId = cookieStore.get(SAAS_SESSION_COOKIE)?.value
     if (sessionId) {
       await sql`DELETE FROM derma_saas_sessions WHERE id = ${sessionId}`
     }
-    cookieStore.delete(SAAS_SESSION_COOKIE)
+    const expiredOpts = getAuthCookieOptions(
+      { maxAge: 0, expires: new Date(0) },
+      request,
+    )
+    if (response) {
+      response.cookies.set(SAAS_SESSION_COOKIE, '', expiredOpts)
+    } else {
+      cookieStore.set(SAAS_SESSION_COOKIE, '', expiredOpts)
+    }
   } catch {
     /* best-effort */
   }

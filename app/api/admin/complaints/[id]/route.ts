@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
+import { invalidateAfterQueueWrite } from '@/lib/stats-cache'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 /**
  * GET /api/admin/complaints/[id]?source=ticket|complaint
@@ -86,7 +86,7 @@ export async function GET(
       },
     })
   } catch (error) {
-    console.error('[v0] Get complaint detail error:', error)
+    console.error('Get complaint detail error:', error)
     const message = error instanceof Error ? error.message : 'Failed to fetch'
     return NextResponse.json({ error: message }, { status: 500 })
   }
@@ -142,6 +142,7 @@ export async function DELETE(
       } catch {
         /* logging never blocks */
       }
+      await invalidateAfterQueueWrite()
       return NextResponse.json({ ok: true })
     }
 
@@ -166,9 +167,10 @@ export async function DELETE(
     } catch {
       /* logging never blocks */
     }
+    await invalidateAfterQueueWrite()
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error('[v0] Delete complaint error:', error)
+    console.error('Delete complaint error:', error)
     const message = error instanceof Error ? error.message : 'Failed to delete'
     return NextResponse.json({ error: message }, { status: 500 })
   }

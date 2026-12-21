@@ -15,6 +15,7 @@ import { TicketReviewPrompt } from '@/components/support/ticket-review-prompt'
 import { AttachmentList } from '@/components/shared/attachment-list'
 import { AttachmentComposer } from '@/components/shared/attachment-composer'
 import type { ReplyAttachment } from '@/lib/attachments'
+import { clearCachedUser } from '@/lib/auth-cache'
 
 interface UserData {
   id: string
@@ -67,11 +68,13 @@ function StaffAvatar({
   name,
   avatarUrl,
   role,
+  gender,
   size = 36,
 }: {
   name?: string | null
   avatarUrl?: string | null
   role?: string | null
+  gender?: string | null
   size?: number
 }) {
   const dim = `${size}px`
@@ -80,7 +83,7 @@ function StaffAvatar({
   // (legacy ticket_responses rows where responder_type was bare
   // 'staff' but the joined users row was missing entirely).
   const resolved =
-    resolveAdminAvatar(avatarUrl, role) ?? STAFF_DEFAULT_AVATAR
+    resolveAdminAvatar(avatarUrl, role, gender) ?? STAFF_DEFAULT_AVATAR
   const initials = (() => {
     if (!name) return ''
     const parts = name.trim().split(/\s+/)
@@ -119,6 +122,7 @@ interface TicketResponse {
   // role-specific default when no upload exists.
   staff_avatar_url?: string | null
   staff_role?: string | null
+  staff_gender?: string | null
   /** File attachments uploaded with this response (images / PDFs). */
   attachments?: ReplyAttachment[] | null
 }
@@ -272,18 +276,29 @@ export default function TicketDetailPage() {
 
     const init = async () => {
       try {
+        const reqOpts: RequestInit = { credentials: 'include', cache: 'no-store' }
+        const returnPath = `/dashboard/support/${encodeURIComponent(ticketId)}`
         // Check auth
-        const authRes = await fetch('/api/auth/me')
+        const authRes = await fetch('/api/auth/me', reqOpts)
+        if (authRes.status === 401) {
+          clearCachedUser()
+          router.replace(`/signin?redirect=${encodeURIComponent(returnPath)}`)
+          return
+        }
         if (!authRes.ok) {
-          router.push('/signin?redirect=/dashboard/support')
           return
         }
         const authData = await authRes.json()
         if (cancelled) return
+        if (!authData?.user) {
+          clearCachedUser()
+          router.replace(`/signin?redirect=${encodeURIComponent(returnPath)}`)
+          return
+        }
         setUser(authData.user)
 
         // Fetch ticket details
-        const ticketRes = await fetch(`/api/tickets/${ticketId}`)
+        const ticketRes = await fetch(`/api/tickets/${ticketId}`, reqOpts)
         if (!ticketRes.ok) {
           router.push('/dashboard/support')
           return
@@ -625,6 +640,7 @@ export default function TicketDetailPage() {
                             name={response.staff_name}
                             avatarUrl={response.staff_avatar_url}
                             role={response.staff_role}
+                            gender={response.staff_gender}
                           />
                         ) : (
                           <UserAvatar user={user} />

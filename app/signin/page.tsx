@@ -8,20 +8,40 @@ import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
 import { startAuthentication } from '@simplewebauthn/browser'
 import PageLoader from '@/components/shared/page-loader'
 import Header from '@/components/layout/header'
+import { XAuthButton } from '@/components/auth/x-auth-button'
+import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
+import { buildAppealHref, normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
+
+const SIGNIN_BOUNCE_KEY = 'ds.signinAutoRedirect'
+const SIGNIN_BOUNCE_WINDOW_MS = 4000
+
+function getRedirectSubtitle(target: string): string {
+  if (target === '/complete-profile') return 'Redirecting to finish your profile...'
+  if (target.startsWith('/admin')) return 'Redirecting to admin console...'
+  if (target.startsWith('/staff')) return 'Redirecting to staff portal...'
+  return 'Redirecting to your account...'
+}
 
 function SignInForm() {
   const searchParams = useSearchParams()
-  const redirectTo = searchParams.get('redirect') || '/dashboard'
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
   const captchaRef = useRef<HCaptchaRef>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
   const [error, setError] = useState('')
+  const [appealToken, setAppealToken] = useState('')
+  const [suspendedEmail, setSuspendedEmail] = useState('')
   const [showToast, setShowToast] = useState(false)
+  const [toastSubtitle, setToastSubtitle] = useState('Redirecting to your account...')
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [showNoPasskeyModal, setShowNoPasskeyModal] = useState(false)
-  
+
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -45,7 +65,11 @@ function SignInForm() {
     const detail = searchParams.get('detail')
     const map: Record<string, string> = {
       x_auth_failed: "X declined the sign-in. Please try again.",
+      x_cancelled: "You cancelled the X sign-in. Pick a method to continue.",
       x_not_configured: "X sign-in isn't configured yet — please use email or Google.",
+      google_auth_failed: "Google declined the sign-in. Please try again.",
+      google_not_configured:
+        "Google sign-in isn't configured yet — please use email or another method.",
       microsoft_auth_failed: "Microsoft declined the sign-in. Please try again.",
       microsoft_not_configured:
         "Microsoft sign-in isn't configured yet — please use email or Google.",
@@ -62,32 +86,85 @@ function SignInForm() {
       const xMsg = [reason, detail].filter(Boolean).join(': ')
       msg += ` (X said: ${xMsg})`
     }
+    if (code === 'account_suspended') {
+      const tokenParam = searchParams.get('appeal_token')
+      const emailParam = searchParams.get('email')
+      if (tokenParam) setAppealToken(tokenParam)
+      if (emailParam) setSuspendedEmail(emailParam)
+    }
     setError(msg)
   }, [searchParams])
 
   useEffect(() => {
+    let cancelled = false
     const checkAuth = async () => {
       try {
-        const res = await fetch('/api/auth/me')
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        if (cancelled) return
         if (res.ok) {
           const data = await res.json()
           if (data.user) {
+            commitAuthenticatedUser(data.user)
+            const target = resolvePostAuthRedirect(explicitRedirect || null, data.user)
+
+            // Circuit breaker: if we just auto-redirected to this exact target
+            // within the last few seconds and got bounced back to /signin (e.g.
+            // a destination route denied access), stop infinite-looping and let
+            // the user navigate or sign in cleanly.
+            try {
+              const rawBounce = window.sessionStorage.getItem(SIGNIN_BOUNCE_KEY)
+              if (rawBounce) {
+                const parsed = JSON.parse(rawBounce) as { target?: string; at?: number }
+                if (
+                  parsed.target === target &&
+                  typeof parsed.at === 'number' &&
+                  Date.now() - parsed.at < SIGNIN_BOUNCE_WINDOW_MS
+                ) {
+                  window.sessionStorage.removeItem(SIGNIN_BOUNCE_KEY)
+                  const fallbackTarget = resolvePostAuthRedirect(null, data.user)
+                  if (fallbackTarget !== target) {
+                    setToastSubtitle(getRedirectSubtitle(fallbackTarget))
+                    setShowToast(true)
+                    setIsCheckingAuth(false)
+                    setTimeout(() => {
+                      window.location.replace(fallbackTarget)
+                    }, 400)
+                    return
+                  }
+                  setIsCheckingAuth(false)
+                  return
+                }
+              }
+              window.sessionStorage.setItem(
+                SIGNIN_BOUNCE_KEY,
+                JSON.stringify({ target, at: Date.now() }),
+              )
+            } catch {
+              /* sessionStorage unavailable */
+            }
+
+            setToastSubtitle(getRedirectSubtitle(target))
             setShowToast(true)
-            setTimeout(() => {
-              window.location.href = redirectTo
-            }, 2000)
-          } else {
             setIsCheckingAuth(false)
+            setTimeout(() => {
+              window.location.replace(target)
+            }, 350)
+            return
           }
-        } else {
-          setIsCheckingAuth(false)
         }
+        if (!cancelled) setIsCheckingAuth(false)
       } catch {
-        setIsCheckingAuth(false)
+        if (!cancelled) setIsCheckingAuth(false)
       }
     }
-    checkAuth()
-  }, [redirectTo])
+    void checkAuth()
+    return () => {
+      cancelled = true
+    }
+  }, [explicitRedirect])
 
   if (isCheckingAuth) {
     return <PageLoader />
@@ -97,13 +174,13 @@ function SignInForm() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-3 px-6 py-4 bg-white rounded-2xl shadow-lg border border-[#7B2D8E]/20 mb-4">
+          <div className="flex items-center gap-3 px-6 py-4 bg-white rounded-2xl border border-[#7B2D8E]/20 mb-4">
             <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center">
               <Check className="w-5 h-5 text-[#7B2D8E]" />
             </div>
             <div>
               <p className="font-semibold text-gray-900">Already Signed In</p>
-              <p className="text-sm text-gray-500">Redirecting to dashboard...</p>
+              <p className="text-sm text-gray-500">{toastSubtitle}</p>
             </div>
           </div>
           <div className="w-8 h-8 border-2 border-[#7B2D8E] border-t-transparent rounded-full animate-spin" />
@@ -115,6 +192,8 @@ function SignInForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setAppealToken('')
+    setSuspendedEmail('')
 
     if (!captchaToken) {
       setError('Please complete the captcha')
@@ -122,10 +201,12 @@ function SignInForm() {
     }
 
     setIsLoading(true)
+    let navigating = false
 
     try {
       const res = await fetch('/api/auth/signin', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
@@ -136,6 +217,12 @@ function SignInForm() {
       const data = await res.json()
 
       if (!res.ok) {
+        if (typeof data.appealToken === 'string' && data.appealToken) {
+          setAppealToken(data.appealToken)
+        }
+        if (typeof data.suspendedEmail === 'string' && data.suspendedEmail) {
+          setSuspendedEmail(data.suspendedEmail)
+        }
         setError(data.error || 'Invalid email or password')
         // Reset captcha so user can try again
         setCaptchaToken('')
@@ -145,34 +232,50 @@ function SignInForm() {
 
       // Check if 2FA is required - redirect to 2FA page
       if (data.requires2FA) {
+        clearCachedUser()
         const params = new URLSearchParams({
           token: data.partialToken,
-          redirect: redirectTo
         })
-        window.location.href = `/signin/2fa?${params.toString()}`
+        if (explicitRedirect) {
+          params.set('redirect', explicitRedirect)
+        }
+        navigating = true
+        window.location.replace(`/signin/2fa?${params.toString()}`)
         return
       }
 
-      // Use window.location for a full page navigation to ensure cookies are recognized
-      window.location.href = redirectTo
+      try {
+        window.sessionStorage.removeItem(SIGNIN_BOUNCE_KEY)
+      } catch {
+        /* ignore */
+      }
+      commitAuthenticatedUser(data.user)
+      navigating = true
+      // Use window.location.replace for a full page navigation so SSR RootLayout
+      // re-hydrates with the newly set session cookies and Back doesn't revisit /signin.
+      window.location.replace(resolvePostAuthRedirect(explicitRedirect || null, data.user))
     } catch {
       setError('Something went wrong. Please try again.')
       // Reset captcha on error
       setCaptchaToken('')
       captchaRef.current?.reset()
     } finally {
-      setIsLoading(false)
+      if (!navigating) {
+        setIsLoading(false)
+      }
     }
   }
 
   const handlePasskeySignIn = async () => {
     setPasskeyLoading(true)
     setError('')
+    let navigating = false
 
     try {
       // Get authentication options - email is optional for passkey auth
       const optionsRes = await fetch('/api/auth/passkey/authenticate/options', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email || undefined })
       })
@@ -182,7 +285,6 @@ function SignInForm() {
         // Show friendly modal instead of error if no passkeys found
         if (data.error?.includes('No passkeys') || optionsRes.status === 404) {
           setShowNoPasskeyModal(true)
-          setPasskeyLoading(false)
           return
         }
         throw new Error(data.error || 'Authentication failed')
@@ -190,18 +292,13 @@ function SignInForm() {
 
       const options = await optionsRes.json()
       const { challengeId, ...authOptions } = options
-      
-      console.log('[v0] Passkey auth - rpID from server:', authOptions.rpId)
-      console.log('[v0] Passkey auth - current origin:', window.location.origin)
-      console.log('[v0] Passkey auth - challengeId:', challengeId)
-      
+
       const credential = await startAuthentication({ optionsJSON: authOptions })
-      
-      console.log('[v0] Passkey auth - credential.id:', credential.id?.substring(0, 30) + '...')
 
       // Verify authentication
       const verifyRes = await fetch('/api/auth/passkey/authenticate/verify', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email || undefined, credential, challengeId })
       })
@@ -209,26 +306,43 @@ function SignInForm() {
       const verifyData = await verifyRes.json()
 
       if (!verifyRes.ok) {
+        if (typeof verifyData.appealToken === 'string' && verifyData.appealToken) {
+          setAppealToken(verifyData.appealToken)
+        }
+        if (typeof verifyData.suspendedEmail === 'string' && verifyData.suspendedEmail) {
+          setSuspendedEmail(verifyData.suspendedEmail)
+        }
         throw new Error(verifyData.error || 'Authentication failed')
       }
 
       // Check if 2FA is required - redirect to 2FA page
       if (verifyData.requires2FA) {
+        clearCachedUser()
         const params = new URLSearchParams({
           token: verifyData.partialToken,
-          redirect: redirectTo
         })
-        window.location.href = `/signin/2fa?${params.toString()}`
+        if (explicitRedirect) {
+          params.set('redirect', explicitRedirect)
+        }
+        navigating = true
+        window.location.replace(`/signin/2fa?${params.toString()}`)
         return
       }
 
-      // Use window.location for a full page navigation to ensure cookies are recognized
-      window.location.href = redirectTo
+      try {
+        window.sessionStorage.removeItem(SIGNIN_BOUNCE_KEY)
+      } catch {
+        /* ignore */
+      }
+      commitAuthenticatedUser(verifyData.user)
+      navigating = true
+      window.location.replace(
+        resolvePostAuthRedirect(explicitRedirect || null, verifyData.user),
+      )
     } catch (err) {
       // Convert technical WebAuthn errors to user-friendly messages
       const errorMessage = err instanceof Error ? err.message : 'Passkey authentication failed'
-      console.log('[v0] Passkey auth error:', errorMessage)
-      
+
       if (errorMessage.includes('timed out') || errorMessage.includes('not allowed')) {
         setError('Passkey authentication was cancelled or timed out. Please try again.')
       } else if (errorMessage.includes('not supported')) {
@@ -243,9 +357,23 @@ function SignInForm() {
         setError(errorMessage || 'Unable to sign in with passkey. Please try using your password instead.')
       }
     } finally {
-      setPasskeyLoading(false)
+      if (!navigating) {
+        setPasskeyLoading(false)
+      }
     }
   }
+
+  const urlIsSuspended = searchParams.get('error') === 'account_suspended'
+  const effectiveAppealToken =
+    appealToken || (urlIsSuspended ? searchParams.get('appeal_token') || '' : '')
+  const effectiveSuspendedEmail =
+    suspendedEmail ||
+    (urlIsSuspended ? normalizePrefillEmail(searchParams.get('email')) : '') ||
+    normalizePrefillEmail(formData.email)
+  const appealHref = buildAppealHref({
+    token: effectiveAppealToken,
+    email: effectiveSuspendedEmail,
+  })
 
   return (
     <>
@@ -260,7 +388,7 @@ function SignInForm() {
         for thumbs). Desktop: a two-column layout — form on the left,
         brand panel on the right — sitting under the marketing header. */}
     <main className="min-h-screen lg:min-h-[calc(100vh-68px)] bg-white lg:grid lg:grid-cols-2">
-      <section className="flex flex-col items-center sm:bg-gradient-to-b sm:from-[#F7F1F9] sm:via-white sm:to-white lg:bg-white lg:bg-none px-4 pt-8 pb-16 sm:pt-16 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
+      <section className="flex flex-col items-center bg-white px-4 pt-8 pb-16 sm:pt-16 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
       <div className="w-full max-w-sm">
         {/* Inline logo — only on mobile/tablet. Desktop already has
             the full marketing header above, so a second logo in the
@@ -277,11 +405,8 @@ function SignInForm() {
           />
         </Link>
 
-        {/* Card shell. On mobile it's a naked div (no border, no
-            padding) so the form feels native; on sm+ it becomes a
-            subtle rounded card with a thin border and faint shadow.
-            This gives the desktop page a "surface" without shouting. */}
-        <div className="sm:bg-white sm:border sm:border-gray-200/80 sm:rounded-2xl sm:p-8 sm:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(123,45,142,0.15)]">
+        {/* Flat bordered card shell on sm+; borderless native flow on mobile. */}
+        <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8">
         <div className="text-center mb-6">
           <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">Sign in</h1>
           <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
@@ -291,7 +416,15 @@ function SignInForm() {
 
         {error && (
           <div className="mb-6 p-4 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E]">
-            {error}
+            <p>{error}</p>
+            {/suspended/i.test(error) && (
+              <Link
+                href={appealHref}
+                className="mt-2 inline-block text-xs font-semibold text-[#7B2D8E] underline underline-offset-2 hover:text-[#5A1D6A]"
+              >
+                Submit an account appeal
+              </Link>
+            )}
           </div>
         )}
 
@@ -301,7 +434,11 @@ function SignInForm() {
             matches the ordering most users (and modern auth UX) expect. */}
         <div className="space-y-3">
           <a
-            href="/api/auth/google"
+            href={
+              explicitRedirect
+                ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/google'
+            }
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -325,24 +462,28 @@ function SignInForm() {
             Sign in with Google
           </a>
 
-          {/* Sign in with X — kicks off PKCE flow handled by
-              /api/auth/x → /api/auth/x/callback. */}
-          <a
-            href="/api/auth/x"
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
-          >
-            <svg className="w-5 h-5 text-gray-900" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
-            </svg>
-            Sign in with X
-          </a>
+          {/* Sign in with X — opens X OAuth 2.0 PKCE popup handled by
+              /api/auth/x → /api/auth/x/callback → /api/auth/x/handoff. */}
+          <XAuthButton
+            mode="signin"
+            redirectTo={explicitRedirect || undefined}
+            onError={setError}
+            onSuspended={({ appealToken: tok, email: mail }) => {
+              if (tok) setAppealToken(tok)
+              if (mail) setSuspendedEmail(mail)
+            }}
+          />
 
           {/* Sign in with Microsoft — uses the standard OAuth 2.0 /
               OIDC flow against login.microsoftonline.com. Supports both
               personal Microsoft accounts and Azure AD work/school
               accounts via the "common" tenant. */}
           <a
-            href="/api/auth/microsoft"
+            href={
+              explicitRedirect
+                ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/microsoft'
+            }
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
@@ -421,7 +562,12 @@ function SignInForm() {
               </div>
             </div>
 
-            <HCaptcha ref={captchaRef} onVerify={setCaptchaToken} />
+            <HCaptcha
+              ref={captchaRef}
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
 
             <button
               type="submit"
@@ -466,7 +612,14 @@ function SignInForm() {
             navigation hint, not part of the sign-in action itself. */}
         <p className="mt-5 sm:mt-6 text-center text-sm text-gray-600">
           New here?{' '}
-          <Link href="/signup" className="text-[#7B2D8E] font-medium hover:underline">
+          <Link
+            href={
+              explicitRedirect
+                ? `/signup?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/signup'
+            }
+            className="text-[#7B2D8E] font-medium hover:underline"
+          >
             Create an account
           </Link>
         </p>
@@ -485,7 +638,7 @@ function SignInForm() {
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-br from-[#7B2D8E]/85 via-[#5A1D6A]/80 to-[#3F1349]/95"
+          className="absolute inset-0 bg-[#7B2D8E]/88"
           aria-hidden="true"
         />
         {/* Floating brand orbs — soft animated decoration so the

@@ -65,6 +65,9 @@ const EXCLUDED_PATH_PREFIXES = [
   '/legal',
   '/admin',
   '/staff',
+  '/birthday',
+  '/christmas',
+  '/new-year',
 ]
 
 export function LegalAcceptanceGate() {
@@ -95,6 +98,7 @@ export function LegalAcceptanceGate() {
 
   if (isLoading) return null
   if (!user) return null
+  if (user.needsProfileCompletion) return null
   if (justAccepted) return null
   if (user.legalAcceptedVersion === CURRENT_LEGAL_VERSION) return null
 

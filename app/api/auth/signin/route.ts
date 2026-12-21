@@ -1,17 +1,24 @@
-import { NextResponse } from 'next/server'
-import { cookies, headers } from 'next/headers'
+import { NextResponse, after } from 'next/server'
+import { headers } from 'next/headers'
 import { authenticateUser, createSession, checkNewDevice, verifyHCaptcha } from '@/lib/auth'
 import { sendNewDeviceAlert } from '@/lib/email'
 import { sql } from '@/lib/db'
-import { sign } from 'jsonwebtoken'
+import jwt from 'jsonwebtoken'
 import { appendAuditEvent } from '@/lib/auth-audit'
 import { rateLimit } from '@/lib/redis'
+import { shouldRequireProfileCompletion, isPlaceholderEmail } from '@/lib/auth-onboarding'
+import { getSigningSecret } from '@/lib/server-secrets'
+import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocation'
+import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
+import { getAuthCookieOptions } from '@/lib/cookie-options'
+import { createAppealToken } from '@/lib/suspension-appeals'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key'
+const { sign } = jwt
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(request: Request) {
   try {
-const body = await request.json()
+    const body = await request.json()
     const { email: identifier, password, captchaToken } = body
 
     // Validate input
@@ -31,7 +38,7 @@ const body = await request.json()
     //     attacker rotates IPs.
     // Both fail-open if Redis is unreachable so a transient outage
     // doesn't lock real users out.
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     const ipLimit = await rateLimit('signin:ip', ip, 20, 300)
     const idLimit = await rateLimit(
       'signin:id',
@@ -64,11 +71,10 @@ const body = await request.json()
     // ledger and the new-device email alert further down.
     const headersList = await headers()
     const userAgent = headersList.get('user-agent') || 'Unknown device'
-    const forwardedFor = headersList.get('x-forwarded-for')
-    const ipAddress = forwardedFor?.split(',')[0] || 'Unknown'
+    const ipAddress = extractClientIpFromHeaders(headersList) || 'Unknown'
 
     // Authenticate user (supports email or username)
-    const { user, error } = await authenticateUser(identifier, password)
+    const { user, error, suspendedUser } = await authenticateUser(identifier, password)
 
     if (error || !user) {
       // Append a `signin_failed` event so brute-force attempts show
@@ -84,7 +90,29 @@ const body = await request.json()
           eventData: { identifier: String(identifier).slice(0, 254) },
         })
       } catch (auditErr) {
-        console.error('[v0] signin_failed audit append failed:', auditErr)
+        console.error('signin_failed audit append failed:', auditErr)
+      }
+      if (suspendedUser && suspendedUser.email) {
+        let appealToken: string | undefined
+        try {
+          appealToken = createAppealToken({
+            userId: suspendedUser.id,
+            email: suspendedUser.email,
+            role: suspendedUser.role,
+          })
+        } catch (tokenErr) {
+          console.error('[signin] failed to create appeal token:', tokenErr)
+        }
+        return NextResponse.json(
+          {
+            error: error || 'Your account has been suspended. Please contact support.',
+            appealToken,
+            suspendedEmail: !isPlaceholderEmail(suspendedUser.email)
+              ? suspendedUser.email
+              : undefined,
+          },
+          { status: 401 },
+        )
       }
       return NextResponse.json(
         { error: error || 'Invalid credentials' },
@@ -92,18 +120,27 @@ const body = await request.json()
       )
     }
 
-    // Check if user has 2FA enabled (cast to UUID since user_2fa_settings.user_id is UUID type)
-    const twoFAResult = await sql`
-      SELECT totp_enabled FROM user_2fa_settings 
-      WHERE user_id = ${user.id}::uuid AND totp_enabled = true
-    `
+    // Check if user has 2FA enabled (guard UUID cast and missing 2FA table)
+    let has2FA = false
+    if (UUID_RE.test(user.id)) {
+      try {
+        const twoFAResult = await sql`
+          SELECT totp_enabled FROM user_2fa_settings 
+          WHERE user_id = ${user.id}::uuid AND totp_enabled = true
+          LIMIT 1
+        `
+        has2FA = twoFAResult.length > 0
+      } catch (twoFAErr) {
+        console.warn('[signin] 2FA settings lookup skipped:', twoFAErr)
+      }
+    }
 
-    if (twoFAResult.length > 0) {
+    if (has2FA) {
       // User has 2FA enabled, return partial token
       const partialToken = sign(
         { userId: user.id, email: user.email, requires2FA: true },
-        JWT_SECRET,
-        { expiresIn: '5m' }
+        getSigningSecret('2fa-partial'),
+        { algorithm: 'HS256', expiresIn: '5m' }
       )
 
       return NextResponse.json({
@@ -117,40 +154,31 @@ const body = await request.json()
 
     // Check for new device
     const isNewDevice = await checkNewDevice(user.id, userAgent)
-    
+
     // Create session
     const sessionId = await createSession(user.id, userAgent, ipAddress)
 
-    // Send new device alert if needed
-    if (isNewDevice) {
-      // Try to get location from IP
-      let location = 'Unknown location'
-      try {
-        const geoRes = await fetch(`https://ipapi.co/${ipAddress}/json/`)
-        const geoData = await geoRes.json()
-        location = `${geoData.city || 'Unknown'}, ${geoData.country_name || 'Unknown'}`
-      } catch {
-        // Ignore geo lookup errors
-      }
+    // Dispatch new-device geo lookup & email alert off the critical path so
+    // sign-in responds immediately without blocking on external ipapi/SMTP latency.
+    if (isNewDevice && user.email && !isPlaceholderEmail(user.email)) {
+      const alertEmail = user.email
+      const alertFirstName = user.first_name
+      after(async () => {
+        try {
+          const location = await resolveLoginLocation(headersList, ipAddress)
 
-      await sendNewDeviceAlert({
-        email: user.email,
-        firstName: user.first_name,
-        deviceInfo: userAgent,
-        ipAddress,
-        location
+          await sendNewDeviceAlert({
+            email: alertEmail,
+            firstName: alertFirstName,
+            deviceInfo: userAgent,
+            ipAddress,
+            location,
+          })
+        } catch (alertErr) {
+          console.error('New-device alert failed:', alertErr)
+        }
       })
     }
-
-    // Set session cookie
-    const cookieStore = await cookies()
-    cookieStore.set('session_id', sessionId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60, // 30 days
-      path: '/'
-    })
 
     // ── Audit ledger: append successful sign-in ────────────────────
     // Records device, IP, and whether this was a recognised device
@@ -165,18 +193,41 @@ const body = await request.json()
         eventData: { method: 'password', newDevice: isNewDevice },
       })
     } catch (auditErr) {
-      console.error('[v0] signin audit append failed:', auditErr)
+      console.error('signin audit append failed:', auditErr)
     }
 
-    return NextResponse.json({
-      success: true,
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name
-      }
+    const needsProfileCompletion = shouldRequireProfileCompletion({
+      role: user.role,
+      profileComplete: user.profile_complete === true,
+      hasSocialAuth: user.has_social_auth === true,
+      email: user.email,
     })
+
+    const response = NextResponse.json(
+      {
+        success: true,
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.first_name,
+          lastName: user.last_name,
+          role: user.role,
+          isSuperAdmin: user.is_super_admin === true,
+          avatarUrl: user.avatar_url ?? null,
+          gender: user.gender ?? null,
+          username: user.username ?? null,
+          needsProfileCompletion,
+        },
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+    response.cookies.set(
+      'session_id',
+      sessionId,
+      getAuthCookieOptions({ maxAge: 30 * 24 * 60 * 60 }, request),
+    )
+    applyAuthUidCookie(response, user.id, request)
+    return response
 
   } catch (error) {
     console.error('Signin error:', error)

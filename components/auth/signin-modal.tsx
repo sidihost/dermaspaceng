@@ -30,6 +30,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Eye, EyeOff, X, AlertCircle, Lock } from 'lucide-react'
+import { mutate as globalMutate } from 'swr'
+import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
+import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
+import { sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { buildAppealHref, normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
 
 interface SignInModalProps {
   /**
@@ -73,12 +78,16 @@ export function SignInModal({
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [appealToken, setAppealToken] = useState('')
+  const [suspendedEmail, setSuspendedEmail] = useState('')
 
   const titleId = useId()
   const descId = useId()
   const firstFieldRef = useRef<HTMLInputElement | null>(null)
+  const captchaRef = useRef<HCaptchaRef>(null)
 
   // Reset the form whenever the modal is closed so reopening it
   // doesn't show stale errors / a half-typed password from the
@@ -89,8 +98,11 @@ export function SignInModal({
       setIdentifier('')
       setPassword('')
       setShowPassword(false)
+      setCaptchaToken('')
       setSubmitting(false)
       setError(null)
+      setAppealToken('')
+      setSuspendedEmail('')
     }
   }, [open])
 
@@ -127,14 +139,27 @@ export function SignInModal({
 
   if (!open) return null
 
+  const rawNext =
+    fullSignInHref ||
+    (typeof window !== 'undefined'
+      ? window.location.pathname + window.location.search
+      : '/')
+  const safeNext = sanitizeSafeInternalPath(rawNext, '/dashboard')
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (submitting) return
     setError(null)
+    setAppealToken('')
+    setSuspendedEmail('')
 
     const trimmedId = identifier.trim()
     if (!trimmedId || !password) {
       setError('Enter your email/username and password to continue.')
+      return
+    }
+    if (!captchaToken) {
+      setError('Please complete the captcha check to continue.')
       return
     }
 
@@ -142,48 +167,72 @@ export function SignInModal({
     try {
       const res = await fetch('/api/auth/signin', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedId, password }),
+        body: JSON.stringify({ email: trimmedId, password, captchaToken }),
       })
       const json = await res.json().catch(() => ({}) as Record<string, unknown>)
 
-      // 2FA cannot be inlined here cleanly (we'd need the TOTP UI,
-      // passkey challenge, the partial-token storage, etc). Fall
-      // through to the full sign-in page, preserving where the
-      // visitor came from so they're returned here after auth.
       if (res.ok && (json as { requires2FA?: boolean }).requires2FA) {
-        const next = fullSignInHref || (typeof window !== 'undefined'
-          ? window.location.pathname + window.location.search
-          : '/')
-        window.location.href = `/signin?next=${encodeURIComponent(next)}`
+        clearCachedUser()
+        const partialToken = (json as { partialToken?: string }).partialToken
+        if (typeof partialToken === 'string' && partialToken) {
+          const params = new URLSearchParams({
+            token: partialToken,
+            redirect: safeNext,
+          })
+          window.location.href = `/signin/2fa?${params.toString()}`
+          return
+        }
+        window.location.href = `/signin?redirect=${encodeURIComponent(safeNext)}`
         return
       }
 
       if (!res.ok) {
+        const payload = json as {
+          error?: string
+          appealToken?: string
+          suspendedEmail?: string
+        }
+        if (typeof payload.appealToken === 'string' && payload.appealToken) {
+          setAppealToken(payload.appealToken)
+        }
+        if (typeof payload.suspendedEmail === 'string' && payload.suspendedEmail) {
+          setSuspendedEmail(payload.suspendedEmail)
+        }
         setError(
-          (json as { error?: string }).error ||
+          payload.error ||
             'Could not sign you in. Please check your details and try again.',
         )
+        setCaptchaToken('')
+        captchaRef.current?.reset()
         return
       }
 
-      // Success — let the caller refresh its `/api/auth/me` SWR
-      // cache and re-run whatever action prompted the modal.
+      // Immediately update the client display cache and global SWR
+      // state so persistent chrome (Header / MobileNav) reflects the
+      // new user without waiting for a page reload.
+      const authedUser = (json as {
+        user?: Record<string, unknown> & { needsProfileCompletion?: boolean }
+      }).user
+      commitAuthenticatedUser(authedUser)
+      await globalMutate('/api/auth/me')
+      if (authedUser?.needsProfileCompletion === true) {
+        window.location.href = '/complete-profile'
+        return
+      }
       onSuccess()
     } catch (err) {
-      console.error('[v0] signin modal submit failed:', err)
+      console.error('signin modal submit failed:', err)
       setError('Network error. Please try again.')
+      setCaptchaToken('')
+      captchaRef.current?.reset()
     } finally {
       setSubmitting(false)
     }
   }
 
-  const fallbackHref = (() => {
-    const next = fullSignInHref || (typeof window !== 'undefined'
-      ? window.location.pathname + window.location.search
-      : '/')
-    return `/signin?next=${encodeURIComponent(next)}`
-  })()
+  const fallbackHref = `/signin?redirect=${encodeURIComponent(safeNext)}`
 
   return (
     <div
@@ -290,16 +339,37 @@ export function SignInModal({
           {error ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl bg-red-50 p-2.5 text-[12px] leading-relaxed text-red-700"
+              className="flex items-start gap-2 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/5 p-3 text-[12px] leading-relaxed text-[#7B2D8E]"
             >
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{error}</span>
+              <div>
+                <p>{error}</p>
+                {/suspended/i.test(error) && (
+                  <Link
+                    href={buildAppealHref({
+                      token: appealToken,
+                      email: suspendedEmail || normalizePrefillEmail(identifier),
+                    })}
+                    onClick={onClose}
+                    className="mt-1.5 inline-block text-xs font-semibold text-[#7B2D8E] underline underline-offset-2 hover:text-[#5A1D6A]"
+                  >
+                    Submit an account appeal
+                  </Link>
+                )}
+              </div>
             </div>
           ) : null}
 
+          <HCaptcha
+            ref={captchaRef}
+            onVerify={setCaptchaToken}
+            onExpire={() => setCaptchaToken('')}
+            onError={() => setCaptchaToken('')}
+          />
+
           <button
             type="submit"
-            disabled={submitting || !identifier.trim() || !password}
+            disabled={submitting || !identifier.trim() || !password || !captchaToken}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-50"
           >
             {submitting ? (
@@ -320,7 +390,7 @@ export function SignInModal({
           <p className="text-[12px] text-gray-600">
             New to Dermaspace?{' '}
             <Link
-              href={`/signup?next=${encodeURIComponent(fullSignInHref || '/')}`}
+              href={`/signup?redirect=${encodeURIComponent(safeNext)}`}
               className="font-semibold text-[#7B2D8E] hover:underline"
             >
               Create an account

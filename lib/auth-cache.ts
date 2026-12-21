@@ -50,6 +50,8 @@
  */
 'use client'
 
+import { sanitizeAvatarForCache } from './avatar-utils'
+
 // Bumped from v1 → v2 when we removed PII fields. The old key
 // (`dermaspace.auth.user.v1`) is actively cleared in
 // `readCachedUser` so a returning user doesn't keep email/phone
@@ -57,6 +59,102 @@
 const STORAGE_KEY = 'dermaspace.auth.user.v2'
 const LEGACY_STORAGE_KEYS = ['dermaspace.auth.user.v1'] as const
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
+export const AUTH_UID_COOKIE = 'ds_auth_uid'
+
+/**
+ * Extract the non-sensitive `ds_auth_uid` cache-sync user ID from a cookie
+ * header string (`document.cookie` in the browser). Pure function so unit
+ * tests can exercise mismatch/purging logic without DOM globals.
+ */
+export function parseAuthUidCookie(
+  cookieHeader: string | null | undefined,
+): string | null {
+  if (!cookieHeader || typeof cookieHeader !== 'string') return null
+  const parts = cookieHeader.split(';')
+  for (const part of parts) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const eqIdx = trimmed.indexOf('=')
+    if (eqIdx === -1) continue
+    const name = trimmed.slice(0, eqIdx).trim()
+    if (name !== AUTH_UID_COOKIE) continue
+    const rawVal = trimmed.slice(eqIdx + 1).trim()
+    if (!rawVal) return null
+    try {
+      const decoded = decodeURIComponent(rawVal).trim()
+      return decoded || null
+    } catch {
+      return rawVal || null
+    }
+  }
+  return null
+}
+
+/** Read `ds_auth_uid` from `document.cookie` when running in the browser. */
+export function getCookieAuthUid(): string | null {
+  if (typeof document === 'undefined') return null
+  try {
+    return parseAuthUidCookie(document.cookie)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Expire the non-sensitive `ds_auth_uid` cookie directly in `document.cookie`
+ * across SameSite=Lax and (on HTTPS) SameSite=None / Partitioned variants so a
+ * stale UID cookie can never survive logout or session expiry in top-level tabs
+ * or cross-origin iframes.
+ */
+export function clearClientAuthUidCookie(): void {
+  if (typeof document === 'undefined') return
+  try {
+    const base = `${AUTH_UID_COOKIE}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+    document.cookie = `${base}; SameSite=Lax`
+    if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
+      document.cookie = `${base}; SameSite=Lax; Secure`
+      document.cookie = `${base}; SameSite=None; Secure`
+      document.cookie = `${base}; SameSite=None; Secure; Partitioned`
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+// Snapshot of `ds_auth_uid` at the moment this browser tab's JS bundle booted.
+// Lets `useAuth()` distinguish a genuinely stale `ds_auth_uid` cookie that was
+// ALREADY present when SSR confirmed there was no valid session, versus a brand
+// new `ds_auth_uid` cookie written AFTER page load (e.g. login in another tab,
+// popup handoff, or `/verify-email`).
+let initialPageLoadAuthUid: string | null | undefined = undefined
+
+export function getInitialPageLoadAuthUid(): string | null {
+  if (typeof document === 'undefined') return null
+  if (initialPageLoadAuthUid === undefined) {
+    initialPageLoadAuthUid = getCookieAuthUid()
+  }
+  return initialPageLoadAuthUid
+}
+
+// Initialize eagerly when evaluated in a real browser tab.
+if (typeof document !== 'undefined') {
+  initialPageLoadAuthUid = getCookieAuthUid()
+}
+
+// Tracks whether an in-tab sign-in or profile commit occurred AFTER this
+// browser document loaded. Lets `useAuth()` distinguish a brand-new SPA
+// sign-in from a stale `ds_auth_uid` cookie left behind after logout/expiry.
+let clientAuthCommittedInTab = false
+
+export function hasClientAuthChangedSinceLoad(): boolean {
+  return clientAuthCommittedInTab
+}
+
+export function hasNewAuthCookieSinceLoad(currentCookieUid?: string | null): boolean {
+  const liveUid = currentCookieUid === undefined ? getCookieAuthUid() : currentCookieUid
+  if (!liveUid) return false
+  return liveUid !== getInitialPageLoadAuthUid()
+}
 
 /**
  * Display-only fields that are safe to keep in localStorage.
@@ -149,7 +247,7 @@ function pickDisplayFields(
   if (!id || firstName === null || lastName === null) return null
   const out: CachedAuthUser = { id, firstName, lastName }
   if (typeof input.avatarUrl === 'string' || input.avatarUrl === null) {
-    out.avatarUrl = input.avatarUrl as string | null
+    out.avatarUrl = sanitizeAvatarForCache(input.avatarUrl as string | null)
   }
   if (typeof input.username === 'string' || input.username === null) {
     out.username = input.username as string | null
@@ -179,10 +277,51 @@ function pickDisplayFields(
 }
 
 /**
+ * Pure cache envelope validator + UID-mismatch detector. Exported for unit
+ * testing alongside `readCachedUser`.
+ */
+export function resolveValidCachedUser(
+  rawJson: string | null | undefined,
+  cookieAuthUid: string | null | undefined,
+  nowMs: number = Date.now(),
+): { user: CachedAuthUser | null; shouldPurge: boolean } {
+  if (!rawJson) return { user: null, shouldPurge: false }
+  try {
+    const parsed = JSON.parse(rawJson) as Envelope
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !parsed.user ||
+      typeof parsed.savedAt !== 'number'
+    ) {
+      return { user: null, shouldPurge: true }
+    }
+    if (nowMs - parsed.savedAt > MAX_AGE_MS) {
+      return { user: null, shouldPurge: true }
+    }
+    const safe = pickDisplayFields(parsed.user as unknown as Record<string, unknown>)
+    if (!safe) {
+      return { user: null, shouldPurge: true }
+    }
+    // Session-owner guard: require a live `ds_auth_uid` cookie matching the
+    // cached user ID. If the cookie is absent (user logged out) or belongs to
+    // a different account (account switch / impersonation), purge the cached
+    // entry immediately so the previous user never flashes for a single frame.
+    if (!cookieAuthUid || safe.id !== cookieAuthUid) {
+      return { user: null, shouldPurge: true }
+    }
+    return { user: safe, shouldPurge: false }
+  } catch {
+    return { user: null, shouldPurge: true }
+  }
+}
+
+/**
  * Read the cached user, if any. Returns null when:
  *   - we're running on the server
  *   - storage is unavailable (private mode, quota exceeded)
  *   - the entry is missing, malformed, or older than MAX_AGE_MS
+ *   - `ds_auth_uid` cookie points to a different user ID
  *
  * Also opportunistically deletes legacy v1 entries (which contained
  * email/phone) so a returning user's PII is wiped on their next
@@ -191,34 +330,15 @@ function pickDisplayFields(
 export function readCachedUser(): CachedAuthUser | null {
   if (!isBrowser()) return null
   try {
-    // Defense-in-depth: scrub legacy keys that mirrored PII before
-    // the v2 hardening. Cheap, idempotent, runs at most once per
-    // tab (per-key) until the entries are gone.
     for (const legacy of LEGACY_STORAGE_KEYS) {
       try { window.localStorage.removeItem(legacy) } catch { /* ignore */ }
     }
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Envelope
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      !parsed.user ||
-      typeof parsed.savedAt !== 'number'
-    ) {
-      return null
-    }
-    if (Date.now() - parsed.savedAt > MAX_AGE_MS) {
-      // Drop the entry rather than letting it linger forever. A
-      // 7-day-old cache is almost certainly from a since-expired
-      // session — better to fall through to the network fetch.
+    const { user, shouldPurge } = resolveValidCachedUser(raw, getCookieAuthUid())
+    if (shouldPurge) {
       try { window.localStorage.removeItem(STORAGE_KEY) } catch {}
-      return null
     }
-    // Re-run the whitelist even on read. Defends against a manually
-    // tampered localStorage entry adding an `email` field that some
-    // downstream component might naively trust.
-    return pickDisplayFields(parsed.user as unknown as Record<string, unknown>)
+    return user
   } catch {
     return null
   }
@@ -253,15 +373,54 @@ export function writeCachedUser(
 }
 
 /**
+ * Wipe ONLY the localStorage display cache without expiring `ds_auth_uid`
+ * in `document.cookie`. Used when the server already set or retained a valid
+ * session cookie (e.g. profile completion or session swap) and only the cached
+ * display blob needs refreshing.
+ */
+export function clearLocalUserStorageOnly(): void {
+  if (!isBrowser()) return
+  try { window.localStorage.removeItem(STORAGE_KEY) } catch {}
+  for (const legacy of LEGACY_STORAGE_KEYS) {
+    try { window.localStorage.removeItem(legacy) } catch {}
+  }
+}
+
+/**
  * Wipe the cache. MUST be called by the logout flow so the next page
  * paint doesn't briefly flash the previous user's name. Also scrubs
  * legacy keys defensively in case logout happens before the next
  * read could have cleaned them up.
  */
 export function clearCachedUser(): void {
-  if (!isBrowser()) return
-  try { window.localStorage.removeItem(STORAGE_KEY) } catch {}
-  for (const legacy of LEGACY_STORAGE_KEYS) {
-    try { window.localStorage.removeItem(legacy) } catch {}
+  clientAuthCommittedInTab = false
+  initialPageLoadAuthUid = null
+  clearClientAuthUidCookie()
+  clearLocalUserStorageOnly()
+}
+
+/**
+ * Notify all mounted `useAuth()` consumers in the current tab that the
+ * signed-in user payload changed (login, account switch, avatar/profile edit).
+ */
+export function broadcastUserUpdated(): void {
+  clientAuthCommittedInTab = true
+  if (typeof window === 'undefined') return
+  try {
+    window.dispatchEvent(new Event('user-updated'))
+  } catch {
+    /* ignore */
   }
+}
+
+/**
+ * Convenience helper for login/impersonation/signup-verification handlers:
+ * writes the safe display fields to localStorage and notifies every mounted
+ * header/nav consumer immediately without waiting for a refresh.
+ */
+export function commitAuthenticatedUser(
+  user: Record<string, unknown> | CachedAuthUser | null | undefined,
+): void {
+  writeCachedUser(user)
+  broadcastUserUpdated()
 }

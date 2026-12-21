@@ -18,7 +18,7 @@
  * shadows, no gradients, no sparkle/star iconography.
  */
 
-import useSWR from 'swr'
+import useSWR, { mutate as globalMutate } from 'swr'
 import Link from 'next/link'
 import {
   Power,
@@ -32,6 +32,7 @@ import {
   EyeOff,
   Users,
   Eye,
+  Snowflake,
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -104,6 +105,17 @@ export default function FeatureFlagsPage() {
         },
       { revalidate: false },
     )
+    if (key === 'festive' || key === 'christmas_animation') {
+      globalMutate(
+        '/api/festive',
+        (prev: { enabled?: boolean; intensity?: string; visibility?: Visibility } | undefined) => ({
+          ...(prev ?? {}),
+          enabled: visibility !== 'off',
+          visibility,
+        }),
+        { revalidate: false },
+      )
+    }
     try {
       await fetch('/api/admin/feature-flags', {
         method: 'PATCH',
@@ -115,6 +127,10 @@ export default function FeatureFlagsPage() {
     } finally {
       setSavingKey(null)
       mutate()
+      globalMutate('/api/feature-flags')
+      if (key === 'festive' || key === 'christmas_animation') {
+        globalMutate('/api/festive')
+      }
     }
   }
 
@@ -255,7 +271,7 @@ export default function FeatureFlagsPage() {
       ) : (
         <div className="grid gap-px bg-gray-100 rounded-2xl overflow-hidden border border-gray-200">
           {visible.map((flag) => {
-            const Icon = scopeMeta[flag.scope].icon
+            const Icon = flag.key === 'festive' || flag.key === 'christmas_animation' ? Snowflake : scopeMeta[flag.scope].icon
             const vis = toVisibility(flag)
             // Flags whose UI surface hasn't been built yet show a
             // "Coming soon" pill and a disabled control — changing

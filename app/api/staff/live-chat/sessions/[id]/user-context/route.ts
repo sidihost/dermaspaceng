@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import { getSessionById } from '@/lib/live-chat'
+import { parseVisitorUserAgent } from '@/lib/visitor-telemetry'
 
 // ---------------------------------------------------------------------------
 // GET /api/staff/live-chat/sessions/[id]/user-context
@@ -36,19 +37,52 @@ export async function GET(_req: Request, { params }: Params) {
   const session = await getSessionById(id)
   if (!session) return NextResponse.json({ error: 'not found' }, { status: 404 })
 
-  // Staff can only see context for sessions assigned to them or in the
-  // queue. Admins see anything.
-  if (me.role !== 'admin') {
-    const assigned = session.assigned_staff_id
-    if (assigned && assigned !== me.id) {
-      return NextResponse.json({ error: 'not yours' }, { status: 403 })
-    }
-    if (!assigned && session.status !== 'waiting') {
-      return NextResponse.json({ error: 'not yours' }, { status: 403 })
-    }
+  // Any authenticated staff or admin can view this read-only customer snapshot
+  // so handovers and Support ID lookups carry full customer context.
+  void me
+
+  const parsedUa = parseVisitorUserAgent(session.visitor_user_agent ?? null)
+  const visitor = {
+    location: session.visitor_location ?? null,
+    ip: session.visitor_ip ?? null,
+    browser: session.visitor_browser ?? parsedUa.browser,
+    os: session.visitor_os ?? parsedUa.os,
+    device: session.visitor_device ?? parsedUa.device,
+    timezone: session.visitor_timezone ?? null,
+    pageUrl: session.visitor_page_url ?? null,
+    referrer: session.visitor_referrer ?? null,
+    language: session.visitor_language ?? null,
+    screen: session.visitor_screen ?? null,
+    userAgent: session.visitor_user_agent ?? null,
   }
 
   const userId = session.user_id
+  if (!userId) {
+    const parts = (session.guest_name || 'Guest').trim().split(/\s+/)
+    return NextResponse.json({
+      isGuest: true,
+      visitor,
+      user: {
+        id: null,
+        firstName: parts[0] || 'Guest',
+        lastName: parts.slice(1).join(' '),
+        email: session.guest_email || 'Guest visitor',
+        phone: session.guest_phone || null,
+        avatarUrl: null,
+        memberSince: session.created_at,
+        emailVerified: false,
+        isActive: true,
+      },
+      wallet: {
+        balance: 0,
+        currency: 'NGN',
+        formatted: '₦0',
+      },
+      transactions: [],
+      bookings: [],
+      tickets: [],
+    })
+  }
 
   const userRows = await sql`
     SELECT id, first_name, last_name, email, phone, avatar_url, created_at,
@@ -78,7 +112,7 @@ export async function GET(_req: Request, { params }: Params) {
   let transactions: unknown[] = []
   try {
     transactions = await sql`
-      SELECT id, type, amount, status, payment_method, description, created_at
+      SELECT id, reference, type, amount, status, payment_method, description, metadata, created_at
         FROM transactions
        WHERE user_id = ${userId}
        ORDER BY created_at DESC
@@ -116,6 +150,8 @@ export async function GET(_req: Request, { params }: Params) {
   }
 
   return NextResponse.json({
+    isGuest: false,
+    visitor,
     user: {
       id: user.id,
       firstName: user.first_name,

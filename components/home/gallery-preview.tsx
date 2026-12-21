@@ -18,7 +18,12 @@ function normalisePreferredLocation(value?: string | null): 'Ikoyi' | 'Victoria 
   return null
 }
 
-const allGalleryItems = [
+const allGalleryItems: {
+  src: string
+  alt: string
+  location: 'Victoria Island' | 'Ikoyi'
+  imagePosition?: string
+}[] = [
   {
     src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2812%29-0e2hkjlXHNekO1q892JaoQdIUJgYqf.jpg',
     alt: 'Reception Area',
@@ -28,6 +33,18 @@ const allGalleryItems = [
     src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3360.JPG-bJ57ZV3Wl1GImeuHYSeNTlnS0GUCVs.jpeg',
     alt: 'Reception',
     location: 'Ikoyi',
+  },
+  {
+    src: '/images/facial-treatment-hd.jpg',
+    alt: 'Ultrasonic Facial Care',
+    location: 'Victoria Island',
+    imagePosition: 'object-[center_18%]',
+  },
+  {
+    src: '/images/nail-care-hd.jpg',
+    alt: 'Spa Pedicure & Nail Care',
+    location: 'Ikoyi',
+    imagePosition: 'object-[center_38%]',
   },
   {
     src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%287%29-uPAMd1wS5LKr1CBsxxlm5KUOF1iMIh.jpg',
@@ -64,10 +81,31 @@ export default function GalleryPreview() {
   }, [preferred])
 
   const [currentIndex, setCurrentIndex] = useState(0)
+  const currentIndexRef = useRef(0)
   const [isPaused, setIsPaused] = useState(false)
+  const [isInView, setIsInView] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [modalIndex, setModalIndex] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    currentIndexRef.current = currentIndex
+  }, [currentIndex])
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsInView(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(entry.isIntersecting),
+      { threshold: 0.1 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   // Whenever the filtered set changes (preference loads in), reset to the
   // first image so indexes can't point outside the new array.
@@ -113,17 +151,26 @@ export default function GalleryPreview() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [modalOpen, modalIndex])
 
-  // Auto-slide every 4 seconds
+  // Auto-slide every 4 seconds only while visible in viewport and tab is active
   useEffect(() => {
-    if (isPaused) return
-    
+    if (isPaused || !isInView) return
+
     const interval = setInterval(() => {
-      const nextIndex = (currentIndex + 1) % galleryItems.length
-      scrollToIndex(nextIndex)
+      if (document.hidden) return
+      const nextIndex = (currentIndexRef.current + 1) % galleryItems.length
+      if (scrollRef.current) {
+        const cardWidth = scrollRef.current.offsetWidth * 0.85
+        scrollRef.current.scrollTo({
+          left: nextIndex * (cardWidth + 16),
+          behavior: 'smooth',
+        })
+      }
+      currentIndexRef.current = nextIndex
+      setCurrentIndex(nextIndex)
     }, 4000)
 
     return () => clearInterval(interval)
-  }, [currentIndex, isPaused])
+  }, [isPaused, isInView, galleryItems.length])
 
   const scrollToIndex = (index: number) => {
     if (scrollRef.current) {
@@ -158,7 +205,7 @@ export default function GalleryPreview() {
 
   return (
     // Standard home-section rhythm: 48px mobile, 64px desktop.
-    <section className="py-12 md:py-16 bg-white">
+    <section ref={sectionRef} className="py-12 md:py-16 bg-white">
       <div className="max-w-7xl mx-auto">
         <div className="px-4">
           <SectionHeader
@@ -208,7 +255,8 @@ export default function GalleryPreview() {
                     src={item.src}
                     alt={item.alt}
                     fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    referrerPolicy="no-referrer"
+                    className={`object-cover ${item.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-105`}
                     sizes="(max-width: 640px) 85vw, (max-width: 768px) 70vw, (max-width: 1024px) 45vw, 30vw"
                   />
                   
@@ -327,6 +375,7 @@ export default function GalleryPreview() {
                 src={galleryItems[modalIndex].src}
                 alt={galleryItems[modalIndex].alt}
                 fill
+                referrerPolicy="no-referrer"
                 className="object-contain"
                 sizes="100vw"
                 priority
@@ -370,7 +419,8 @@ export default function GalleryPreview() {
                       src={item.src}
                       alt={item.alt}
                       fill
-                      className="object-cover"
+                      referrerPolicy="no-referrer"
+                      className={`object-cover ${item.imagePosition ?? 'object-center'}`}
                       sizes="64px"
                     />
                   </button>

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 // GET /api/admin/users/[userId]
 // Returns the user profile plus lightweight activity summaries so the admin
@@ -510,7 +509,7 @@ export async function GET(
       },
     })
   } catch (error) {
-    console.error('[v0] Get user detail error:', error)
+    console.error('Get user detail error:', error)
     // Surface the real message so we can see why the query failed in
     // the network panel instead of a generic "Failed to fetch user".
     const message = error instanceof Error ? error.message : 'Failed to fetch user'

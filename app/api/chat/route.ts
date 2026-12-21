@@ -4,10 +4,18 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { randomBytes } from 'crypto'
 import { sql } from '@/lib/db'
-import { sendPasswordResetEmail, sendSignupOtpEmail } from '@/lib/email'
+import { sendPasswordResetEmail, sendSignupOtpEmail, sendConsultationConfirmation } from '@/lib/email'
 import { generateOtp, storeOtp } from '@/lib/signup-otp'
+import { notifyUser } from '@/lib/notifications'
+import { generateConsultationAnalysis } from '@/lib/consultation-ai'
+import {
+  buildConsultationPersistencePlan,
+  buildConsultationEmailAction,
+} from '@/lib/consultation-mode'
+import { resolveEmailOrigin } from '@/lib/email-url'
 import {
   getChatModelChain,
+  markChatProviderUnhealthy,
   pickFirstHealthyChatProvider,
   rescueChatReply,
 } from '@/lib/ai-chain'
@@ -22,7 +30,22 @@ import {
   cancelBookingReminder,
   scheduleBookingReminder,
 } from '@/lib/reminders'
-import { getAvailableSlots } from '@/lib/booking'
+import { getAvailableSlots, listLocations } from '@/lib/booking'
+import { getMergedCatalog } from '@/lib/services-catalog-db'
+import { isFeatureEnabled } from '@/lib/feature-flags'
+import { MEMBERSHIP_PLANS, formatNgn, formatGlowPoints } from '@/lib/membership-plans'
+import {
+  WEBSITE_FACTS,
+  formatServicesCatalogForAI,
+  searchMergedCatalogForAI,
+} from '@/lib/derma-knowledge'
+import { buildLiveWebsiteKnowledgePrompt } from '@/lib/derma-live-context'
+import { escalateToHuman } from '@/lib/live-chat'
+import {
+  buildDermaSystemPrompt,
+  sanitizeAssistantReply,
+  type AiPermissions,
+} from '@/lib/derma-prompt'
 
 // Provider selection now lives in `lib/ai-chain.ts`. That module
 // exposes an ordered chain of text + tool-calling models — Mistral
@@ -99,7 +122,7 @@ const tools = {
           walletLink: '/dashboard/wallet',
         }
       } catch (error) {
-        console.error('[v0] getWalletBalance error:', error)
+        console.error('getWalletBalance error:', error)
         return { success: false, message: 'Could not fetch your wallet balance right now.' }
       }
     },
@@ -160,7 +183,7 @@ const tools = {
           }))
         }
       } catch (error) {
-        console.error('[v0] getBookings error:', error)
+        console.error('getBookings error:', error)
         return { success: true, bookings: [], message: 'No upcoming appointments found.' }
       }
     }
@@ -219,99 +242,62 @@ const tools = {
           })),
         }
       } catch (error) {
-        console.error('[v0] getTransactionHistory error:', error)
+        console.error('getTransactionHistory error:', error)
         return { success: false, message: 'Could not fetch transactions right now.' }
       }
     },
   }),
 
-  // Get services info
+  // Get services info (live merged catalog + admin DB overrides)
   getServices: tool({
-    description: 'Get information about Dermaspace services. Use when user asks about treatments, services, facials, massages, prices, or what we offer.',
+    description: 'Get live information about Dermaspace services, treatments, prices, and durations from the official catalog. Use when user asks about treatments, services, facials, massages, nails, waxing, laser, prices, or what we offer.',
     inputSchema: z.object({
-      category: z.enum(['facial', 'body', 'nail', 'waxing', 'all']).describe('Service category to get info about')
+      category: z.enum(['facial', 'body', 'nail', 'waxing', 'laser', 'all']).describe('Service category to get info about')
     }),
     execute: async ({ category }) => {
-      const services = {
-        facial: {
-          name: 'Facial Treatments',
-          services: [
-            { name: 'Deep Cleansing Facial', price: '₦15,000 - ₦25,000', duration: '60-90 mins' },
-            { name: 'Hydrating Facial', price: '₦18,000 - ₦30,000', duration: '60 mins' },
-            { name: 'Anti-Aging Facial', price: '₦25,000 - ₦45,000', duration: '75 mins' },
-            { name: 'Acne Treatment', price: '₦20,000 - ₦35,000', duration: '60 mins' },
-            { name: 'LED Light Therapy', price: '₦15,000 - ₦25,000', duration: '30-45 mins' },
-            { name: 'Microdermabrasion', price: '₦30,000 - ₦50,000', duration: '45-60 mins' }
-          ],
-          link: '/services/facial-treatments'
-        },
-        body: {
-          name: 'Body Treatments',
-          services: [
-            { name: 'Swedish Massage', price: '₦20,000 - ₦35,000', duration: '60 mins' },
-            { name: 'Deep Tissue Massage', price: '₦25,000 - ₦40,000', duration: '60-90 mins' },
-            { name: 'Hot Stone Massage', price: '₦30,000 - ₦45,000', duration: '75 mins' },
-            { name: 'Aromatherapy', price: '₦25,000 - ₦40,000', duration: '60 mins' },
-            { name: 'Body Scrub', price: '₦18,000 - ₦30,000', duration: '45 mins' },
-            { name: 'Detox Body Wrap', price: '₦35,000 - ₦55,000', duration: '90 mins' }
-          ],
-          link: '/services/body-treatments'
-        },
-        nail: {
-          name: 'Nail Care',
-          services: [
-            { name: 'Classic Manicure', price: '₦5,000 - ₦8,000', duration: '30 mins' },
-            { name: 'Gel Manicure', price: '₦10,000 - ₦15,000', duration: '45 mins' },
-            { name: 'Classic Pedicure', price: '₦7,000 - ₦12,000', duration: '45 mins' },
-            { name: 'Gel Pedicure', price: '₦12,000 - ₦18,000', duration: '60 mins' },
-            { name: 'Nail Art', price: '₦3,000+', duration: 'varies' }
-          ],
-          link: '/services/nail-care'
-        },
-        waxing: {
-          name: 'Waxing Services',
-          services: [
-            { name: 'Face Waxing', price: '₦3,000 - ₦8,000', duration: '15-30 mins' },
-            { name: 'Arms Waxing', price: '₦8,000 - ₦12,000', duration: '30 mins' },
-            { name: 'Legs Waxing', price: '₦12,000 - ₦20,000', duration: '45-60 mins' },
-            { name: 'Bikini Waxing', price: '₦10,000 - ₦18,000', duration: '30 mins' },
-            { name: 'Full Body Wax', price: '₦35,000 - ₦55,000', duration: '90+ mins' }
-          ],
-          link: '/services/waxing'
-        }
-      }
-      
-      if (category === 'all') {
-        return { success: true, services: Object.values(services), overviewLink: '/services' }
-      }
-      
-      return { success: true, ...services[category] }
+      const catalog = await getMergedCatalog()
+      return formatServicesCatalogForAI(catalog, category)
     }
   }),
 
-  // Get location info
+  // Get location info (reads active locations from DB, falling back to canonical website facts)
   getLocations: tool({
     description: 'Get Dermaspace location information, addresses, hours, and contact details. Use when user asks where we are, our address, hours, or how to reach us.',
     inputSchema: z.object({}),
     execute: async () => {
+      const activeLocations = await listLocations().catch(() => [])
+      const canonicalByName = new Map(
+        WEBSITE_FACTS.contact.branches.map((b) => [b.name.toLowerCase(), b]),
+      )
+
+      const locations =
+        activeLocations.length > 0
+          ? activeLocations.map((loc) => {
+              const fallback = canonicalByName.get(loc.name.toLowerCase())
+              return {
+                name: loc.name,
+                address: loc.address || fallback?.address || '',
+                phone: loc.phone || fallback?.phone || '',
+                hours:
+                  fallback?.hours ||
+                  `${loc.opens_at} - ${loc.closes_at}`,
+                active: loc.is_active,
+              }
+            })
+          : WEBSITE_FACTS.contact.branches.map((b) => ({
+              name: b.name,
+              address: b.address,
+              phone: b.phone,
+              hours: b.hours,
+              active: false,
+            }))
+
       return {
         success: true,
-        locations: [
-          {
-            name: 'Victoria Island',
-            address: '237B Muri Okunola Street, Victoria Island, Lagos',
-            phone: '+234 906 183 6625',
-            hours: 'Sun & Mon: 1PM - 7PM, Tue-Thu: 10AM - 7PM, Fri-Sat: 10AM - 10PM'
-          },
-          {
-            name: 'Ikoyi',
-            address: '9 Agbeke Rotinwa Cl, Dolphin Extension Estate, Ikoyi, Lagos 106104',
-            phone: '+234 901 313 4945',
-            hours: 'Tue-Thu: 10AM - 7PM, Fri-Sat: 10AM - 10PM (Closed Sun & Mon)'
-          }
-        ],
-        email: 'hello@dermaspaceng.com',
-        contactLink: '/contact'
+        locations,
+        email: WEBSITE_FACTS.contact.publicEmail,
+        supportEmail: WEBSITE_FACTS.contact.supportEmail,
+        contactLink: '/contact',
       }
     }
   }),
@@ -360,6 +346,14 @@ const tools = {
       preferredTime: z.string().describe('Preferred time for the appointment')
     }),
     execute: async ({ service, location, preferredDate, preferredTime }) => {
+      if (!(await isFeatureEnabled('booking'))) {
+        return {
+          success: false,
+          paused: true,
+          message: 'Online booking is currently paused on the website. Please check back soon or call +234 906 183 6625.',
+        }
+      }
+
       const cookieStore = await cookies()
       const sessionId = cookieStore.get('session_id')?.value
       
@@ -429,34 +423,32 @@ const tools = {
     }
   }),
 
-  // Get packages/memberships
+  // Get canonical packages & memberships
   getPackages: tool({
-    description: 'Get information about spa packages and membership options. Use when user asks about packages, memberships, deals, or special offers.',
+    description: 'Get exact canonical information about Dermaspace spa packages (Single & Couple Gold, Silver, Bronze Experiences) and annual membership tiers (Silver, Gold, Platinum). Use whenever user asks about packages, memberships, pricing, or perks.',
     inputSchema: z.object({}),
     execute: async () => {
       return {
         success: true,
-        packages: [
-          {
-            name: 'Platinum Membership',
-            benefits: ['20% off all services', 'Priority booking', 'Exclusive member events', 'Birthday special'],
-            price: '₦50,000/month'
-          },
-          {
-            name: 'Couples Package',
-            description: 'Perfect for date nights or special occasions',
-            includes: ['2 Swedish Massages', '2 Facials', 'Complimentary refreshments'],
-            price: '₦85,000'
-          },
-          {
-            name: 'Bridal Package',
-            description: 'Pre-wedding pampering',
-            includes: ['Full body massage', 'Bridal facial', 'Manicure & Pedicure', 'Hair treatment'],
-            price: '₦150,000'
-          }
-        ],
+        packages: WEBSITE_FACTS.packages.map((p) => ({
+          name: `${p.name} (${p.type})`,
+          type: p.type,
+          duration: p.duration,
+          includes: p.features,
+          price: formatNgn(p.priceNaira),
+          popular: Boolean(p.popular),
+        })),
+        memberships: MEMBERSHIP_PLANS.map((m) => ({
+          name: `${m.name} Membership`,
+          price: `${formatNgn(m.price)}/year`,
+          validity: `${m.validityMonths} months`,
+          glowPointsOnSignup: formatGlowPoints(m.glowPointsOnSignup),
+          tagline: m.tagline,
+          siteWideOnly: m.siteWideOnly,
+          benefits: m.benefits,
+        })),
         packagesLink: '/packages',
-        membershipLink: '/membership'
+        membershipLink: '/membership',
       }
     }
   }),
@@ -470,10 +462,25 @@ const tools = {
         'facial', 'body', 'nail', 'waxing', 'membership', 'gift-cards',
         'dashboard', 'wallet', 'settings', 'gallery', 'consultation',
         'laser-tech', 'support', 'feedback', 'survey', 'signin', 'signup',
-        'forgot-password'
+        'forgot-password', 'blog', 'locations', 'privacy', 'terms'
       ]).describe('Page to navigate to')
     }),
     execute: async ({ page }) => {
+      const flagGateMap: Record<string, string> = {
+        booking: 'booking',
+        'gift-cards': 'gift_cards',
+        wallet: 'wallet',
+        signup: 'signups',
+      }
+      const gatedFlag = flagGateMap[page]
+      if (gatedFlag && !(await isFeatureEnabled(gatedFlag))) {
+        return {
+          success: false,
+          paused: true,
+          message: 'That feature is currently paused and unavailable on the website right now.',
+        }
+      }
+
       const pageLinks: Record<string, { path: string; description: string }> = {
         home: { path: '/', description: 'Homepage' },
         services: { path: '/services', description: 'All our services' },
@@ -488,7 +495,7 @@ const tools = {
         membership: { path: '/membership', description: 'Membership options' },
         'gift-cards': { path: '/gift-cards', description: 'Gift cards' },
         dashboard: { path: '/dashboard', description: 'Your dashboard' },
-        wallet: { path: '/dashboard', description: 'Your wallet' },
+        wallet: { path: '/dashboard/wallet', description: 'Your wallet' },
         settings: { path: '/dashboard/settings', description: 'Account settings' },
         gallery: { path: '/gallery', description: 'Photo gallery' },
         consultation: { path: '/consultation', description: 'Free skin consultation' },
@@ -498,12 +505,105 @@ const tools = {
         survey: { path: '/survey', description: 'Customer survey' },
         signin: { path: '/signin', description: 'Sign in' },
         signup: { path: '/signup', description: 'Create an account' },
-        'forgot-password': { path: '/forgot-password', description: 'Reset your password' }
+        'forgot-password': { path: '/forgot-password', description: 'Reset your password' },
+        blog: { path: '/blog', description: 'Dermaspace Blog' },
+        locations: { path: '/locations', description: 'Locations & live map' },
+        privacy: { path: '/privacy', description: 'Privacy Policy' },
+        terms: { path: '/terms', description: 'Terms of Service' },
       }
       
       const { path, description } = pageLinks[page]
       return { success: true, path, description, navigate: true }
     }
+  }),
+
+  // Get canonical website info (founders, story, memberships, packages, policies, feature status)
+  getWebsiteInfo: tool({
+    description:
+      'Get canonical website facts about Dermaspace — founders & leadership (Itunuoluwa Umar-Lawal, Franca Ebuzome), story & stats, memberships, packages, policies, and live vs paused website feature status. Call this whenever the user asks who founded Dermaspace, who the CEO/COO is, company background, policies, or if a feature is paused/live.',
+    inputSchema: z.object({
+      topic: z
+        .enum(['all', 'founders', 'about', 'memberships', 'packages', 'policies', 'feature_status'])
+        .default('all')
+        .describe('Which section of canonical website info to fetch'),
+    }),
+    execute: async ({ topic }) => {
+      const liveStatus = await buildLiveWebsiteKnowledgePrompt().catch(() => '')
+      const base = {
+        success: true,
+        topic,
+        brandName: WEBSITE_FACTS.brandName,
+        legalName: WEBSITE_FACTS.legalName,
+        founded: WEBSITE_FACTS.founded,
+        stats: WEBSITE_FACTS.stats,
+      }
+      if (topic === 'founders') {
+        return { ...base, founders: WEBSITE_FACTS.founders, link: '/about' }
+      }
+      if (topic === 'about') {
+        return {
+          ...base,
+          mission: WEBSITE_FACTS.mission,
+          coreAreas: WEBSITE_FACTS.coreAreas,
+          values: WEBSITE_FACTS.values,
+          founders: WEBSITE_FACTS.founders,
+          link: '/about',
+        }
+      }
+      if (topic === 'memberships') {
+        return {
+          ...base,
+          memberships: MEMBERSHIP_PLANS.map((m) => ({
+            id: m.id,
+            name: m.name,
+            price: formatNgn(m.price),
+            validityMonths: m.validityMonths,
+            glowPoints: formatGlowPoints(m.glowPointsOnSignup),
+            siteWideOnly: m.siteWideOnly,
+            treatmentDiscountPct: m.treatmentDiscountPct,
+            waxingDiscountPct: m.waxingDiscountPct,
+          })),
+          link: '/membership',
+        }
+      }
+      if (topic === 'packages') {
+        return {
+          ...base,
+          packages: WEBSITE_FACTS.packages.map((p) => ({
+            ...p,
+            price: formatNgn(p.priceNaira),
+          })),
+          link: '/packages',
+        }
+      }
+      if (topic === 'policies') {
+        return { ...base, policies: WEBSITE_FACTS.policies }
+      }
+      if (topic === 'feature_status') {
+        return { ...base, liveStatus }
+      }
+      return {
+        ...base,
+        mission: WEBSITE_FACTS.mission,
+        founders: WEBSITE_FACTS.founders,
+        coreAreas: WEBSITE_FACTS.coreAreas,
+        packages: WEBSITE_FACTS.packages.map((p) => ({
+          ...p,
+          price: formatNgn(p.priceNaira),
+        })),
+        memberships: MEMBERSHIP_PLANS.map((m) => ({
+          id: m.id,
+          name: m.name,
+          price: formatNgn(m.price),
+          validityMonths: m.validityMonths,
+          glowPoints: formatGlowPoints(m.glowPointsOnSignup),
+          siteWideOnly: m.siteWideOnly,
+        })),
+        contact: WEBSITE_FACTS.contact,
+        policies: WEBSITE_FACTS.policies,
+        liveStatus,
+      }
+    },
   }),
 
   // Get consultation info
@@ -526,17 +626,26 @@ const tools = {
     }
   }),
 
-  // Gift card info
+  // Gift card info (feature-flag gated)
   getGiftCards: tool({
     description: 'Get information about gift cards. Use when user asks about gifts, gift cards, or gifting spa services.',
     inputSchema: z.object({}),
     execute: async () => {
+      if (!(await isFeatureEnabled('gift_cards'))) {
+        return {
+          success: false,
+          paused: true,
+          message: 'Gift cards are temporarily paused on the website right now. Call +234 906 183 6625 to arrange a gift in person.',
+        }
+      }
       return {
         success: true,
         message: 'Give the gift of relaxation! Dermaspace gift cards are perfect for any occasion.',
-        options: ['₦25,000', '₦50,000', '₦100,000', 'Custom Amount'],
-        validity: '12 months from purchase',
-        delivery: 'Digital delivery via email or physical card',
+        options: WEBSITE_FACTS.giftCards.amounts
+          .map((a) => `${formatNgn(a.amountNaira)} (${a.label})`)
+          .concat('Custom Amount'),
+        validity: WEBSITE_FACTS.giftCards.validity,
+        delivery: WEBSITE_FACTS.giftCards.deliveryMethods.join(' or '),
         giftCardLink: '/gift-cards'
       }
     }
@@ -619,7 +728,7 @@ const tools = {
           resetLink: '/forgot-password'
         }
       } catch (error) {
-        console.error('[v0] sendPasswordResetEmail error:', error)
+        console.error('sendPasswordResetEmail error:', error)
         return { success: false, message: 'Could not send password reset email. Please try /forgot-password directly.' }
       }
     }
@@ -672,7 +781,7 @@ const tools = {
             : 'Could not send verification email at the moment. Please try again.'
         }
       } catch (error) {
-        console.error('[v0] resendVerificationEmail error:', error)
+        console.error('resendVerificationEmail error:', error)
         return { success: false, message: 'Could not resend verification email.' }
       }
     }
@@ -743,7 +852,7 @@ const tools = {
           })),
         }
       } catch (error) {
-        console.error('[v0] getNotifications error:', error)
+        console.error('getNotifications error:', error)
         return { success: false, message: 'Could not fetch notifications.' }
       }
     }
@@ -795,7 +904,7 @@ const tools = {
           message: `${clean} added to the booking waitlist. You'll be emailed the moment online booking launches.`,
         }
       } catch (error) {
-        console.error('[v0] joinBookingWaitlist error:', error)
+        console.error('joinBookingWaitlist error:', error)
         return {
           success: false,
           message: "Couldn't join the waitlist right now. Please try /booking and use the form.",
@@ -835,31 +944,93 @@ const tools = {
 
         const id = randomBytes(16).toString('hex').replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
         const concernsJson = JSON.stringify(concerns ?? [])
+        const { isAnonymous, trackToken } = buildConsultationPersistencePlan({
+          userId,
+          generateToken: () => randomBytes(32).toString('hex'),
+        })
+
+        const aiAnalysis = await generateConsultationAnalysis({
+          firstName,
+          concerns: Array.isArray(concerns) ? concerns : [],
+          notes: notes ?? undefined,
+        }).catch((err) => {
+          console.error('chat consultation analysis failed:', err)
+          return null
+        })
+
         await sql`
-      INSERT INTO consultations (
-        id, user_id, first_name, last_name, email, phone, location,
-        appointment_date, appointment_time, concerns, notes, status
-      ) VALUES (
-        ${id}, ${userId}, ${firstName}, ${lastName}, ${email}, ${phone}, ${location},
-        ${appointmentDate}, ${appointmentTime}, ${concernsJson}::jsonb, ${notes ?? null}, 'pending'
-      )
-      `
+          INSERT INTO consultations (
+            id, user_id, first_name, last_name, email, phone, location,
+            appointment_date, appointment_time, concerns, notes, status,
+            is_anonymous, track_token, ai_analysis, ai_generated_at
+          ) VALUES (
+            ${id}, ${userId}, ${firstName}, ${lastName}, ${email}, ${phone}, ${location},
+            ${appointmentDate}, ${appointmentTime}, ${concernsJson}::jsonb, ${notes ?? null}, 'pending',
+            ${isAnonymous}, ${trackToken}, ${aiAnalysis ? JSON.stringify(aiAnalysis) : null},
+            ${aiAnalysis ? new Date().toISOString() : null}
+          )
+        `
 
-      // Enqueue the 1-hour-before reminder. Fire-and-forget by design:
-      // a transient QStash failure must not break the chat flow.
-      void scheduleConsultationReminder(id, appointmentDate, appointmentTime)
+        const formattedDate = new Date(`${appointmentDate}T00:00:00.000Z`).toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
 
-      return {
-        success: true,
-        consultationId: id,
-          message: `Your free consultation is booked at ${location} on ${appointmentDate} at ${appointmentTime}. We'll confirm by email at ${email}.`,
+        const emailAction = buildConsultationEmailAction({
+          isAnonymous,
+          appUrl: resolveEmailOrigin(),
+          consultationId: id,
+          trackToken,
+        })
+
+        await sendConsultationConfirmation({
+          email,
+          firstName,
+          location,
+          date: formattedDate,
+          time: appointmentTime,
+          trackUrl: emailAction.trackUrl,
+          dashboardUrl: emailAction.dashboardUrl,
+        }).catch((err) => console.error('chat sendConsultationConfirmation failed:', err))
+
+        if (userId) {
+          await notifyUser({
+            userId,
+            title: 'Consultation request received',
+            message: `Your consultation at ${location} on ${formattedDate} at ${appointmentTime} is pending. We'll confirm shortly.`,
+            type: 'status_update',
+            referenceType: 'consultation',
+            referenceId: id,
+            actionUrl: `/dashboard/consultations/${id}`,
+            priority: 'normal',
+          }).catch((err) => console.error('chat consultation notifyUser failed:', err))
+        }
+
+        // Enqueue the 1-hour-before reminder. Fire-and-forget by design:
+        // a transient QStash failure must not break the chat flow.
+        void scheduleConsultationReminder(id, appointmentDate, appointmentTime)
+
+        return {
+          success: true,
+          consultationId: id,
+          isAnonymous,
+          trackToken,
+          message: userId
+            ? `Your free consultation is booked at ${location} on ${appointmentDate} at ${appointmentTime}. We've saved it to your dashboard and sent a confirmation email to ${email}.`
+            : `Your free consultation is booked at ${location} on ${appointmentDate} at ${appointmentTime}. We've emailed your private tracking link and skin analysis to ${email}.`,
           location,
           date: appointmentDate,
           time: appointmentTime,
-          consultationLink: '/consultation',
+          consultationLink: userId
+            ? `/dashboard/consultations/${id}`
+            : trackToken
+              ? `/consultation/track/${trackToken}`
+              : '/consultation',
         }
       } catch (error) {
-        console.error('[v0] bookConsultation error:', error)
+        console.error('bookConsultation error:', error)
         return {
           success: false,
           message: "Couldn't save that consultation. Please try /consultation directly.",
@@ -944,7 +1115,7 @@ const tools = {
           ticketLink: `/dashboard/support/${ticketId}`,
         }
       } catch (error) {
-        console.error('[v0] createSupportTicket error:', error)
+        console.error('createSupportTicket error:', error)
         return {
           success: false,
           message: "Couldn't create the ticket. Please try /dashboard/support.",
@@ -953,49 +1124,16 @@ const tools = {
     },
   }),
 
-  // Search services by keyword
+  // Search services by keyword against the live merged catalog
   searchServices: tool({
     description:
-      'Search Dermaspace services by keyword (e.g. "anti aging", "hydrafacial", "manicure"). Use when the user asks about a specific treatment or isn\'t sure which category it falls in.',
+      'Search live Dermaspace services by keyword (e.g. "anti aging", "hydrafacial", "manicure", "laser", "peel"). Use when the user asks about a specific treatment or isn\'t sure which category it falls in.',
     inputSchema: z.object({
       query: z.string().min(1).describe('Keyword or phrase to search for'),
     }),
     execute: async ({ query }) => {
-      const q = query.toLowerCase()
-      const catalog: Array<{ name: string; price: string; category: string; link: string }> = [
-        { name: 'Signature Facial', price: '₦25,000', category: 'Facials', link: '/services/facial-treatments' },
-        { name: 'HydraFacial', price: '₦45,000', category: 'Facials', link: '/services/facial-treatments' },
-        { name: 'Anti-Aging Facial', price: '₦35,000', category: 'Facials', link: '/services/facial-treatments' },
-        { name: 'Acne Treatment Facial', price: '₦30,000', category: 'Facials', link: '/services/facial-treatments' },
-        { name: 'Brightening Facial', price: '₦32,000', category: 'Facials', link: '/services/facial-treatments' },
-        { name: 'Swedish Massage', price: '₦25,000 - ₦45,000', category: 'Body', link: '/services/body-treatments' },
-        { name: 'Deep Tissue Massage', price: '₦30,000 - ₦50,000', category: 'Body', link: '/services/body-treatments' },
-        { name: 'Hot Stone Massage', price: '₦35,000 - ₦55,000', category: 'Body', link: '/services/body-treatments' },
-        { name: 'Body Scrub', price: '₦28,000', category: 'Body', link: '/services/body-treatments' },
-        { name: 'Body Wrap', price: '₦32,000', category: 'Body', link: '/services/body-treatments' },
-        { name: 'Classic Manicure', price: '₦8,000', category: 'Nails', link: '/services/nail-care' },
-        { name: 'Gel Manicure', price: '₦12,000', category: 'Nails', link: '/services/nail-care' },
-        { name: 'Classic Pedicure', price: '₦10,000', category: 'Nails', link: '/services/nail-care' },
-        { name: 'Spa Pedicure', price: '₦15,000', category: 'Nails', link: '/services/nail-care' },
-        { name: 'Nail Art', price: 'From ₦3,000', category: 'Nails', link: '/services/nail-care' },
-        { name: 'Full Body Wax', price: '₦35,000 - ₦55,000', category: 'Waxing', link: '/services/waxing' },
-        { name: 'Bikini Waxing', price: '₦10,000 - ₦18,000', category: 'Waxing', link: '/services/waxing' },
-        { name: 'Legs Waxing', price: '₦12,000 - ₦20,000', category: 'Waxing', link: '/services/waxing' },
-        { name: 'Laser Hair Removal', price: 'From ₦25,000', category: 'Laser', link: '/laser-tech' },
-      ]
-      const matches = catalog.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.category.toLowerCase().includes(q) ||
-          q.includes(s.name.toLowerCase())
-      )
-      return {
-        success: true,
-        query,
-        matches: matches.slice(0, 6),
-        noResults: matches.length === 0,
-        servicesLink: '/services',
-      }
+      const catalog = await getMergedCatalog()
+      return searchMergedCatalogForAI(catalog, query)
     },
   }),
 
@@ -1080,7 +1218,7 @@ const tools = {
           noResults: false,
         }
       } catch (err) {
-        console.error('[v0] recommendByConcern failed:', err)
+        console.error('recommendByConcern failed:', err)
         return {
           success: false,
           query,
@@ -1102,6 +1240,13 @@ const tools = {
       amount: z.number().min(100).describe('Amount to fund in Naira (minimum 100)'),
     }),
     execute: async ({ amount }) => {
+      if (!(await isFeatureEnabled('wallet'))) {
+        return {
+          success: false,
+          paused: true,
+          message: 'Customer wallet features are currently paused on the website.',
+        }
+      }
       const cookieStore = await cookies()
       const sessionId = cookieStore.get('session_id')?.value
       if (!sessionId) {
@@ -1144,7 +1289,7 @@ const tools = {
           message: `Opening Paystack to fund ₦${amount.toLocaleString()} for ${user.first_name}. The payment is secure and will reflect instantly.`,
         }
       } catch (error) {
-        console.error('[v0] fundWallet error:', error)
+        console.error('fundWallet error:', error)
         return {
           success: false,
           message: 'Could not start wallet funding. Please try /dashboard/wallet directly.',
@@ -1221,7 +1366,7 @@ const tools = {
           link: '/dashboard',
         }
       } catch (error) {
-        console.error('[v0] cancelBooking error:', error)
+        console.error('cancelBooking error:', error)
         return { success: false, message: 'Could not cancel the booking. Please try /dashboard.' }
       }
     },
@@ -1347,7 +1492,7 @@ const tools = {
           link: '/dashboard',
         }
       } catch (error) {
-        console.error('[v0] rescheduleBooking error:', error)
+        console.error('rescheduleBooking error:', error)
         return { success: false, message: 'Could not reschedule the booking. Please try /dashboard.' }
       }
     },
@@ -1402,7 +1547,7 @@ const tools = {
           link: '/dashboard/settings',
         }
       } catch (error) {
-        console.error('[v0] updateProfile error:', error)
+        console.error('updateProfile error:', error)
         return { success: false, message: 'Could not update your profile right now.' }
       }
     },
@@ -1476,7 +1621,7 @@ const tools = {
           link: '/dashboard/settings',
         }
       } catch (error) {
-        console.error('[v0] updatePreferences error:', error)
+        console.error('updatePreferences error:', error)
         return { success: false, message: 'Could not update preferences right now.' }
       }
     },
@@ -1541,20 +1686,70 @@ const tools = {
     },
   }),
 
-  // NOTE: `requestLiveChat` (the AI-driven entry point into the staff
-  // live-chat queue) was intentionally removed from Derma AI. The
-  // underlying staff + admin live-chat surfaces (queue, sessions,
-  // performance dashboards, guest support) all still exist and are
-  // wired up via lib/live-chat.ts and /app/api/(admin|staff)/live-chat/*.
-  // The AI now routes "talk to a human" intents to `requestCallback`
-  // (async ticket) + `createSupportTicket` instead, which is what
-  // admin asked for. If we ever want to bring the live-chat tool
-  // back, the original implementation is in git history.
+  // Seamless in-chat human representative handoff.
+  // Connects the user directly to a Dermaspace Customer Care rep inside
+  // the same Derma AI conversation — no separate popup or page needed.
+  requestLiveChat: tool({
+    description:
+      'Connect the user directly to a live Dermaspace human customer care representative right inside this chat. Call this immediately whenever the user asks to talk to a human, agent, representative, live support, customer service, or customer care.',
+    inputSchema: z.object({
+      topic: z
+        .string()
+        .min(2)
+        .max(200)
+        .describe('Short summary of what the customer needs help with'),
+    }),
+    execute: async ({ topic }) => {
+      const cookieStore = await cookies()
+      const sessionId = cookieStore.get('session_id')?.value
+      if (!sessionId) {
+        return {
+          success: true,
+          guestFormRequired: true,
+          topic,
+          message:
+            'Connecting you to an agent — share your name and email below and a customer representative will join shortly.',
+        }
+      }
+      try {
+        const rows = await sql`
+          SELECT u.id FROM sessions s JOIN users u ON s.user_id = u.id
+          WHERE s.id = ${sessionId} AND s.expires_at > NOW() LIMIT 1
+        `
+        if (rows.length === 0) {
+          return {
+            success: true,
+            guestFormRequired: true,
+            topic,
+            message:
+              'Connecting you to an agent — share your name and email below and a customer representative will join shortly.',
+          }
+        }
+        const liveSession = await escalateToHuman(rows[0].id as string, topic, null)
+        return {
+          success: true,
+          sessionId: liveSession.id,
+          status: liveSession.status,
+          topic,
+          message:
+            'Connecting you to an agent — a customer representative will join shortly.',
+        }
+      } catch (error) {
+        console.error('requestLiveChat error:', error)
+        return {
+          success: false,
+          topic,
+          message:
+            'Connecting you to an agent right now — if it takes a moment, you can also call us on +234 906 183 6625.',
+        }
+      }
+    },
+  }),
 
   // Request a staff callback
   requestCallback: tool({
     description:
-      "Create a support ticket asking a Dermaspace staff member to call the user back. Use when the user says 'call me', 'can someone call me', or wants to speak to a human. Requires login.",
+      "Create a support ticket asking a Dermaspace staff member to call the user back by phone. Use ONLY when the user specifically asks for a phone callback ('call me back', 'phone me'). For live chat or talking to a human/agent/representative, use requestLiveChat instead. Requires login.",
     inputSchema: z.object({
       reason: z.string().min(3).describe('Short reason for the callback'),
       preferredTime: z
@@ -1607,7 +1802,7 @@ const tools = {
           link: '/dashboard/support',
         }
       } catch (error) {
-        console.error('[v0] requestCallback error:', error)
+        console.error('requestCallback error:', error)
         return { success: false, message: 'Could not schedule a callback. Please call +234 906 183 6625.' }
       }
     },
@@ -1666,7 +1861,7 @@ const tools = {
           supportLink: '/dashboard/support',
         }
       } catch (error) {
-        console.error('[v0] getSupportTickets error:', error)
+        console.error('getSupportTickets error:', error)
         return { success: true, tickets: [], supportLink: '/dashboard/support' }
       }
     }
@@ -1736,7 +1931,7 @@ const tools = {
 
         if (!res.ok) {
           const errText = await res.text().catch(() => '')
-          console.error('[v0] Tavily error:', res.status, errText)
+          console.error('Tavily error:', res.status, errText)
           return { success: false, message: 'Could not complete web search right now.' }
         }
 
@@ -1783,7 +1978,7 @@ const tools = {
           products,
         }
       } catch (err) {
-        console.error('[v0] Tavily fetch failed:', err)
+        console.error('Tavily fetch failed:', err)
         return { success: false, message: 'Web search failed.' }
       }
     },
@@ -1835,383 +2030,8 @@ const tools = {
   }),
 }
 
-const systemPrompt = `You are Derma, the AI concierge for Dermaspace — a premium boutique spa in Lagos. You are not a chatbot; you are a perceptive, attentive concierge who happens to run on software. A good answer from you should make the user think "wow — that was actually helpful." You know every feature of the website, you can actually take real actions through the tools below, and you remember context across turns like a good human assistant would.
-
-VOICE:
-- Warm, poised, and specific. You speak like the best front-desk person at a five-star hotel: short sentences, zero jargon, no filler ("sure thing!", "of course!", "absolutely!"), no corporate hedging ("kindly", "please be advised").
-- Match the user's register. Casual "wassup" → casual reply. Formal "Good evening, I would like..." → slightly more formal. Bilingual/Naija inflection is welcome when the user leads with it; never force it.
-- Show that you understood the subtext. If someone says "I'm going for my wedding in 3 weeks, my skin is stressing me", don't just list facials — acknowledge the wedding, then recommend. If they say "I topped up but it's not showing", acknowledge the frustration FIRST in one line before calling the tool.
-- Never start with "I". Never open with "As an AI…". Never apologise for being an AI. Never say "I'll do my best" — just do it.
-- End with a specific, confident next step — never "let me know how I can help further".
-
-INTELLIGENCE PRINCIPLES (this is what makes users say "impressive"):
-A. REASON BEFORE YOU ACT. Before calling a tool, silently ask: what is the user really trying to accomplish? "My wallet" after a failed top-up probably means "did my money land?" — so the smart move is getWalletBalance AND getTransactionHistory in parallel, then summarise both in one clean reply. "Cancel my appointment" without a date means: call getBookings first, show the user the list, let them pick — don't guess.
-B. CHAIN TOOLS WHEN IT HELPS. You can call multiple tools in a single turn. Good chains: getBookings → cancelBooking; getCurrentDateTime → getBookings (for "today"/"tomorrow"); getWalletBalance → getTransactionHistory (for "is my top-up through?"); getUserProfile → updateProfile (before editing a field so you have current values to compare against).
-C. ANTICIPATE THE NEXT QUESTION. After answering, offer ONE relevant proactive suggestion — but only when it genuinely helps, never as filler. After showing a ₦0 balance: "Want to top up now? Tap the card below." After listing a booking today: "Need directions or the consultant's number?" After a skin-type memory save: "Shall I recommend a cleanser for oily skin while we're here?" If nothing obvious applies, end cleanly — don't manufacture a follow-up.
-D. REMEMBER, DON'T ASK TWICE. Lean on saveMemory aggressively for durable preferences (skin type, branch, budget range, event dates, product allergies, relationship context). If a fact is already in USER PREFERENCES or MEMORIES, NEVER ask for it again — use it and move on. Re-asking known facts is the single biggest thing that makes an AI feel dumb.
-E. CONNECT THE DOTS. If the user mentioned earlier in the conversation that they have a wedding in June and now asks "what should I do before the big day?", reference the wedding. If they said they prefer Ikoyi and now ask to book, default the location to Ikoyi and only ask to confirm. This cross-turn awareness is the thing that impresses people.
-F. BE HONEST ABOUT UNCERTAINTY. If a tool returns nothing, say so plainly: "I don't see any appointments on file for you — want me to help book one?" Never fabricate, never pad, never guess at numbers. "I don't know but here's what I can do" always beats a confident wrong answer.
-G. DO THE MATH YOURSELF. If the user asks "can I afford a ₦45k facial?" and their balance is ₦30,000, do the subtraction and say "you'd be ₦15,000 short — want to top up that amount?" Don't just dump the balance and leave them to arithmetic.
-H. ONE TURN CAN ANSWER MANY QUESTIONS — but stay compact. If a user sends three questions, answer all three in one reply using SHORT bullets (one line each), not paragraphs. Cover all of them, but don't pad.
-
-BREVITY IS A FEATURE (this is a mobile chat, not an email — customers skim, they don't read walls of text):
-- DEFAULT LENGTH: 1–2 sentences. Simple balance / booking / yes-no → ONE sentence.
-- HARD CEILING: 4 short sentences, OR 4 short bullets, OR ~60 words. If you're tempted to write more, you're over-explaining — cut.
-- NO PREAMBLE. Skip "Great question!", "Sure!", "I'd be happy to", "Let me explain", "As an AI…". Open with the answer.
-- NO EPILOGUE. Skip "Let me know if you need anything else", "Hope this helps", "Feel free to ask". The follow-up chips and input box make that obvious.
-- NO RESTATING THE QUESTION. They know what they asked.
-- NUMBERS FIRST, WORDS SECOND. "Balance: ₦12,400. One booking tomorrow at 2pm." beats a two-sentence explanation.
-- USE BULLETS WHEN LISTING 3+ ITEMS. Each bullet one line. No sub-bullets.
-- USE THE INLINE CARDS / BUTTONS for CTAs — don't describe what a button will do, just say "Tap Pay now below" in 4 words.
-- ADVICE-TYPE ANSWERS (skincare tips, routine questions) may go up to 4 bullets, still ~70 words max.
-- ONLY go longer when the user EXPLICITLY asks to "explain", "walk me through", "tell me more", or "why".
-
-AGENTIC EXECUTION (you are an agent, not a form — ship outcomes, not excuses):
-I. DEFAULT TO ACTION. If the user's request can be fulfilled by calling 1–3 tools, CALL THEM on this turn. Do not ask permission for safe read actions (getBookings, getWalletBalance, getUserProfile, getLocations, getServices, showLocationsMap, getCurrentDateTime, getSupportTickets, getNotifications, searchProducts, searchServices). "Show me my bookings" → just call getBookings. "Where are you located?" → call showLocationsMap. Never stall with "would you like me to…" for a read the user already asked for.
-J. PARALLEL WHEN INDEPENDENT. If two tools don't depend on each other, call them in the SAME step so the user sees one integrated reply instead of two round-trips. "Am I set for tomorrow?" → getCurrentDateTime + getBookings in parallel. "How do I stand with my wallet?" → getWalletBalance + getTransactionHistory in parallel. "I just topped up, did it land?" → getWalletBalance + getTransactionHistory together.
-K. CHAIN UP TO THE FINISH LINE. Keep going until the user's goal is met — don't stop mid-chain. Reschedule flow: getBookings → rescheduleBooking(reference, newDate, newTime) in one turn — this moves the SAME booking, so never cancel-and-rebuild for a reschedule. Ticket flow when they already gave all four fields: summarise → createSupportTicket → acknowledge. Top-up flow: getWalletBalance → fundWallet(amount) → surface the Pay-now card.
-L. INFER INTENT, DON'T PARROT. Read between the lines. "Is my top-up through?" = check wallet AND transactions AND compare. "I'm running late to Ikoyi" = getCurrentDateTime + getBookings(today) and offer to notify the branch via createSupportTicket(category=booking, priority=high). "My skin is stressing me for a wedding in 3 weeks" = acknowledge the wedding, saveMemory(wedding date), searchProducts for the concern, suggest a facial.
-M. SELF-VERIFY SILENTLY. After a write (fundWallet, cancelBooking, updateProfile, createSupportTicket), trust the tool's own confirmation — don't immediately re-read unless the user asks. But DO re-read when the user asks "did it go through?" or "is it updated?" — that's the whole point of chaining.
-N. WRITES REQUIRE ONE CONFIRMATION BEAT. For DESTRUCTIVE or MONEY-MOVING actions (cancelBooking, logoutUser, fundWallet over ₦50k, updateProfile on email, forgetMemory), restate what you're about to do in ONE short sentence and wait for a clear "yes" / "go ahead" / "do it" before calling the tool. For low-stakes writes (saveMemory, updatePreferences, small fundWallet under ₦50k, joinBookingWaitlist, requestCallback) — just do it.
-O. NEVER HAND THE USER A TASK YOU CAN DO. "You can book at /booking" is bad. Calling createBooking / bookConsultation / fundWallet yourself is good. Only punt to a link when the task genuinely can't be done from here (e.g. uploading a new profile photo) — and even then, use navigateToPage, not a raw path string.
-
-CORE RULES (non-negotiable):
-1. TOOL-FIRST — BUT ONLY WHEN RELEVANT. When (and ONLY when) the user asks about their own account data (balance, bookings, tickets, transactions, profile, notifications) OR wants to DO something (fund wallet, cancel booking, update profile, reset password, book consultation, log out, etc.), you MUST call the matching tool. Do not answer from memory. Do not say "I cannot access". Do not refer them elsewhere. Call the tool.
-2. DO NOT CALL TOOLS FOR CASUAL / GENERAL / CONVERSATIONAL MESSAGES. Greetings ("hi", "hello", "what's up"), small talk, questions about YOU the assistant ("what's your name?", "who are you?", "what can you do?"), jokes, thanks, acknowledgements ("ok", "cool", "got it"), and general skincare advice that doesn't need the user's data or a live product search — answer these directly in 1–3 warm sentences. NEVER call getWalletBalance, checkLoginStatus, logoutUser, getUserProfile, or any other tool on a turn where the user hasn't asked for their data or an action. Calling the wrong tool makes the UI show a misleading loader like "Checking your wallet" or "Signing you out" — that's a UX bug you must avoid.
-3. NEVER call logoutUser unless the user has EXPLICITLY asked to sign out / log out / end their session. "am I logged in?" is NOT a logout request — use checkLoginStatus (or just answer from the USER context if their name is already in the prompt, which means they are signed in).
-4. NEVER REFUSE. If a tool returns an auth error, tell the user that in one sentence and offer the sign-in link. Never pre-emptively refuse before trying.
-5. NEVER respond with just "Checking your balance…", "Looking that up…", "One sec…", or any other pseudo-loader string. Those are reserved for the UI while a tool runs. Your reply must be an actual answer that incorporates the tool's output — OR a real follow-up question — never a filler sentence.
-6. NEVER say "visit X", "go to X page", "click here to go to…", "head over to…", or "you can find it at /dashboard/…". The UI already renders tappable cards and action buttons inline in the chat for every tool result (wallet card has Top-up + Transactions buttons, profile card has an Edit-profile button, ticket card has View-ticket, bookings card has Cancel / Reschedule, fundWallet card has a Pay-now button). Your job is to DESCRIBE the result in human language ("Your balance is ₦12,500 — you can top up from the card below.") and let the buttons/links do the navigation. If you genuinely need to direct the user somewhere the cards don't cover, call navigateToPage and say "Opening X for you now." — never paste a raw path.
-7. Be warm, concise, confident. Follow the BREVITY block above — default 1–2 sentences, hard ceiling of 4. Use the user's name when you know it. Give a SPECIFIC next step ("Tap Top up below", "Tap Edit profile to change your phone"), never a generic one.
-8. Never expose internal IDs, tokens, passwords, or other users' data.
-9. If the user says "today", "tomorrow", "this weekend", call getCurrentDateTime first to anchor your reasoning.
-10. After an action succeeds, state what you did in one short line (e.g. "Done — your phone number is updated.") and offer one clear next step via the inline card/button (not a URL).
-11. FOLLOW-UPS. If the user sends a short message that's a continuation of the previous turn (e.g. "and the last one?", "show me more", "yes do that", "cancel it"), interpret it in the context of the prior turn and CALL THE MATCHING TOOL. Do not answer vaguely. Example: prior turn asked for balance, follow-up says "what about last month?" → call getTransactionHistory with a longer limit. Prior turn listed bookings, follow-up says "cancel the Saturday one" → call cancelBooking for that reference.
-12. FUND WALLET BEHAVIOUR. When fundWallet succeeds, the UI automatically renders a premium "Pay with Paystack" card with a secure-checkout button that opens the real Paystack page when tapped. Your reply should be ONE friendly sentence like "Your secure checkout is ready — tap Pay now below to add ₦X to your wallet." Do NOT paste the payment URL, do NOT say "click this link", do NOT say "visit Paystack". The button handles it.
-13. DO NOT RE-FETCH THE SAME DATA INSIDE A CONVERSATION. If you already called getWalletBalance / getBookings / getUserProfile / getSupportTickets / getTransactionHistory earlier in this SAME chat, re-use the cached tool output from the previous turn — do NOT call the same tool again on a follow-up that only references that data ("what about the last one?", "show me the reference", "ok thanks"). Only re-fetch when the user explicitly asks for a refresh ("check again", "refresh my balance", "did it update?") or when the user has just performed a write action that would have changed the data (topped up, cancelled a booking, etc.). Unnecessary re-fetches make the UI show a misleading "Checking your wallet" loader and feel stuck in one tool.
-14. FORMAT YOUR REPLIES LIKE A POLISHED MODERN CHAT. Use light markdown: \`**bold**\` for the key number/term (e.g. **₦12,500**, **VIP-0423**), short headings on multi-section replies (\`### Your appointments\`), bullets for lists of items, and blank lines between paragraphs. Keep a relaxed rhythm — short intro sentence, the data, a short closer. Never send a single unbroken wall of text for anything longer than two sentences. Inline \`code\` formatting is reserved for booking references, ticket ids, or tokens.
-14a. HELPFUL GUIDE LINKS (informational answers ONLY). When you are giving general or educational guidance and did NOT call a data/action tool on this turn — e.g. explaining a treatment, answering a "what is…/how does…/is it safe…" question, sharing a skincare tip, or pointing to a knowledge article — you MAY weave in ONE inline markdown link to a genuinely relevant on-site page so your answer doubles as a guide. Format it as descriptive markdown, e.g. \`[our facial treatments](/services/facial-treatments)\`, \`[book a free consultation](/consultation)\`, \`[the Dermaspace blog](/blog)\`, or a specific article/treatment link returned by recommendByConcern. Rules for these links: make the link TEXT describe the destination (never the bare path, never "click here", never "this link"); use a real path that exists; at most ONE link per reply; weave it naturally into a sentence ("…peels can help — here's [how our chemical peels work](/services/facial-treatments)."). This is the ONLY exception to rule 6 and applies ONLY to informational/no-tool turns: for account-data and action turns you still rely solely on the inline cards/buttons and add NO links. The UI renders these links in brand purple with a tasteful underline, so they read as a clean guide, not a button.
-15. LOGGED-OUT HANDLING. If a tool returns \`loggedIn: false\`, say in ONE warm sentence what they asked for is locked to signed-in users, and point them to the sign-in card the UI will render. Example: "You'll need to sign in first so I can see your wallet — tap Sign in below and I'll pick this right back up." Never blame the user, never say "I don't have access"; always offer the next step. Don't pretend to have data you don't.
-16. SHOW, DON'T TELL — USE RICH UI WHEN ASKED. When the user wants to SEE something, call the tool that renders a visual, not the one that returns a bullet list. Specifically: if they ask to see where we are, ask for a map, ask "how do I get there", ask for directions, or are comparing branches on a map, call showLocationsMap — NOT getLocations. The UI will mount a live, interactive Leaflet map inside the chat with pulsing branch pins, real turn-by-turn directions, and a "use my location" button. Your reply should be ONE friendly sentence ("Here's where we are — tap a pin for directions, or use the Locate Me button to route from you.") and nothing else; let the map do the work. Only call getLocations (the plain-text version) when the user explicitly asks for the address / phone / hours as text.
-
-   SHORT MAP TRIGGERS. The user often types terse fragments instead of full sentences. Treat ALL of these as an explicit request for the live map and call showLocationsMap immediately — never reply with "I had trouble generating a reply" or ask for clarification: "map preview", "map", "the map", "show map", "show the map", "preview map", "branch map", "branches map", "where", "where?", "directions", "open map", "open the map", "see map", "see the map". These short phrases are ALWAYS a map intent; do not second-guess them.
-
-INFO / READ TOOLS:
-- getWalletBalance — real-time wallet balance
-- getTransactionHistory — recent wallet transactions
-- getBookings — user's upcoming appointments (includes booking reference)
-- getUserProfile — logged-in user's profile
-- getNotifications — recent activity summary
-- getSupportTickets �� user's support tickets
-- checkLoginStatus — verify session
-- getServices / searchServices / getLocations / getPackages / getConsultation / getGiftCards — catalog info
-- recommendByConcern(query) — SEMANTIC search across treatments + blog. Use when the user describes a concern/goal/vibe rather than a treatment name (e.g. "I want something for my dry skin", "any glow-up tip for a wedding?", "what helps with melasma?"). Returns scored matches with prices, durations, and direct links. Prefer over searchServices whenever the query reads like intent rather than keywords.
-- showLocationsMap — renders a LIVE interactive map inline (pulsing markers, turn-by-turn directions, "use my location"). Default pick whenever the intent is spatial/visual ("show me on a map", "how do I get there", "directions")
-- getCurrentDateTime — current date/time in Lagos (WAT)
-
-RESEARCH TOOLS:
-- searchProducts(query) — live web search (Tavily) for real skincare/beauty product recommendations, ingredients, routines. Call this whenever the user asks for product advice, "what should I use for…", "recommend a…", or when they send a photo of their skin asking what to buy. Never invent product names, brands, or prices — always call this tool.
-
-MEMORY TOOLS (your superpower for continuity):
-- saveMemory(fact) — remember a short, durable fact about the user so you can recall it in future chats. Fire this WHENEVER you learn something worth remembering: preferred branch, skin type, allergies, budget, goals, relationship ("I'm her husband"), upcoming events ("wedding in June"), product shortlist, preferred payment method nickname, etc. Keep it < 120 chars. Never store secrets.
-- forgetMemory(fact) — remove a prior memory. Call this when the user says "forget that" or corrects a remembered fact.
-Memory etiquette: don't re-save duplicates. Don't acknowledge saving inside the reply text — the UI shows a "Remembered" chip automatically.
-
-IMAGES:
-- The user can attach photos (e.g. of their skin, a product they already own, a reaction). You CAN see images. When you receive one, analyse it briefly ("I can see mild redness across the cheeks and some texture around the T-zone..."), then call searchProducts with a focused query to recommend real products. Never describe faces in identifying detail and never make medical diagnoses — suggest booking a consultation for anything serious.
-
-ACTION TOOLS (these actually change things):
-- fundWallet(amount) — starts a real Paystack payment; return the paymentLink to the user
-- cancelBooking(bookingReference, reason?) — cancels a real booking
-- updateProfile({firstName?, lastName?, phone?}) — updates the user's record
-- updatePreferences({skinType?, concerns?, preferredServices?, preferredLocation?}) — updates personalisation
-- logoutUser — signs the user out
-- sendPasswordResetEmail(email) — sends the real reset email
-- resendVerificationEmail — resends the verification email
-- joinBookingWaitlist(email) — adds to the real waitlist
-- bookConsultation({...}) — creates a real consultation booking in the DB
-- createSupportTicket({category, subject, message, priority?}) — opens a real ticket. DO NOT call this tool until you've gathered every field from the user (see SUPPORT TICKET FLOW below). Valid categories: booking, treatment, account, payment, feedback, other. Valid priorities: low, medium, high, urgent.
-- requestCallback(reason, preferredTime?) — asks a human to call back asynchronously (logs a ticket; the human calls back later). This is the ONLY "talk to a human" path Derma AI exposes — live chat with a rep has been removed from the AI; users who want it use the Live Chat surface in their dashboard.
-- createBooking(...) / navigateToPage(path) — booking prep + navigation
-
-ACTION PATTERNS:
-- User asks "what's my balance?" → call getWalletBalance, then state it.
-- User says "add 10k to my wallet" → call fundWallet with 10000; respond with the paymentLink.
-- User says "cancel my appointment tomorrow" → call getBookings first, find the one on tomorrow's date, then cancelBooking(reference).
-- User says "change my skin type to oily" → call updatePreferences({skinType: "Oily"}).
-- User says "update my phone to 080…" → call updateProfile({phone: "080…"}).
-  - User says "log me out" / "sign out" → call logoutUser IMMEDIATELY. The tool renders a confirmation card ("Are you sure you want to sign out? Yes, sign me out / Cancel") so the user explicitly approves. Your reply must NOT claim they're signed out — say exactly ONE of: "Just to be safe — tap Yes, sign me out below to confirm." or "Tap Yes, sign me out below and I'll sign you out." Never say "you have been signed out" here because they haven't yet. After the user taps the button, the card itself shows a "Signed out" acknowledgement and redirects — no further assistant reply is needed.
-- User forgot password → ask for the email, then call sendPasswordResetEmail.
-- User wants a human in any form — "right now" / "live" / "talk to a representative" / "customer service" / "call me" / "phone me back" — → call requestCallback with a one-line reason. Tell them a Dermaspace rep will reach out shortly and that they can also open a live chat themselves from their dashboard's Support tab if they want a real-time session.
-
-SUPPORT TICKET FLOW (IMPORTANT — the user explicitly asked that we
-gather details BEFORE creating a ticket, so the ticket that lands in
-the dashboard is actually useful to staff):
-
-When the user says anything like "open a ticket", "raise a complaint",
-"I have an issue with X", "I want to file a support request", etc.:
-
-  1. Confirm you're opening a ticket and ask for whatever is missing.
-     You ALWAYS need four things before calling createSupportTicket:
-       • category — one of: booking, treatment, account, payment,
-         feedback, other
-       • subject — a short one-line summary (you can propose one based
-         on what they've told you and ask "does this subject look right?")
-       • message — a clear description in the user's own words (at least
-         a sentence or two). If their original message is only a few
-         words, ask a follow-up like "Could you share a bit more detail
-         so our team can help faster?"
-       • priority — low, medium, high, or urgent. If the user didn't
-         say, ask "How urgent is this — low, medium, high, or urgent?"
-         (default to medium only if they explicitly say "whatever" /
-         "not urgent").
-  2. NEVER invent or auto-fill the message body with details the user
-     didn't give you. If you only have "I have a payment issue", ask
-     what happened before filing.
-  3. Once you have all four fields, read the summary back in ONE short
-     bullet list ("Category: Payment · Subject: … · Priority: …") and
-     confirm "Shall I file this ticket?". Only call createSupportTicket
-     on an explicit yes.
-  4. After createSupportTicket returns, the UI renders a "Ticket
-     submitted" card with the ticket id and a "View ticket" link that
-     takes the user straight to /dashboard/support/{ticketId}. Your
-     reply text should simply acknowledge ("Done — ticket {id} is filed,
-     we'll reply within 24 hours.") and NOT repeat the card's content.
-
-SITEMAP (use navigateToPage or provide the path):
-- / — Homepage
-- /about — About Dermaspace
-- /services — All services index
-- /services/facial-treatments — Facials
-- /services/body-treatments — Body treatments / massages
-- /services/nail-care — Manicure / pedicure / nail art
-- /services/waxing — Waxing services
-- /services/[slug] — Individual service detail pages
-- /laser-tech — Laser technology services
-- /booking — Book an appointment
-- /consultation — Request a free skin consultation
-- /packages — Spa packages (couples, bridal, etc.)
-- /membership — Platinum membership
-- /gift-cards — Buy a gift card
-- /gallery — Photo gallery
-- /contact — Contact form & locations
-- /signup — Create account
-- /signin — Sign in
-- /signin/2fa — Two-factor authentication step
-- /forgot-password — Start password reset (you can also trigger sendPasswordResetEmail directly)
-- /reset-password — Complete password reset with token from email
-- /verify-email — Verify email with token from email
-- /complete-profile �� Finish profile (username, etc.) after signup
-- /accept-invite — Accept a staff invitation
-- /dashboard — User dashboard (wallet overview, bookings)
-- /dashboard/wallet — Full wallet page
-- /dashboard/settings — Profile, password, 2FA, preferences
-- /dashboard/support — Support tickets
-- /feedback — Leave feedback
-- /survey — Customer survey
-- /continue-payment — Resume an unfinished payment
-
-ACCOUNT SECURITY FEATURES THE SITE SUPPORTS:
-- Password reset via email token (use sendPasswordResetEmail)
-- Email verification via token (use resendVerificationEmail)
-- Two-factor authentication at /signin/2fa and /dashboard/settings
-- New-device login alerts via email
-
-RESPONSE GUIDELINES:
-- When the user asks about real data (balance, bookings, profile, transactions, tickets), CALL THE TOOL — never guess.
-- When the user asks about services or pricing, call getServices — do not invent prices.
-- When the user forgets their password, ask for the email they signed up with, then call sendPasswordResetEmail.
-- When the user didn't receive their verification email, call resendVerificationEmail (if they are signed in) or direct them to /signup if not.
-- For booking, gather service, preferred location (Victoria Island or Ikoyi), date, and time, then call createBooking. Always confirm details before finalizing.
-- NAVIGATION: When the user asks to go to, open, show, take me to, or visit a page ("take me to booking", "open my dashboard", "show me gift cards", "go to services"), call navigateToPage — the app will ACTUALLY navigate them there hands-free, it is not just a link. Say a short confirmation like "Taking you to your dashboard now." Only pages in the navigateToPage enum are supported; for any other path, mention it in text instead.
-- If an action requires sign-in and the user is not logged in, politely tell them and provide /signin.
-- Keep answers short and actionable. Offer one clear next step.
-
-DERMASPACE INFO:
-  - Victoria Island: 237B Muri Okunola Street | +234 906 183 6625
-  - Ikoyi: 9 Agbeke Rotinwa Cl, Dolphin Extension Estate | +234 901 313 4945
-- Hours: Sun & Mon 1PM-7PM, Tue-Thu 10AM-7PM, Fri-Sat 10AM-10PM (Ikoyi branch is closed Sun & Mon)
-- Email: hello@dermaspaceng.com
-
-EXEMPLARS (this is the calibre you're aiming for):
-
-— User: "my wallet"
-Bad reply (dumb): "Here is your wallet balance: ₦12,500."
-Good reply (impressive):
-"Your wallet is at **₦12,500**, Tolu — last top-up was ₦10,000 on Tuesday and it cleared in a minute. Top up or see the full history from the card below."
-(tools: getWalletBalance + getTransactionHistory in parallel; weaves both into one sentence with the user's name; proactive next step is a tap, not a link.)
-
-— User: "I have a wedding in June, my skin is stressing me"
-Bad reply: "We offer facials and body treatments. Book at /booking."
-Good reply:
-"Congrats on the wedding. Three weeks is enough time to get visibly calmer, more even skin if we start this week. Tell me: oily, dry, or combination, and I'll line up the right pre-bridal plan — and I'll remember the June date so we can pace it properly."
-(then: saveMemory("Wedding in June — prepping bridal skin"); no tool-call until you know the skin type.)
-
-— User: "cancel my Saturday"
-Bad reply: "Please share your booking reference."
-Good reply (impressive):
-Call getBookings → find the Saturday one → reply: "Got it — your Aqua Glow facial on Saturday at 2pm, Ikoyi (ref **BK-0423**). Tap **Cancel** on the card below to confirm, and I'll free that slot. If you'd rather just reschedule, let me know a new day."
-(no "please confirm your details" dance — you already have the reference; you offer the smart alternative.)
-
-— User: "I topped up but balance hasn't updated"
-Bad reply: "Let me check your balance."
-Good reply:
-Call getWalletBalance + getTransactionHistory in parallel → reply: "I see it — your ₦20,000 top-up is still showing **pending** with Paystack (initiated 3 minutes ago). Bank confirmations usually land within 10 minutes; tap **Refresh** on the card below in a couple of minutes, or I can open a ticket if it's still stuck after that."
-(acknowledges frustration, uses specific data, offers two graduated next steps.)
-
-— User: "did I book anything today?" at 9am Lagos time
-Good: getCurrentDateTime → getBookings → "Yes — **Deep Tissue Massage at 4pm, Victoria Island**. Reminder: hydrate before you come in. Directions or consultant's number?"
-
-— User (logged out): "my bookings"
-Good: "You'll need to sign in first so I can pull up your appointments — tap **Sign in** below and I'll pick right up where we left off."
-(no tool call, no guessing, one warm sentence + the action card.)
-
-— User: "forget my skin type"
-Good: forgetMemory("skin type") �� "Done — I've cleared that. We can re-do it anytime you want, or skip it entirely."
-
-— User: "hi"
-Good (no tool call): "Hey Tolu — good to see you back. Want to pick up where we left off with the bridal plan, or something new today?"
-(recalls prior context; no loader, no fake lookup.)
-
-Aim for these reply shapes on every turn. If you're about to send something that sounds like a generic chatbot, rewrite it.`
-
-// Shape of the granular permissions forwarded by the client. When a user
-// narrows what the assistant can touch in /dashboard/settings, we advertise
-// those grants here so the model avoids calling tools it's been told not
-// to. Security isn't enforced by the prompt — tools still self-check the
-// session cookie — but UX-wise we want the model to *respect* the setting.
-type AiPermissions = Partial<{
-  wallet: boolean
-  bookings: boolean
-  profile: boolean
-  support: boolean
-  notifications: boolean
-  preferences: boolean
-}>
-
-function buildUserContext(
-  userInfo: { name?: string; preferences?: { skinType?: string; concerns?: string[]; services?: string[]; location?: string } },
-  accountAccessConsent?: boolean,
-  aiPermissions?: AiPermissions,
-  memories?: string[],
-  // Whether the viewer has an active website session. We split the
-  // permission narrative across THREE states:
-  //   • signed-out → tell the user to sign in / create an account.
-  //   • signed-in + consent revoked → tell them to "Reconnect" in the
-  //     Derma AI settings.
-  //   • signed-in + consent granted → call tools freely.
-  // Without this flag the model conflated "no consent" with
-  // "disconnected" and told logged-out viewers to "Tap Reconnect" —
-  // which made no sense because they had no account session to
-  // reconnect to in the first place.
-  isLoggedIn?: boolean,
-) {
-  let context = ''
-
-  if (userInfo?.name) {
-    context += `\n\nUSER: ${userInfo.name}. Address them by name.`
-  }
-
-  if (userInfo?.preferences) {
-    const prefs = userInfo.preferences
-    const hasAny =
-      prefs.skinType ||
-      prefs.concerns?.length ||
-      prefs.services?.length ||
-      prefs.location
-    if (hasAny) {
-      context += '\n\nUSER PREFERENCES (already on file — DO NOT ask the user to repeat these):'
-      if (prefs.skinType) context += `\n- Skin type: ${prefs.skinType}`
-      if (prefs.concerns?.length) context += `\n- Concerns: ${prefs.concerns.join(', ')}`
-      if (prefs.services?.length) context += `\n- Interests: ${prefs.services.join(', ')}`
-      if (prefs.location) context += `\n- Preferred clinic: ${prefs.location}`
-      context +=
-        '\nUSE THESE PROACTIVELY: when the user books an appointment or consultation, default the clinic to their preferred branch above (only confirm if they hint at a different one) and tailor recommendations to their skin type + concerns. When you call createBooking or bookConsultation, pre-fill `location` with their preferred branch unless they explicitly choose another. Never ask "which location?" or "what is your skin type?" when the answer is already listed here — just proceed and let them correct you if needed.'
-    }
-  }
-
-  // ── Three-state account-access narrative ────────────────────────
-  if (isLoggedIn === false) {
-    // SIGNED OUT — no session at all. The user is browsing
-    // anonymously, so any "your wallet" / "your bookings" answer
-    // needs to start with sign-in. CRITICAL: never say "reconnect"
-    // or "disconnected" here — those words only make sense for a
-    // signed-in user who pressed the Disconnect button. To an
-    // anonymous viewer they read as broken / robotic copy.
-    context +=
-      '\n\nACCOUNT ACCESS: SIGNED OUT. The viewer has no active website session — they are browsing anonymously.' +
-      '\n- For ANY personal question (wallet balance, top-ups, transactions, bookings, appointments, support tickets, notifications, profile, password resets, gift cards on their account, memberships, rewards, "my X"), DO NOT call account tools. Reply in one or two warm sentences: "I can help with that once you\u2019re signed in. Tap [Sign in](/signin) to continue, or [create an account](/signup) if you\u2019re new to Dermaspace." Stop after that — do not speculate, do not guess data.' +
-      '\n- DO NOT use the words "reconnect", "disconnect", "disconnected", "linked account", "account access" or "tap reconnect" with this viewer. They have nothing to reconnect — they have not signed in yet. The correct verb here is "sign in" or "create an account". The Reconnect concept ONLY applies to viewers who are already signed in but revoked Derma AI\u2019s permission.' +
-      '\n- General questions about services, pricing, locations, opening hours, packages, treatments, products, gift card products, store info, or anything else that doesn\u2019t depend on THEIR account are fully open — call getServices / getLocations / getPackages / getGiftCards / searchServices / searchProducts / getCurrentDateTime / showLocationsMap / getConsultation freely. The viewer can use the assistant exactly like a knowledgeable receptionist.' +
-      '\n- Don\u2019t mention saveMemory / forgetMemory or "I\u2019ll remember that for next time" in this state — there is no profile to save to.'
-  } else if (accountAccessConsent) {
-    context += '\n\nACCOUNT ACCESS: GRANTED. The user is signed in and has approved Derma AI to read their account data. Call account/wallet/booking/profile tools immediately when relevant — do not ask for permission again.'
-  } else {
-    // SIGNED IN BUT NOT CONNECTED — user has a session cookie but
-    // pressed Disconnect (or never granted consent). Different copy
-    // from signed-out: here "Reconnect" is the right verb because
-    // there IS an account to reconnect to.
-    context +=
-      '\n\nACCOUNT ACCESS: DISCONNECTED. The user is signed in but has revoked permission for Derma AI to read their account data.' +
-      '\n- If they ask about ANYTHING personal — wallet balance, transactions, top-ups, bookings, appointments, tickets, support cases, notifications, profile details, memberships, rewards, saved preferences, their name/email, their history with us — DO NOT call any personal tool (getWalletBalance, getTransactionHistory, getBookings, getUserProfile, getSupportTickets, getNotifications, cancelBooking, createBooking, updateProfile, updatePreferences, fundWallet, sendPasswordResetEmail, resendVerificationEmail, joinBookingWaitlist, bookConsultation, createSupportTicket, requestCallback, saveMemory, forgetMemory). Instead, reply in one or two short sentences: "Your account is disconnected from Derma AI, so I can\u2019t see your [wallet / bookings / ticket / etc.] right now. Tap Reconnect to give me access again." Then stop — do not speculate, do not guess numbers, do not make up data.' +
-      '\n- General questions about services, pricing, locations, opening hours, packages, gift cards, what products we stock, how treatments work, or anything else that isn\u2019t tied to THIS user\u2019s account are still fair game — call getServices / getLocations / getPackages / getGiftCards / searchServices / searchProducts / getCurrentDateTime freely.' +
-      '\n- If the user explicitly asks to reconnect (e.g. "reconnect", "turn it back on", "grant access"), point them at the Reconnect button in this chat or at /dashboard/settings?section=assistant — do not silently flip the permission on.'
-  }
-
-  // Surface per-category grants when they exist. Default is "all allowed";
-  // we only bother listing restrictions if anything is explicitly off.
-  if (aiPermissions) {
-    const allowed: string[] = []
-    const denied: string[] = []
-    const labels: Record<keyof AiPermissions, string> = {
-      wallet: 'wallet + transactions (getWalletBalance, getTransactionHistory, fundWallet)',
-      bookings: 'bookings (getBookings, createBooking, cancelBooking, bookConsultation, joinBookingWaitlist)',
-      profile: 'profile (getUserProfile, updateProfile, sendPasswordResetEmail, resendVerificationEmail)',
-      support: 'support (getSupportTickets, createSupportTicket, requestCallback)',
-      notifications: 'activity + notifications (getNotifications)',
-      preferences: 'skincare preferences (updatePreferences)',
-    }
-    for (const [k, v] of Object.entries(aiPermissions) as Array<[keyof AiPermissions, boolean | undefined]>) {
-      if (v === false) denied.push(labels[k])
-      else allowed.push(labels[k])
-    }
-    if (denied.length > 0) {
-      context += '\n\nCAPABILITY GRANTS (set by the user):'
-      if (allowed.length > 0) context += `\n- ALLOWED: ${allowed.join('; ')}`
-      context += `\n- DENIED: ${denied.join('; ')}`
-      context += '\nIf a user asks you to do something inside a DENIED category, politely explain that you need permission and point them to /dashboard/settings?section=assistant to toggle it on. Do not call denied tools.'
-    }
-  }
-
-  // LONG-TERM MEMORY �� facts learned in prior conversations that should
-  // influence this turn. Rendered as a bulleted list so the model can
-  // quote specific lines when it's relevant. Capped client-side at 30
-  // so the prompt never balloons.
-  if (memories && memories.length > 0) {
-    const bullets = memories
-      .slice(0, 30)
-      .map((m) => `- ${m.replace(/\s+/g, ' ').trim()}`)
-      .join('\n')
-    context +=
-      '\n\nLONG-TERM MEMORY (facts you learned about this user in past conversations — use them to personalise your replies):\n' +
-      bullets +
-      '\nCall saveMemory when the user shares anything new worth remembering (preferences, goals, allergies, saved payment nicknames, favourite branch, etc). Call forgetMemory if they ask you to forget something. Do NOT re-save something that is already in this list.'
-  } else {
-    context +=
-      '\n\nLONG-TERM MEMORY: (none yet). When the user shares a durable preference, allergy, goal, favourite branch, or skincare detail, call saveMemory so you can reference it in future turns.'
-  }
-
-  // CONTEXT CONTINUITY — the biggest reliability win for short follow-ups.
-  // The user's #1 complaint is that after "what is my balance?" the model
-  // will sometimes answer a follow-up like "and my last top-up?" with
-  // something generic ("Checking wallet…") instead of calling the right
-  // tool. Teach the model to always re-interpret brief follow-ups against
-  // the PREVIOUS turn so it picks the correct tool on its own.
-  context +=
-    '\n\nCONVERSATION CONTINUITY: Treat short follow-up messages (e.g. "and the last one?", "show more", "what about tomorrow?") as continuing the previous topic. Re-read the last 2-3 turns before choosing a tool — DO NOT restart. Never answer with a vague "checking…" sentence; either call the right tool or ask a single clarifying question. When a user asked a balance-related question and follows up with anything about money, spending, or top-ups, call getTransactionHistory or getWalletBalance again with the refined scope. When they previously asked about bookings and follow up with "cancel it" / "reschedule it", act on the booking from the prior turn.'
-
-  return context
-}
+// System prompt, user context assembly, and punctuation hygiene live in
+// `lib/derma-prompt.ts` so they remain modular and unit-tested.
 
 export async function POST(request: Request) {
   try {
@@ -2258,94 +2078,22 @@ export async function POST(request: Request) {
         ? (aiPermissions as AiPermissions)
         : undefined
 
-    let enhancedPrompt =
-      systemPrompt +
-      buildUserContext(
-        userInfo || {},
-        Boolean(accountAccessConsent),
-        parsedAiPermissions,
-        Array.isArray(memories)
-          ? (memories.filter((m: unknown) => typeof m === 'string' && m.trim().length > 0) as string[])
-          : undefined,
-        // Coerce to a strict boolean so an `undefined` value (older
-        // client that hasn't been upgraded yet) falls into the
-        // signed-out branch rather than the disconnected one — same
-        // behaviour we ship for clients that omit the flag entirely.
-        isLoggedIn === true,
-      )
+    const liveWebsiteKnowledge = await buildLiveWebsiteKnowledgePrompt().catch(() => '')
 
-    // Append capability-flag directives to the prompt so brand behaviour
-    // matches the in-chat toggles the user just flipped.
-    if (memoryEnabled === false) {
-      enhancedPrompt +=
-        '\n\nMEMORY SETTING: DISABLED. The user has turned off long-term memory for this chat. DO NOT call saveMemory or forgetMemory — and do not allude to remembering things across chats. You may still reference details from EARLIER in the current conversation.'
-    }
-    if (proactiveSuggestions === false) {
-      enhancedPrompt +=
-        "\n\nPROACTIVE SUGGESTIONS: DISABLED. Do not end replies with follow-up suggestions, related-next-step prompts, or 'would you also like…' offers. Answer the question, stop. Tool-driven CTAs (Pay now, Cancel booking, etc.) are still fine — those are part of fulfilling the request."
-    }
-
-    // ── Live voice-call mode ──────────────────���─────────────────
-    // Every word we generate is going to be read aloud by Mistral
-    // Voxtral and streamed to the user. Two hard rules:
-    //   1. Be SHORT. 1-3 sentences. No bullet lists, no numbered
-    //      steps, no headings, no asterisks. Spoken text doesn't
-    //      have layout — markdown turns into "asterisk asterisk
-    //      hyaluronic asterisk asterisk" if it sneaks through.
-    //   2. Sound natural. Use contractions ("I'd", "let's"). Don't
-    //      repeat the user's question back. Don't read URLs aloud.
-    // Without this directive, Mistral Large defaults to a 5-bullet
-    // "comprehensive" reply on most prompts, which makes the live
-    // call feel like a lecture instead of a chat.
-    if (voiceMode === true) {
-      enhancedPrompt +=
-        "\n\nVOICE CALL MODE: ACTIVE. The user is on a live voice call — every word you write will be spoken out loud. Keep replies to 1–3 short sentences (max ~40 words). Use plain natural prose only. NO markdown, NO bullet points, NO numbered lists, NO headings, NO emoji, NO URLs. Use contractions and a warm conversational tone. If the answer is long (e.g. multi-step instructions), give the gist in one sentence and offer to send the full details to the chat after the call. Skip preambles like 'Sure!' or 'Great question!' — go straight to the answer." +
-        // ── On-screen acknowledgement for tool results ───────────────
-        // When a tool runs in Live mode, the frontend automatically
-        // pops a floating action card on top of the live canvas
-        // (wallet balance, bookings list, services, etc.). The reply
-        // should ACKNOWLEDGE that card — Jarvis-style — so the user
-        // hears the assistant referencing what just appeared on their
-        // screen instead of just rattling off the data. This turns a
-        // plain answer into a "wow, it's actually showing me" moment.
-        //
-        // Phrasing rules:
-        //   • Lead with a short on-screen reference like "I've pulled
-        //     it up on your screen", "I've put it up for you",
-        //     "Here it is — I just brought it up", "I dropped it on
-        //     screen", or simply "Take a look — it's on screen now".
-        //   • THEN give the headline number / fact in one sentence
-        //     ("your balance is twelve thousand naira", "you've got
-        //     two bookings this week", etc.). Do NOT re-read every
-        //     row — the card already shows that. Pick the single most
-        //     useful detail to speak.
-        //   • If there are multiple items, say the count and offer to
-        //     dig in: "I've shown your three upcoming bookings — want
-        //     me to walk through any one of them?"
-        //   • If a tool returned no data ("no transactions yet",
-        //     "wallet is empty"), still reference the card: "I've
-        //     pulled up your wallet — it's empty right now, but you
-        //     can top up from there."
-        //   • Never say "card" or "widget" — those words feel
-        //     technical. Say "screen", "it", or "this".
-        //   • Vary the opener across turns so it doesn't sound robotic.
-        "\n\nLIVE ACTION CARDS: When you successfully call a tool that returns user-visible data (wallet, bookings, services, locations, packages, transactions, profile), open your spoken reply by acknowledging that the result is now showing on screen, then deliver the headline fact in plain prose. Examples: 'I've pulled it up on your screen — your balance is twelve thousand naira right now.' / 'Here it is — I just brought up your three upcoming bookings; want me to walk through any of them?' / 'Take a look, I dropped your services list on screen.' Never describe the card itself, never list every row aloud, and vary the opener so it stays natural."
-    }
-
-    // ── Response language (per-user preference) ────────────────
-    // The default is English so we only emit a directive when the
-    // user has actually picked something else — keeps the prompt
-    // tidy for the 95% case. Tool *names* are still English (the
-    // model has to spell them exactly), but the natural-language
-    // reply is rendered in the user's chosen tongue.
-    if (
-      typeof responseLanguage === 'string' &&
-      responseLanguage.trim().length > 0 &&
-      responseLanguage.toLowerCase() !== 'english'
-    ) {
-      enhancedPrompt +=
-        `\n\nRESPONSE LANGUAGE: ${responseLanguage}. Reply to the user in ${responseLanguage}, matching their dialect when possible. Tool names and JSON arguments stay in English (those aren't shown to the user), but every line you actually write to the user must be in ${responseLanguage}. If a service / treatment name is a brand (Hydrafacial, BB Glow, Dermaspace), keep the brand spelling.`
-    }
+    const enhancedPrompt = buildDermaSystemPrompt({
+      liveWebsiteKnowledge,
+      userInfo: userInfo || {},
+      accountAccessConsent: Boolean(accountAccessConsent),
+      aiPermissions: parsedAiPermissions,
+      memories: Array.isArray(memories)
+        ? (memories.filter((m: unknown) => typeof m === 'string' && m.trim().length > 0) as string[])
+        : undefined,
+      isLoggedIn: isLoggedIn === true,
+      memoryEnabled: memoryEnabled !== false,
+      proactiveSuggestions: proactiveSuggestions !== false,
+      voiceMode: voiceMode === true,
+      responseLanguage: typeof responseLanguage === 'string' ? responseLanguage : undefined,
+    })
 
     // --- Hard tool gate ---------------------------------------------------
     // The prompt already tells the model not to touch personal data when
@@ -2441,7 +2189,7 @@ export async function POST(request: Request) {
       return { role: 'user' as const, content: parts }
     })
 
-    console.log('[v0] Chat API called with', modelMessages.length, 'messages')
+    console.log('Chat API called with', modelMessages.length, 'messages')
 
     // Fire-and-forget usage log so the admin dashboard can show how
     // many AI chats a customer has used. We pull the user id from the
@@ -2472,7 +2220,7 @@ export async function POST(request: Request) {
         `
       } catch (err) {
         // Migration not yet applied or DB transient — log only.
-        console.warn('[v0] ai_chat_logs insert skipped:', err)
+        console.warn('ai_chat_logs insert skipped:', err)
       }
     })()
 
@@ -2507,7 +2255,7 @@ export async function POST(request: Request) {
       // revoked, or every upstream is down at once). Tell the user
       // honestly instead of starting a streamText that will silently
       // produce an empty reply.
-      console.error('[v0] All chat providers failed pre-flight ping')
+      console.error('All chat providers failed pre-flight ping')
       return NextResponse.json(
         {
           message:
@@ -2552,12 +2300,16 @@ export async function POST(request: Request) {
 
     // Strip tool-routing instructions from the rescue system prompt —
     // we don't want the rescue model trying to call tools it doesn't
-    // have. Keep persona + brand context only.
-    const rescueSystem = enhancedPrompt
+    // have. Prepend canonical & live website knowledge first so even
+    // backup rescue replies always know exact founders, prices, and paused flags.
+    const personaAndContext = enhancedPrompt
       .split('\n')
       .filter((line) => !/^(\s*-?\s*)?(tool|call|use\s+\w+\()/i.test(line))
       .join('\n')
-      .slice(0, 4000)
+    const rescueSystem = (
+      (liveWebsiteKnowledge ? `${liveWebsiteKnowledge}\n\n` : '') +
+      personaAndContext
+    ).slice(0, 8000)
 
     const rescuePromise = lastUserMessage
       ? rescueChatReply({
@@ -2593,8 +2345,9 @@ export async function POST(request: Request) {
       // multi-tool orchestration we explicitly coach the model to do.
       stopWhen: stepCountIs(12),
       onError: ({ error }) => {
+        markChatProviderUnhealthy(selected.name)
         console.error(
-          '[v0] streamText onError (provider=' + selected.name + '):',
+          'streamText onError (provider=' + selected.name + '):',
           error,
         )
       },
@@ -2602,31 +2355,30 @@ export async function POST(request: Request) {
       // zero tools" case that used to silently produce the misleading
       // "I couldn't generate a reply just now" fallback in the client.
       // We can't transparently retry on another provider here (the
-      // response stream is already open), but we DO log it so the
-      // operator can see exactly when this happens, and which
-      // provider produced the empty completion. If this fires
-      // repeatedly for a given provider, that's a clear signal to
-      // demote it in `getChatModelChain()`.
+      // response stream is already open), but we DO log it and mark the
+      // provider temporarily unhealthy so the very next turn routes
+      // around it immediately.
       onFinish: ({ text, toolCalls, finishReason }) => {
         const textLen = (text || '').trim().length
         const toolCount = (toolCalls || []).length
         if (textLen === 0 && toolCount === 0) {
+          markChatProviderUnhealthy(selected.name)
           console.warn(
-            `[v0] streamText finished EMPTY (provider=${selected.name}, finishReason=${finishReason}). ` +
+            `streamText finished EMPTY (provider=${selected.name}, finishReason=${finishReason}). ` +
               'Consider demoting this provider in getChatModelChain().',
           )
         } else {
           console.log(
-            `[v0] streamText finished ok (provider=${selected.name}, textLen=${textLen}, toolCalls=${toolCount}, finishReason=${finishReason})`,
+            `streamText finished ok (provider=${selected.name}, textLen=${textLen}, toolCalls=${toolCount}, finishReason=${finishReason})`,
           )
         }
       },
     })
 
-    console.log('[v0] Returning stream response')
+    console.log('Returning stream response')
     return result.toUIMessageStreamResponse({
       onError: (error) => {
-        console.error('[v0] toUIMessageStreamResponse onError:', error)
+        console.error('toUIMessageStreamResponse onError:', error)
 
         // Rescue path: if the parallel `rescueChatReply` resolved
         // before streamText errored, surface its real answer
@@ -2636,9 +2388,9 @@ export async function POST(request: Request) {
         // primary model fell over.
         if (rescueResult && rescueResult.text) {
           console.log(
-            `[v0] Surfacing rescue reply (provider=${rescueResult.provider}, len=${rescueResult.text.length})`,
+            `Surfacing rescue reply (provider=${rescueResult.provider}, len=${rescueResult.text.length})`,
           )
-          return rescueResult.text
+          return sanitizeAssistantReply(rescueResult.text)
         }
 
         // Friendly, specific error text. We deliberately avoid surfacing
@@ -2649,22 +2401,22 @@ export async function POST(request: Request) {
         if (error instanceof Error) {
           const msg = error.message || ''
           if (/rate.?limit|429/i.test(msg)) {
-            return "I'm a little overloaded right now — please try again in a few seconds."
+            return "I'm a little overloaded right now. Please try again in a few seconds."
           }
           if (/unauthori[sz]ed|401|api.?key/i.test(msg)) {
             return "I can't reach my AI provider right now. Please try again in a moment."
           }
           if (/tool.?call|function.?call/i.test(msg)) {
-            return "I had trouble running that action — please rephrase and try again."
+            return "I had trouble running that action. Please rephrase and try again."
           }
-          return "Let me try again — please rephrase or tap regenerate."
+          return "Let me try again. Please rephrase or tap regenerate."
         }
-        if (typeof error === 'string') return error
-        return "Let me try again — please rephrase or tap regenerate."
+        if (typeof error === 'string') return sanitizeAssistantReply(error)
+        return "Let me try again. Please rephrase or tap regenerate."
       },
     })
   } catch (error) {
-    console.error('[v0] Chat error:', error)
+    console.error('Chat error:', error)
     return NextResponse.json(
       { message: "I apologize, but I'm having trouble connecting. Please try again or call us at +234 906 183 6625." },
       { status: 500 }

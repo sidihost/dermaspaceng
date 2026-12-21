@@ -1,25 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
-import { X, RefreshCw, Wifi, WifiOff } from 'lucide-react'
+import { X } from 'lucide-react'
 import Image from 'next/image'
+import { isServiceWorkerAllowedOrigin } from '@/lib/push-origin'
+import { ACTIVE_SW_CACHE_NAME, getStaleCacheNames } from '@/lib/sw-cache-helpers'
 
 export function ServiceWorkerRegister() {
-  // `usePathname()` can return `null` during certain app-shell
-  // transitions (and during the `_not-found` prerender, which was
-  // failing the production build with "ReferenceError: pathname is
-  // not defined" because this hook used to be missing entirely).
-  // Default to `null` and guard the cache-precaching effect below.
-  const pathname = usePathname()
   const [showInstallPrompt, setShowInstallPrompt] = useState(false)
-  const [showUpdatePrompt, setShowUpdatePrompt] = useState(false)
-  const [isOffline, setIsOffline] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
 
   useEffect(() => {
-    // Check initial online status
-    setIsOffline(!navigator.onLine)
 
     // -----------------------------------------------------------------
     // Stale-bundle self-heal.
@@ -58,6 +49,8 @@ export function ServiceWorkerRegister() {
         msg.includes('Failed to fetch dynamically imported module') ||
         msg.includes('Importing a module script failed') ||
         msg.includes('error loading dynamically imported module') ||
+        msg.includes('module factory is not available') ||
+        msg.includes('deleted in an HMR update') ||
         // TDZ across mismatched chunks, e.g.
         // "Cannot access 'aH' before initialization"
         (msg.includes('Cannot access') && msg.includes('before initialization'))
@@ -77,13 +70,13 @@ export function ServiceWorkerRegister() {
       // re-trigger this handler and recovery can proceed normally.
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         console.warn(
-          '[v0] Skipping stale-bundle recovery because the device is offline:',
+          'Skipping stale-bundle recovery because the device is offline:',
           reason,
         )
         return
       }
       sessionStorage.setItem(RECOVERY_FLAG, '1')
-      console.warn('[v0] Detected stale chunk reference, recovering:', reason)
+      console.warn('Detected stale chunk reference, recovering:', reason)
       try {
         if ('serviceWorker' in navigator) {
           const regs = await navigator.serviceWorker.getRegistrations()
@@ -94,7 +87,7 @@ export function ServiceWorkerRegister() {
           await Promise.all(names.map((n) => caches.delete(n)))
         }
       } catch (err) {
-        console.error('[v0] Cache wipe failed:', err)
+        console.error('Cache wipe failed:', err)
       }
       window.location.reload()
     }
@@ -113,43 +106,97 @@ export function ServiceWorkerRegister() {
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onUnhandledRejection)
 
-    // Register service worker only on the production domain
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '')
-    const isProductionDomain = !appUrl || window.location.origin === appUrl
-    
-    if ('serviceWorker' in navigator && isProductionDomain) {
+    // Immediately purge any legacy/bloated Cache Storage buckets (e.g. old
+    // multi-megabyte image or page caches padded by Chromium's opaque quota)
+    // and unused legacy `dermaspace-offline` IndexedDB database so returning
+    // mobile devices drop from 40+ MB stored data to < 1 MB right away.
+    const cleanupLegacyStorage = async () => {
+      try {
+        if ('caches' in window) {
+          const names = await caches.keys()
+          const stale = getStaleCacheNames(names, ACTIVE_SW_CACHE_NAME)
+          if (stale.length > 0) {
+            await Promise.all(stale.map((n) => caches.delete(n).catch(() => false)))
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
+          indexedDB.deleteDatabase('dermaspace-offline')
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    void cleanupLegacyStorage()
+
+    // Register lean service worker on canonical, localhost, and hosted app origins
+    // (never on *.vercel.app or other ephemeral preview deployments).
+    const canRegisterSw = isServiceWorkerAllowedOrigin(window.location.origin, {
+      configuredAppUrl: process.env.NEXT_PUBLIC_APP_URL,
+      allowLocalhost: true,
+    })
+
+    let updateInterval: number | null = null
+    let onControllerChange: (() => void) | null = null
+    let onSwMessage: ((event: MessageEvent) => void) | null = null
+
+    if ('serviceWorker' in navigator && canRegisterSw) {
+      const hadController = Boolean(navigator.serviceWorker.controller)
+      let swReloading = false
       navigator.serviceWorker
-        .register('/sw.js')
+        .register('/sw.js', { updateViaCache: 'none' })
         .then((registration) => {
-          console.log('SW registered:', registration.scope)
+          // Proactively check for SW updates so returning users with the old
+          // bloated SW upgrade to `dermaspace-lean-v1` immediately.
+          registration.update().catch(() => {})
 
-          // Check for updates periodically
-          setInterval(() => {
-            registration.update()
-          }, 60 * 60 * 1000) // Check every hour
-
-          // Handle updates
-          registration.addEventListener('updatefound', () => {
-            const newWorker = registration.installing
-            if (newWorker) {
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  setShowUpdatePrompt(true)
-                }
-              })
-            }
-          })
+          // Check for updates periodically.
+          updateInterval = window.setInterval(() => {
+            registration.update().catch(() => {})
+          }, 60 * 60 * 1000)
         })
-        .catch((error) => {
-          console.error('SW registration failed:', error)
+        .catch(() => {
+          // Silently skip when /sw.js is not deployed in the current environment.
         })
 
-      // Handle controller change (after update)
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Handle controller change only when replacing an existing controller so
+      // first-time SW activation (skipWaiting + clients.claim) never interrupts
+      // initial image and avatar loading with an unexpected reload.
+      onControllerChange = () => {
+        if (!hadController || swReloading) return
+        swReloading = true
         window.location.reload()
-      })
-    } else if ('serviceWorker' in navigator && !isProductionDomain) {
-      console.log('[SW] Skipping registration: not on production domain')
+      }
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
+
+      onSwMessage = (event: MessageEvent) => {
+        if (event.data?.type === 'ds.pushReceived') {
+          window.dispatchEvent(new CustomEvent('notifications:refresh'))
+          window.dispatchEvent(new CustomEvent('live-chat:waiting-changed'))
+        }
+      }
+      navigator.serviceWorker.addEventListener('message', onSwMessage)
+    } else if ('serviceWorker' in navigator && !canRegisterSw) {
+      console.log('[SW] Cleaning up SW and push subscriptions on preview domain')
+      navigator.serviceWorker
+        .getRegistrations?.()
+        .then(async (regs) => {
+          for (const reg of regs) {
+            const sub = await reg.pushManager?.getSubscription().catch(() => null)
+            if (sub) {
+              await sub.unsubscribe().catch(() => {})
+            }
+            await reg.unregister().catch(() => {})
+          }
+          if ('caches' in window) {
+            const names = await caches.keys().catch(() => [] as string[])
+            await Promise.all(names.map((n) => caches.delete(n).catch(() => {})))
+          }
+        })
+        .catch(() => {})
     }
 
     // Handle install prompt
@@ -166,96 +213,23 @@ export function ServiceWorkerRegister() {
       }
     }
 
-    // Handle online/offline status
-    const handleOnline = () => setIsOffline(false)
-    const handleOffline = () => setIsOffline(true)
-
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
 
     return () => {
+      if (updateInterval !== null) window.clearInterval(updateInterval)
+      if ('serviceWorker' in navigator) {
+        if (onControllerChange) {
+          navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
+        }
+        if (onSwMessage) {
+          navigator.serviceWorker.removeEventListener('message', onSwMessage)
+        }
+      }
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onUnhandledRejection)
     }
   }, [])
-
-  // ---------------------------------------------------------------
-  // Tell the SW to precache every page the user actually visits.
-  //
-  // The SW's navigation handler only sees full-page navigations
-  // (`request.mode === 'navigate'`), but Next.js' client router
-  // renders in-app link clicks via RSC payloads — meaning a user
-  // who taps Home → Services → Booking only ever issued ONE real
-  // navigation. The other URLs were never seen by the SW and so
-  // never landed in PAGES_CACHE, which is why "pages I visited
-  // don't work offline" was the reported symptom.
-  //
-  // On every pathname change we post `CACHE_NAVIGATION` to the
-  // active SW with the current URL (path + search). The SW does a
-  // background navigation-mode fetch and stores the HTML in
-  // PAGES_CACHE under the same key its navigation handler would
-  // use, so the existing offline-lookup path serves it
-  // transparently next time the user reaches that URL offline.
-  //
-  // Skipped when:
-  //   - SW isn't installed yet (no controller + no `ready`)
-  //   - The user is currently offline (network fetch would fail)
-  //   - The URL is an /api/* or /_next/* path (not a page)
-  // ---------------------------------------------------------------
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (!('serviceWorker' in navigator)) return
-    if (!navigator.onLine) return
-    if (!pathname) return
-    // Skip non-page routes — defence in depth; the SW also filters
-    // these, but skipping the postMessage saves a roundtrip.
-    if (pathname.startsWith('/api/') || pathname.startsWith('/_next/')) return
-
-    const url = pathname + window.location.search
-
-    // Defer to idle so we don't compete with the page's own
-    // hydration / data fetches for bandwidth on slow connections.
-    const ric = (window as any).requestIdleCallback as
-      | ((cb: () => void, opts?: { timeout?: number }) => number)
-      | undefined
-    const cic = (window as any).cancelIdleCallback as
-      | ((id: number) => void)
-      | undefined
-    const schedule = ric ?? ((cb: () => void) => window.setTimeout(cb, 1500))
-    const cancel = cic ?? ((id: number) => window.clearTimeout(id))
-
-    const handle = schedule(() => {
-      const send = () => {
-        try {
-          navigator.serviceWorker.controller?.postMessage({
-            type: 'CACHE_NAVIGATION',
-            url,
-          })
-        } catch {
-          /* ignore — best-effort */
-        }
-      }
-      // If the SW isn't controlling yet (first install on this
-      // page), wait for `ready` and try once when it takes over.
-      if (navigator.serviceWorker.controller) {
-        send()
-      } else {
-        navigator.serviceWorker.ready.then(send).catch(() => {})
-      }
-    })
-
-    return () => {
-      try {
-        cancel(handle as number)
-      } catch {
-        /* ignore */
-      }
-    }
-  }, [pathname])
 
   const handleInstall = async () => {
     if (deferredPrompt) {
@@ -273,60 +247,14 @@ export function ServiceWorkerRegister() {
     localStorage.setItem('pwa-install-prompt-seen', 'true')
   }
 
-  const handleUpdate = () => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready.then((registration) => {
-        if (registration.waiting) {
-          registration.waiting.postMessage({ type: 'SKIP_WAITING' })
-        }
-      })
-    }
-    setShowUpdatePrompt(false)
-  }
+  if (!showInstallPrompt) return null
 
   return (
     <>
-      {/* Offline Banner — was previously `fixed top-0`, which sat
-          on the same row as the page's `sticky top-0` header and
-          obscured the wordmark + greeting (the team flagged this
-          in a screenshot). We now render it in normal document
-          flow as the very first element in <body>, so it sits
-          ABOVE the sticky header at scroll-top and scrolls away
-          naturally as the user moves down the page (the same
-          treatment Linear / Slack / GitHub use for "you're
-          offline" strips). Reverting to a sticky layout would
-          re-introduce the overlap because two `sticky top-0`
-          siblings compete for the same pin point. Copy matches
-          /offline + the SW shell so the three states read as
-          one. */}
-      {isOffline && (
-        <div
-          className="relative z-[100] bg-[#7B2D8E] text-white px-4 py-2 text-center text-[13px] font-medium flex items-center justify-center gap-2 animate-in slide-in-from-top duration-300"
-          role="status"
-          aria-live="polite"
-        >
-          <WifiOff className="w-3.5 h-3.5" aria-hidden />
-          <span>You&apos;re offline — some access might be limited.</span>
-        </div>
-      )}
-
-      {/* Online Restored Banner — kept in-flow for the same
-          reason; the previous `fixed top-0` would re-cover the
-          header for the brief moment we flip it on. */}
-      {!isOffline && (
-        <div
-          id="online-banner"
-          className="hidden relative z-[100] bg-[#7B2D8E] text-white px-4 py-2 text-center text-sm font-medium"
-        >
-          <Wifi className="w-4 h-4 inline mr-2" />
-          Back online!
-        </div>
-      )}
-
       {/* Install Prompt */}
       {showInstallPrompt && (
         <div className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-1/2 md:-translate-x-1/2 md:w-[360px] z-[90] animate-in slide-in-from-bottom duration-300">
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
             {/* Header — flat brand purple, no gradient */}
             <div className="bg-[#7B2D8E] px-5 py-4 relative">
               <button
@@ -337,13 +265,13 @@ export function ServiceWorkerRegister() {
                 <X className="w-4 h-4 text-white/80" />
               </button>
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg p-1.5">
+                <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center flex-shrink-0 border border-white/30 p-1 overflow-hidden">
                   <Image
-                    src="/icons/icon-512x512.webp"
+                    src="/icons/icon-192x192.png"
                     alt="Dermaspace"
-                    width={44}
-                    height={44}
-                    className="object-contain"
+                    width={40}
+                    height={40}
+                    className="w-full h-full object-contain"
                   />
                 </div>
                 <div>
@@ -374,39 +302,6 @@ export function ServiceWorkerRegister() {
                   Install App
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Update Prompt */}
-      {showUpdatePrompt && (
-        <div className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-1/2 md:-translate-x-1/2 md:w-[360px] z-[90] animate-in slide-in-from-bottom duration-300">
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 p-5">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-[#7B2D8E]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                <RefreshCw className="w-6 h-6 text-[#7B2D8E]" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 text-sm">Update Available</h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  A new version of Dermaspace is ready
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-3 mt-4">
-              <button
-                onClick={() => setShowUpdatePrompt(false)}
-                className="flex-1 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 rounded-full transition-colors border border-gray-200"
-              >
-                Later
-              </button>
-              <button
-                onClick={handleUpdate}
-                className="flex-1 px-4 py-2.5 text-sm bg-[#7B2D8E] text-white rounded-full hover:bg-[#6B2D7E] transition-colors font-medium"
-              >
-                Update Now
-              </button>
             </div>
           </div>
         </div>

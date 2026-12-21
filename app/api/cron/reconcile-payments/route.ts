@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyQStash } from '@/lib/qstash'
 import { reconcilePendingFundings } from '@/lib/reconcile-payments'
+import { authorizeCronManualGet } from '@/lib/cron-auth'
 
 // ---------------------------------------------------------------------------
 // /api/cron/reconcile-payments
@@ -22,12 +23,12 @@ export const dynamic = 'force-dynamic'
 
 async function runJob() {
   // Re-check fundings that are at least a minute old (so we never race
-  // a live checkout) and at most 72h old (older rows are handled by the
-  // abandoned-payment flow). 100 per sweep keeps each run bounded.
+  // a live checkout) and up to 30 days old so stranded pending payments
+  // are never left behind. 200 per sweep keeps each run bounded.
   return reconcilePendingFundings({
     minAgeSeconds: 60,
-    maxAgeHours: 72,
-    limit: 100,
+    maxAgeHours: 24 * 30,
+    limit: 200,
   })
 }
 
@@ -47,11 +48,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    if (process.env.NODE_ENV === 'production' && process.env.CRON_SECRET) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+  if (!(await authorizeCronManualGet(request))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
     const r = await runJob()

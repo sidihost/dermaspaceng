@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { sendSignupOtpEmail } from '@/lib/email'
 import { generateOtp, storeOtp } from '@/lib/signup-otp'
 import { rateLimit } from '@/lib/redis'
+import { recordSignupJourneyEvent } from '@/lib/signup-journey'
 
 // ---------------------------------------------------------------------------
 // Resend signup verification code.
@@ -17,8 +18,13 @@ import { rateLimit } from '@/lib/redis'
 // emails are registered.
 // ---------------------------------------------------------------------------
 export async function POST(request: Request) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const userAgent = request.headers.get('user-agent') || null
+
   try {
-    const { email } = await request.json()
+    const { email, attemptId: rawAttemptId } = await request.json()
+    const attemptId = typeof rawAttemptId === 'string' ? rawAttemptId : null
+
     if (!email) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 })
     }
@@ -26,14 +32,21 @@ export async function POST(request: Request) {
     const normalizedEmail = String(email).toLowerCase().trim()
 
     // Rate limits: 3 resends / 10 min per email, 10 / 10 min per IP.
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'
     const emailLimit = await rateLimit('otp:resend:email', normalizedEmail, 3, 600)
     const ipLimit = await rateLimit('otp:resend:ip', ip, 10, 600)
     if (!emailLimit.ok || !ipLimit.ok) {
-      return NextResponse.json(
-        { error: 'Too many code requests. Please wait a few minutes and try again.' },
-        { status: 429 },
-      )
+      const msg = 'Too many code requests. Please wait a few minutes and try again.'
+      void recordSignupJourneyEvent({
+        attemptId,
+        email: normalizedEmail,
+        step: 'verify_email',
+        eventType: 'otp_resend_failed',
+        errorCode: 'rate_limited',
+        errorMessage: msg,
+        ipAddress: ip !== 'unknown' ? ip : null,
+        userAgent,
+      })
+      return NextResponse.json({ error: msg }, { status: 429 })
     }
 
     // Only re-issue for a real, still-unverified account. We swallow the
@@ -52,12 +65,28 @@ export async function POST(request: Request) {
         const otp = generateOtp()
         await storeOtp(normalizedEmail, otp)
         await sendSignupOtpEmail(normalizedEmail, user.first_name, otp)
+        void recordSignupJourneyEvent({
+          attemptId,
+          email: normalizedEmail,
+          step: 'verify_email',
+          eventType: 'otp_resent',
+          ipAddress: ip !== 'unknown' ? ip : null,
+          userAgent,
+        })
       } catch (sendErr) {
-        console.error('[v0] resend OTP send failed:', sendErr)
-        return NextResponse.json(
-          { error: 'We could not send the code right now. Please try again.' },
-          { status: 500 },
-        )
+        console.error('resend OTP send failed:', sendErr)
+        const msg = 'We could not send the code right now. Please try again.'
+        void recordSignupJourneyEvent({
+          attemptId,
+          email: normalizedEmail,
+          step: 'verify_email',
+          eventType: 'otp_resend_failed',
+          errorCode: 'email_send_failed',
+          errorMessage: msg,
+          ipAddress: ip !== 'unknown' ? ip : null,
+          userAgent,
+        })
+        return NextResponse.json({ error: msg }, { status: 500 })
       }
     }
 

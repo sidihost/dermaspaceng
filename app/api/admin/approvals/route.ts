@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(request: NextRequest) {
   try {
@@ -49,7 +48,7 @@ export async function GET(request: NextRequest) {
       offset,
     })
   } catch (error) {
-    console.error('[v0] GET /api/admin/approvals failed:', error)
+    console.error('GET /api/admin/approvals failed:', error)
     const message = error instanceof Error ? error.message : 'Failed to fetch approvals'
     return NextResponse.json({ error: message }, { status: 500 })
   }

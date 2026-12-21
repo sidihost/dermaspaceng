@@ -9,14 +9,20 @@ import HCaptcha from '@hcaptcha/react-hcaptcha'
 import { 
   ArrowLeft, Ticket, Send, Clock, 
   Check, AlertCircle, ChevronRight, Plus, Loader2,
-  Tag, Calendar, Search
+  Tag, Calendar, Search, MessageSquare
 } from 'lucide-react'
+import { useFeatureFlag } from '@/lib/use-feature-flag'
+import { formatAccountSubtitle, getVisibleEmail } from '@/lib/auth-onboarding'
+import { clearCachedUser } from '@/lib/auth-cache'
 
 interface UserData {
   id: string
   firstName: string
   lastName: string
   email: string
+  username?: string | null
+  xUsername?: string | null
+  emailIsPlaceholder?: boolean
   phone?: string
   avatarUrl?: string | null
 }
@@ -67,6 +73,7 @@ const PRIORITY_CONFIG = {
 export default function SupportPage() {
   const router = useRouter()
   const captchaRef = useRef<HCaptcha>(null)
+  const liveChatEnabled = useFeatureFlag('live_chat')
   
   const [isLoading, setIsLoading] = useState(true)
   const [user, setUser] = useState<UserData | null>(null)
@@ -87,23 +94,33 @@ export default function SupportPage() {
   useEffect(() => {
     const init = async () => {
       try {
+        const reqOpts: RequestInit = { credentials: 'include', cache: 'no-store' }
         // Check auth
-        const authRes = await fetch('/api/auth/me')
+        const authRes = await fetch('/api/auth/me', reqOpts)
+        if (authRes.status === 401) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/support')
+          return
+        }
         if (!authRes.ok) {
-          router.push('/signin?redirect=/dashboard/support')
           return
         }
         const authData = await authRes.json()
+        if (!authData?.user) {
+          clearCachedUser()
+          router.replace('/signin?redirect=/dashboard/support')
+          return
+        }
         setUser(authData.user)
 
         // Fetch tickets
-        const ticketsRes = await fetch('/api/tickets')
+        const ticketsRes = await fetch('/api/tickets', reqOpts)
         if (ticketsRes.ok) {
           const ticketsData = await ticketsRes.json()
           setTickets(ticketsData.tickets || [])
         }
-      } catch {
-        router.push('/signin')
+      } catch (err) {
+        console.error('[support] init error:', err)
       } finally {
         setIsLoading(false)
       }
@@ -230,12 +247,28 @@ export default function SupportPage() {
                 Get help or track your tickets
               </p>
             </div>
+            {liveChatEnabled && (
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent('openLiveChat', {
+                      detail: { topic: 'Customer Support' },
+                    }),
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#7B2D8E]/30 bg-white text-[#7B2D8E] text-[13px] font-medium rounded-xl hover:bg-[#7B2D8E]/5 transition-colors"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span className="hidden sm:inline">Talk to an Agent</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 setSubmitSuccess(null)
                 setActiveView('new')
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#7B2D8E] text-white text-[13px] font-medium rounded-xl hover:bg-[#6B2278] transition-colors shadow-[0_1px_2px_rgba(123,45,142,0.18)]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#7B2D8E] text-white text-[13px] font-medium rounded-xl hover:bg-[#6B2278] transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">New Ticket</span>
@@ -322,7 +355,7 @@ export default function SupportPage() {
                   onClick={() => setActiveView('list')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium rounded-lg transition-all ${
                     activeView === 'list'
-                      ? 'bg-white text-[#7B2D8E] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+                      ? 'bg-white text-[#7B2D8E] border border-gray-200'
                       : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
@@ -343,7 +376,7 @@ export default function SupportPage() {
                   }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium rounded-lg transition-all ${
                     activeView === 'new'
-                      ? 'bg-white text-[#7B2D8E] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+                      ? 'bg-white text-[#7B2D8E] border border-gray-200'
                       : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
@@ -481,7 +514,9 @@ export default function SupportPage() {
                         {submitSuccess.ticketId}
                       </p>
                       <p className="text-sm text-gray-500 mb-4">
-                        We&apos;ve sent a confirmation to {user?.email}. Our team will respond within 24-48 hours.
+                        {getVisibleEmail(user)
+                          ? `We've sent a confirmation to ${getVisibleEmail(user)}. Our team will respond within 24-48 hours.`
+                          : 'Our team will respond to your ticket within 24-48 hours.'}
                       </p>
                       <div className="flex items-center justify-center gap-3">
                         <Link
@@ -530,7 +565,7 @@ export default function SupportPage() {
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-900">{user?.firstName} {user?.lastName}</p>
-                          <p className="text-xs text-gray-500">{user?.email}</p>
+                          <p className="text-xs text-gray-500">{formatAccountSubtitle(user)}</p>
                         </div>
                       </div>
 

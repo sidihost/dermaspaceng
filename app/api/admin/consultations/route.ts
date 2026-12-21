@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import { getAdminPermissions } from '@/lib/admin-permissions'
 // Per-event reminder cancel: when admin moves a consultation to
@@ -8,7 +8,6 @@ import { getAdminPermissions } from '@/lib/admin-permissions'
 // is already over / cancelled.
 import { cancelConsultationReminder } from '@/lib/reminders'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export async function GET(request: NextRequest) {
   try {
@@ -54,11 +53,25 @@ export async function GET(request: NextRequest) {
         END AS scheduled_at,
         u.first_name as assigned_first_name,
         u.last_name as assigned_last_name,
+        u.avatar_url as assigned_avatar_url,
+        u.role as assigned_role,
+        u.gender as assigned_gender,
         cu.avatar_url as customer_avatar_url,
+        cu.role as customer_role,
+        cu.gender as customer_gender,
         cu.id as customer_user_id
       FROM consultations c
-      LEFT JOIN users u ON u.id = c.assigned_to
-      LEFT JOIN users cu ON LOWER(cu.email) = LOWER(c.email)
+      LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(c.assigned_to AS TEXT)
+      LEFT JOIN LATERAL (
+        SELECT id, avatar_url, role, gender
+        FROM users
+        WHERE (c.user_id IS NOT NULL AND CAST(id AS TEXT) = CAST(c.user_id AS TEXT))
+           OR (c.email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(c.email)))
+        ORDER BY
+          CASE WHEN c.user_id IS NOT NULL AND CAST(id AS TEXT) = CAST(c.user_id AS TEXT) THEN 0 ELSE 1 END,
+          CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+        LIMIT 1
+      ) cu ON TRUE
       WHERE (${status} = '' OR c.status = ${status || 'pending'})
       ORDER BY c.created_at DESC
       LIMIT ${limit} OFFSET ${offset}
@@ -89,6 +102,9 @@ export async function GET(request: NextRequest) {
       }, {} as Record<string, number>)
     })
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Unauthorized')) {
+      return NextResponse.json({ error: error.message }, { status: 401 })
+    }
     console.error('Get consultations error:', error)
     return NextResponse.json(
       { error: 'Failed to fetch consultations' },
@@ -113,10 +129,18 @@ export async function PUT(request: NextRequest) {
     }
 
     switch (action) {
-      case 'update_status':
+      case 'update_status': {
         if (!['pending', 'confirmed', 'completed', 'cancelled'].includes(value)) {
           return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
         }
+        const [{ ensureConsultationRepliesSchema, ensureConsultationTrackToken }, { formatConsultationDateLabel, formatConsultationLocation, buildConsultationEmailAction }, { resolveEmailOrigin }] =
+          await Promise.all([
+            import('@/lib/consultation-replies'),
+            import('@/lib/consultation-mode'),
+            import('@/lib/email-url'),
+          ])
+        await ensureConsultationRepliesSchema()
+
         await sql`
           UPDATE consultations 
           SET status = ${value}, updated_at = NOW()
@@ -134,29 +158,39 @@ export async function PUT(request: NextRequest) {
           VALUES (${user.id}, 'consultation_status_changed', 'consultation', ${consultationId}, ${`Status changed to ${value}`})
         `
 
-        // Light up the customer's bell. We look the customer up by
-        // user_id first (set on signed-in submissions) and fall back
-        // to a fuzzy match on email so older anonymous-submitted
-        // rows still get a notification if the email matches a real
-        // account. Failures are logged but never break the PUT.
+        // Light up the customer's bell and send the status email. We look the
+        // customer up by user_id first (set on signed-in submissions) and fall
+        // back to a case-insensitive match on email so older rows still link
+        // cleanly. Failures are logged but never break the PUT.
         try {
           const target = (await sql`
             SELECT
               COALESCE(c.user_id, cu.id) AS notify_user_id,
+              c.email,
               c.first_name,
-              c.appointment_date,
-              c.appointment_time
+              c.location,
+              TO_CHAR(c.appointment_date, 'YYYY-MM-DD') AS appointment_date,
+              c.appointment_time,
+              c.is_anonymous,
+              c.track_token
             FROM consultations c
             LEFT JOIN users cu ON LOWER(cu.email) = LOWER(c.email)
             WHERE c.id = ${consultationId}
             LIMIT 1
           `) as unknown as Array<{
             notify_user_id: string | null
+            email: string | null
             first_name: string | null
+            location: string | null
             appointment_date: string | null
             appointment_time: string | null
+            is_anonymous: boolean | null
+            track_token: string | null
           }>
           const recipient = target[0]
+          const formattedDate = formatConsultationDateLabel(recipient?.appointment_date)
+          const formattedLocation = formatConsultationLocation(recipient?.location)
+
           if (recipient?.notify_user_id) {
             const { notifyUser } = await import('@/lib/notifications')
             const titles: Record<string, string> = {
@@ -165,8 +199,11 @@ export async function PUT(request: NextRequest) {
               cancelled: 'Consultation cancelled',
               pending: 'Consultation pending',
             }
+            const dateTimeClause = formattedDate
+              ? ` for ${formattedDate}${recipient.appointment_time ? ' at ' + recipient.appointment_time : ''}`
+              : ''
             const messages: Record<string, string> = {
-              confirmed: `Great news! Your consultation is confirmed${recipient.appointment_date ? ` for ${recipient.appointment_date}${recipient.appointment_time ? ' at ' + recipient.appointment_time : ''}` : ''}.`,
+              confirmed: `Great news! Your consultation is confirmed${dateTimeClause}.`,
               completed: 'Thanks for visiting us. We hope you loved your consultation — leave a quick review when you have a moment.',
               cancelled: 'Your consultation has been cancelled. Tap to rebook a new slot whenever you\u2019re ready.',
               pending: 'Your consultation is back to pending. We\u2019ll reach out shortly.',
@@ -178,14 +215,45 @@ export async function PUT(request: NextRequest) {
               type: 'status_update',
               referenceType: 'consultation',
               referenceId: consultationId,
-              actionUrl: '/dashboard/consultations',
+              actionUrl: `/dashboard/consultations/${consultationId}`,
               priority: value === 'confirmed' || value === 'cancelled' ? 'high' : 'normal',
             })
           }
+
+          if (recipient?.email && ['confirmed', 'completed', 'cancelled'].includes(value)) {
+            const { sendConsultationStatusEmail } = await import('@/lib/email')
+            const isAnonRecipient = Boolean(
+              (recipient.is_anonymous ?? true) && !recipient.notify_user_id,
+            )
+            const resolvedToken = isAnonRecipient
+              ? await ensureConsultationTrackToken(consultationId, recipient.track_token)
+              : recipient.track_token
+            const emailAction = buildConsultationEmailAction({
+              isAnonymous: isAnonRecipient,
+              appUrl: resolveEmailOrigin(),
+              consultationId,
+              trackToken: resolvedToken,
+              status: value as 'confirmed' | 'completed' | 'cancelled',
+            })
+            const sent = await sendConsultationStatusEmail({
+              email: recipient.email,
+              firstName: recipient.first_name || 'there',
+              status: value as 'confirmed' | 'completed' | 'cancelled',
+              location: formattedLocation || recipient.location,
+              date: formattedDate || recipient.appointment_date,
+              time: recipient.appointment_time,
+              ctaUrl: emailAction.ctaUrl,
+              ctaLabel: emailAction.ctaLabel,
+            })
+            if (!sent) {
+              console.warn('consultation status email was not delivered for', consultationId)
+            }
+          }
         } catch (err) {
-          console.error('[v0] consultation status notifyUser failed', err)
+          console.error('consultation status notify/email failed', err)
         }
         break
+      }
 
       case 'assign':
         await sql`
@@ -209,6 +277,9 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Unauthorized')) {
+      return NextResponse.json({ error: error.message }, { status: 401 })
+    }
     console.error('Update consultation error:', error)
     return NextResponse.json(
       { error: 'Failed to update consultation' },

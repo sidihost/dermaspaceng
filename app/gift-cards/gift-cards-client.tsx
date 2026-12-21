@@ -1,50 +1,101 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import Image from 'next/image'
 import Link from 'next/link'
+import useSWR from 'swr'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
-import { Gift, Heart, Send, Download, Check, ChevronRight, Palette, User, Lock, Mail, Phone, Calendar, Type, ChevronLeft, Wallet } from 'lucide-react'
+import {
+  Gift,
+  Heart,
+  Send,
+  Download,
+  Check,
+  ChevronRight,
+  Palette,
+  User,
+  Lock,
+  Mail,
+  Phone,
+  Calendar,
+  Type,
+  ChevronLeft,
+  Wallet,
+  Receipt,
+  FlipHorizontal2,
+} from 'lucide-react'
 import { useGeo } from '@/lib/geo-context'
+import { useAuth } from '@/hooks/use-auth'
 import { PaymentMethodModal } from '@/components/wallet/payment-method-modal'
+import {
+  buildGiftCardAuthHref,
+  formatGiftCardSenderName,
+  resolveGiftCardAuthViewState,
+} from '@/lib/gift-card-auth-helpers'
+import {
+  downloadGiftCardReceiptImage,
+  downloadGiftCardReceiptPdf,
+} from '@/lib/receipt-pdf'
+import {
+  RECEIPT_MASTHEAD_PATTERN_STYLE,
+  ReceiptActionButtons,
+  ReceiptCornerMarks,
+  ReceiptCrownBand,
+  ReceiptTearDivider,
+} from '@/components/receipt/receipt-chrome'
+import {
+  GiftCardBackPreview,
+  GiftCardPreview,
+  getOccasionBadgeIcon,
+} from '@/components/gift-cards/gift-card-preview'
+import {
+  CHRISTMAS_GIFT_CARD_DESIGN,
+  CHRISTMAS_OCCASION,
+  GIFT_CARD_AMOUNTS,
+  GIFT_CARD_FONTS,
+  INITIAL_GIFT_CARD_DESIGNS,
+  INITIAL_GIFT_CARD_OCCASIONS,
+  findGiftCardDesignById,
+  findGiftCardFontById,
+  getDefaultGiftCardDesign,
+  getDefaultGiftCardOccasion,
+  getGiftCardDesigns,
+  getGiftCardOccasionMeta,
+  getGiftCardOccasions,
+  isChristmasTemplateAvailable,
+  syncDesignForOccasion,
+  syncOccasionForDesign,
+  type GiftCardDesign,
+} from '@/lib/gift-card-templates'
 
-// Service-based amounts
-const giftCardAmounts = [
-  { amount: 5000, label: 'Basic Facial' },
-  { amount: 8000, label: 'Manicure' },
-  { amount: 12000, label: 'Pedicure' },
-  { amount: 15000, label: 'Body Massage' },
-  { amount: 25000, label: 'Full Spa Day' },
-  { amount: 50000, label: 'Premium Package' },
-]
-
-const cardDesigns = [
-  { id: 'royal', name: 'Royal Purple', gradient: 'from-[#7B2D8E] to-[#9B4DB0]' },
-  { id: 'violet', name: 'Deep Violet', gradient: 'from-[#5A1D6A] to-[#7B2D8E]' },
-  { id: 'lavender', name: 'Lavender', gradient: 'from-[#9B4DB0] to-[#B76CC8]' },
-  { id: 'plum', name: 'Plum', gradient: 'from-[#6B2D7B] to-[#8B4DA0]' },
-  { id: 'mauve', name: 'Mauve', gradient: 'from-[#8B5A96] to-[#A87BB0]' },
-  { id: 'orchid', name: 'Orchid', gradient: 'from-[#9932CC] to-[#BA55D3]' },
-]
-
-const occasions = ['Birthday', 'Anniversary', 'Thank You', 'Self-Care', 'Wedding', "Mother's Day", "Valentine's", 'Just Because']
-
-const fonts = [
-  { id: 'elegant', name: 'Elegant', className: 'font-serif' },
-  { id: 'modern', name: 'Modern', className: 'font-sans' },
-  { id: 'playful', name: 'Playful', className: 'font-mono' },
-]
+const festiveFetcher = (url: string) =>
+  fetch(url, { cache: 'no-store' }).then((r) => r.json())
 
 export default function GiftCardsClient() {
   const { formatPrice } = useGeo()
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
+  const { data: festiveData } = useSWR<{ enabled: boolean }>('/api/festive', festiveFetcher, {
+    revalidateOnFocus: true,
+    revalidateOnMount: true,
+    dedupingInterval: 2_000,
+  })
+  const festiveEnabled = festiveData ? festiveData.enabled !== false : true
+
+  const { user, isLoading: authLoading } = useAuth()
+  const authView = resolveGiftCardAuthViewState({
+    user,
+    isLoading: authLoading,
+  })
+  const isLoggedIn = authView.isAuthenticated
   const [selectedAmount, setSelectedAmount] = useState<number>(25000)
   const [customAmount, setCustomAmount] = useState('')
-  const [selectedDesign, setSelectedDesign] = useState(cardDesigns[0])
-  const [selectedOccasion, setSelectedOccasion] = useState('Birthday')
-  const [selectedFont, setSelectedFont] = useState(fonts[0])
+  const [selectedDesign, setSelectedDesign] = useState<GiftCardDesign>(() =>
+    getDefaultGiftCardDesign({ festiveEnabled: true, userRemovedChristmas: false }),
+  )
+  const [selectedOccasion, setSelectedOccasion] = useState<string>(() =>
+    getDefaultGiftCardOccasion({ festiveEnabled: true, userRemovedChristmas: false }),
+  )
+  const [hasCustomColor, setHasCustomColor] = useState(false)
+  const [selectedFont, setSelectedFont] = useState(GIFT_CARD_FONTS[0])
   const [recipientName, setRecipientName] = useState('')
   const [recipientEmail, setRecipientEmail] = useState('')
   const [recipientPhone, setRecipientPhone] = useState('')
@@ -56,25 +107,143 @@ export default function GiftCardsClient() {
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [paymentError, setPaymentError] = useState('')
+  const [downloadingReceipt, setDownloadingReceipt] = useState(false)
+  const [downloadingImage, setDownloadingImage] = useState(false)
+  const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front')
+  const [completedReceiptRef, setCompletedReceiptRef] = useState('')
+  const [completedInvoiceNumber, setCompletedInvoiceNumber] = useState<string | null>(null)
+  const [completedPaymentMethod, setCompletedPaymentMethod] = useState<string>('')
+  const [completedDetails, setCompletedDetails] = useState<{
+    amount: number
+    recipientName: string
+    recipientEmail?: string | null
+    senderName?: string | null
+    occasion: string
+    designName: string
+    designId?: string
+    fontId?: string
+    fontName?: string
+    deliveryMethod?: string | null
+    deliveryDate?: string | null
+    personalMessage?: string | null
+  } | null>(null)
+
+  const christmasActive = isChristmasTemplateAvailable({
+    festiveEnabled,
+    userRemovedChristmas: false,
+  })
+  const cardDesigns = getGiftCardDesigns({ festiveEnabled, userRemovedChristmas: false })
+  const occasions = getGiftCardOccasions({ festiveEnabled, userRemovedChristmas: false })
+  const occasionMeta = getGiftCardOccasionMeta(selectedOccasion)
+
+  // If the admin disables /api/festive while the user had the seasonal
+  // template selected, automatically revert to the initial Royal Purple state.
+  useEffect(() => {
+    if (!christmasActive) {
+      if (selectedDesign.id === CHRISTMAS_GIFT_CARD_DESIGN.id) {
+        setSelectedDesign(INITIAL_GIFT_CARD_DESIGNS[0])
+      }
+      if (selectedOccasion === CHRISTMAS_OCCASION) {
+        setSelectedOccasion(INITIAL_GIFT_CARD_OCCASIONS[0])
+      }
+    }
+  }, [christmasActive, selectedDesign.id, selectedOccasion])
+
+  const handleSelectOccasion = (nextOccasion: string) => {
+    setSelectedOccasion(nextOccasion)
+    const syncedDesign = syncDesignForOccasion(nextOccasion, selectedDesign, {
+      festiveEnabled,
+      userRemovedChristmas: false,
+      preserveCustomColor: hasCustomColor,
+    })
+    setSelectedDesign(syncedDesign)
+  }
+
+  const handleSelectDesign = (nextDesign: GiftCardDesign) => {
+    setSelectedDesign(nextDesign)
+    const syncedOccasion = syncOccasionForDesign(nextDesign, selectedOccasion, {
+      festiveEnabled,
+      userRemovedChristmas: false,
+    })
+    setSelectedOccasion(syncedOccasion)
+    setHasCustomColor(true)
+  }
 
   useEffect(() => {
-    checkAuth()
+    const resolvedName = formatGiftCardSenderName(user)
+    if (resolvedName) {
+      setSenderName((prev) => prev || resolvedName)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const paymentOutcome = params.get('payment')
+      const ref = params.get('reference')
+
+      if (paymentOutcome) {
+        window.history.replaceState({}, '', window.location.pathname)
+      }
+
+      if (paymentOutcome === 'success' && ref) {
+        hydratePaystackOrder(ref)
+      } else if (paymentOutcome === 'failed') {
+        setPaymentError('Your card payment could not be completed. No funds were charged.')
+      } else if (paymentOutcome === 'cancelled') {
+        setPaymentError('Payment was cancelled before completion.')
+      }
+    }
   }, [])
 
-  const checkAuth = async () => {
+  const hydratePaystackOrder = async (ref: string) => {
     try {
-      const res = await fetch('/api/auth/me')
+      let res = await fetch(`/api/wallet/transactions/${encodeURIComponent(ref)}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      })
+      if (res.status === 404) {
+        await fetch('/api/wallet/reconcile', { credentials: 'include' }).catch(() => {})
+        res = await fetch(`/api/wallet/transactions/${encodeURIComponent(ref)}`, {
+          cache: 'no-store',
+          credentials: 'include',
+        })
+      }
       if (res.ok) {
         const data = await res.json()
-        if (data.user) {
-          setIsLoggedIn(true)
-          setSenderName(`${data.user.firstName || data.user.first_name || ''} ${data.user.lastName || data.user.last_name || ''}`.trim())
+        const tx = data.transaction
+        if (tx && tx.status === 'completed') {
+          const gc = tx.giftCard
+          const metaDetails = (tx.metadata?.itemDetails || {}) as Record<string, unknown>
+          setCompletedReceiptRef(tx.payment_reference || tx.reference || ref)
+          setCompletedInvoiceNumber(tx.invoice?.invoice_number || gc?.invoice_number || null)
+          setCompletedPaymentMethod(tx.payment_method === 'wallet' ? 'Wallet' : 'Card / Paystack')
+          setCompletedDetails({
+            amount: Number(tx.amount) || 0,
+            recipientName: String(gc?.recipient_name || metaDetails.recipientName || 'Recipient'),
+            recipientEmail: gc?.recipient_email || (metaDetails.recipientEmail ? String(metaDetails.recipientEmail) : null),
+            senderName: gc?.sender_name || (metaDetails.senderName ? String(metaDetails.senderName) : senderName || null),
+            occasion: String(gc?.occasion || metaDetails.occasion || 'Special Occasion'),
+            designName: String(gc?.design_name || metaDetails.designName || 'Custom Design'),
+            designId: String(gc?.design || metaDetails.design || 'royal'),
+            fontId: String(gc?.font || metaDetails.font || 'elegant'),
+            fontName: String(gc?.font_name || metaDetails.fontName || 'Elegant'),
+            deliveryMethod: gc?.delivery_method || (metaDetails.deliveryMethod ? String(metaDetails.deliveryMethod) : null),
+            deliveryDate: gc?.delivery_date || (metaDetails.deliveryDate ? String(metaDetails.deliveryDate) : null),
+            personalMessage: gc?.personal_message || (metaDetails.personalMessage ? String(metaDetails.personalMessage) : null),
+          })
+          setIsSubmitted(true)
+          return
         }
       }
+      // Fallback: show confirmation shell with reference link so user can verify receipt
+      setCompletedReceiptRef(ref)
+      setCompletedPaymentMethod('Card / Paystack')
+      setIsSubmitted(true)
     } catch {
-      setIsLoggedIn(false)
-    } finally {
-      setIsLoading(false)
+      setCompletedReceiptRef(ref)
+      setCompletedPaymentMethod('Card / Paystack')
+      setIsSubmitted(true)
     }
   }
 
@@ -90,14 +259,26 @@ export default function GiftCardsClient() {
     setShowPaymentModal(true)
   }
 
-  const handlePaymentSuccess = async () => {
+  const handlePaymentSuccess = async (paymentResult?: {
+    transactionReference?: string
+    invoiceNumber?: string | null
+    paymentMethod?: 'wallet' | 'paystack'
+  }) => {
     setShowPaymentModal(false)
+    const txRef = paymentResult?.transactionReference
+    if (!txRef) {
+      setPaymentError('Missing payment reference. Please check your transaction history.')
+      return
+    }
+
     setIsSubmitting(true)
+    setPaymentError('')
 
     try {
-      // Create the gift card after successful payment
-      await fetch('/api/gift-card-request', {
+      // Persist the paid gift card request after verified wallet debit
+      const res = await fetch('/api/gift-card-request', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount: finalAmount,
@@ -114,12 +295,36 @@ export default function GiftCardsClient() {
           personalMessage,
           deliveryMethod,
           deliveryDate,
-          isPaid: true
+          isPaid: true,
+          transactionReference: txRef,
         })
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setPaymentError(data.error || 'Payment succeeded, but saving your gift card order failed. Contact support with reference ' + txRef)
+        return
+      }
+
+      setCompletedReceiptRef(txRef)
+      setCompletedInvoiceNumber(data.invoiceNumber || paymentResult?.invoiceNumber || null)
+      setCompletedPaymentMethod('Wallet')
+      setCompletedDetails({
+        amount: finalAmount,
+        recipientName,
+        recipientEmail: recipientEmail || null,
+        senderName: senderName || null,
+        occasion: selectedOccasion,
+        designName: selectedDesign.name,
+        designId: selectedDesign.id,
+        fontId: selectedFont.id,
+        fontName: selectedFont.name,
+        deliveryMethod,
+        deliveryDate: deliveryDate || null,
+        personalMessage: personalMessage || null,
       })
       setIsSubmitted(true)
     } catch {
-      setPaymentError('Failed to create gift card. Please contact support.')
+      setPaymentError('Failed to finalize gift card order. Please contact support with reference ' + txRef)
     } finally {
       setIsSubmitting(false)
     }
@@ -129,43 +334,244 @@ export default function GiftCardsClient() {
     setShowPaymentModal(false)
   }
 
-  if (isLoading) {
-    return (
-      <main className="min-h-screen bg-[#7B2D8E] flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-white border-t-transparent rounded-full" />
-      </main>
-    )
+  const resetOrderForm = () => {
+    setIsSubmitted(false)
+    setCompletedReceiptRef('')
+    setCompletedInvoiceNumber(null)
+    setCompletedPaymentMethod('')
+    setCompletedDetails(null)
+    setRecipientName('')
+    setRecipientEmail('')
+    setRecipientPhone('')
+    setPersonalMessage('')
+    setDeliveryDate('')
+    setPaymentError('')
   }
 
   if (isSubmitted) {
+    const summaryAmount = completedDetails?.amount ?? finalAmount
+    const summaryRecipient = completedDetails?.recipientName || recipientName || 'Recipient'
+    const summaryRecipientEmail = completedDetails?.recipientEmail ?? (recipientEmail || null)
+    const summarySender = completedDetails?.senderName ?? (senderName || null)
+    const summaryOccasion = completedDetails?.occasion || selectedOccasion
+    const summaryDesign = completedDetails?.designName || selectedDesign.name
+    const summaryDesignObj = findGiftCardDesignById(completedDetails?.designId || selectedDesign.id)
+    const summaryFontObj = findGiftCardFontById(completedDetails?.fontId || selectedFont.id)
+    const summaryOccasionMeta = getGiftCardOccasionMeta(summaryOccasion)
+    const summaryDeliveryMethod = completedDetails?.deliveryMethod ?? deliveryMethod
+    const summaryDeliveryDate = completedDetails?.deliveryDate ?? (deliveryDate || null)
+    const summaryMessage = completedDetails?.personalMessage ?? (personalMessage || null)
+
+    const receiptPayload = {
+      amount: summaryAmount,
+      amountFormatted: formatPrice(summaryAmount),
+      recipientName: summaryRecipient,
+      recipientEmail: summaryRecipientEmail,
+      senderName: summarySender,
+      occasion: summaryOccasion,
+      designId: summaryDesignObj.id,
+      designName: summaryDesign,
+      fontName: completedDetails?.fontName || summaryFontObj.name,
+      deliveryMethod: summaryDeliveryMethod,
+      deliveryDate: summaryDeliveryDate,
+      personalMessage: summaryMessage,
+      paymentMethod: completedPaymentMethod || 'Wallet / Paystack',
+      invoiceNumber: completedInvoiceNumber,
+      receiptRef: completedReceiptRef,
+    }
+
+    const handleDownloadGiftCardReceipt = async () => {
+      if (downloadingReceipt) return
+      setDownloadingReceipt(true)
+      try {
+        await downloadGiftCardReceiptPdf(receiptPayload)
+      } catch {
+        // best effort
+      } finally {
+        setDownloadingReceipt(false)
+      }
+    }
+
+    const handleDownloadGiftCardImage = async () => {
+      if (downloadingImage) return
+      setDownloadingImage(true)
+      try {
+        await downloadGiftCardReceiptImage(receiptPayload)
+      } catch {
+        // best effort
+      } finally {
+        setDownloadingImage(false)
+      }
+    }
+
     return (
       <>
-        <Header />
-        <main className="min-h-screen bg-gradient-to-b from-[#7B2D8E] to-[#5A1D6A] flex items-center justify-center px-4 pt-24">
-          <div className="max-w-md w-full bg-white rounded-2xl p-8 text-center shadow-xl">
-            <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center">
-              <Check className="w-8 h-8 text-[#7B2D8E]" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Request Submitted!</h2>
-            <p className="text-sm text-gray-600 mb-6">
-              Your gift card request has been sent. You will receive payment details via email within 24 hours.
-            </p>
-            <div className="bg-[#7B2D8E]/5 rounded-xl p-4 mb-6 text-left text-sm">
-              <div className="space-y-1.5">
-                <p className="text-gray-700"><strong>Amount:</strong> {formatPrice(finalAmount)}</p>
-                <p className="text-gray-700"><strong>For:</strong> {recipientName}</p>
-                <p className="text-gray-700"><strong>Occasion:</strong> {selectedOccasion}</p>
-              </div>
-            </div>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#7B2D8E] text-white font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors text-sm"
+        <div className="print:hidden">
+          <Header />
+        </div>
+        <main className="min-h-screen bg-[#F7F5F9] flex items-center justify-center px-4 pt-20 pb-10 print:min-h-0 print:bg-white print:p-0 print:block">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-[#7B2D8E]/20 overflow-hidden print:max-w-xl print:mx-auto print:border-0 print:rounded-none">
+            <ReceiptCrownBand />
+
+            {/* Patterned Receipt Header */}
+            <header
+              className="relative px-5 pt-4 pb-3.5 bg-[#F7F2FA] border-b border-[#7B2D8E]/15 text-left"
+              style={RECEIPT_MASTHEAD_PATTERN_STYLE}
             >
-              Back to Home
-            </Link>
+              <ReceiptCornerMarks inset="inset-2" />
+              <div className="relative flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold tracking-tight text-[#7B2D8E]">Dermaspace</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">
+                    Esthetic &amp; Wellness Centre
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#7B2D8E]">
+                    Official Receipt
+                  </p>
+                  <p className="text-[11px] font-semibold text-gray-900">Gift Card</p>
+                  {completedReceiptRef && (
+                    <p className="text-[10px] font-mono text-gray-500 mt-0.5 truncate max-w-[140px]">
+                      {completedReceiptRef}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </header>
+
+            <ReceiptTearDivider notchBgClass="bg-[#F7F5F9]" />
+
+            <div className="px-5 pb-6 text-center">
+              <div className="w-10 h-10 mx-auto mb-2.5 rounded-full bg-[#F7F2FA] border border-[#7B2D8E]/20 flex items-center justify-center print:hidden">
+                <Check className="w-5 h-5 text-[#7B2D8E]" strokeWidth={2.5} />
+              </div>
+              <h2 className="text-base font-bold text-gray-900">Gift Card Confirmed</h2>
+              <p className="mt-1 text-xs text-gray-600 mb-4">
+                Your payment is confirmed and a copy of your receipt has been sent to your email.
+              </p>
+
+              <GiftCardPreview
+                design={summaryDesignObj}
+                amountText={formatPrice(summaryAmount)}
+                recipientName={summaryRecipient}
+                senderName={summarySender || senderName}
+                occasion={summaryOccasion}
+                fontClassName={summaryFontObj.className}
+                showStack={false}
+                className="mb-4 text-left"
+              />
+
+              <div className="bg-[#FBF9FD] rounded-xl p-3.5 mb-4 text-left text-xs border border-[#7B2D8E]/15 print:bg-white print:border-gray-200">
+                <div className="space-y-1.5">
+                  {summaryAmount > 0 && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-gray-500">Amount</span>
+                      <span className="font-bold text-[#7B2D8E]">{formatPrice(summaryAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-500">For</span>
+                    <span className="font-medium text-gray-900 text-right">{summaryRecipient}</span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-500">Occasion</span>
+                    <span className="text-gray-900 text-right">
+                      {summaryOccasion} ({summaryOccasionMeta.editionLabel})
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-500">Card Style</span>
+                    <span className="inline-flex items-center gap-1.5 text-gray-900 text-right">
+                      <span
+                        className="inline-block w-2 h-2 rounded-full border border-black/15"
+                        style={{ backgroundColor: summaryDesignObj.surfaceHex }}
+                      />
+                      {summaryDesign} · {completedDetails?.fontName || summaryFontObj.name}
+                    </span>
+                  </div>
+                  {completedPaymentMethod && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-gray-500">Paid via</span>
+                      <span className="text-gray-900 text-right">{completedPaymentMethod}</span>
+                    </div>
+                  )}
+                  {completedInvoiceNumber && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-gray-500">Invoice</span>
+                      <span className="font-mono text-[11px] text-gray-900 text-right">{completedInvoiceNumber}</span>
+                    </div>
+                  )}
+                  {completedReceiptRef && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-gray-500">Reference</span>
+                      <span className="font-mono text-[11px] text-[#7B2D8E] text-right truncate max-w-[170px]">{completedReceiptRef}</span>
+                    </div>
+                  )}
+                  {summaryMessage && (
+                    <div className="pt-2 mt-1.5 border-t border-[#7B2D8E]/10 text-[11px] text-gray-600 italic">
+                      &ldquo;{summaryMessage}&rdquo;
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 print:hidden">
+                <ReceiptActionButtons
+                  className="justify-center"
+                  onDownloadPdf={handleDownloadGiftCardReceipt}
+                  onDownloadImage={handleDownloadGiftCardImage}
+                  onPrint={() => window.print()}
+                  downloadingPdf={downloadingReceipt}
+                  downloadingImage={downloadingImage}
+                />
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                  {completedReceiptRef && (
+                    <Link
+                      href={`/dashboard/transactions/${encodeURIComponent(completedReceiptRef)}`}
+                      className="inline-flex h-8 items-center justify-center gap-1.5 px-3 border border-gray-200 text-gray-700 font-semibold rounded-lg hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors text-xs"
+                    >
+                      <Receipt className="w-3.5 h-3.5" />
+                      Full Receipt
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={resetOrderForm}
+                    className="inline-flex h-8 items-center justify-center px-3 border border-gray-200 text-gray-700 font-semibold rounded-lg hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors text-xs"
+                  >
+                    Order Another
+                  </button>
+                  <Link
+                    href="/"
+                    className="inline-flex h-8 items-center justify-center px-3 border border-gray-200 text-gray-700 font-semibold rounded-lg hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors text-xs"
+                  >
+                    Home
+                  </Link>
+                </div>
+              </div>
+
+              <footer className="hidden print:block mt-6 pt-4 border-t border-dashed border-gray-200 text-center text-[11px] text-gray-500">
+                Dermaspace Esthetic &amp; Wellness Centre · 237B Muri Okunola St, Victoria Island · 9 Agbeke Rotinwa Cl, Ikoyi · hello@dermaspaceng.com
+              </footer>
+            </div>
           </div>
         </main>
-        <Footer />
+        <div className="print:hidden">
+          <Footer />
+        </div>
+        <style jsx global>{`
+          @media print {
+            @page {
+              size: A4;
+              margin: 14mm 12mm;
+            }
+            html,
+            body {
+              background: #fff !important;
+            }
+          }
+        `}</style>
       </>
     )
   }
@@ -173,7 +579,7 @@ export default function GiftCardsClient() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-gradient-to-b from-[#7B2D8E] to-[#5A1D6A]">
+      <main className="min-h-screen bg-[#7B2D8E]">
         {/* Compact app-style top bar.
             Sits flush against the fixed global Header (56px mobile /
             64px desktop). Previously used `pt-20 md:pt-24` which left
@@ -209,8 +615,8 @@ export default function GiftCardsClient() {
         </section>
 
         {/* Login Required — compact inline notice */}
-        {!isLoggedIn && (
-          <section className="px-4 mt-4">
+        {authView.showSignInNotice && (
+          <section className="px-4 mt-4" data-testid="gift-cards-signin-notice">
             <div className="max-w-sm mx-auto">
               <div className="bg-white/10 backdrop-blur-md rounded-2xl px-4 py-3.5 border border-white/15 flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
@@ -221,11 +627,17 @@ export default function GiftCardsClient() {
                     Sign in to design your card
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-[12px] font-semibold">
-                    <Link href="/signin" className="text-white hover:underline">
+                    <Link
+                      href={buildGiftCardAuthHref('signin', '/gift-cards')}
+                      className="text-white hover:underline"
+                    >
                       Sign in
                     </Link>
                     <span className="text-white/40" aria-hidden>·</span>
-                    <Link href="/signup" className="text-white/80 hover:text-white hover:underline">
+                    <Link
+                      href={buildGiftCardAuthHref('signup', '/gift-cards')}
+                      className="text-white/80 hover:text-white hover:underline"
+                    >
                       Create account
                     </Link>
                   </div>
@@ -236,75 +648,67 @@ export default function GiftCardsClient() {
         )}
 
         {/* Main Content */}
-        <section className={`pt-5 pb-12 px-4 ${!isLoggedIn ? 'opacity-50 pointer-events-none' : ''}`}>
+        <section className="pt-5 pb-12 px-4">
           <div className="max-w-5xl mx-auto">
             <div className="grid lg:grid-cols-5 gap-6 items-start">
 
               {/* Left Side - Gift Card Preview (2 cols) */}
               <div className="lg:col-span-2 lg:sticky lg:top-24">
-                
-                {/* Gift Card with Stack Effect */}
-                <div className="relative max-w-xs mx-auto lg:mx-0">
-                  {/* Background cards for stack effect */}
-                  <div className={`absolute inset-0 translate-x-3 translate-y-3 rounded-xl bg-gradient-to-br ${selectedDesign.gradient} opacity-30`} />
-                  <div className={`absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-xl bg-gradient-to-br ${selectedDesign.gradient} opacity-50`} />
-                  
-                  {/* Main Gift Card */}
-                  <div className={`relative rounded-xl bg-gradient-to-br ${selectedDesign.gradient} p-4 overflow-hidden shadow-xl`}>
-                    {/* Decorative lighter area */}
-                    <div className="absolute top-0 right-0 bottom-0 w-2/5 bg-white/5 rounded-l-[50px]" />
-                    
-                    {/* Top Row */}
-                    <div className="relative flex items-center justify-between gap-2 mb-6">
-                      <Image
-                        src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-                        alt="Dermaspace"
-                        width={100}
-                        height={30}
-                        className="h-6 w-auto object-contain brightness-0 invert"
+                <div className="max-w-xs mx-auto lg:mx-0">
+                  {previewSide === 'front' ? (
+                    <GiftCardPreview
+                      design={selectedDesign}
+                      amountText={formatPrice(finalAmount)}
+                      recipientName={recipientName}
+                      senderName={senderName}
+                      occasion={selectedOccasion}
+                      fontClassName={selectedFont.className}
+                    />
+                  ) : (
+                    <GiftCardBackPreview
+                      design={selectedDesign}
+                      verificationCode="DSGC-00000-SPECIMEN"
+                      verificationUrl="https://dermaspaceng.com/gift-cards/verify"
+                      senderName={senderName}
+                      personalMessage={personalMessage}
+                      fontClassName={selectedFont.className}
+                    />
+                  )}
+                  <div className="mt-4 flex justify-center lg:justify-start">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSide((s) => (s === 'front' ? 'back' : 'front'))}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
+                    >
+                      <FlipHorizontal2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{previewSide === 'front' ? 'Preview Card Back (QR)' : 'Preview Card Front'}</span>
+                    </button>
+                  </div>
+                  {/* Active Style Summary */}
+                  <div className="mt-3 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-white">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-white truncate">
+                        {occasionMeta.editionLabel}
+                      </span>
+                      <span className="text-white/75 flex-shrink-0">{selectedFont.name}</span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-[11px] text-white/80">
+                      <span
+                        className="inline-block w-2.5 h-2.5 rounded-full border border-white/40 flex-shrink-0"
+                        style={{ backgroundColor: selectedDesign.surfaceHex }}
                       />
-                      
-                      <div className="flex items-center gap-1 px-2 py-1 bg-white/20 backdrop-blur-sm rounded-full border border-white/30">
-                        <Gift className="w-3 h-3 text-white" />
-                        <span className="text-[10px] font-bold text-white uppercase tracking-wider">Gift Card</span>
-                      </div>
-                    </div>
-
-                    {/* Recipient */}
-                    <div className="relative mb-1">
-                      <p className={`text-white/70 text-xs ${selectedFont.className}`}>
-                        For: <span className="text-white font-semibold">{recipientName || 'Recipient Name'}</span>
-                      </p>
-                    </div>
-
-                    {/* Amount */}
-                    <div className="relative mb-4">
-                      <p className="text-white/60 text-[10px] uppercase tracking-wider mb-0.5">Amount</p>
-                      <p className={`text-2xl font-bold text-white ${selectedFont.className}`}>
-                        {formatPrice(finalAmount)}
-                      </p>
-                    </div>
-
-                    {/* Bottom */}
-                    <div className="relative flex items-center justify-between">
-                      {selectedOccasion && (
-                        <div className="flex items-center gap-1 px-2 py-1 bg-white/15 rounded-full backdrop-blur-sm">
-                          <Heart className="w-2.5 h-2.5 text-white" />
-                          <span className="text-[10px] text-white">{selectedOccasion}</span>
-                        </div>
-                      )}
-                      <p className="text-white/80 text-xs">
-                        From: <span className="text-white font-medium">{senderName || 'Your Name'}</span>
-                      </p>
+                      <span className="truncate">
+                        {selectedDesign.name} · {occasionMeta.tagline}
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Message preview */}
                 {personalMessage && (
-                  <div className="mt-4 bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20 max-w-xs mx-auto lg:mx-0">
-                    <p className={`text-white/90 text-xs italic ${selectedFont.className}`}>"{personalMessage}"</p>
-                    {senderName && <p className="text-white/60 mt-1.5 text-xs">— {senderName}</p>}
+                  <div className="mt-3 pt-3 border-t border-white/15 max-w-xs mx-auto lg:mx-0">
+                    <p className={`text-white/90 text-xs italic leading-relaxed ${selectedFont.className}`}>&ldquo;{personalMessage}&rdquo;</p>
+                    {senderName && <p className="text-white/75 mt-1 text-xs font-medium">— {senderName}</p>}
                   </div>
                 )}
               </div>
@@ -313,26 +717,27 @@ export default function GiftCardsClient() {
               <div className="lg:col-span-3 space-y-4">
                 
                 {/* Amount Selection */}
-                <div className="bg-white rounded-xl p-4 shadow-lg relative overflow-hidden">
+                <div className="bg-white rounded-xl p-4 border border-gray-200 relative overflow-hidden">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 mb-3">
                     <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
                       <Gift className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
                     </span>
                     Select Amount
                   </h3>
-                  <div className="grid grid-cols-3 gap-2 mb-3">
-                    {giftCardAmounts.map((item) => (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+                    {GIFT_CARD_AMOUNTS.map((item) => (
                       <button
                         key={item.amount}
+                        type="button"
                         onClick={() => { setSelectedAmount(item.amount); setCustomAmount('') }}
-                        className={`py-2.5 px-2 rounded-lg text-left transition-all ${
+                        className={`py-2.5 px-2.5 rounded-lg text-left transition-colors ${
                           selectedAmount === item.amount && !customAmount
-                            ? 'bg-[#7B2D8E] text-white shadow-md'
+                            ? 'bg-[#7B2D8E] text-white'
                             : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
                         }`}
                       >
-                        <span className="text-sm font-bold block">{formatPrice(item.amount)}</span>
-                        <span className={`text-[10px] block ${selectedAmount === item.amount && !customAmount ? 'text-white/70' : 'text-gray-500'}`}>
+                        <span className="text-sm font-bold block whitespace-nowrap tabular-nums">{formatPrice(item.amount)}</span>
+                        <span className={`text-[10px] block ${selectedAmount === item.amount && !customAmount ? 'text-white/75' : 'text-gray-500'}`}>
                           {item.label}
                         </span>
                       </button>
@@ -353,59 +758,98 @@ export default function GiftCardsClient() {
                   </div>
                 </div>
 
-                {/* Design Selection */}
-                <div className="bg-white rounded-xl p-4 shadow-lg relative overflow-hidden">
-                  <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 mb-3">
-                    <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
-                      <Palette className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
+                {/* Occasion Selection (drives card illustration theme) */}
+                <div className="bg-white rounded-xl p-4 border border-gray-200 relative overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                      <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
+                        <Heart className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
+                      </span>
+                      Occasion &amp; Card Theme
+                    </h3>
+                    <span className="text-[11px] font-medium text-[#7B2D8E]">
+                      {occasionMeta.editionLabel}
                     </span>
-                    Choose Design
-                  </h3>
-                  <div className="grid grid-cols-6 gap-2">
-                    {cardDesigns.map((design) => (
-                      <button
-                        key={design.id}
-                        onClick={() => setSelectedDesign(design)}
-                        className={`relative p-1 rounded-lg transition-all ${
-                          selectedDesign.id === design.id
-                            ? 'ring-2 ring-[#7B2D8E] ring-offset-1'
-                            : 'hover:scale-105'
-                        }`}
-                      >
-                        <div className={`aspect-[1.6/1] rounded bg-gradient-to-br ${design.gradient}`} />
-                        <p className="text-[10px] text-gray-600 mt-1 text-center truncate">{design.name}</p>
-                      </button>
-                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {occasions.map((occasion) => {
+                      const meta = getGiftCardOccasionMeta(occasion)
+                      const Icon = getOccasionBadgeIcon(meta.id)
+                      const isSelected = selectedOccasion === occasion
+                      return (
+                        <button
+                          key={occasion}
+                          type="button"
+                          onClick={() => handleSelectOccasion(occasion)}
+                          aria-pressed={isSelected}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                            isSelected
+                              ? 'bg-[#7B2D8E] text-white'
+                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                          }`}
+                        >
+                          <Icon className="w-3 h-3" aria-hidden />
+                          {occasion}
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
-                {/* Occasion */}
-                <div className="bg-white rounded-xl p-4 shadow-lg relative overflow-hidden">
-                  <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 mb-3">
-                    <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
-                      <Heart className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
+                {/* Design Color Selection */}
+                <div className="bg-white rounded-xl p-4 border border-gray-200 relative overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                      <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
+                        <Palette className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
+                      </span>
+                      Choose Card Colour
+                    </h3>
+                    <span className="text-[11px] text-gray-500">
+                      {selectedDesign.name}
                     </span>
-                    Occasion
-                  </h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {occasions.map((occasion) => (
-                      <button
-                        key={occasion}
-                        onClick={() => setSelectedOccasion(occasion)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-                          selectedOccasion === occasion
-                            ? 'bg-[#7B2D8E] text-white'
-                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                        }`}
-                      >
-                        {occasion}
-                      </button>
-                    ))}
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {cardDesigns.map((design) => {
+                      const isSelected = selectedDesign.id === design.id
+                      return (
+                        <button
+                          key={design.id}
+                          type="button"
+                          onClick={() => handleSelectDesign(design)}
+                          aria-pressed={isSelected}
+                          className={`relative p-1.5 rounded-lg transition-colors text-center cursor-pointer ${
+                            isSelected
+                              ? 'ring-2 ring-[#7B2D8E] bg-[#7B2D8E]/5'
+                              : 'hover:bg-gray-50 border border-gray-100'
+                          }`}
+                        >
+                          <div
+                            className="relative h-8 rounded overflow-hidden flex items-center justify-center border border-black/10"
+                            style={{ backgroundColor: design.surfaceHex }}
+                          >
+                            <div
+                              aria-hidden="true"
+                              className="absolute top-0 right-0 bottom-0 w-2/5 rounded-l-[12px] opacity-65"
+                              style={{ backgroundColor: design.accentHex }}
+                            />
+                            {isSelected && (
+                              <span className="relative w-4 h-4 rounded-full bg-white/25 border border-white/50 flex items-center justify-center">
+                                <Check className="w-2.5 h-2.5 text-white" strokeWidth={2.75} aria-hidden />
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] leading-[1.2] text-gray-700 font-medium mt-1 text-center line-clamp-2">
+                            {design.name}
+                          </p>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
                 {/* Font Style */}
-                <div className="bg-white rounded-xl p-4 shadow-lg relative overflow-hidden">
+                <div className="bg-white rounded-xl p-4 border border-gray-200 relative overflow-hidden">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 mb-3">
                     <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
                       <Type className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
@@ -413,11 +857,13 @@ export default function GiftCardsClient() {
                     Font Style
                   </h3>
                   <div className="grid grid-cols-3 gap-2">
-                    {fonts.map((font) => (
+                    {GIFT_CARD_FONTS.map((font) => (
                       <button
                         key={font.id}
+                        type="button"
                         onClick={() => setSelectedFont(font)}
-                        className={`py-2.5 rounded-lg text-xs font-medium transition-all ${font.className} ${
+                        aria-pressed={selectedFont.id === font.id}
+                        className={`py-2.5 rounded-lg text-xs font-medium transition-colors ${font.className} ${
                           selectedFont.id === font.id
                             ? 'bg-[#7B2D8E] text-white'
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -429,8 +875,15 @@ export default function GiftCardsClient() {
                   </div>
                 </div>
 
+                {/* Checkout / Recipient section (requires sign-in) */}
+                <div
+                  data-testid="gift-cards-checkout-section"
+                  data-locked={authView.lockCheckout ? 'true' : 'false'}
+                  className={`space-y-4 ${authView.lockCheckout ? 'opacity-60 pointer-events-none' : ''}`}
+                >
+
                 {/* Recipient Details */}
-                <div className="bg-white rounded-xl p-4 shadow-lg relative overflow-hidden">
+                <div className="bg-white rounded-xl p-4 border border-gray-200 relative overflow-hidden">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 mb-3">
                     <span className="w-7 h-7 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center">
                       <User className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
@@ -490,7 +943,7 @@ export default function GiftCardsClient() {
                 </div>
 
                 {/* Personal Message */}
-                <div className="bg-white rounded-xl p-4 shadow-lg">
+                <div className="bg-white rounded-xl p-4 border border-gray-200">
                   <h3 className="text-sm font-bold text-gray-900 mb-2">Personal Message</h3>
                   <textarea
                     value={personalMessage}
@@ -504,12 +957,13 @@ export default function GiftCardsClient() {
                 </div>
 
                 {/* Delivery Method */}
-                <div className="bg-white rounded-xl p-4 shadow-lg">
+                <div className="bg-white rounded-xl p-4 border border-gray-200">
                   <h3 className="text-sm font-bold text-gray-900 mb-2">Delivery Method</h3>
                   <div className="grid grid-cols-2 gap-2">
                     <button
+                      type="button"
                       onClick={() => setDeliveryMethod('email')}
-                      className={`flex items-center gap-2 p-3 rounded-lg border-2 transition-all ${
+                      className={`flex items-center gap-2 p-3 rounded-lg border-2 transition-colors ${
                         deliveryMethod === 'email'
                           ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
                           : 'border-gray-200 hover:border-gray-300'
@@ -524,8 +978,9 @@ export default function GiftCardsClient() {
                       </div>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setDeliveryMethod('download')}
-                      className={`flex items-center gap-2 p-3 rounded-lg border-2 transition-all ${
+                      className={`flex items-center gap-2 p-3 rounded-lg border-2 transition-colors ${
                         deliveryMethod === 'download'
                           ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
                           : 'border-gray-200 hover:border-gray-300'
@@ -553,9 +1008,10 @@ export default function GiftCardsClient() {
                     option so users know they can pay from their
                     Dermaspace balance without opening the modal first. */}
                 <button
+                  type="button"
                   onClick={handleProceedToPayment}
                   disabled={!recipientName || !recipientEmail || isSubmitting || !isLoggedIn}
-                  className="w-full py-3 bg-white text-[#7B2D8E] text-sm font-bold rounded-xl hover:bg-white/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg"
+                  className="w-full py-3 bg-white text-[#7B2D8E] text-sm font-bold rounded-xl border border-white/25 hover:bg-white/95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -570,6 +1026,7 @@ export default function GiftCardsClient() {
                     </>
                   )}
                 </button>
+                </div>
               </div>
             </div>
           </div>
@@ -590,8 +1047,10 @@ export default function GiftCardsClient() {
             personalMessage,
             design: selectedDesign.id,
             designName: selectedDesign.name,
+            designGradient: selectedDesign.gradient,
             occasion: selectedOccasion,
             font: selectedFont.id,
+            fontName: selectedFont.name,
             deliveryMethod,
             deliveryDate
           }}

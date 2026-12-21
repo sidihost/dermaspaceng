@@ -28,7 +28,6 @@
  *   • Removes the decorative `CurvedDecoration` SVG layers entirely.
  */
 
-import Image from 'next/image'
 import Link from 'next/link'
 import {
   Clock,
@@ -46,46 +45,50 @@ import PersonalizedHero from '@/components/services/personalized-hero'
 import RecommendedForYou from '@/components/services/recommended-for-you'
 import QuickRebook from '@/components/services/quick-rebook'
 import SkinCareTips from '@/components/services/skin-care-tips'
+import {
+  LaserHairRemovalIllustration,
+  CarbonPeelIllustration,
+} from '@/components/laser/laser-illustrations'
 
 // ───────────────────────────────────────────────────────────────────
 // Data
 // ───────────────────────────────────────────────────────────────────
 
 const laserHairRemoval = [
-  { treatment: 'Chin / Cheeks', female: '45,000', male: '55,000', duration: '30MINS' },
-  { treatment: 'Neck', female: '20,000', male: '40,000', duration: '30MINS' },
+  { treatment: 'Chin / Cheeks', female: '50,000', male: '55,000', duration: '30MINS' },
+  { treatment: 'Neck', female: '35,000', male: '40,000', duration: '30MINS' },
   { treatment: 'Upper Lip', female: '20,000', male: '30,000', duration: '20MINS' },
-  { treatment: 'Nostrils', female: '10,000', male: '20,000', duration: '20MINS' },
-  { treatment: 'Half Face / Full Face', female: '20,000', male: '70,000', duration: '30MINS' },
-  { treatment: 'Uni Brow', female: '10,000', male: '90,000', duration: '20MINS' },
-  { treatment: 'Full Arm', female: '80,000', male: '120,000', duration: '1HR' },
-  { treatment: 'Half Arm', female: '45,000', male: '60,000', duration: '20MINS' },
-  { treatment: 'Under Arm', female: '30,000', male: '120,000', duration: '30MINS' },
-  { treatment: 'Chest', female: '100,000', male: '120,000', duration: '30MINS' },
-  { treatment: 'Nipples', female: '45,000', male: '50,000', duration: '30MINS' },
+  { treatment: 'Nostrils', female: '20,000', male: '20,000', duration: '20MINS' },
+  { treatment: 'Half Face / Full Face', female: '60,000 / 80,000', male: '70,000 / 90,000', duration: '30MINS' },
+  { treatment: 'Uni Brow', female: '20,000', male: '20,000', duration: '20MINS' },
+  { treatment: 'Full Arm', female: '120,000', male: '125,000', duration: '1HR' },
+  { treatment: 'Half Arm', female: '50,000', male: '60,000', duration: '45MINS' },
+  { treatment: 'Under Arm', female: '50,000', male: '55,000', duration: '30MINS' },
+  { treatment: 'Chest', female: '50,000', male: '55,000', duration: '30MINS' },
+  { treatment: 'Nipples', female: '30,000', male: '40,000', duration: '30MINS' },
   { treatment: 'Full Back', female: '100,000', male: '120,000', duration: '45MINS' },
-  { treatment: 'Half Back', female: '60,000', male: '45,000', duration: '45MINS' },
-  { treatment: 'Full Belly', female: '60,000', male: '70,000', duration: '45MINS' },
-  { treatment: 'Half Belly', female: '40,000', male: '50,000', duration: '30MINS' },
-  { treatment: 'Bikini Line', female: '30,000', male: '40,000', duration: '30MINS' },
-  { treatment: 'Brazilian', female: '40,000', male: '40,000', duration: '30MINS' },
-  { treatment: 'Hollywood + Bell Line + Butt Hole', female: '85,000', male: '120,000', duration: '40MINS', promo: true },
-  { treatment: 'Butt Cheeks', female: '105,000', male: '125,000', duration: '45MINS' },
-  { treatment: 'Insep', female: '60,000', male: '70,000', duration: '45MINS' },
-  { treatment: 'Full Leg', female: '150,000', male: '160,000', duration: '45MINS' },
-  { treatment: 'Half Leg', female: '70,000', male: '70,000', duration: '30MINS' },
+  { treatment: 'Half Back', female: '60,000', male: '70,000', duration: '45MINS' },
+  { treatment: 'Full Belly', female: '40,000', male: '50,000', duration: '40MINS' },
+  { treatment: 'Half Belly', female: '30,000', male: '40,000', duration: '30MINS' },
+  { treatment: 'Bikini Line', female: '50,000', male: '60,000', duration: '30MINS' },
+  { treatment: 'Brazilian', female: '90,000', male: '105,000', duration: '45MINS' },
+  { treatment: 'Hollywood + Bell Line + Butt Hole', female: '110,000', male: '130,000', duration: '45MINS', promo: true },
+  { treatment: 'Butt Cheeks', female: '60,000', male: '70,000', duration: '45MINS' },
+  { treatment: 'Insep', female: '40,000', male: '50,000', duration: '30MINS' },
+  { treatment: 'Full Leg', female: '150,000', male: '160,000', duration: '1HR' },
+  { treatment: 'Half Leg', female: '70,000', male: '70,000', duration: '45MINS' },
 ]
 
 const carbonPeel = [
   { treatment: 'Full Face Carbon Peel', price: '200,000', isNew: true },
-  { treatment: 'Half Face', price: '120,000', isNew: true },
-  { treatment: 'Half Back Acne Laser', price: '100,000', isNew: true },
-  { treatment: 'Full Back Acne Laser', price: '200,000', isNew: true },
-  { treatment: 'Elbow', price: '40,000', isNew: true },
-  { treatment: 'Knee', price: '40,000', isNew: true },
+  { treatment: 'Half Face Carbon Peel', price: '120,000', isNew: true },
+  { treatment: 'Half Back Carbon Peel', price: '100,000', isNew: true },
+  { treatment: 'Full Back Carbon Peel', price: '200,000', isNew: true },
+  { treatment: 'Elbow Carbon Peel', price: '40,000', isNew: true },
+  { treatment: 'Knee Carbon Peel', price: '40,000', isNew: true },
   { treatment: 'Full Neck Carbon Peel', price: '60,000', isNew: true },
-  { treatment: 'Half Neck', price: '30,000', isNew: true },
-  { treatment: 'Carbon Laser Under Arm', price: '50,000', isNew: true },
+  { treatment: 'Half Neck Carbon Peel', price: '30,000', isNew: true },
+  { treatment: 'Under Arm Carbon Peel', price: '50,000', isNew: true },
 ]
 
 const packageDeals = [
@@ -93,9 +96,9 @@ const packageDeals = [
   { service: 'Half Body', female: '300,000', male: '350,000', duration: '1HR 30MINS' },
   { service: 'Chin + Neck', female: '70,000', male: '90,000', promo: true },
   { service: 'Full Leg + Bikini Line', female: '160,000', male: '170,000', promo: true },
-  { service: 'Full Arm + Under Arm', female: '120,000', male: '145,000', promo: true },
+  { service: 'Full Arm + Under Arm', female: '130,000', male: '145,000', promo: true },
   { service: 'Bikini Line + Belly Line', female: '50,000', male: '70,000', promo: true },
-  { service: 'Underarm + Hollywood', female: '135,000', male: '145,000', promo: true },
+  { service: 'Underarm + Hollywood', female: '140,000', male: '150,000', promo: true },
 ]
 
 const features = [
@@ -352,60 +355,36 @@ export default function LaserPageContent() {
           />
           <div className="grid grid-cols-4 md:grid-cols-6 gap-2 md:gap-3">
             {/* Featured: Laser Hair Removal */}
-            <div className="col-span-4 md:col-span-4 relative aspect-[16/11] md:aspect-[16/10] rounded-2xl overflow-hidden group">
-              <Image
-                src="/images/laser-hair-removal-ng.jpg"
-                alt="Laser Hair Removal at Dermaspace"
-                fill
-                className="object-cover group-hover:scale-[1.03] transition-transform duration-700"
-              />
-              {/* Flat dark scrim — used to be a 3-stop linear-gradient
-                  (`bg-gradient-to-t from-[#1F0828]/85 via-[#1F0828]/25
-                  to-transparent`). Switched to a single semi-transparent
-                  fill so the page has zero gradients. The bottom band
-                  is a separate solid block, only behind the title, so
-                  the photo above stays clean. */}
-              <div className="absolute inset-0 bg-[#1F0828]/30" />
-              <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[#1F0828]/55" />
+            <div className="col-span-4 md:col-span-4 relative aspect-[16/11] md:aspect-[16/10] rounded-2xl overflow-hidden border border-[#7B2D8E]/20 bg-[#7B2D8E]">
+              <LaserHairRemovalIllustration className="absolute inset-0 w-full h-full" />
               <div className="absolute top-3 left-3">
-                <div className="inline-flex items-center gap-1 px-2 h-6 bg-white rounded-full">
+                <div className="inline-flex items-center gap-1 px-2.5 h-6 bg-white rounded-full">
                   <Crown className="w-3 h-3 text-[#7B2D8E]" />
                   <span className="text-[10px] font-bold text-[#7B2D8E] uppercase tracking-wider">
                     Most Popular
                   </span>
                 </div>
               </div>
-              <div className="absolute bottom-3 left-3 right-3">
+              <div className="absolute inset-x-0 bottom-0 bg-[#5A1D6A]/95 border-t border-[#D8B4FE]/25 px-3.5 py-3">
                 <h3 className="text-base md:text-xl font-bold text-white leading-tight text-balance">
                   Laser Hair Removal
                 </h3>
-                <p className="text-white/80 text-[11px] md:text-xs mt-0.5">
+                <p className="text-[#E9D5FF] text-[11px] md:text-xs mt-0.5">
                   Permanent reduction, safe on deeper tones
                 </p>
               </div>
             </div>
 
-            {/* Hollywood Peel — now fills the rest of the row alongside
-                the featured Laser Hair Removal card. (Was md:col-span-3
-                next to a Rejuvenation tile; bumped to md:col-span-2 so
-                the two remaining cards span the full 6-col desktop grid
-                with no gap, and to col-span-4 for full width on mobile.) */}
-            <div className="col-span-4 md:col-span-2 relative aspect-[5/4] md:aspect-[16/10] rounded-2xl overflow-hidden group">
-              <Image
-                src="/images/carbon-peel-ng.jpg"
-                alt="Hollywood Carbon Peel"
-                fill
-                className="object-cover group-hover:scale-[1.03] transition-transform duration-700"
-              />
-              <div className="absolute inset-0 bg-[#1F0828]/30" />
-              <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[#1F0828]/55" />
-              <div className="absolute top-2 right-2">
-                <span className="px-2 py-0.5 bg-white text-[#7B2D8E] rounded-full text-[9.5px] font-bold">
+            {/* Hollywood Peel */}
+            <div className="col-span-4 md:col-span-2 relative aspect-[5/4] md:aspect-[16/10] rounded-2xl overflow-hidden border border-[#7B2D8E]/20 bg-[#7B2D8E]">
+              <CarbonPeelIllustration className="absolute inset-0 w-full h-full" />
+              <div className="absolute top-3 right-3">
+                <span className="px-2.5 py-0.5 bg-white text-[#7B2D8E] rounded-full text-[9.5px] font-bold tracking-wider uppercase">
                   NEW
                 </span>
               </div>
-              <div className="absolute bottom-3 left-3 right-3">
-                <span className="text-[9.5px] font-bold tracking-wider text-white/80 uppercase">
+              <div className="absolute inset-x-0 bottom-0 bg-[#5A1D6A]/95 border-t border-[#D8B4FE]/25 px-3.5 py-3">
+                <span className="text-[9.5px] font-bold tracking-wider text-[#D8B4FE] uppercase">
                   Carbon Laser
                 </span>
                 <h4 className="text-sm md:text-base font-bold text-white leading-tight">

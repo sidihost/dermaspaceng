@@ -12,10 +12,13 @@ export default function ContactPage() {
   useEffect(() => {
     async function checkAuthAndRedirect() {
       try {
-        const res = await fetch('/api/auth/me')
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
         if (res.ok) {
           const data = await res.json()
-          if (data.user) {
+          if (data?.user) {
             // User is logged in, redirect to support page
             router.replace('/dashboard/support')
             return

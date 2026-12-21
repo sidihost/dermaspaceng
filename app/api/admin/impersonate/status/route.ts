@@ -12,10 +12,9 @@
  */
 
 import { NextResponse } from 'next/server'
-import { neon } from '@neondatabase/serverless'
+import { sql } from '@/lib/db'
 import { cookies } from 'next/headers'
 
-const sql = neon(process.env.DATABASE_URL!)
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -64,7 +63,7 @@ export async function GET() {
       },
     })
   } catch (err) {
-    console.error('[v0] Impersonation status error:', err)
+    console.error('Impersonation status error:', err)
     return NextResponse.json({ impersonating: false })
   }
 }

@@ -20,7 +20,7 @@ export function PasskeySetupPrompt({ onComplete, onSkip, showSkip = true }: Pass
     setError('')
 
     try {
-      console.log('[v0] Starting passkey registration...')
+      console.log('Starting passkey registration...')
       
       // Get registration options from server
       const optionsRes = await fetch('/api/auth/passkey/register/options', {
@@ -29,16 +29,16 @@ export function PasskeySetupPrompt({ onComplete, onSkip, showSkip = true }: Pass
 
       if (!optionsRes.ok) {
         const errorData = await optionsRes.json().catch(() => ({}))
-        console.error('[v0] Failed to get options:', errorData)
+        console.error('Failed to get options:', errorData)
         throw new Error(errorData.error || 'Failed to get registration options')
       }
 
       const options = await optionsRes.json()
-      console.log('[v0] Got registration options:', options.rp)
+      console.log('Got registration options:', options.rp)
 
       // Start WebAuthn registration
       const credential = await startRegistration({ optionsJSON: options })
-      console.log('[v0] WebAuthn registration completed, verifying...')
+      console.log('WebAuthn registration completed, verifying...')
 
       // Verify with server
       const verifyRes = await fetch('/api/auth/passkey/register/verify', {
@@ -51,7 +51,7 @@ export function PasskeySetupPrompt({ onComplete, onSkip, showSkip = true }: Pass
       })
 
       const verifyData = await verifyRes.json()
-      // Removed `console.log('[v0] Verify response:', ..., verifyData)`:
+      // Removed `console.log('Verify response:', ..., verifyData)`:
       // `verifyData` echoes server fields that can include the user's
       // ID / email / credential metadata. Even though
       // compiler.removeConsole strips it in prod, leaving it in the
@@ -68,7 +68,7 @@ export function PasskeySetupPrompt({ onComplete, onSkip, showSkip = true }: Pass
         onComplete()
       }, 2000)
     } catch (err) {
-      console.error('[v0] Passkey setup error:', err)
+      console.error('Passkey setup error:', err)
       setStep('error')
       
       // Handle WebAuthn-specific errors
@@ -94,12 +94,14 @@ export function PasskeySetupPrompt({ onComplete, onSkip, showSkip = true }: Pass
     return (
       <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 z-[60]">
         <div className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md px-6 pt-5 pb-8 sm:pb-6 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-            alt="Dermaspace"
-            className="mx-auto h-6 w-auto mb-5"
-          />
+          <div className="relative inline-block mx-auto mb-5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
+              alt="Dermaspace"
+              className="h-6 w-auto"
+            />
+          </div>
           <div className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-3">
             <Check className="w-6 h-6 text-[#7B2D8E]" />
           </div>
@@ -128,12 +130,14 @@ export function PasskeySetupPrompt({ onComplete, onSkip, showSkip = true }: Pass
         {/* Brand wordmark — keeps the modal visually anchored to the
             rest of the signup wizard (which shows the same logo in
             its header) instead of feeling like an unrelated dialog. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-          alt="Dermaspace"
-          className="mx-auto h-6 w-auto mb-4"
-        />
+        <div className="relative inline-block mx-auto mb-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
+            alt="Dermaspace"
+            className="h-6 w-auto"
+          />
+        </div>
 
         <div className="text-center mb-4">
           <div className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-3">

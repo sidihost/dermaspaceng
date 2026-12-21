@@ -2,15 +2,37 @@
 
 import { useState, useEffect, Suspense, useRef } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight, ArrowLeft, Check, ChevronDown, Loader2 } from 'lucide-react'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { DatePicker } from '@/components/ui/date-picker'
 import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
 import PageLoader from '@/components/shared/page-loader'
 import PasswordStrengthMeter from '@/components/shared/password-strength-meter'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import Header from '@/components/layout/header'
+import { XAuthButton } from '@/components/auth/x-auth-button'
+import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { commitAuthenticatedUser } from '@/lib/auth-cache'
+import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
+
+const SIGNUP_ATTEMPT_STORAGE_KEY = 'dermaspace_signup_attempt_id'
+
+function getOrCreateSignupAttemptId(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const existing = window.sessionStorage.getItem(SIGNUP_ATTEMPT_STORAGE_KEY)
+    if (existing && /^[a-zA-Z0-9_-]{8,80}$/.test(existing)) return existing
+    const nextId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`
+    window.sessionStorage.setItem(SIGNUP_ATTEMPT_STORAGE_KEY, nextId)
+    return nextId
+  } catch {
+    return `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`
+  }
+}
 
 const COUNTRY_CODES = [
   { code: 'NG', dial: '+234', flag: '🇳🇬', name: 'Nigeria' },
@@ -28,11 +50,13 @@ const COUNTRY_CODES = [
 ]
 
 function SignUpForm() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectTo = searchParams.get('redirect') || '/dashboard'
+  const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
+  const explicitRedirect = rawRedirectParam
+    ? sanitizeSafeInternalPath(rawRedirectParam, '')
+    : ''
   const captchaRef = useRef<HCaptchaRef>(null)
-  
+
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
@@ -50,71 +74,133 @@ function SignUpForm() {
   //       fire the actual /api/auth/signup call. Captcha lives here
   //       too, since it's the last thing before submission.
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  // Whether the user has tapped "I accept" on step 3. We hold off
-  // on submitting until they actively accept; the modal itself
-  // also POSTs /api/legal/accept after submit succeeds (skipped
-  // because we record the acceptance directly via the signup
-  // API), so we use the modal in `inline` mode here and let the
-  // wizard own the final submit button.
   const [legalAccepted, setLegalAccepted] = useState(false)
-  // Spotify-style Terms & Conditions step preferences. Both are
-  // optional opt-ins/opt-outs and default to the privacy-friendly
-  // choice (no extra marketing, no data sharing).
   const [optOutMarketing, setOptOutMarketing] = useState(false)
   const [shareDataForMarketing, setShareDataForMarketing] = useState(false)
 
   // ── Email-verification OTP step ───────────────────────────────────
-  // After a successful /api/auth/signup we no longer show a static
-  // "check your inbox" card. Instead the wizard advances to an inline
-  // code-entry screen: the user types the 6-digit code we emailed,
-  // we POST it to /api/auth/verify-email, and on success they're
-  // auto-logged-in and pushed straight to the dashboard.
   const [otp, setOtp] = useState('')
   const [otpError, setOtpError] = useState('')
   const [otpVerifying, setOtpVerifying] = useState(false)
+  const [emailVerified, setEmailVerified] = useState(false)
+  const [verifiedTarget, setVerifiedTarget] = useState(explicitRedirect || '/dashboard')
   const [resending, setResending] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
   const [resendNotice, setResendNotice] = useState('')
-  
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
     email: '',
     phone: '',
-    // ISO date (YYYY-MM-DD) from the native date input. Optional — used for
-    // the birthday wish email + celebration banner.
     dateOfBirth: '',
-    // Gender is required — we use it to pick a matching default
-    // avatar and to filter the avatar picker later. '' means
-    // "not chosen yet" and blocks submit.
     gender: '' as '' | 'male' | 'female',
     password: '',
     confirmPassword: ''
   })
 
+  // Lightweight signup journey tracking (never sends passwords, OTPs, or captcha tokens)
+  const attemptIdRef = useRef<string>('')
+  const openedTrackedRef = useRef(false)
+  const socialRedirectingRef = useRef(false)
+  const abandonSentRef = useRef(false)
+  const latestStateRef = useRef({
+    step: 1 as 1 | 2 | 3,
+    success: false,
+    emailVerified: false,
+    email: '',
+    fullName: '',
+  })
+
+  latestStateRef.current = {
+    step,
+    success,
+    emailVerified,
+    email: formData.email.trim(),
+    fullName: [formData.firstName.trim(), formData.lastName.trim()].filter(Boolean).join(' '),
+  }
+
+  const getAttemptId = () => {
+    if (!attemptIdRef.current) {
+      attemptIdRef.current = getOrCreateSignupAttemptId()
+    }
+    return attemptIdRef.current
+  }
+
+  const trackSignupEvent = (
+    payload: {
+      step: SignupStep
+      eventType: SignupEventType
+      errorCode?: string
+      errorMessage?: string
+      metadata?: Record<string, string | number | boolean>
+    },
+    opts?: { beacon?: boolean },
+  ) => {
+    if (typeof window === 'undefined') return
+    const attemptId = getAttemptId()
+    if (!attemptId) return
+    const body = JSON.stringify({
+      attemptId,
+      email: latestStateRef.current.email || undefined,
+      fullName: latestStateRef.current.fullName || undefined,
+      step: payload.step,
+      eventType: payload.eventType,
+      errorCode: payload.errorCode,
+      errorMessage: payload.errorMessage,
+      metadata: payload.metadata,
+    })
+    try {
+      if (opts?.beacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon(
+          '/api/auth/signup-journey',
+          new Blob([body], { type: 'application/json' }),
+        )
+        return
+      }
+      void fetch('/api/auth/signup-journey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      }).catch(() => {})
+    } catch {
+      // Never interfere with signup UI
+    }
+  }
+
   useEffect(() => {
+    let cancelled = false
     const checkAuth = async () => {
       try {
-        const res = await fetch('/api/auth/me')
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        if (cancelled) return
         if (res.ok) {
           const data = await res.json()
           if (data.user) {
+            commitAuthenticatedUser(data.user)
+            const target = resolvePostAuthRedirect(explicitRedirect || null, data.user)
             setShowToast(true)
-            setTimeout(() => {
-              router.push(redirectTo)
-            }, 2000)
-          } else {
             setIsCheckingAuth(false)
+            setTimeout(() => {
+              window.location.replace(target)
+            }, 350)
+            return
           }
-        } else {
-          setIsCheckingAuth(false)
         }
+        if (!cancelled) setIsCheckingAuth(false)
       } catch {
-        setIsCheckingAuth(false)
+        if (!cancelled) setIsCheckingAuth(false)
       }
     }
-    checkAuth()
-  }, [router, redirectTo])
+    void checkAuth()
+    return () => {
+      cancelled = true
+    }
+  }, [explicitRedirect])
 
   useEffect(() => {
     if (!isCheckingAuth && !showToast) {
@@ -140,6 +226,38 @@ function SignUpForm() {
     const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000)
     return () => clearTimeout(t)
   }, [resendCooldown])
+
+  // Track page open once auth check confirms visitor is signing up, and track drop-off on leave.
+  useEffect(() => {
+    if (isCheckingAuth || showToast) return
+    if (!openedTrackedRef.current) {
+      openedTrackedRef.current = true
+      trackSignupEvent({ step: 'details', eventType: 'page_opened' })
+    }
+
+    const handleLeave = () => {
+      const s = latestStateRef.current
+      if (s.emailVerified || socialRedirectingRef.current || abandonSentRef.current) return
+      abandonSentRef.current = true
+      const currentStep: SignupStep = s.success
+        ? 'verify_email'
+        : s.step === 3
+          ? 'terms'
+          : s.step === 2
+            ? 'gender'
+            : 'details'
+      trackSignupEvent(
+        { step: currentStep, eventType: 'abandoned' },
+        { beacon: true },
+      )
+    }
+
+    window.addEventListener('pagehide', handleLeave)
+    return () => {
+      window.removeEventListener('pagehide', handleLeave)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCheckingAuth, showToast])
 
   if (isCheckingAuth) {
     return <PageLoader />
@@ -171,28 +289,69 @@ function SignUpForm() {
     setError('')
 
     if (!formData.firstName.trim() || !formData.lastName.trim()) {
-      setError('Please enter your first and last name.')
+      const msg = 'Please enter your first and last name.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'missing_name',
+        errorMessage: msg,
+        metadata: { field: 'name' },
+      })
       return
     }
 
     if (!formData.email.trim()) {
-      setError('Please enter your email.')
+      const msg = 'Please enter your email.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'missing_email',
+        errorMessage: msg,
+        metadata: { field: 'email' },
+      })
       return
     }
 
     if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters')
+      const msg = 'Password must be at least 8 characters'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'password_too_short',
+        errorMessage: msg,
+        metadata: { field: 'password' },
+      })
       return
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match')
+      const msg = 'Passwords do not match'
+      setError(msg)
+      trackSignupEvent({
+        step: 'details',
+        eventType: 'validation_error',
+        errorCode: 'password_mismatch',
+        errorMessage: msg,
+        metadata: { field: 'confirmPassword' },
+      })
       return
     }
 
+    trackSignupEvent({
+      step: 'gender',
+      eventType: 'step_completed',
+      metadata: {
+        fromStep: 'details',
+        toStep: 'gender',
+        countryCode: selectedCountry.code,
+        hasPhone: Boolean(formData.phone.trim()),
+        hasDob: Boolean(formData.dateOfBirth),
+      },
+    })
     setStep(2)
-    // Scroll to top so the gender step is the first thing the
-    // user sees — especially important on mobile.
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
@@ -205,33 +364,65 @@ function SignUpForm() {
     e.preventDefault()
     setError('')
 
-    // On the Spotify-style Terms step, tapping "Sign up" *is* the
-    // acceptance — we pass `{ accepted: true }` so we don't have to
-    // wait for the async `setLegalAccepted` state flush.
     const accepted = opts?.accepted ?? legalAccepted
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match')
+      const msg = 'Passwords do not match'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'password_mismatch',
+        errorMessage: msg,
+      })
       return
     }
 
     if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters')
+      const msg = 'Password must be at least 8 characters'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'password_too_short',
+        errorMessage: msg,
+      })
       return
     }
 
     if (formData.gender !== 'male' && formData.gender !== 'female') {
-      setError('Please select your gender so we can personalize your profile.')
+      const msg = 'Please select your gender so we can personalize your profile.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'missing_gender',
+        errorMessage: msg,
+      })
       return
     }
 
     if (!captchaToken) {
-      setError('Please complete the captcha')
+      const msg = 'Please complete the captcha'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'missing_captcha',
+        errorMessage: msg,
+      })
       return
     }
 
     if (!accepted) {
-      setError('Please review and accept our Terms, Privacy Policy and Derma AI Terms.')
+      const msg = 'Please review and accept our Terms, Privacy Policy and Derma AI Terms.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'legal_not_accepted',
+        errorMessage: msg,
+      })
       return
     }
 
@@ -240,18 +431,15 @@ function SignUpForm() {
     try {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
           phone: formData.phone ? `${selectedCountry.dial}${formData.phone}` : '',
           countryCode: selectedCountry.code,
           captchaToken,
-          // Stamp of which legal-pack version the user accepted on
-          // step 3. The server compares this against
-          // CURRENT_LEGAL_VERSION and rejects mismatches, so the
-          // acceptance audit trail can never carry a value the
-          // user didn't actually see.
           acceptedLegalVersion: CURRENT_LEGAL_VERSION,
+          attemptId: getAttemptId(),
         })
       })
 
@@ -259,19 +447,22 @@ function SignUpForm() {
 
       if (!res.ok) {
         setError(data.error || 'Something went wrong')
-        // Reset captcha so user can try again
         setCaptchaToken('')
         captchaRef.current?.reset()
         return
       }
 
       setSuccess(true)
-      // Start the resend cooldown so the user can't hammer the resend
-      // button the instant they land on the code screen.
       setResendCooldown(30)
     } catch {
-      setError('Something went wrong. Please try again.')
-      // Reset captcha on error
+      const msg = 'Something went wrong. Please try again.'
+      setError(msg)
+      trackSignupEvent({
+        step: 'terms',
+        eventType: 'validation_error',
+        errorCode: 'network_error',
+        errorMessage: 'Network error while submitting sign-up form.',
+      })
       setCaptchaToken('')
       captchaRef.current?.reset()
     } finally {
@@ -279,15 +470,19 @@ function SignUpForm() {
     }
   }
 
-  // Submit the typed code. On success the server creates a session +
-  // sets the cookie, so we just push to the dashboard (or the original
-  // redirect target).
   const handleVerifyOtp = async (codeOverride?: string) => {
     const code = (codeOverride ?? otp).trim()
     setOtpError('')
 
     if (code.length !== 6) {
-      setOtpError('Enter the 6-digit code from your email.')
+      const msg = 'Enter the 6-digit code from your email.'
+      setOtpError(msg)
+      trackSignupEvent({
+        step: 'verify_email',
+        eventType: 'validation_error',
+        errorCode: 'otp_incomplete',
+        errorMessage: msg,
+      })
       return
     }
 
@@ -295,8 +490,13 @@ function SignUpForm() {
     try {
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formData.email, code }),
+        body: JSON.stringify({
+          email: formData.email,
+          code,
+          attemptId: getAttemptId(),
+        }),
       })
       const data = await res.json()
 
@@ -306,8 +506,14 @@ function SignUpForm() {
         return
       }
 
-      // Verified + auto-logged-in. Straight to the dashboard.
-      router.push(redirectTo)
+      commitAuthenticatedUser(data.user)
+      setVerifiedTarget(resolvePostAuthRedirect(explicitRedirect || null, data.user))
+      setEmailVerified(true)
+      try {
+        window.sessionStorage.removeItem(SIGNUP_ATTEMPT_STORAGE_KEY)
+      } catch {
+        // ignore
+      }
     } catch {
       setOtpError('Something went wrong. Please try again.')
     } finally {
@@ -323,8 +529,12 @@ function SignUpForm() {
     try {
       const res = await fetch('/api/auth/resend-otp', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formData.email }),
+        body: JSON.stringify({
+          email: formData.email,
+          attemptId: getAttemptId(),
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -342,6 +552,36 @@ function SignUpForm() {
   }
 
   if (success) {
+    if (emailVerified) {
+      return (
+        <div className="min-h-screen bg-white flex items-center justify-center p-4">
+          <div className="max-w-md w-full text-center">
+            <Link href="/" className="inline-block mb-6" aria-label="Dermaspace home">
+              <img
+                src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
+                alt="Dermaspace"
+                className="h-9 w-auto mx-auto"
+              />
+            </Link>
+            <div className="w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
+              <Check className="w-8 h-8 text-[#7B2D8E]" strokeWidth={2.5} />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 mb-3">Email verified</h1>
+            <p className="text-gray-600 mb-8">
+              <strong>{formData.email}</strong> has been confirmed. Your account is ready.
+            </p>
+            <a
+              href={verifiedTarget}
+              className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors flex items-center justify-center gap-2"
+            >
+              Continue to dashboard
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div className="min-h-screen bg-white flex items-center justify-center p-4">
         <div className="max-w-md w-full">
@@ -447,6 +687,11 @@ function SignUpForm() {
             <button
               type="button"
               onClick={() => {
+                trackSignupEvent({
+                  step: 'details',
+                  eventType: 'step_back',
+                  metadata: { fromStep: 'verify_email', toStep: 'details' },
+                })
                 setSuccess(false)
                 setOtp('')
                 setOtpError('')
@@ -565,7 +810,18 @@ function SignUpForm() {
         <>
         <div className="space-y-3">
           <a
-            href="/api/auth/google"
+            href={
+              explicitRedirect
+                ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/google'
+            }
+            onClick={() => {
+              socialRedirectingRef.current = true
+              trackSignupEvent(
+                { step: 'social', eventType: 'social_started', metadata: { provider: 'Google' } },
+                { beacon: true },
+              )
+            }}
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -589,21 +845,47 @@ function SignUpForm() {
             Sign up with Google
           </a>
 
-          {/* Sign up with X — kicks off PKCE via /api/auth/x. */}
-          <a
-            href="/api/auth/x"
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
+          {/* Sign up with X — opens X OAuth 2.0 PKCE popup via /api/auth/x. */}
+          <div
+            onClick={() => {
+              trackSignupEvent({
+                step: 'social',
+                eventType: 'social_started',
+                metadata: { provider: 'X' },
+              })
+            }}
           >
-            <svg className="w-5 h-5 text-gray-900" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
-            </svg>
-            Sign up with X
-          </a>
+            <XAuthButton
+              mode="signup"
+              redirectTo={explicitRedirect || undefined}
+              onError={(msg) => {
+                setError(msg)
+                trackSignupEvent({
+                  step: 'social',
+                  eventType: 'validation_error',
+                  errorCode: 'x_oauth_error',
+                  errorMessage: msg,
+                  metadata: { provider: 'X' },
+                })
+              }}
+            />
+          </div>
 
           {/* Sign up with Microsoft — same OAuth flow as Google/X,
               handled by /api/auth/microsoft → /api/auth/microsoft/callback. */}
           <a
-            href="/api/auth/microsoft"
+            href={
+              explicitRedirect
+                ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/api/auth/microsoft'
+            }
+            onClick={() => {
+              socialRedirectingRef.current = true
+              trackSignupEvent(
+                { step: 'social', eventType: 'social_started', metadata: { provider: 'Microsoft' } },
+                { beacon: true },
+              )
+            }}
             className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
@@ -822,9 +1104,21 @@ function SignUpForm() {
             e.preventDefault()
             setError('')
             if (formData.gender !== 'male' && formData.gender !== 'female') {
-              setError('Please select your gender so we can personalize your profile.')
+              const msg = 'Please select your gender so we can personalize your profile.'
+              setError(msg)
+              trackSignupEvent({
+                step: 'gender',
+                eventType: 'validation_error',
+                errorCode: 'missing_gender',
+                errorMessage: msg,
+              })
               return
             }
+            trackSignupEvent({
+              step: 'terms',
+              eventType: 'step_completed',
+              metadata: { fromStep: 'gender', toStep: 'terms' },
+            })
             setStep(3)
             if (typeof window !== 'undefined') {
               window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -885,6 +1179,11 @@ function SignUpForm() {
             <button
               type="button"
               onClick={() => {
+                trackSignupEvent({
+                  step: 'details',
+                  eventType: 'step_back',
+                  metadata: { fromStep: 'gender', toStep: 'details' },
+                })
                 setError('')
                 setStep(1)
               }}
@@ -997,7 +1296,12 @@ function SignUpForm() {
               <p>We may occasionally send you service-based messages.</p>
             </div>
 
-            <HCaptcha ref={captchaRef} onVerify={setCaptchaToken} />
+            <HCaptcha
+              ref={captchaRef}
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
 
             <button
               type="button"
@@ -1016,6 +1320,11 @@ function SignUpForm() {
             <button
               type="button"
               onClick={() => {
+                trackSignupEvent({
+                  step: 'gender',
+                  eventType: 'step_back',
+                  metadata: { fromStep: 'terms', toStep: 'gender' },
+                })
                 setError('')
                 setStep(2)
               }}
@@ -1031,7 +1340,14 @@ function SignUpForm() {
             the sign-up action itself. */}
         <p className="mt-5 sm:mt-6 text-center text-sm text-gray-600">
           Already have an account?{' '}
-          <Link href="/signin" className="text-[#7B2D8E] font-medium hover:underline">
+          <Link
+            href={
+              explicitRedirect
+                ? `/signin?redirect=${encodeURIComponent(explicitRedirect)}`
+                : '/signin'
+            }
+            className="text-[#7B2D8E] font-medium hover:underline"
+          >
             Sign in
           </Link>
         </p>
