@@ -5,26 +5,27 @@
  *
  * Dedicated page for reading consultation responses and sending
  * follow-up messages for a consultation belonging to the signed-in customer.
+ *
+ * Strict Dermaspace visual language:
+ *   • Brand purple (#7B2D8E), deep plum (#5A1D6A), soft lilac (#FAF6FB),
+ *     flat white surfaces, and 1px hairline borders.
+ *   • ZERO gradients, ZERO shadows (no ring-* either), ZERO Sparkles or
+ *     Zap icons. Status is plain text with a small dot, never a pill.
+ *   • Playfair Display (font-serif) for display moments, Lexend Deca for UI.
  */
 
 import * as React from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import useSWR from 'swr'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  MapPin,
-  XCircle,
-} from 'lucide-react'
+import { ArrowLeft, Calendar, MapPin, RotateCw } from 'lucide-react'
 import {
   ConsultationConversation,
   type ConsultationConversationReply,
 } from '@/components/consultation/consultation-conversation'
+import { CrescentWingLineArt } from '@/components/consultation/crescent-wing-line-art'
+import { ConsultationStatusText } from '@/components/consultation/consultation-status'
+import { cn } from '@/lib/utils'
 
 interface ConsultationDetail {
   id: string
@@ -34,6 +35,7 @@ interface ConsultationDetail {
   location: string | null
   appointmentDate: string | null
   appointmentTime: string | null
+  concernType?: string | null
   status: string
   createdAt: string
   replies?: ConsultationConversationReply[]
@@ -44,31 +46,9 @@ const LOCATION_LABELS: Record<string, string> = {
   ikoyi: 'Ikoyi',
 }
 
-const STATUS: Record<
-  string,
-  { cls: string; label: string; Icon: typeof Clock }
-> = {
-  pending: {
-    cls: 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-[#7B2D8E]/25',
-    label: 'Pending review',
-    Icon: Clock,
-  },
-  confirmed: {
-    cls: 'bg-[#7B2D8E] text-white ring-[#7B2D8E]',
-    label: 'Confirmed',
-    Icon: CheckCircle2,
-  },
-  completed: {
-    cls: 'bg-[#7B2D8E]/[0.15] text-[#7B2D8E] ring-[#7B2D8E]/30',
-    label: 'Completed',
-    Icon: CheckCircle2,
-  },
-  cancelled: {
-    cls: 'bg-white text-[#5A1D6A] ring-[#5A1D6A]/35 line-through decoration-[#5A1D6A]/50',
-    label: 'Cancelled',
-    Icon: XCircle,
-  },
-}
+const CARD = 'rounded-2xl border border-gray-200/80 bg-white'
+const ENTER =
+  'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:fill-mode-both'
 
 const fetcher = (u: string) =>
   fetch(u, { cache: 'no-store' }).then((r) => {
@@ -91,6 +71,14 @@ function fullName(c: ConsultationDetail): string {
   const composed = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
   return composed || c.email
 }
+
+function consultationTitle(c: ConsultationDetail): string {
+  const type = c.concernType?.trim()
+  return type ? `${type.charAt(0).toUpperCase()}${type.slice(1)} consultation` : 'Skin consultation'
+}
+
+const linkCls =
+  'inline-flex items-center gap-2 rounded-full py-1 text-[13px] text-gray-500 transition-colors hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/40'
 
 export default function ConsultationResponsesPage() {
   const params = useParams<{ id: string }>()
@@ -118,108 +106,105 @@ export default function ConsultationResponsesPage() {
   }, [c?.id])
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-3xl space-y-5 px-4 pb-28 pt-5 sm:pb-16 sm:space-y-6 sm:px-6 sm:pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={id ? `/dashboard/consultations/${id}` : '/dashboard/consultations'}
-          className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-[#7B2D8E]"
+          className={cn(linkCls, 'group')}
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft
+            className="h-4 w-4 transition-transform motion-safe:group-hover:-translate-x-0.5"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           Back to consultation details
         </Link>
-        <Link
-          href="/dashboard/consultations"
-          className="text-xs font-medium text-gray-500 hover:text-[#7B2D8E]"
-        >
+        <Link href="/dashboard/consultations" className={linkCls}>
           All consultations
         </Link>
       </div>
 
       {error && !data ? (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#5A1D6A]/20 bg-[#5A1D6A]/[0.04] px-4 py-3.5">
-          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#5A1D6A]" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[#5A1D6A]">
-              We couldn&apos;t load these responses
-            </p>
-            <p className="text-xs text-[#5A1D6A]/80">
-              This consultation may have been removed, or you might not have access.
-            </p>
-          </div>
+        <div className={cn(CARD, 'px-6 py-14 text-center sm:py-16', ENTER)} role="alert">
+          <CrescentWingLineArt className="mx-auto h-16 w-16 text-[#7B2D8E]/50" />
+          <h1 className="mt-5 font-serif text-2xl font-semibold tracking-tight text-gray-900">
+            We couldn&apos;t load these responses
+          </h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-500">
+            This consultation may have been removed, or you might not have access.
+          </p>
           <button
             type="button"
             onClick={() => mutate()}
-            className="flex-shrink-0 rounded-lg bg-[#7B2D8E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
+            className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#7B2D8E] px-5 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]/40"
           >
+            <RotateCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Retry
           </button>
         </div>
       ) : isLoading || !c ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-[#7B2D8E]" />
+        <div className="space-y-5" aria-busy="true">
+          <span className="sr-only">Loading responses</span>
+          {[0, 1].map((i) => (
+            <div key={i} className={cn(CARD, 'space-y-3 p-5 sm:p-8', i === 1 && 'h-72')}>
+              <div className="h-3 w-24 rounded-full bg-[#7B2D8E]/[0.07] motion-safe:animate-pulse" />
+              <div className="h-6 w-1/2 rounded-full bg-[#7B2D8E]/[0.07] motion-safe:animate-pulse" />
+              <div className="h-3 w-2/5 rounded-full bg-[#7B2D8E]/[0.07] motion-safe:animate-pulse" />
+            </div>
+          ))}
         </div>
       ) : (
         <>
-          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white">
-            <div className="h-1 bg-[#7B2D8E]" aria-hidden="true" />
-            <div className="p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7B2D8E]">
-                    Consultation responses
-                  </p>
-                  <h1 className="mt-0.5 truncate text-lg font-semibold tracking-tight text-gray-900">
-                    {fullName(c)}
-                  </h1>
-                </div>
-                {(() => {
-                  const cfg = STATUS[c.status] || STATUS.pending
-                  return (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ring-1 ${cfg.cls}`}
-                    >
-                      <cfg.Icon className="h-3 w-3" />
-                      {cfg.label}
-                    </span>
-                  )
-                })()}
-              </div>
+          <header className={cn(CARD, 'relative overflow-hidden px-5 py-6 sm:px-8 sm:py-7', ENTER)}>
+            <CrescentWingLineArt className="pointer-events-none absolute -right-8 -top-10 h-44 w-44 text-[#7B2D8E]/[0.12] sm:-right-4 sm:h-52 sm:w-52" />
+            <div className="relative">
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#7B2D8E]">
+                Consultation responses
+              </p>
+              <h1 className="mt-2 font-serif text-[28px] font-semibold leading-[1.15] tracking-tight text-gray-900 sm:text-[32px]">
+                {consultationTitle(c)}
+              </h1>
+              <p className="mt-1.5 text-[13px] text-gray-500">{fullName(c)}</p>
 
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-[#7B2D8E]" />
+              <ConsultationStatusText status={c.status} className="mt-4" />
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-gray-100 pt-4 text-[13px] text-gray-700">
+                <span className="inline-flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-[#7B2D8E]/70" strokeWidth={1.5} aria-hidden="true" />
                   {formatShortAppointment(c.appointmentDate, c.appointmentTime)}
                 </span>
                 {c.location && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[#7B2D8E]" />
+                  <span className="inline-flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-[#7B2D8E]/70" strokeWidth={1.5} aria-hidden="true" />
                     {LOCATION_LABELS[c.location] ?? c.location}
                   </span>
                 )}
               </div>
             </div>
-          </div>
+          </header>
 
-          <ConsultationConversation
-            replies={c.replies ?? []}
-            status={c.status}
-            replyEndpoint={`/api/user/consultations/${c.id}/reply`}
-            customerLabel={c.firstName || 'You'}
-            onReplySent={(reply) => {
-              mutate(
-                (current) =>
-                  current
-                    ? {
-                        consultation: {
-                          ...current.consultation,
-                          replies: [...(current.consultation.replies ?? []), reply],
-                        },
-                      }
-                    : current,
-                false,
-              )
-            }}
-          />
+          <div className={ENTER}>
+            <ConsultationConversation
+              replies={c.replies ?? []}
+              status={c.status}
+              replyEndpoint={`/api/user/consultations/${c.id}/reply`}
+              customerLabel={c.firstName || 'You'}
+              onReplySent={(reply) => {
+                mutate(
+                  (current) =>
+                    current
+                      ? {
+                          consultation: {
+                            ...current.consultation,
+                            replies: [...(current.consultation.replies ?? []), reply],
+                          },
+                        }
+                      : current,
+                  false,
+                )
+              }}
+            />
+          </div>
         </>
       )}
     </div>
