@@ -95,6 +95,10 @@ pnpm migrate
 
 ## Code and PR rules
 
+- Visual language (owner's rule; see the "Strict Dermaspace visual language" header in
+  `app/admin/activity/[id]/page.tsx`): brand purple `#7B2D8E`, deep plum `#5A1D6A`, soft lilac
+  `#FAF6FB`, flat white surfaces, 1px hairline borders. No gradients, no shadows, no Sparkles or
+  Zap icons. Some older files still have them; never add more.
 - Reuse `components/ui` primitives, `cn` from `@/lib/utils`, existing variants and theme tokens.
   Use `"use client"` only where needed; fetch via server props or SWR, not `useEffect`.
 - Keep money in integer kobo and stored times in UTC; display in `Africa/Lagos`.
