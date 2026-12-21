@@ -869,83 +869,111 @@ export default function DashboardPage() {
   {/* Security Reminder */}
   <SecurityReminder />
 
-  {/* Compact Seasonal & Birthday Cards — proportional to dashboard stat tiles. */}
+  {/* Birthday Glow Year card — stays accessible all day even after the
+      floating banner dismisses. Strictly flat white/purple hairline style. */}
   {showBirthdayCard && celebrationLinks.birthday && (
-    <div className="bg-white rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-          <Cake className="w-4 h-4 text-[#7B2D8E]" aria-hidden="true" />
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Cake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs sm:text-[13px] font-semibold text-gray-900 truncate">
-            Happy Birthday, {user?.firstName} — your Glow Year recap is ready
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Happy Birthday, {user?.firstName}
           </p>
-          <p className="text-[11px] text-gray-500 truncate">
-            Revisit your spa milestones and enjoy a birthday treat this month.
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Glow Year recap is ready to revisit
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Celebrate your self-care milestones and enjoy a complimentary birthday treat on your next visit this month.
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
         <Link
           href={celebrationLinks.birthday}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
         >
-          Open
-          <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          Open Glow Year
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/booking"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Book Visit
         </Link>
       </div>
     </div>
   )}
 
   {showChristmasCard && celebrationLinks.christmas && (
-    <div className="bg-white rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-          <Snowflake className="w-4 h-4 text-[#7B2D8E]" aria-hidden="true" />
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Snowflake className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs sm:text-[13px] font-semibold text-gray-900 truncate">
-            Merry Christmas, {user?.firstName} — your Holiday Glow story is ready
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
+            Merry Christmas, {user?.firstName}
           </p>
-          <p className="text-[11px] text-gray-500 truncate">
-            Revisit your festive spa recap or send a Dermaspace gift card.
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your Christmas Glow story is unwrapped
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Revisit your festive spa keepsakes, treat yourself this December, or send a Dermaspace gift card.
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
         <Link
           href={celebrationLinks.christmas}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
         >
-          Open
-          <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          Open Holiday Story
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/gift-cards"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Gift Cards
         </Link>
       </div>
     </div>
   )}
 
   {showNewYearCard && celebrationLinks.newYear && (
-    <div className="bg-white rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-          <Clock className="w-4 h-4 text-[#7B2D8E]" aria-hidden="true" />
+    <div className="bg-white rounded-2xl border border-[#7B2D8E]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+          <Clock className="w-5 h-5 text-[#7B2D8E]" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs sm:text-[13px] font-semibold text-gray-900 truncate">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
             Happy New Year {newYearEdition.targetYear}, {user?.firstName}
           </p>
-          <p className="text-[11px] text-gray-500 truncate">
-            Your {newYearEdition.recapYear} Year in Review is ready to explore.
+          <p className="text-sm sm:text-base font-semibold text-gray-900 mt-0.5">
+            Your {newYearEdition.recapYear} Year in Review is ready
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Look back on every ritual and reserve your first restorative visit of {newYearEdition.targetYear}.
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
+      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
         <Link
           href={celebrationLinks.newYear}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7B2D8E] text-white text-xs sm:text-sm font-semibold hover:bg-[#5A1D6A] transition-colors"
         >
-          Open
-          <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          Open {newYearEdition.targetYear} Wrap
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/booking"
+          className="inline-flex items-center px-3.5 py-2 rounded-xl border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+        >
+          Book Visit
         </Link>
       </div>
     </div>

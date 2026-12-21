@@ -35,82 +35,135 @@ type Room = {
 }
 
 const rooms: Room[] = [
-  // Victoria Island (6 distinct spaces)
+  // Victoria Island
   {
-    src: '/images/spaces/vi-reception-area.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2812%29-0e2hkjlXHNekO1q892JaoQdIUJgYqf.jpg',
     alt: 'Reception Area',
     category: 'Victoria Island',
-    caption: 'Warm lighting and illuminated reception welcome at our VI spa.',
+    caption: 'Warm lighting and reception welcome at our VI studio.',
   },
   {
-    src: '/images/spaces/vi-main-lobby.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%287%29-uPAMd1wS5LKr1CBsxxlm5KUOF1iMIh.jpg',
     alt: 'Main Lobby',
     category: 'Victoria Island',
-    caption: 'Calm arrival lobby where every appointment begins.',
-    imagePosition: 'object-[center_62%]',
+    caption: 'Calm arrival lounge where every appointment begins.',
   },
   {
-    src: '/images/spaces/vi-arrival-lounge.jpg',
-    alt: 'Arrival Lounge',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2813%29-3ARzEcEW2Bn2R4yMKrUaohoV3DaFct.jpg',
+    alt: 'Lobby Lounge',
     category: 'Victoria Island',
-    caption: 'Spacious arrival hallway and retail skincare corner.',
+    caption: 'A quiet seating corner to settle in before treatment.',
   },
   {
-    src: '/images/spaces/vi-nail-station.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2814%29-Ah7kChqKLLYSIrv2k7TqmQ11E424mH.jpg',
+    alt: 'Reception Desk',
+    category: 'Victoria Island',
+    caption: 'Seamless check-in with our front-of-house team.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%288%29-7srs2qstY6dOLqJY5AtU5ZfiIrAHDS.jpg',
     alt: 'Nail Station',
     category: 'Victoria Island',
     caption: 'Dedicated manicure and pedicure treatment suite.',
-    imagePosition: 'object-[center_68%]',
   },
   {
-    src: '/images/spaces/vi-facial-room.jpg',
-    alt: 'Facial Treatment Room',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%289%29-Nt4ldllYbTN5lMVxwZYQ9Lb2vTgxB1.jpg',
+    alt: 'Treatment Room',
     category: 'Victoria Island',
     caption: 'Private facial and skincare treatment room.',
-    imagePosition: 'object-[center_62%]',
   },
   {
-    src: '/images/spaces/vi-massage-room.jpg',
+    src: '/images/facial-treatment-hd.jpg',
+    alt: 'Ultrasonic Facial Session',
+    category: 'Victoria Island',
+    caption: 'Deep pore cleansing and exfoliation performed by our licensed estheticians.',
+    imagePosition: 'object-[center_22%]',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2810%29-ricU7Xkvb3qtQvdn6XRwTUFco8ZQWW.jpg',
+    alt: 'Treatment Suite',
+    category: 'Victoria Island',
+    caption: 'Spacious flagship suite for restorative rituals.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2811%29-PxOYury3WDyxhPQkF5P1zxryCDeUzW.jpg',
     alt: 'Massage Room',
     category: 'Victoria Island',
-    caption: 'Quiet, low-lit room built for unhurried massage therapy.',
+    caption: 'Low-lit room built for unhurried massage therapy.',
   },
-  // Ikoyi (6 distinct spaces)
   {
-    src: '/images/spaces/ikoyi-reception.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/unnamed%20%2815%29-YeaDpqhDMkIFkzfjMH2f60puI7CeFr.jpg',
+    alt: 'Building Exterior',
+    category: 'Victoria Island',
+    caption: '237B Muri Okunola Street, Victoria Island.',
+  },
+  // Ikoyi
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3360.JPG-bJ57ZV3Wl1GImeuHYSeNTlnS0GUCVs.jpeg',
     alt: 'Reception',
     category: 'Ikoyi',
     caption: 'Welcome desk at Dermaspace Ikoyi.',
   },
   {
-    src: '/images/spaces/ikoyi-reception-lounge.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3359.JPG-L2ErLSUMlWNQgHhioWe6yVPM9XVb6z.jpeg',
     alt: 'Reception Lounge',
     category: 'Ikoyi',
-    caption: 'Front desk and tranquil velvet guest seating.',
+    caption: 'Front desk and tranquil guest seating.',
   },
   {
-    src: '/images/spaces/ikoyi-pedicure-lounge.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3358.JPG-v11vKVvcuEj7al4KIOnMq1wd8H5dic.jpeg',
+    alt: 'Lounge Area',
+    category: 'Ikoyi',
+    caption: 'Soft seating and natural daylight.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3365.JPG-BaeXn9oZhcXvqPjAF7UXZ5xMoALDXx.jpeg',
+    alt: 'Waiting Area',
+    category: 'Ikoyi',
+    caption: 'Designed to help you unwind the moment you arrive.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3366.JPG-OPbCFGtQYVb7tLU5XPfzg9RPXZ8Kzi.jpeg',
     alt: 'Pedicure Lounge',
     category: 'Ikoyi',
-    caption: 'Plush armchairs for unhurried pedicure relaxation.',
+    caption: 'Comfortable pedicure lounge for quiet relaxation.',
   },
   {
-    src: '/images/spaces/ikoyi-treatment-suite.jpg',
-    alt: 'Private Treatment Suite',
+    src: '/images/nail-care-hd.jpg',
+    alt: 'Spa Pedicure & Nail Care',
     category: 'Ikoyi',
-    caption: 'Serene private suite for facials and massage rituals.',
+    caption: 'Unhurried botanical foot soak and manicure-pedicure care by our nail specialists.',
+    imagePosition: 'object-[center_42%]',
   },
   {
-    src: '/images/spaces/ikoyi-dispensary.jpg',
-    alt: 'Studio Dispensary',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3371.JPG-KIOf6sbksYGE8PoJuir8tfR9EQfobA.jpeg',
+    alt: 'Private Treatment Room',
     category: 'Ikoyi',
-    caption: 'Skincare formulations and fresh linens organized for every session.',
+    caption: 'Calm, serene private facial room.',
   },
   {
-    src: '/images/spaces/ikoyi-entrance.jpg',
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3369.JPG-Tv3PEg3TqjOgEem6DAtDw5Pk4MrqA5.jpeg',
+    alt: 'Massage Suite',
+    category: 'Ikoyi',
+    caption: 'Quiet massage suite with ambient lighting.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3363.JPG-xnBAz6JBg6O8ijVFoxk3dA3tPQHfSn.jpeg',
     alt: 'Ikoyi Entrance',
     category: 'Ikoyi',
-    caption: 'Step off the street into calm at our Ikoyi sanctuary.',
+    caption: 'Step off the street into calm.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3362.JPG-I2CGV9YYsnmZzBjUrAD51v0FdJe9yc.jpeg',
+    alt: 'Interior Details',
+    category: 'Ikoyi',
+    caption: 'Thoughtful touches throughout our Ikoyi studio.',
+  },
+  {
+    src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_3367.JPG-IvWEKkKXQ7GZmRiUaLIUSeoLrPTLIo.jpeg',
+    alt: 'Studio Dispensary',
+    category: 'Ikoyi',
+    caption: 'Skincare formulations organized for every session.',
   },
 ]
 
@@ -441,45 +494,41 @@ export default function GalleryPage() {
         {/* Media-First Room Grid */}
         <section className="py-8 md:py-12 bg-white">
           <div className="max-w-6xl mx-auto px-4">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredRooms.map((room, i) => (
                 <button
                   key={room.src}
                   type="button"
                   onClick={() => openLightbox(i)}
-                  className="group flex flex-col text-left rounded-xl sm:rounded-2xl overflow-hidden bg-white border border-gray-200 hover:border-[#7B2D8E]/50 transition-colors cursor-pointer"
+                  className="group flex flex-col text-left rounded-2xl overflow-hidden bg-white border border-gray-200 hover:border-[#7B2D8E]/50 transition-colors cursor-pointer"
                 >
                   <div className="relative w-full aspect-[4/3] overflow-hidden bg-gray-100">
                     <Image
                       src={room.src}
                       alt={room.alt}
                       fill
-                      quality={95}
-                      priority={i < 6}
+                      priority={i < 3}
                       referrerPolicy="no-referrer"
-                      sizes="(max-width: 640px) 48vw, (max-width: 1024px) 48vw, 384px"
-                      className={`object-cover ${room.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-[1.03]`}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px"
+                      className={`object-cover ${room.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-105`}
                     />
-                    <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm text-white border border-white/20 opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                      <Expand className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm text-white border border-white/20 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <Expand className="w-4 h-4" />
                     </span>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4 border-t border-gray-100 bg-white">
+                  <div className="flex flex-1 flex-col justify-between p-4 border-t border-gray-100 bg-white">
                     <div>
-                      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-                        <h2 className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-bold text-gray-900 truncate">
                           {room.alt}
                         </h2>
-                        <span className="shrink-0 inline-flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-[11px] font-medium text-[#7B2D8E]">
-                          <MapPin className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
-                          <span className="hidden sm:inline">{room.category}</span>
-                          <span className="sm:hidden">
-                            {room.category === 'Victoria Island' ? 'VI' : 'Ikoyi'}
-                          </span>
+                        <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-medium text-[#7B2D8E]">
+                          <MapPin className="w-3 h-3" aria-hidden="true" />
+                          {room.category}
                         </span>
                       </div>
-                      <p className="hidden sm:block mt-1.5 text-xs text-gray-500 leading-relaxed line-clamp-2">
+                      <p className="mt-1.5 text-xs text-gray-500 leading-relaxed line-clamp-2">
                         {room.caption}
                       </p>
                     </div>
@@ -510,16 +559,27 @@ export default function GalleryPage() {
         {/* Full-Viewport Immersive Spatial Lightbox */}
         {activeLightboxRoom && lightboxIndex !== null && (
           <div
-            className="fixed inset-0 z-[100] bg-[#09060D] select-none overflow-hidden"
+            className="fixed inset-0 z-[100] bg-[#07030A] select-none overflow-hidden"
             role="dialog"
             aria-modal="true"
             aria-label={`${activeLightboxRoom.alt} — ${activeLightboxRoom.category}`}
           >
+            {/* Ambient room backdrop echo — wraps the whole screen in the room's own tone & lighting */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+              <Image
+                src={activeLightboxRoom.src}
+                alt=""
+                fill
+                referrerPolicy="no-referrer"
+                sizes="100vw"
+                className="object-cover scale-110 blur-2xl opacity-45"
+              />
+              <div className="absolute inset-0 bg-black/30" />
+            </div>
+
             {/* Full-Viewport Interactive Photo Stage */}
             <div
               className={`relative w-full h-full flex items-center justify-center touch-none ${
-                fitMode === 'contain' ? 'px-4 py-16 sm:px-16 sm:py-24' : ''
-              } ${
                 zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
               }`}
               onPointerDown={handleStagePointerDown}
@@ -528,11 +588,7 @@ export default function GalleryPage() {
               onDoubleClick={cycleZoom}
             >
               <div
-                className={`relative transition-transform duration-200 ease-out ${
-                  fitMode === 'cover'
-                    ? 'w-full h-full'
-                    : 'w-full max-w-4xl h-full max-h-[70vh]'
-                }`}
+                className="relative w-full h-full transition-transform duration-200 ease-out"
                 style={{
                   transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
                 }}
@@ -541,10 +597,9 @@ export default function GalleryPage() {
                   src={activeLightboxRoom.src}
                   alt={activeLightboxRoom.alt}
                   fill
-                  quality={95}
                   priority
                   referrerPolicy="no-referrer"
-                  sizes={fitMode === 'cover' ? '100vw' : '(max-width: 1024px) 95vw, 896px'}
+                  sizes="100vw"
                   className={
                     fitMode === 'cover'
                       ? 'object-cover'
