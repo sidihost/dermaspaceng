@@ -35,25 +35,25 @@ type Room = {
 }
 
 const rooms: Room[] = [
-  // Victoria Island (6 distinct spaces)
+  // Victoria Island
   {
     src: '/images/spaces/vi-reception-area.jpg',
     alt: 'Reception Area',
     category: 'Victoria Island',
-    caption: 'Warm lighting and illuminated reception welcome at our VI spa.',
+    caption: 'Warm lighting and reception welcome at our VI studio.',
   },
   {
     src: '/images/spaces/vi-main-lobby.jpg',
     alt: 'Main Lobby',
     category: 'Victoria Island',
-    caption: 'Calm arrival lobby where every appointment begins.',
+    caption: 'Calm arrival lounge where every appointment begins.',
     imagePosition: 'object-[center_62%]',
   },
   {
-    src: '/images/spaces/vi-arrival-lounge.jpg',
-    alt: 'Arrival Lounge',
+    src: '/images/spaces/vi-reception-desk.jpg',
+    alt: 'Reception Desk',
     category: 'Victoria Island',
-    caption: 'Spacious arrival hallway and retail skincare corner.',
+    caption: 'Seamless check-in with our front-of-house team.',
   },
   {
     src: '/images/spaces/vi-nail-station.jpg',
@@ -63,19 +63,25 @@ const rooms: Room[] = [
     imagePosition: 'object-[center_68%]',
   },
   {
-    src: '/images/spaces/vi-facial-room.jpg',
-    alt: 'Facial Treatment Room',
+    src: '/images/spaces/vi-treatment-room.jpg',
+    alt: 'Treatment Room',
     category: 'Victoria Island',
     caption: 'Private facial and skincare treatment room.',
-    imagePosition: 'object-[center_62%]',
+    imagePosition: 'object-[center_58%]',
+  },
+  {
+    src: '/images/spaces/vi-treatment-suite.jpg',
+    alt: 'Treatment Suite',
+    category: 'Victoria Island',
+    caption: 'Spacious flagship suite for restorative rituals.',
   },
   {
     src: '/images/spaces/vi-massage-room.jpg',
     alt: 'Massage Room',
     category: 'Victoria Island',
-    caption: 'Quiet, low-lit room built for unhurried massage therapy.',
+    caption: 'Low-lit room built for unhurried massage therapy.',
   },
-  // Ikoyi (6 distinct spaces)
+  // Ikoyi
   {
     src: '/images/spaces/ikoyi-reception.jpg',
     alt: 'Reception',
@@ -83,34 +89,34 @@ const rooms: Room[] = [
     caption: 'Welcome desk at Dermaspace Ikoyi.',
   },
   {
-    src: '/images/spaces/ikoyi-reception-lounge.jpg',
-    alt: 'Reception Lounge',
+    src: '/images/spaces/ikoyi-lounge-area.jpg',
+    alt: 'Lounge Area',
     category: 'Ikoyi',
-    caption: 'Front desk and tranquil velvet guest seating.',
+    caption: 'Soft seating and natural daylight.',
   },
   {
     src: '/images/spaces/ikoyi-pedicure-lounge.jpg',
     alt: 'Pedicure Lounge',
     category: 'Ikoyi',
-    caption: 'Plush armchairs for unhurried pedicure relaxation.',
+    caption: 'Comfortable pedicure lounge for quiet relaxation.',
   },
   {
-    src: '/images/spaces/ikoyi-treatment-suite.jpg',
-    alt: 'Private Treatment Suite',
+    src: '/images/spaces/ikoyi-treatment-room.jpg',
+    alt: 'Private Treatment Room',
     category: 'Ikoyi',
-    caption: 'Serene private suite for facials and massage rituals.',
-  },
-  {
-    src: '/images/spaces/ikoyi-dispensary.jpg',
-    alt: 'Studio Dispensary',
-    category: 'Ikoyi',
-    caption: 'Skincare formulations and fresh linens organized for every session.',
+    caption: 'Calm, serene private facial room.',
   },
   {
     src: '/images/spaces/ikoyi-entrance.jpg',
     alt: 'Ikoyi Entrance',
     category: 'Ikoyi',
-    caption: 'Step off the street into calm at our Ikoyi sanctuary.',
+    caption: 'Step off the street into calm.',
+  },
+  {
+    src: '/images/spaces/ikoyi-dispensary.jpg',
+    alt: 'Studio Dispensary',
+    category: 'Ikoyi',
+    caption: 'Skincare formulations organized for every session.',
   },
 ]
 
@@ -441,13 +447,13 @@ export default function GalleryPage() {
         {/* Media-First Room Grid */}
         <section className="py-8 md:py-12 bg-white">
           <div className="max-w-6xl mx-auto px-4">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredRooms.map((room, i) => (
                 <button
                   key={room.src}
                   type="button"
                   onClick={() => openLightbox(i)}
-                  className="group flex flex-col text-left rounded-xl sm:rounded-2xl overflow-hidden bg-white border border-gray-200 hover:border-[#7B2D8E]/50 transition-colors cursor-pointer"
+                  className="group flex flex-col text-left rounded-2xl overflow-hidden bg-white border border-gray-200 hover:border-[#7B2D8E]/50 transition-colors cursor-pointer"
                 >
                   <div className="relative w-full aspect-[4/3] overflow-hidden bg-gray-100">
                     <Image
@@ -455,31 +461,28 @@ export default function GalleryPage() {
                       alt={room.alt}
                       fill
                       quality={95}
-                      priority={i < 6}
+                      priority={i < 3}
                       referrerPolicy="no-referrer"
-                      sizes="(max-width: 640px) 48vw, (max-width: 1024px) 48vw, 384px"
-                      className={`object-cover ${room.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-[1.03]`}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 640px"
+                      className={`object-cover ${room.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-105`}
                     />
-                    <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm text-white border border-white/20 opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                      <Expand className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm text-white border border-white/20 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <Expand className="w-4 h-4" />
                     </span>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4 border-t border-gray-100 bg-white">
+                  <div className="flex flex-1 flex-col justify-between p-4 border-t border-gray-100 bg-white">
                     <div>
-                      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-                        <h2 className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-bold text-gray-900 truncate">
                           {room.alt}
                         </h2>
-                        <span className="shrink-0 inline-flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-[11px] font-medium text-[#7B2D8E]">
-                          <MapPin className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
-                          <span className="hidden sm:inline">{room.category}</span>
-                          <span className="sm:hidden">
-                            {room.category === 'Victoria Island' ? 'VI' : 'Ikoyi'}
-                          </span>
+                        <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-medium text-[#7B2D8E]">
+                          <MapPin className="w-3 h-3" aria-hidden="true" />
+                          {room.category}
                         </span>
                       </div>
-                      <p className="hidden sm:block mt-1.5 text-xs text-gray-500 leading-relaxed line-clamp-2">
+                      <p className="mt-1.5 text-xs text-gray-500 leading-relaxed line-clamp-2">
                         {room.caption}
                       </p>
                     </div>
@@ -510,16 +513,27 @@ export default function GalleryPage() {
         {/* Full-Viewport Immersive Spatial Lightbox */}
         {activeLightboxRoom && lightboxIndex !== null && (
           <div
-            className="fixed inset-0 z-[100] bg-[#09060D] select-none overflow-hidden"
+            className="fixed inset-0 z-[100] bg-[#07030A] select-none overflow-hidden"
             role="dialog"
             aria-modal="true"
             aria-label={`${activeLightboxRoom.alt} — ${activeLightboxRoom.category}`}
           >
+            {/* Ambient room backdrop echo — wraps the whole screen in the room's own tone & lighting */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+              <Image
+                src={activeLightboxRoom.src}
+                alt=""
+                fill
+                referrerPolicy="no-referrer"
+                sizes="100vw"
+                className="object-cover scale-110 blur-2xl opacity-45"
+              />
+              <div className="absolute inset-0 bg-black/30" />
+            </div>
+
             {/* Full-Viewport Interactive Photo Stage */}
             <div
               className={`relative w-full h-full flex items-center justify-center touch-none ${
-                fitMode === 'contain' ? 'px-4 py-16 sm:px-16 sm:py-24' : ''
-              } ${
                 zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
               }`}
               onPointerDown={handleStagePointerDown}
@@ -528,11 +542,7 @@ export default function GalleryPage() {
               onDoubleClick={cycleZoom}
             >
               <div
-                className={`relative transition-transform duration-200 ease-out ${
-                  fitMode === 'cover'
-                    ? 'w-full h-full'
-                    : 'w-full max-w-4xl h-full max-h-[70vh]'
-                }`}
+                className="relative w-full h-full transition-transform duration-200 ease-out"
                 style={{
                   transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
                 }}
@@ -544,7 +554,7 @@ export default function GalleryPage() {
                   quality={95}
                   priority
                   referrerPolicy="no-referrer"
-                  sizes={fitMode === 'cover' ? '100vw' : '(max-width: 1024px) 95vw, 896px'}
+                  sizes="100vw"
                   className={
                     fitMode === 'cover'
                       ? 'object-cover'
