@@ -312,14 +312,14 @@ export default function BookingDetailPage({
           <div className="mb-3.5 flex overflow-hidden rounded-xl border border-[#7B2D8E]/25 bg-[#F7F2FA] print:hidden">
             <span
               aria-hidden="true"
-              className="flex w-11 shrink-0 justify-center bg-[#7B2D8E] pt-2.5"
+              className="flex w-7 shrink-0 justify-center bg-[#7B2D8E] pt-2.5"
               style={latticePattern('#FFFFFF', 0.3, 12)}
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#7B2D8E] ring-1 ring-white/40 ring-offset-1 ring-offset-[#7B2D8E]">
-                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#7B2D8E] ring-1 ring-white/40 ring-offset-1 ring-offset-[#7B2D8E]">
+                <Check className="h-3 w-3" strokeWidth={3} />
               </span>
             </span>
-            <div className="min-w-0 flex-1 px-3.5 py-2.5">
+            <div className="min-w-0 flex-1 py-2.5 pl-3 pr-3.5">
               <p className="text-xs font-semibold text-[#5A1D6A]">
                 You&apos;re booked in!
               </p>

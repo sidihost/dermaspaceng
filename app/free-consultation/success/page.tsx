@@ -21,7 +21,7 @@ export default function ConsultationSuccessPage() {
           <div className="relative inline-flex mb-6">
             <Rosette
               color="#7B2D8E"
-              opacity={0.22}
+              opacity={0.35}
               spin
               className="pointer-events-none absolute -left-4 -top-4 h-28 w-28"
             />

@@ -480,7 +480,7 @@ export default function ConsultationPage() {
             <div className="relative w-14 h-14 mx-auto mb-4">
               <Rosette
                 color="#7B2D8E"
-                opacity={0.22}
+                opacity={0.35}
                 spin
                 className="pointer-events-none absolute -left-3 -top-3 h-20 w-20"
               />
