@@ -105,9 +105,14 @@ function AnimatedText({
                 <span
                   key={`${char}-${wordStart + i}`}
                   aria-hidden="true"
-                  className="inline-block overflow-hidden align-baseline -my-[0.08em]"
+                  className="inline-block overflow-hidden align-baseline"
                   style={{
-                    padding: '0.08em 0.03em 0.14em',
+                    // Wide side padding with matching negative side margins:
+                    // the reveal mask no longer clips italic swashes (the "f"
+                    // in "gifted" used to render as "gilted") while letter
+                    // spacing stays exactly as before (net +0.03em per side).
+                    padding: '0.08em 0.12em 0.14em',
+                    margin: '-0.08em -0.09em',
                     lineHeight: '1.08em',
                   }}
                 >
@@ -530,7 +535,7 @@ export default function Hero() {
               >
                 <div className="flex items-center gap-2">
                   <div className="flex -space-x-2">
-                    <div className="w-7 h-7 rounded-full overflow-hidden ring-2 ring-white/80">
+                    <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-white/80">
                       <Image
                         src="/images/client-1.jpg"
                         alt="Happy client"
@@ -540,7 +545,7 @@ export default function Hero() {
                         className="object-cover w-full h-full"
                       />
                     </div>
-                    <div className="w-7 h-7 rounded-full overflow-hidden ring-2 ring-white/80">
+                    <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-white/80">
                       <Image
                         src="/images/client-2.jpg"
                         alt="Happy client"
@@ -550,7 +555,7 @@ export default function Hero() {
                         className="object-cover w-full h-full"
                       />
                     </div>
-                    <div className="w-7 h-7 rounded-full overflow-hidden ring-2 ring-white/80">
+                    <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-white/80">
                       <Image
                         src="/images/client-3.jpg"
                         alt="Happy client"
@@ -560,7 +565,7 @@ export default function Hero() {
                         className="object-cover w-full h-full"
                       />
                     </div>
-                    <div className="w-7 h-7 rounded-full bg-[#7B2D8E] flex items-center justify-center text-white text-[10px] font-bold ring-2 ring-white/80">
+                    <div className="w-7 h-7 rounded-full bg-[#7B2D8E] flex items-center justify-center text-white text-[10px] font-bold border-2 border-white/80">
                       5K+
                     </div>
                   </div>

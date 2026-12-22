@@ -139,3 +139,78 @@ export function computeLaserPulseRings(
 
   return rings
 }
+
+export interface TreeTierPaths {
+  /** Whole tier silhouette: apex, flared sides, scalloped hem. */
+  full: string
+  /** Right half only, laid over `full` in a second flat tone. */
+  rightHalf: string
+}
+
+export interface LightPoint {
+  x: number
+  y: number
+}
+
+const round2 = (n: number) => Number(n.toFixed(2))
+
+/**
+ * Builds one tier of the flat Christmas tree on the hero slide.
+ * The sides flare gently (one quadratic curve each) and the hem is a row of
+ * `scallops` soft arcs. `scallops` is forced to an even number so the right
+ * half ends exactly on the tree's centre line.
+ */
+export function buildTreeTierPaths(
+  cx: number,
+  apexY: number,
+  baseY: number,
+  halfWidth: number,
+  scallops = 4,
+): TreeTierPaths {
+  const count = Math.max(2, Math.round(scallops / 2) * 2)
+  const hw = Math.max(1, halfWidth)
+  const height = Math.max(1, baseY - apexY)
+  const right = cx + hw
+  const seg = (2 * hw) / count
+  const depth = Math.min(seg * 0.32, 8)
+  const ctrlY = apexY + height * 0.62
+  const rightCtrlX = cx + hw * 0.42
+  const leftCtrlX = cx - hw * 0.42
+
+  const hem: string[] = []
+  for (let i = 0; i < count; i++) {
+    const x0 = right - i * seg
+    const x1 = x0 - seg
+    hem.push(`Q${round2(x0 - seg / 2)} ${round2(baseY + depth)} ${round2(x1)} ${round2(baseY)}`)
+  }
+
+  const start = `M${round2(cx)} ${round2(apexY)} Q${round2(rightCtrlX)} ${round2(ctrlY)} ${round2(right)} ${round2(baseY)}`
+  const full = `${start} ${hem.join(' ')} Q${round2(leftCtrlX)} ${round2(ctrlY)} ${round2(cx)} ${round2(apexY)} Z`
+  const rightHalf = `${start} ${hem.slice(0, count / 2).join(' ')} Z`
+
+  return { full, rightHalf }
+}
+
+/**
+ * Evenly samples `count` points along a quadratic curve, used to place the
+ * twinkling lights on each garland of the tree. Endpoints are excluded so
+ * no light sits on the very edge of a tier.
+ */
+export function sampleGarlandLights(
+  from: LightPoint,
+  control: LightPoint,
+  to: LightPoint,
+  count: number,
+): LightPoint[] {
+  const safe = Math.max(0, Math.min(24, Math.floor(count)))
+  const points: LightPoint[] = []
+  for (let i = 1; i <= safe; i++) {
+    const t = i / (safe + 1)
+    const mt = 1 - t
+    points.push({
+      x: round2(mt * mt * from.x + 2 * mt * t * control.x + t * t * to.x),
+      y: round2(mt * mt * from.y + 2 * mt * t * control.y + t * t * to.y),
+    })
+  }
+  return points
+}

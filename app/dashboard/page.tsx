@@ -26,6 +26,7 @@ import { useFavorites, type Favorite } from '@/hooks/use-favorites'
 import { AvatarPicker } from '@/components/profile/avatar-picker'
 import PageLoader from '@/components/shared/page-loader'
 import { UserAvatar } from '@/components/shared/user-avatar'
+import { HangingBaubles } from '@/components/shared/christmas-ornaments'
 import {
   broadcastUserUpdated,
   clearCachedUser,
@@ -497,7 +498,7 @@ export default function DashboardPage() {
                 <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
                   <img src="/avatars/tour-1.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
-                <span className="w-24 h-24 rounded-full border-[3px] border-white overflow-hidden ring-2 ring-[#7B2D8E]/30 relative z-[1]">
+                <span className="w-24 h-24 rounded-full border-[3px] border-[#E9D5FF] overflow-hidden relative z-[1]">
                   <img src="/avatars/tour-2.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
                 <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
@@ -505,10 +506,9 @@ export default function DashboardPage() {
                 </span>
               </div>
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]" aria-hidden="true" />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E] mb-1.5">
               New
-            </div>
+            </p>
             <h2 className="text-lg font-semibold text-gray-900 mb-2">
               Make it yours, {user?.firstName}
             </h2>
@@ -716,7 +716,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAvatarPicker(true)}
-                  className="w-10 h-10 md:w-11 md:h-11 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-sm lg:text-lg flex-shrink-0 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2"
+                  className="w-10 h-10 md:w-11 md:h-11 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-sm lg:text-lg flex-shrink-0 overflow-hidden focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]"
                   aria-label="Change avatar"
                 >
                   <UserAvatar
@@ -741,7 +741,7 @@ export default function DashboardPage() {
                     {shouldPromptEmailVerification(user) && (
                       <Link
                         href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
-                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold hover:bg-[#7B2D8E]/15 transition-colors shrink-0"
+                        className="text-[11.5px] md:text-[13px] font-semibold text-[#7B2D8E] underline underline-offset-2 decoration-[#7B2D8E]/30 hover:decoration-[#7B2D8E] transition-colors shrink-0"
                       >
                         Verify your email
                       </Link>
@@ -817,10 +817,10 @@ export default function DashboardPage() {
                           {item.label}
                           {item.id === 'support' && supportUnread > 0 && (
                             <span
-                              className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
+                              className="text-[12px] font-semibold text-[#7B2D8E] tabular-nums"
                               aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
                             >
-                              {supportUnread > 9 ? '9+' : supportUnread}
+                              {supportUnread > 9 ? '9+' : supportUnread} new
                             </span>
                           )}
                         </span>
@@ -898,24 +898,27 @@ export default function DashboardPage() {
   )}
 
   {showChristmasCard && celebrationLinks.christmas && (
-    <div className="bg-white rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-          <Snowflake className="w-4 h-4 text-[#7B2D8E]" aria-hidden="true" />
+    // Christmas card: compact single row in brand purple with the same
+    // hanging ornaments as the hero slide (flat, no shadow/gradient).
+    <div className="relative overflow-hidden rounded-xl bg-[#7B2D8E] pl-3.5 pr-3 py-3 sm:py-2.5 flex items-center justify-between gap-3">
+      <HangingBaubles className="pointer-events-none absolute top-0 right-[88px] hidden sm:block w-[86px] h-auto" />
+      <div className="relative flex items-center gap-2.5 min-w-0 sm:pr-[100px]">
+        <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
+          <Snowflake className="w-4 h-4 text-white" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs sm:text-[13px] font-semibold text-gray-900 truncate">
+          <p className="text-[13px] font-semibold text-white leading-snug sm:truncate">
             Merry Christmas, {user?.firstName} — your Holiday Glow story is ready
           </p>
-          <p className="text-[11px] text-gray-500 truncate">
+          <p className="text-[11.5px] text-white/75 leading-snug mt-0.5 sm:truncate">
             Revisit your festive spa recap or send a Dermaspace gift card.
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
+      <div className="relative flex items-center gap-1.5 flex-shrink-0">
         <Link
           href={celebrationLinks.christmas}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-[#F5ECF8] transition-colors whitespace-nowrap"
         >
           Open
           <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -961,13 +964,22 @@ export default function DashboardPage() {
                           <Calendar className="w-4 h-4 text-[#7B2D8E]" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">0</p>
-                          <p className="text-[11px] text-gray-500 leading-tight">Upcoming</p>
+                          {/* No hard-coded count here: this page does not
+                              load bookings, so the tile links to the real
+                              list instead of showing a made-up "0". */}
+                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">Bookings</p>
+                          <p className="text-[11px] text-gray-500 leading-tight">Upcoming &amp; past</p>
                         </div>
                       </div>
-                      <Link href="/booking" className="text-[11px] text-[#7B2D8E] font-medium hover:underline">
-                        Book now
-                      </Link>
+                      <div className="flex items-center gap-2 text-[11px] font-medium">
+                        <Link href="/dashboard/bookings" className="text-[#7B2D8E] hover:underline">
+                          View all
+                        </Link>
+                        <span className="text-gray-300" aria-hidden="true">·</span>
+                        <Link href="/booking" className="text-[#7B2D8E] hover:underline">
+                          Book now
+                        </Link>
+                      </div>
                     </div>
                     
                     <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
@@ -976,8 +988,10 @@ export default function DashboardPage() {
                           <Star className="w-4 h-4 text-[#7B2D8E]" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">0</p>
-                          <p className="text-[11px] text-gray-500 leading-tight">Points</p>
+                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight tabular-nums">
+                            {(user?.membership?.glowPoints ?? 0).toLocaleString('en-NG')}
+                          </p>
+                          <p className="text-[11px] text-gray-500 leading-tight">Glow Points</p>
                         </div>
                       </div>
                       <Link href="/membership" className="text-[11px] text-[#7B2D8E] font-medium hover:underline">
@@ -1030,11 +1044,11 @@ export default function DashboardPage() {
                   <div className="bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5">
                     <h2 className="font-semibold text-gray-900 text-[14px] mb-2.5">Quick Actions</h2>
                     <div className="grid grid-cols-3 gap-2">
-                      <Link href="/booking" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 transition-colors text-center">
+                      <Link href="/booking" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/[0.03] transition-colors text-center">
                         <Calendar className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
                         <p className="text-xs md:text-[13px] font-medium text-gray-900">Book</p>
                       </Link>
-                      <Link href="/gift-cards" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 transition-colors text-center">
+                      <Link href="/gift-cards" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/[0.03] transition-colors text-center">
                         <Gift className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
                         <p className="text-xs md:text-[13px] font-medium text-gray-900">Gift Cards</p>
                       </Link>
@@ -1046,17 +1060,18 @@ export default function DashboardPage() {
                             : 'border-gray-100 hover:border-[#7B2D8E]/30'
                         }`}
                       >
-                        {supportUnread > 0 && (
-                          <span
-                            className="absolute top-1.5 right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#7B2D8E] text-white text-[10px] font-bold"
-                            aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
-                          >
-                            {supportUnread > 9 ? '9+' : supportUnread}
-                          </span>
-                        )}
                         <Ticket className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
                         <p className="text-xs md:text-[13px] font-medium text-gray-900">
-                          {supportUnread > 0 ? 'New reply' : 'Support'}
+                          {supportUnread > 0 ? (
+                            <>
+                              <span className="text-[#7B2D8E] font-semibold tabular-nums">
+                                {supportUnread > 9 ? '9+' : supportUnread}
+                              </span>{' '}
+                              {supportUnread === 1 ? 'new reply' : 'new replies'}
+                            </>
+                          ) : (
+                            'Support'
+                          )}
                         </p>
                       </Link>
                     </div>
@@ -1240,33 +1255,25 @@ export default function DashboardPage() {
                       {preferences.skinType && (
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Skin Type</p>
-                          <span className="inline-block px-3 py-1 bg-[#7B2D8E]/10 text-[#7B2D8E] text-sm rounded-full">
+                          <p className="text-sm font-medium text-gray-900">
                             {preferences.skinType}
-                          </span>
+                          </p>
                         </div>
                       )}
                       {preferences.concerns.length > 0 && (
                         <div>
-                          <p className="text-xs text-gray-500 mb-2">Skin Concerns</p>
-                          <div className="flex flex-wrap gap-2">
-                            {preferences.concerns.map(concern => (
-                              <span key={concern} className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">
-                                {concern}
-                              </span>
-                            ))}
-                          </div>
+                          <p className="text-xs text-gray-500 mb-1">Skin Concerns</p>
+                          <p className="text-sm text-gray-700">
+                            {preferences.concerns.join(' · ')}
+                          </p>
                         </div>
                       )}
                       {preferences.preferredServices.length > 0 && (
                         <div>
-                          <p className="text-xs text-gray-500 mb-2">Interested Services</p>
-                          <div className="flex flex-wrap gap-2">
-                            {preferences.preferredServices.map(service => (
-                              <span key={service} className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">
-                                {service}
-                              </span>
-                            ))}
-                          </div>
+                          <p className="text-xs text-gray-500 mb-1">Interested Services</p>
+                          <p className="text-sm text-gray-700">
+                            {preferences.preferredServices.join(' · ')}
+                          </p>
                         </div>
                       )}
                       {preferences.preferredLocation && (
