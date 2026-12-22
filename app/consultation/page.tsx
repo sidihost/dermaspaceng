@@ -17,12 +17,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
-  ArrowLeft,
   ArrowRight,
-  RotateCcw,
+  Heart,
+  Stethoscope,
 } from 'lucide-react'
-import { WizardProgress } from '@/components/booking/wizard/progress'
-import { BranchCard } from '@/components/booking/wizard/branch-card'
 import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
 import { resolvePreferredLocationId } from '@/lib/location-pref'
 import { resolveSignedInConsultationIdentity } from '@/lib/consultation-mode'
@@ -32,7 +30,8 @@ import { formatAccountSubtitle } from '@/lib/auth-onboarding'
 // /consultation — book a free dermatology consultation.
 //
 // This page renders inside the regular site chrome (global Header + Footer,
-// intro band, step card + summary panel) — the same layout as /booking. An earlier revision wrapped the page in a fixed-position
+// hero band, max-w-2xl form column) — the same layout pattern as /feedback,
+// /contact, /booking. An earlier revision wrapped the page in a fixed-position
 // "native app" shell with sticky top + bottom bars, but that broke on Chrome
 // Android (header / CTA disappearing on viewport resize) and was rolled back
 // at the user's request.
@@ -78,18 +77,13 @@ const locations = [
     id: 'vi',
     name: 'Victoria Island',
     address: '237b Muri Okunola St, Victoria Island, Lagos',
-    image: '/images/spaces-hd/vi-reception-area.jpg',
   },
   {
     id: 'ikoyi',
     name: 'Ikoyi',
     address: '9 Agbeke Rotinwa Cl, Dolphin Extension Estate, Ikoyi, Lagos 106104',
-    image: '/images/spaces-hd/ikoyi-reception.jpg',
   },
 ]
-
-// Shown in the side panel until a branch is picked.
-const DEFAULT_PHOTO = '/images/spaces-hd/ikoyi-pedicure-lounge.jpg'
 
 // Opening hours vary by day:
 //   Sun & Mon: 1pm – 7pm
@@ -175,8 +169,6 @@ function mapPreferencesToConcerns(
 
 const TOTAL_STEPS = 4
 const STEP_LABELS = ['Location', 'Date & Time', 'Details', 'Confirm']
-const PROGRESS_STEPS = STEP_LABELS.map((label) => ({ key: label, label }))
-const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 export default function ConsultationPage() {
   const router = useRouter()
@@ -467,164 +459,150 @@ export default function ConsultationPage() {
     }
   }
 
-  const selectedLocation = locations.find((l) => l.id === formData.location)
-  const stepCopy = [
-    {
-      title: 'Choose your branch',
-      hint: "Pick the Dermaspace location that's closest to you.",
-    },
-    {
-      title: 'Pick a date & time',
-      hint: 'Consultations are available Wednesday through Saturday.',
-    },
-    {
-      title: 'Your details',
-      hint: user
-        ? "We've prefilled these from your account. Edit anything you'd like for this booking."
-        : 'Tell us a bit about you so we can confirm your slot.',
-    },
-    {
-      title: 'Confirm your booking',
-      hint: 'Take a quick look — you can still go back and tweak anything.',
-    },
-  ][step - 1]
-
   // ---------------------------------------------------------------------------
   // SUBMITTED state
   // ---------------------------------------------------------------------------
   if (isSubmitted) {
     return (
-      <main className="min-h-screen bg-[#FBF9FC]">
+      <main className="min-h-screen bg-white">
         <Header />
-        <div className="mx-auto max-w-xl px-4 py-10 sm:py-14">
-          <div className="text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
-              <Check className="h-7 w-7" strokeWidth={2.5} />
-            </span>
-            <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
-              Consultation requested
-            </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-gray-900 text-balance sm:text-4xl">
+        <div className="min-h-[60vh] flex items-center justify-center px-4 py-8">
+          <div className="text-center max-w-md w-full">
+            <div className="w-14 h-14 bg-[#7B2D8E]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Check className="w-7 h-7 text-[#7B2D8E]" />
+            </div>
+            <h1 className="text-xl font-bold text-gray-900 mb-2">
               You&apos;re all set, {formData.firstName}!
             </h1>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-gray-600 text-pretty sm:text-[15px]">
+            <p className="text-sm text-gray-600 mb-6">
               Your consultation request has been received, and your personalised
               AI skin analysis is ready. We&apos;ll send a confirmation email
               shortly and our team will reach out within 24 hours to lock in your
               appointment.
             </p>
-          </div>
 
-          <div className="mt-8 overflow-hidden rounded-3xl border border-gray-100 bg-white">
-            {selectedLocation ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={selectedLocation.image}
-                alt={`Dermaspace ${selectedLocation.name}`}
-                className="aspect-[16/7] w-full object-cover"
-              />
-            ) : null}
-            <dl className="divide-y divide-gray-100 px-5 sm:px-6">
-              <DetailRow
-                icon={<MapPin className="h-4 w-4" />}
-                label="Branch"
-                primary={selectedLocation?.name ?? ''}
-                secondary={selectedLocation?.address}
-              />
-              <DetailRow
-                icon={<Calendar className="h-4 w-4" />}
-                label="Date"
-                primary={formData.date ? formatDate(formData.date) : ''}
-              />
-              <DetailRow
-                icon={<Clock className="h-4 w-4" />}
-                label="Time"
-                primary={formData.time}
-              />
-            </dl>
-            <div className="border-t border-gray-100 p-5 sm:p-6">
-              <AddToCalendar
-                title="Dermaspace Consultation"
-                description={`Free dermatology consultation at Dermaspace ${
-                  selectedLocation?.name ?? ''
-                }.${formData.notes ? `\n\nNotes: ${formData.notes}` : ''}`}
-                location={selectedLocation?.address ?? ''}
-                date={formData.date}
-                time={formData.time}
-              />
+            <div className="bg-white rounded-2xl p-4 border border-gray-200 text-left mb-6">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-4">
+                Appointment details
+              </h2>
+              <div className="space-y-4 text-sm">
+                <div className="flex items-start gap-3">
+                  <span className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
+                    <MapPin className="w-4 h-4" />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-gray-900">
+                      {locations.find((l) => l.id === formData.location)?.name}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {locations.find((l) => l.id === formData.location)?.address}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
+                    <Calendar className="w-4 h-4" />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-gray-900">
+                      {formData.date && formatDate(formData.date)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
+                    <Clock className="w-4 h-4" />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-gray-900">{formData.time}</p>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
 
-          {submittedAnonymous ? (
-            <>
-              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                {trackToken && (
+            <AddToCalendar
+              title="Dermaspace Consultation"
+              description={`Free dermatology consultation at Dermaspace ${
+                locations.find((l) => l.id === formData.location)?.name ?? ''
+              }.${formData.notes ? `\n\nNotes: ${formData.notes}` : ''}`}
+              location={
+                locations.find((l) => l.id === formData.location)?.address ?? ''
+              }
+              date={formData.date}
+              time={formData.time}
+            />
+
+            {submittedAnonymous ? (
+              <>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
+                  {trackToken && (
+                    <Link
+                      href={`/consultation/track/${trackToken}`}
+                      className="px-6 py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors text-center"
+                    >
+                      View your skin analysis
+                    </Link>
+                  )}
                   <Link
-                    href={`/consultation/track/${trackToken}`}
-                    className="inline-flex h-12 items-center justify-center rounded-full bg-[#7B2D8E] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
+                    href="/"
+                    className="px-6 py-3 border-2 border-[#7B2D8E] text-[#7B2D8E] text-sm font-semibold rounded-full hover:bg-[#7B2D8E]/5 transition-colors text-center"
                   >
-                    View your skin analysis
+                    Back to Home
                   </Link>
+                </div>
+
+                {/* Gentle sign-up nudge — no dashboard for anonymous users. */}
+                <div className="mt-6 bg-[#7B2D8E]/5 rounded-2xl p-4 border border-[#7B2D8E]/15 text-left">
+                  <p className="text-sm font-semibold text-gray-900">
+                    Get a more personalised experience
+                  </p>
+                  <p className="text-xs text-gray-600 mt-1 leading-relaxed text-pretty">
+                    Create a free account to save your skin profile and keep all
+                    your consultations and recommendations in one place.
+                  </p>
+                  <Link
+                    href="/signup"
+                    className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-[#7B2D8E] hover:text-[#5A1D6A] transition-colors"
+                  >
+                    Create an account
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+
+                {trackToken && (
+                  <p className="text-[11px] text-gray-500 mt-4 text-pretty">
+                    Tip: bookmark your analysis page — we&apos;ve also emailed you
+                    the private link so you can check your status anytime.
+                  </p>
                 )}
-                <Link
-                  href="/"
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-gray-200 bg-white px-7 text-sm font-semibold text-gray-800 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
-                >
-                  Back to Home
-                </Link>
-              </div>
-
-              {/* Gentle sign-up nudge — no dashboard for anonymous users. */}
-              <div className="mt-6 rounded-2xl border border-[#7B2D8E]/15 bg-white p-5">
-                <p className="text-sm font-semibold text-gray-900">
-                  Get a more personalised experience
+              </>
+            ) : (
+              <>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
+                  <Link
+                    href={
+                      consultationId
+                        ? `/dashboard/consultations/${consultationId}`
+                        : '/dashboard/consultations'
+                    }
+                    className="px-6 py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors text-center"
+                  >
+                    View in Dashboard
+                  </Link>
+                  <Link
+                    href="/"
+                    className="px-6 py-3 border-2 border-[#7B2D8E] text-[#7B2D8E] text-sm font-semibold rounded-full hover:bg-[#7B2D8E]/5 transition-colors text-center"
+                  >
+                    Back to Home
+                  </Link>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-4 text-pretty">
+                  Your consultation and personalised AI skin analysis are saved
+                  to your Dermaspace account.
                 </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-gray-600 text-pretty">
-                  Create a free account to save your skin profile and keep all
-                  your consultations and recommendations in one place.
-                </p>
-                <Link
-                  href="/signup"
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#7B2D8E] transition-colors hover:text-[#5A1D6A]"
-                >
-                  Create an account
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-
-              {trackToken && (
-                <p className="mt-4 text-center text-[12px] text-gray-500 text-pretty">
-                  Tip: bookmark your analysis page — we&apos;ve also emailed you
-                  the private link so you can check your status anytime.
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link
-                  href={
-                    consultationId
-                      ? `/dashboard/consultations/${consultationId}`
-                      : '/dashboard/consultations'
-                  }
-                  className="inline-flex h-12 items-center justify-center rounded-full bg-[#7B2D8E] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
-                >
-                  View in Dashboard
-                </Link>
-                <Link
-                  href="/"
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-gray-200 bg-white px-7 text-sm font-semibold text-gray-800 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
-                >
-                  Back to Home
-                </Link>
-              </div>
-              <p className="mt-4 text-center text-[12px] text-gray-500 text-pretty">
-                Your consultation and personalised AI skin analysis are saved
-                to your Dermaspace account.
-              </p>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
         <Footer />
       </main>
@@ -635,534 +613,561 @@ export default function ConsultationPage() {
   // BOOKING flow
   // ---------------------------------------------------------------------------
   return (
-    <main className="min-h-screen bg-[#FBF9FC]">
+    <main className="min-h-screen bg-white">
       <Header />
 
-      {/* Intro — editorial title on white, in the site's serif. */}
-      <section className="border-b border-[#7B2D8E]/10 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8 lg:py-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
-            Free consultation
-          </p>
-          <h1 className="mt-2 font-serif text-[28px] font-semibold leading-tight tracking-tight text-gray-900 text-balance sm:text-4xl">
-            Book your consultation
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-600 text-pretty sm:text-[15px]">
-            Sit down with our skin team, talk through your goals and leave with a
-            personalised plan. Complimentary, with no obligation.
-          </p>
+      {/* App bar — same slim pattern used by /survey so the two
+          flows feel like the same product. The "Step X of Y" pill
+          on the right doubles as wayfinding for users who skip past
+          the progress dots below. */}
+      <section className="bg-[#7B2D8E]">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
+          <span className="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
+            <Stethoscope className="w-4 h-4 text-white" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-medium text-white/70 uppercase tracking-widest leading-none">
+              Free Consultation
+            </p>
+            <h1 className="text-sm font-semibold text-white mt-0.5">
+              Book your visit
+            </h1>
+          </div>
+          <span className="inline-flex items-center px-2.5 py-1 text-[10px] font-semibold text-white bg-white/10 border border-white/15 rounded-full whitespace-nowrap">
+            Step {step} of 4
+          </span>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-5 sm:py-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:py-10">
-        <div className="min-w-0">
-          {/* Persistent signed-in account indicator across all steps */}
-          {user && (
-            <div className="mb-3 flex items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3">
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#7B2D8E] text-[13px] font-semibold text-white"
-              >
-                {(user.firstName?.[0] ?? '').toUpperCase()}
-                {(user.lastName?.[0] ?? '').toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold text-gray-900">
-                  Booking as {user.firstName} {user.lastName}
-                  {formatAccountSubtitle(user) ? (
-                    <span className="font-normal text-gray-500">
-                      {' '}· {formatAccountSubtitle(user)}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mt-0.5 text-[12px] text-gray-500 text-pretty">
-                  Your consultation and AI skin analysis will save directly to your dashboard — no tracking link needed.
-                </p>
+      {/* Progress steps — tightened to match the survey page; smaller
+          dots, less vertical padding, thinner rails. */}
+      <div className="bg-white border-b border-gray-100">
+        <div className="max-w-2xl mx-auto px-4 py-2.5">
+          <div className="flex items-center justify-between">
+            {[1, 2, 3, 4].map((s) => (
+              <div key={s} className="flex items-center">
+                <div
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${
+                    step >= s
+                      ? 'bg-[#7B2D8E] text-white'
+                      : 'bg-gray-100 text-gray-400'
+                  }`}
+                >
+                  {step > s ? <Check className="w-3 h-3" /> : s}
+                </div>
+                {s < 4 && (
+                  <div
+                    className={`w-10 sm:w-20 h-0.5 mx-1.5 rounded-full transition-colors ${
+                      step > s ? 'bg-[#7B2D8E]' : 'bg-gray-100'
+                    }`}
+                  />
+                )}
               </div>
-            </div>
-          )}
-
-          <div className="rounded-3xl border border-gray-100 bg-white p-4 sm:p-7">
-            <WizardProgress
-              steps={PROGRESS_STEPS}
-              current={step - 1}
-              ariaLabel="Consultation progress"
-            />
-
-            <header className="mt-6 sm:mt-8">
-              <h2 className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
-                {stepCopy.title}
-              </h2>
-              <p className="mt-1 text-sm text-gray-500 text-pretty">{stepCopy.hint}</p>
-              {/* Draft + preferred-clinic hints */}
-              {draftRestored && step === 1 && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#7B2D8E]">
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Picked up where you left off
-                </p>
-              )}
-              {locationPrefilled && step === 2 && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#7B2D8E]">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  Using your preferred branch
-                  {selectedLocation ? `: ${selectedLocation.name}` : ''}
-                </p>
-              )}
-            </header>
-
-            <div className="mt-5 sm:mt-6">
-              {/* STEP 1 — Location */}
-              {step === 1 && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                  {locations.map((location) => (
-                    <BranchCard
-                      key={location.id}
-                      name={location.name}
-                      address={location.address}
-                      image={location.image}
-                      selected={formData.location === location.id}
-                      onSelect={() =>
-                        setFormData((prev) => {
-                          // Keep a previous selection only when consultations
-                          // are available on that day.
-                          const dateStillValid = isConsultationBookingDate(prev.date)
-                          return {
-                            ...prev,
-                            location: location.id,
-                            date: dateStillValid ? prev.date : null,
-                            time: dateStillValid ? prev.time : '',
-                          }
-                        })
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-
-              {/* STEP 2 — Date & Time */}
-              {step === 2 && (
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_230px] lg:gap-5">
-                  {/* Calendar */}
-                  <div className="rounded-2xl border border-gray-100 p-4 sm:p-5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[15px] font-semibold text-gray-900">
-                        {currentMonth.toLocaleDateString('en-US', {
-                          month: 'long',
-                          year: 'numeric',
-                        })}
-                      </h3>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCurrentMonth(
-                              new Date(
-                                currentMonth.getFullYear(),
-                                currentMonth.getMonth() - 1,
-                              ),
-                            )
-                          }
-                          aria-label="Previous month"
-                          className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
-                        >
-                          <ChevronLeft className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCurrentMonth(
-                              new Date(
-                                currentMonth.getFullYear(),
-                                currentMonth.getMonth() + 1,
-                              ),
-                            )
-                          }
-                          aria-label="Next month"
-                          className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
-                        >
-                          <ChevronRight className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-7 gap-1">
-                      {WEEKDAY_INITIALS.map((day, i) => (
-                        <div
-                          key={`${day}-${i}`}
-                          className="py-1 text-center text-[11px] font-medium text-gray-400"
-                        >
-                          {day}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-1 grid grid-cols-7 gap-1">
-                      {Array.from({ length: firstDay }).map((_, i) => (
-                        <div key={`empty-${i}`} />
-                      ))}
-                      {Array.from({ length: daysInMonth }).map((_, i) => {
-                        const day = i + 1
-                        const date = new Date(
-                          currentMonth.getFullYear(),
-                          currentMonth.getMonth(),
-                          day,
-                        )
-                        const isSelected =
-                          formData.date?.toDateString() === date.toDateString()
-                        const isToday = date.getTime() === today.getTime()
-                        const disabled = isDateDisabled(day)
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() =>
-                              !disabled &&
-                              setFormData((prev) => ({
-                                ...prev,
-                                date,
-                                // Clear the time if it's outside the new day's
-                                // opening window (hours differ per weekday).
-                                time: getTimeSlotsForDate(date).includes(prev.time)
-                                  ? prev.time
-                                  : '',
-                              }))
-                            }
-                            disabled={disabled}
-                            aria-pressed={isSelected}
-                            className={`relative mx-auto flex aspect-square w-full max-w-11 items-center justify-center rounded-full text-sm transition-colors ${
-                              isSelected
-                                ? 'bg-[#7B2D8E] font-semibold text-white'
-                                : disabled
-                                  ? 'cursor-not-allowed text-gray-300'
-                                  : 'font-medium text-gray-900 hover:bg-[#7B2D8E]/10'
-                            }`}
-                          >
-                            {day}
-                            {isToday && (
-                              <span
-                                aria-hidden="true"
-                                className={`absolute bottom-1 h-1 w-1 rounded-full ${
-                                  isSelected ? 'bg-white' : 'bg-[#7B2D8E]'
-                                }`}
-                              />
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Time slots */}
-                  <div className="rounded-2xl border border-gray-100 p-4 sm:p-5">
-                    <h3 className="text-[15px] font-semibold text-gray-900">Time</h3>
-                    <p className="mt-0.5 text-[12px] text-gray-500">
-                      {formData.date
-                        ? formData.date.toLocaleDateString('en-US', {
-                            weekday: 'long',
-                            month: 'long',
-                            day: 'numeric',
-                          })
-                        : 'Pick a date, then a time.'}
-                    </p>
-                    <div className="mt-4 grid grid-cols-3 gap-2 lg:grid-cols-2">
-                      {getTimeSlotsForDate(formData.date).map((time) => {
-                        const selected = formData.time === time
-                        return (
-                          <button
-                            key={time}
-                            type="button"
-                            onClick={() =>
-                              setFormData((prev) => ({ ...prev, time }))
-                            }
-                            aria-pressed={selected}
-                            className={`h-11 rounded-xl border text-[13px] font-medium tabular-nums transition-colors ${
-                              selected
-                                ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
-                                : 'border-gray-200 bg-white text-gray-900 hover:border-[#7B2D8E] hover:text-[#7B2D8E]'
-                            }`}
-                          >
-                            {time}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 3 — Personal Details */}
-              {step === 3 && (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Field
-                      icon={<User className="h-4 w-4" />}
-                      label="First Name"
-                      value={formData.firstName}
-                      onChange={(v) =>
-                        setFormData((prev) => ({ ...prev, firstName: v }))
-                      }
-                      placeholder="Jane"
-                    />
-                    <Field
-                      icon={<User className="h-4 w-4" />}
-                      label="Last Name"
-                      value={formData.lastName}
-                      onChange={(v) =>
-                        setFormData((prev) => ({ ...prev, lastName: v }))
-                      }
-                      placeholder="Doe"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Field
-                      icon={<Mail className="h-4 w-4" />}
-                      label="Email"
-                      type="email"
-                      value={formData.email}
-                      onChange={(v) => setFormData((prev) => ({ ...prev, email: v }))}
-                      placeholder="you@email.com"
-                    />
-                    <Field
-                      icon={<Phone className="h-4 w-4" />}
-                      label="Phone"
-                      type="tel"
-                      value={formData.phone}
-                      onChange={(v) => setFormData((prev) => ({ ...prev, phone: v }))}
-                      placeholder="+234 000 000 0000"
-                    />
-                  </div>
-
-                  <div className="border-t border-gray-100 pt-5">
-                    <p className="text-sm font-semibold text-gray-900">
-                      Areas of concern{' '}
-                      <span className="font-normal text-gray-400">(optional)</span>
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-gray-500">
-                      {concernsPrefilled
-                        ? 'Filled in from your skin profile — tap to adjust.'
-                        : 'Choose any that apply.'}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {concernsList.map((concern) => {
-                        const selected = formData.concerns.includes(concern)
-                        return (
-                          <button
-                            key={concern}
-                            type="button"
-                            onClick={() => handleConcernToggle(concern)}
-                            aria-pressed={selected}
-                            className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-medium transition-colors ${
-                              selected
-                                ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
-                                : 'border-gray-200 bg-white text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]'
-                            }`}
-                          >
-                            {selected && (
-                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                            )}
-                            {concern}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="consultation-notes"
-                      className="mb-1.5 block text-xs font-medium text-gray-700"
-                    >
-                      Notes <span className="font-normal text-gray-400">(optional)</span>
-                    </label>
-                    <textarea
-                      id="consultation-notes"
-                      value={formData.notes}
-                      onChange={(e) =>
-                        setFormData((prev) => ({ ...prev, notes: e.target.value }))
-                      }
-                      rows={3}
-                      className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm placeholder:text-gray-400 focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
-                      placeholder="Anything you'd like the team to know…"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 4 — Confirmation */}
-              {step === 4 && (
-                <div className="space-y-5">
-                  <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-100 px-4 sm:px-5">
-                    <SummaryRow
-                      label="Branch"
-                      primary={selectedLocation?.name ?? ''}
-                      secondary={selectedLocation?.address}
-                    />
-                    <SummaryRow
-                      label="Date"
-                      primary={formData.date ? formatDate(formData.date) : ''}
-                    />
-                    <SummaryRow label="Time" primary={formData.time} />
-                    <SummaryRow
-                      label="Name"
-                      primary={`${formData.firstName} ${formData.lastName}`}
-                    />
-                    <SummaryRow
-                      label="Contact"
-                      primary={formData.email}
-                      secondary={formData.phone}
-                    />
-                    {formData.concerns.length > 0 && (
-                      <SummaryRow
-                        label="Concerns"
-                        primary={formData.concerns.join(', ')}
-                      />
-                    )}
-                    {formData.notes.trim() && (
-                      <SummaryRow label="Notes" primary={formData.notes.trim()} />
-                    )}
-                  </dl>
-
-                  {requiresCaptcha && (
-                    <div className="space-y-2">
-                      <HCaptcha
-                        ref={captchaRef}
-                        onVerify={(token) => {
-                          setCaptchaToken(token)
-                          setSubmissionError('')
-                        }}
-                        onExpire={() => setCaptchaToken('')}
-                        onError={() => {
-                          setCaptchaToken('')
-                          setSubmissionError(
-                            'Security check could not load. Please retry the captcha before submitting.',
-                          )
-                        }}
-                      />
-                      {!captchaToken.trim() && (
-                        <p className="text-center text-xs text-gray-500">
-                          Complete the security check above to confirm your booking.
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {submissionError && (
-                    <p
-                      role="alert"
-                      className="rounded-2xl bg-red-50 px-4 py-3 text-center text-[13px] font-medium text-red-700"
-                    >
-                      {submissionError}
-                    </p>
-                  )}
-
-                  <p className="text-center text-[12px] leading-relaxed text-gray-500 text-pretty">
-                    By confirming you agree to receive appointment confirmations and
-                    reminders via email and SMS. This consultation is complimentary
-                    with no obligation.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Navigation */}
-            <div className="mt-6 flex items-center gap-3 border-t border-gray-100 pt-5 sm:mt-8 sm:pt-6">
-              {step > 1 ? (
-                <button
-                  type="button"
-                  onClick={goBack}
-                  className="inline-flex h-12 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-gray-600 transition-colors hover:text-gray-900"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Back
-                </button>
-              ) : null}
-              <span className="ml-auto" />
-
-              {step < TOTAL_STEPS ? (
-                <button
-                  type="button"
-                  onClick={goNext}
-                  disabled={!canProceed()}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#7B2D8E] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#7B2D8E]"
-                >
-                  Continue
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={isSubmitting || !authChecked || !isCaptchaSatisfied}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#7B2D8E] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#7B2D8E]"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                      Confirming…
-                    </>
-                  ) : (
-                    <>
-                      Confirm Booking
-                      <Check className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
+            ))}
+          </div>
+          <div className="flex justify-between mt-1.5 text-[10px] sm:text-xs text-gray-500">
+            {STEP_LABELS.map((label) => (
+              <span key={label}>{label}</span>
+            ))}
           </div>
         </div>
+      </div>
 
-        {/* Side panel (desktop) — branch photo + live summary. */}
-        <aside
-          className="hidden self-start lg:sticky lg:top-24 lg:block"
-          aria-label="Your consultation"
-        >
-          <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={selectedLocation?.image ?? DEFAULT_PHOTO}
-              alt={
-                selectedLocation
-                  ? `Dermaspace ${selectedLocation.name}`
-                  : 'Dermaspace studio lounge'
-              }
-              className="aspect-[4/3] w-full bg-[#F7F2FA] object-cover"
-            />
-            <div className="p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7B2D8E]">
-                Your consultation
+      {/* Form — tight top padding so the first step sits right
+          under the progress dots, no dead space between sections. */}
+      <div className="max-w-2xl mx-auto px-4 py-4 md:py-6">
+        {/* Persistent signed-in account indicator across all steps */}
+        {user && (
+          <div className="mb-4 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] px-4 py-3 flex items-start gap-3">
+            <span className="w-8 h-8 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0 mt-0.5">
+              <Heart className="w-4 h-4 fill-[#7B2D8E]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-gray-900">
+                Booking as {user.firstName} {user.lastName}
+                {formatAccountSubtitle(user) ? ` (${formatAccountSubtitle(user)})` : ''}
               </p>
-              <dl className="mt-3 divide-y divide-gray-100 text-sm">
-                <PanelRow label="Branch" value={selectedLocation?.name} />
-                <PanelRow
-                  label="Date"
-                  value={
-                    formData.date
-                      ? formData.date.toLocaleDateString('en-US', {
-                          weekday: 'short',
-                          month: 'long',
-                          day: 'numeric',
-                        })
-                      : undefined
-                  }
-                />
-                <PanelRow label="Time" value={formData.time || undefined} />
-              </dl>
-              <ul className="mt-2 space-y-2.5 border-t border-gray-100 pt-5 text-[13px] text-gray-600">
-                {[
-                  'Complimentary, with no obligation',
-                  'Wednesday to Saturday at both branches',
-                  'Personalised AI skin analysis included',
-                ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" strokeWidth={2.5} aria-hidden="true" />
-                    {line}
-                  </li>
-                ))}
-              </ul>
+              <p className="text-[11px] text-gray-600 mt-0.5 text-pretty">
+                Your consultation and AI skin analysis will save directly to your dashboard — no tracking link needed.
+              </p>
             </div>
           </div>
-        </aside>
+        )}
+
+        {/* Draft + preferred-clinic hint chips */}
+        {((draftRestored && step === 1) || (locationPrefilled && step === 2)) && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {draftRestored && step === 1 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
+                Picked up where you left off
+              </span>
+            )}
+            {locationPrefilled && step === 2 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
+                <MapPin className="w-3 h-3" aria-hidden="true" />
+                Using your preferred branch
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* STEP 1 — Location */}
+        {step === 1 && (
+          <div className="space-y-4">
+            <div className="text-center mb-6">
+              <h2 className="text-lg font-bold text-gray-900 mb-1">
+                Choose your branch
+              </h2>
+              <p className="text-sm text-gray-500">
+                Pick the Dermaspace location that&apos;s closest to you
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {locations.map((location) => {
+                const selected = formData.location === location.id
+                return (
+                  <button
+                    key={location.id}
+                    type="button"
+                  onClick={() =>
+                    setFormData((prev) => {
+                      // Keep a previous selection only when consultations
+                      // are available on that day.
+                      const dateStillValid = isConsultationBookingDate(prev.date)
+                      return {
+                        ...prev,
+                        location: location.id,
+                        date: dateStillValid ? prev.date : null,
+                        time: dateStillValid ? prev.time : '',
+                      }
+                    })
+                  }
+                    className={`p-4 rounded-xl border-2 text-left transition-all ${
+                      selected
+                        ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
+                        : 'border-gray-100 bg-white hover:border-gray-200'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                          selected
+                            ? 'bg-[#7B2D8E] text-white'
+                            : 'bg-gray-100 text-gray-500'
+                        }`}
+                      >
+                        <MapPin className="w-4 h-4" />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`text-sm font-semibold ${
+                            selected ? 'text-[#7B2D8E]' : 'text-gray-900'
+                          }`}
+                        >
+                          {location.name}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          {location.address}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2 — Date & Time */}
+        {step === 2 && (
+          <div className="space-y-6">
+            <div className="text-center mb-6">
+              <h2 className="text-lg font-bold text-gray-900 mb-1">
+                Pick a date & time
+              </h2>
+              <p className="text-sm text-gray-500">
+                Consultations are available Wednesday through Saturday.
+              </p>
+            </div>
+
+            {/* Calendar */}
+            <div className="bg-white rounded-2xl p-4 border border-gray-200">
+              <div className="flex items-center justify-between mb-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentMonth(
+                      new Date(
+                        currentMonth.getFullYear(),
+                        currentMonth.getMonth() - 1,
+                      ),
+                    )
+                  }
+                  aria-label="Previous month"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <h3 className="text-sm font-semibold text-gray-900">
+                  {currentMonth.toLocaleDateString('en-US', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentMonth(
+                      new Date(
+                        currentMonth.getFullYear(),
+                        currentMonth.getMonth() + 1,
+                      ),
+                    )
+                  }
+                  aria-label="Next month"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 mb-1">
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
+                  <div
+                    key={`${day}-${i}`}
+                    className="text-center text-[11px] font-medium text-gray-400 py-1.5"
+                  >
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: firstDay }).map((_, i) => (
+                  <div key={`empty-${i}`} />
+                ))}
+                {Array.from({ length: daysInMonth }).map((_, i) => {
+                  const day = i + 1
+                  const date = new Date(
+                    currentMonth.getFullYear(),
+                    currentMonth.getMonth(),
+                    day,
+                  )
+                  const isSelected =
+                    formData.date?.toDateString() === date.toDateString()
+                  const disabled = isDateDisabled(day)
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() =>
+                        !disabled &&
+                        setFormData((prev) => ({
+                          ...prev,
+                          date,
+                          // Clear the time if it's outside the new day's
+                          // opening window (hours differ per weekday).
+                          time: getTimeSlotsForDate(date).includes(prev.time)
+                            ? prev.time
+                            : '',
+                        }))
+                      }
+                      disabled={disabled}
+                      className={`aspect-square rounded-lg text-sm font-medium transition-all ${
+                        isSelected
+                          ? 'bg-[#7B2D8E] text-white'
+                          : disabled
+                            ? 'text-gray-300 cursor-not-allowed'
+                            : 'text-gray-700 hover:bg-[#7B2D8E]/10'
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Time slots */}
+            <div className="bg-white rounded-2xl p-4 border border-gray-200">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
+                Available times
+              </h3>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {getTimeSlotsForDate(formData.date).map((time) => {
+                  const selected = formData.time === time
+                  return (
+                    <button
+                      key={time}
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, time }))
+                      }
+                      className={`h-10 rounded-lg text-xs font-medium transition-colors ${
+                        selected
+                          ? 'bg-[#7B2D8E] text-white'
+                          : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
+                      }`}
+                    >
+                      {time}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3 — Personal Details */}
+        {step === 3 && (
+          <div className="space-y-5">
+            <div className="text-center mb-6">
+              <h2 className="text-lg font-bold text-gray-900 mb-1">
+                Your details
+              </h2>
+              <p className="text-sm text-gray-500">
+                {user
+                  ? "We've prefilled these from your account. Edit anything you'd like for this booking."
+                  : 'Tell us a bit about you so we can confirm your slot.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field
+                icon={<User className="w-4 h-4" />}
+                label="First Name"
+                value={formData.firstName}
+                onChange={(v) =>
+                  setFormData((prev) => ({ ...prev, firstName: v }))
+                }
+                placeholder="Jane"
+              />
+              <Field
+                icon={<User className="w-4 h-4" />}
+                label="Last Name"
+                value={formData.lastName}
+                onChange={(v) =>
+                  setFormData((prev) => ({ ...prev, lastName: v }))
+                }
+                placeholder="Doe"
+              />
+            </div>
+            <Field
+              icon={<Mail className="w-4 h-4" />}
+              label="Email"
+              type="email"
+              value={formData.email}
+              onChange={(v) => setFormData((prev) => ({ ...prev, email: v }))}
+              placeholder="you@email.com"
+            />
+            <Field
+              icon={<Phone className="w-4 h-4" />}
+              label="Phone"
+              type="tel"
+              value={formData.phone}
+              onChange={(v) => setFormData((prev) => ({ ...prev, phone: v }))}
+              placeholder="+234 000 000 0000"
+            />
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-2">
+                Areas of concern{' '}
+                <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              {concernsPrefilled && (
+                <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#7B2D8E]/8 px-3 py-1.5 text-[11px] font-medium text-[#7B2D8E]">
+                  <Heart className="h-3 w-3 fill-[#7B2D8E]" aria-hidden="true" />
+                  Filled in from your skin profile — tap to adjust
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {concernsList.map((concern) => {
+                  const selected = formData.concerns.includes(concern)
+                  return (
+                    <button
+                      key={concern}
+                      type="button"
+                      onClick={() => handleConcernToggle(concern)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+                        selected
+                          ? 'bg-[#7B2D8E] text-white'
+                          : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      {concern}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                Notes <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <textarea
+                value={formData.notes}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, notes: e.target.value }))
+                }
+                rows={3}
+                className="w-full px-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E] resize-none placeholder:text-gray-400"
+                placeholder="Anything you'd like the team to know…"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4 — Confirmation */}
+        {step === 4 && (
+          <div className="space-y-5">
+            <div className="text-center mb-6">
+              <h2 className="text-lg font-bold text-gray-900 mb-1">
+                Confirm your booking
+              </h2>
+              <p className="text-sm text-gray-500">
+                Take a quick look — you can still go back and tweak anything
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
+              <SummaryRow
+                icon={<MapPin className="w-4 h-4" />}
+                label="Location"
+                primary={
+                  locations.find((l) => l.id === formData.location)?.name ?? ''
+                }
+                secondary={
+                  locations.find((l) => l.id === formData.location)?.address
+                }
+              />
+              <SummaryRow
+                icon={<Calendar className="w-4 h-4" />}
+                label="Date"
+                primary={formData.date ? formatDate(formData.date) : ''}
+              />
+              <SummaryRow
+                icon={<Clock className="w-4 h-4" />}
+                label="Time"
+                primary={formData.time}
+              />
+              <SummaryRow
+                icon={<User className="w-4 h-4" />}
+                label="Name"
+                primary={`${formData.firstName} ${formData.lastName}`}
+              />
+              <SummaryRow
+                icon={<Mail className="w-4 h-4" />}
+                label="Contact"
+                primary={formData.email}
+                secondary={formData.phone}
+              />
+              {formData.concerns.length > 0 && (
+                <div className="px-4 py-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                    Areas of concern
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {formData.concerns.map((concern) => (
+                      <span
+                        key={concern}
+                        className="px-2.5 py-1 bg-[#7B2D8E]/10 text-[#7B2D8E] rounded-full text-[11px] font-medium"
+                      >
+                        {concern}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {requiresCaptcha && (
+              <div className="space-y-2">
+                <HCaptcha
+                  ref={captchaRef}
+                  onVerify={(token) => {
+                    setCaptchaToken(token)
+                    setSubmissionError('')
+                  }}
+                  onExpire={() => setCaptchaToken('')}
+                  onError={() => {
+                    setCaptchaToken('')
+                    setSubmissionError(
+                      'Security check could not load. Please retry the captcha before submitting.',
+                    )
+                  }}
+                />
+                {!captchaToken.trim() && (
+                  <p className="text-center text-xs text-gray-500">
+                    Complete the security check above to confirm your booking.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {submissionError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-700"
+              >
+                {submissionError}
+              </p>
+            )}
+
+            <p className="text-[11px] text-gray-500 text-center text-pretty">
+              By confirming you agree to receive appointment confirmations and
+              reminders via email and SMS. This consultation is complimentary
+              with no obligation.
+            </p>
+          </div>
+        )}
+
+        {/* Navigation */}
+        <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-100">
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={goBack}
+              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+            >
+              Back
+            </button>
+          ) : (
+            <div />
+          )}
+
+          {step < TOTAL_STEPS ? (
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={!canProceed()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Continue
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting || !authChecked || !isCaptchaSatisfied}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Confirming…
+                </>
+              ) : (
+                <>
+                  Confirm Booking
+                  <Check className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       <Footer />
@@ -1189,10 +1194,12 @@ function Field({
   placeholder?: string
 }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-gray-700">{label}</span>
-      <span className="relative block">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+    <div>
+      <label className="block text-xs font-medium text-gray-700 mb-1.5">
+        {label}
+      </label>
+      <div className="relative">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
           {icon}
         </span>
         <input
@@ -1200,10 +1207,10 @@ function Field({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-12 w-full rounded-xl border border-gray-200 pl-10 pr-4 text-sm placeholder:text-gray-400 focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+          className="w-full h-11 pl-10 pr-4 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E] placeholder:text-gray-400"
         />
-      </span>
-    </label>
+      </div>
+    </div>
   )
 }
 
@@ -1329,30 +1336,32 @@ function AddToCalendar({
   }
 
   return (
-    <div>
-      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-        <CalendarPlus className="h-4 w-4 text-[#7B2D8E]" />
-        Add to your calendar
-      </p>
-      <p className="mt-1 text-[12px] text-gray-500 text-pretty">
+    <div className="bg-[#7B2D8E]/5 border border-[#7B2D8E]/15 rounded-2xl p-4 mb-6">
+      <div className="flex items-center gap-2 mb-3 justify-center">
+        <CalendarPlus className="w-4 h-4 text-[#7B2D8E]" />
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#7B2D8E]">
+          Add to calendar
+        </p>
+      </div>
+      <p className="text-[11px] text-gray-600 text-center mb-3 text-pretty">
         Don&apos;t miss your appointment — drop it into your calendar in one tap.
       </p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col sm:flex-row gap-2">
         <a
           href={googleUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-[13px] font-semibold text-gray-800 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
+          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-[#7B2D8E]/20 text-[#7B2D8E] text-xs font-semibold rounded-full hover:bg-[#7B2D8E]/5 transition-colors"
         >
-          <Calendar className="h-4 w-4" />
+          <Calendar className="w-3.5 h-3.5" />
           Google Calendar
         </a>
         <button
           type="button"
           onClick={downloadIcs}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-[13px] font-semibold text-gray-800 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
+          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-[#7B2D8E]/20 text-[#7B2D8E] text-xs font-semibold rounded-full hover:bg-[#7B2D8E]/5 transition-colors"
         >
-          <Download className="h-4 w-4" />
+          <Download className="w-3.5 h-3.5" />
           Apple / Outlook (.ics)
         </button>
       </div>
@@ -1360,29 +1369,7 @@ function AddToCalendar({
   )
 }
 
-// Two-column summary row used on the confirm step.
 function SummaryRow({
-  label,
-  primary,
-  secondary,
-}: {
-  label: string
-  primary: string
-  secondary?: string
-}) {
-  return (
-    <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 py-3.5 sm:grid-cols-[120px_minmax(0,1fr)]">
-      <dt className="text-[13px] text-gray-500">{label}</dt>
-      <dd className="min-w-0 text-sm">
-        <p className="break-words font-medium text-gray-900">{primary}</p>
-        {secondary && <p className="mt-0.5 text-[12px] text-gray-500">{secondary}</p>}
-      </dd>
-    </div>
-  )
-}
-
-// Icon row used on the confirmation screen.
-function DetailRow({
   icon,
   label,
   primary,
@@ -1394,27 +1381,19 @@ function DetailRow({
   secondary?: string
 }) {
   return (
-    <div className="flex items-start gap-3 py-4">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
+    <div className="flex items-start gap-3 px-4 py-3.5">
+      <span className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
         {icon}
       </span>
-      <div className="min-w-0">
-        <dt className="text-[12px] text-gray-500">{label}</dt>
-        <dd className="text-sm font-semibold text-gray-900">{primary}</dd>
-        {secondary && <dd className="mt-0.5 text-[12px] text-gray-500">{secondary}</dd>}
+      <div className="flex-1 min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+          {label}
+        </p>
+        <p className="text-sm font-medium text-gray-900">{primary}</p>
+        {secondary && (
+          <p className="text-xs text-gray-500">{secondary}</p>
+        )}
       </div>
-    </div>
-  )
-}
-
-// Label / value row for the side panel.
-function PanelRow({ label, value }: { label: string; value?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-3">
-      <dt className="text-[12px] text-gray-500">{label}</dt>
-      <dd className={value ? 'text-right font-medium text-gray-900' : 'text-gray-400'}>
-        {value || 'Not chosen yet'}
-      </dd>
     </div>
   )
 }
