@@ -46,6 +46,13 @@ import {
   formatGlowPoints,
 } from '@/lib/membership-plans'
 import { useAuth } from '@/hooks/use-auth'
+import {
+  TierSeal,
+  Rosette,
+  latticePattern,
+  tierBandStyle,
+  scallopEdge,
+} from '@/components/membership/membership-ornaments'
 
 // Round-robin of on-brand icons for the perk -> feature-card
 // mapping. Perks are plain strings in the catalog, so we pick an
@@ -103,75 +110,94 @@ export default function MembershipPlansInteractive({
               key={plan.id}
               type="button"
               onClick={() => setActiveId(plan.id)}
-              className={`group relative flex flex-col text-left bg-white rounded-2xl p-5 md:p-6 transition-colors ${
+              className={`group relative flex flex-col text-left bg-white rounded-2xl overflow-hidden transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E] ${
                 isRecommended
                   ? 'border-2 border-[#7B2D8E]'
                   : 'border border-gray-200 hover:border-[#7B2D8E]'
               }`}
             >
-              {isRecommended && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="inline-block px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white bg-[#7B2D8E] rounded-full">
+              {/* Patterned tier band + seal. Decorative only. */}
+              <div
+                aria-hidden="true"
+                className="relative h-20 md:h-24"
+                style={tierBandStyle(plan.accent, !plan.siteWideOnly)}
+              >
+                {isRecommended && (
+                  <span
+                    className={`absolute top-3 right-4 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${
+                      plan.siteWideOnly ? 'text-[#5A1D6A]' : 'text-white'
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rotate-45 bg-current" />
                     Most popular
                   </span>
-                </div>
-              )}
+                )}
+                <div
+                  className="absolute inset-x-0 bottom-0 h-2"
+                  style={scallopEdge('#FFFFFF', 16)}
+                />
+                <TierSeal
+                  accent={plan.accent}
+                  size={60}
+                  className="absolute left-5 md:left-6 -bottom-7"
+                />
+              </div>
 
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#7B2D8E]/10">
-                  <Crown className="w-5 h-5 text-[#7B2D8E]" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-gray-900 leading-tight">
+              <div className="flex flex-col flex-1 px-5 pb-5 pt-10 md:px-6 md:pb-6">
+                {isRecommended && (
+                  <span className="sr-only">Most popular plan.</span>
+                )}
+                <div className="mb-4">
+                  <h3 className="text-xl font-bold text-gray-900 leading-tight">
                     {plan.name}
                   </h3>
                   <p
-                    className="text-xs text-gray-600 leading-snug"
+                    className="mt-1 text-xs text-gray-600 leading-snug"
                     dangerouslySetInnerHTML={{ __html: plan.tagline }}
                   />
                 </div>
-              </div>
 
-              <div className="mb-4 pb-4 border-b border-gray-100">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl md:text-3xl font-bold text-gray-900">
-                    {formatNgn(plan.price)}
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    /{periodLabel(plan.validityMonths)}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-gray-500">
-                  {plan.siteWideOnly
-                    ? `Earn ${formatGlowPoints(
-                        plan.glowPointsOnSignup,
-                      )} on signup`
-                    : `Funds your wallet + ${formatGlowPoints(
-                        plan.glowPointsOnSignup,
-                      )}`}
-                </p>
-              </div>
-
-              {/* Short preview of the top perks, then the "see all"
-                  affordance that opens the upgrade sheet. */}
-              <ul className="space-y-2.5 flex-1">
-                {plan.perks.slice(0, 3).map((perk, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-[#7B2D8E]/10">
-                      <Check className="w-2.5 h-2.5 text-[#7B2D8E]" />
+                <div className="mb-4 pb-4 border-b border-gray-100">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl md:text-3xl font-bold text-gray-900">
+                      {formatNgn(plan.price)}
                     </span>
-                    <span
-                      className="text-xs text-gray-700 leading-relaxed"
-                      dangerouslySetInnerHTML={{ __html: perk }}
-                    />
-                  </li>
-                ))}
-              </ul>
+                    <span className="text-xs text-gray-500">
+                      /{periodLabel(plan.validityMonths)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    {plan.siteWideOnly
+                      ? `Earn ${formatGlowPoints(
+                          plan.glowPointsOnSignup,
+                        )} on signup`
+                      : `Funds your wallet + ${formatGlowPoints(
+                          plan.glowPointsOnSignup,
+                        )}`}
+                  </p>
+                </div>
 
-              <span className="mt-5 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 font-semibold rounded-full text-sm bg-[#7B2D8E] text-white transition-colors group-hover:bg-[#5A1D6A]">
-                See what&apos;s included
-                <ChevronRight className="w-4 h-4" />
-              </span>
+                {/* Short preview of the top perks, then the "see all"
+                    affordance that opens the upgrade sheet. */}
+                <ul className="space-y-2.5 flex-1">
+                  {plan.perks.slice(0, 3).map((perk, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-[#7B2D8E]/10">
+                        <Check className="w-2.5 h-2.5 text-[#7B2D8E]" />
+                      </span>
+                      <span
+                        className="text-xs text-gray-700 leading-relaxed"
+                        dangerouslySetInnerHTML={{ __html: perk }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+
+                <span className="mt-5 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 font-semibold rounded-full text-sm bg-[#7B2D8E] text-white transition-colors group-hover:bg-[#5A1D6A]">
+                  See what&apos;s included
+                  <ChevronRight className="w-4 h-4" />
+                </span>
+              </div>
             </button>
           )
         })}
@@ -267,42 +293,54 @@ function UpgradeSheet({
               users see their own photo/initials with a brand crown
               badge; visitors see the Dermaspace mark. */}
           <div className="text-center pt-1 pb-4">
-            <div className="inline-flex items-center justify-center mb-2.5">
-              <span className="relative inline-block">
-                {isAuthenticated ? (
-                  <span className="block w-16 h-16 rounded-full bg-white/15 ring-2 ring-white/30 overflow-hidden flex items-center justify-center">
-                    {user?.avatarUrl ? (
+            {/* Patterned medallion stage — the lattice and rosette sit
+                only behind the avatar, never under the copy below. */}
+            <div
+              className="relative -mx-5 mb-3 h-32 flex items-center justify-center overflow-hidden"
+              style={latticePattern('#FFFFFF', 0.08, 24)}
+            >
+              <Rosette
+                spin
+                opacity={0.22}
+                className="absolute left-1/2 top-1/2 w-44 h-44 -translate-x-1/2 -translate-y-1/2"
+              />
+              <div className="relative inline-flex items-center justify-center">
+                <span className="relative inline-block">
+                  {isAuthenticated ? (
+                    <span className="block w-16 h-16 rounded-full bg-[#5A1D6A] border-2 border-white/40 overflow-hidden flex items-center justify-center">
+                      {user?.avatarUrl ? (
+                        <Image
+                          src={user.avatarUrl || '/placeholder.svg'}
+                          alt={user.firstName ?? 'Your avatar'}
+                          width={96}
+                          height={96}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-xl font-bold text-white">
+                          {initials || (
+                            <Crown className="w-7 h-7 text-white" />
+                          )}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="block w-16 h-16 rounded-full bg-white border-2 border-white/40 overflow-hidden flex items-center justify-center">
                       <Image
-                        src={user.avatarUrl || '/placeholder.svg'}
-                        alt={user.firstName ?? 'Your avatar'}
+                        src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
+                        alt="Dermaspace"
                         width={96}
                         height={96}
-                        className="w-full h-full object-cover"
+                        className="w-11 h-11 object-contain"
                       />
-                    ) : (
-                      <span className="text-xl font-bold text-white">
-                        {initials || (
-                          <Crown className="w-7 h-7 text-white" />
-                        )}
-                      </span>
-                    )}
+                    </span>
+                  )}
+                  {/* Brand crown badge — overlaps the avatar bottom-right */}
+                  <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#7B2D8E] border-2 border-[#3F1349] flex items-center justify-center">
+                    <Crown className="w-3.5 h-3.5 text-white" />
                   </span>
-                ) : (
-                  <span className="block w-16 h-16 rounded-full bg-white ring-2 ring-white/25 overflow-hidden flex items-center justify-center">
-                    <Image
-                      src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-                      alt="Dermaspace"
-                      width={96}
-                      height={96}
-                      className="w-11 h-11 object-contain"
-                    />
-                  </span>
-                )}
-                {/* Brand crown badge — overlaps the avatar bottom-right */}
-                <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#7B2D8E] ring-2 ring-[#3F1349] flex items-center justify-center">
-                  <Crown className="w-3.5 h-3.5 text-white" />
                 </span>
-              </span>
+              </div>
             </div>
             {isAuthenticated && user?.firstName && (
               <p className="text-[13px] font-medium text-white/60 mb-0.5">
