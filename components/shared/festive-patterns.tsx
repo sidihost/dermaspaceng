@@ -430,6 +430,34 @@ export function NewYearSkyline({ className = '', height = 72 }: { className?: st
 /* Small pearl-ring firework for narrow panels and cards               */
 /* ------------------------------------------------------------------ */
 
+/** Pearl-ring firework drawn inside an existing SVG. */
+export function PearlBurstShape({
+  cx,
+  cy,
+  r,
+  tone = '#F5ECF8',
+  animated = true,
+  delay = 0,
+}: {
+  cx: number
+  cy: number
+  r: number
+  tone?: string
+  animated?: boolean
+  delay?: number
+}) {
+  return (
+    <g
+      className={animated ? 'christmas-twinkle' : undefined}
+      style={animated && delay ? { animationDelay: `${delay}s` } : undefined}
+    >
+      <path d={buildDotsPath(buildDotRing(cx, cy, r, 14), r * 0.106)} fill={tone} />
+      <path d={buildDotsPath(buildDotRing(cx, cy, r * 0.6, 9), r * 0.08)} fill={tone} fillOpacity="0.7" />
+      <circle cx={cx} cy={cy} r={r * 0.14} fill="#FFFFFF" />
+    </g>
+  )
+}
+
 export function PearlBurst({
   className = 'w-10 h-10',
   tone = '#F5ECF8',
@@ -441,11 +469,7 @@ export function PearlBurst({
 }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 40 40" className={className}>
-      <g className={animated ? 'christmas-twinkle' : undefined}>
-        <path d={buildDotsPath(buildDotRing(20, 20, 16, 14), 1.7)} fill={tone} />
-        <path d={buildDotsPath(buildDotRing(20, 20, 9.5, 9), 1.3)} fill={tone} fillOpacity="0.7" />
-        <circle cx="20" cy="20" r="2.2" fill="#FFFFFF" />
-      </g>
+      <PearlBurstShape cx={20} cy={20} r={16} tone={tone} animated={animated} />
     </svg>
   )
 }

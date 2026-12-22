@@ -9,6 +9,7 @@ import {
   getCelebrationThemeCopy,
   getNewYearEdition,
   getSeasonalSeenKey,
+  getHeroSeasonalSlide,
   isChristmasHeroSlideCalendar,
   isChristmasHeroSlideLagos,
   isChristmasSeasonCalendar,
@@ -187,4 +188,24 @@ test('hero Christmas window is wider than the Dec 1-26 story season', () => {
   assert.equal(isChristmasSeasonCalendar({ year: 2026, month: 12, day: 27 }), false)
   assert.equal(isChristmasHeroSlideCalendar({ year: 2026, month: 12, day: 30 }), true)
   assert.equal(isChristmasHeroSlideCalendar({ year: 2026, month: 12, day: 31 }), false)
+})
+
+test('home hero seasonal slide: Christmas Dec 1-30 with Festive on, New Year Dec 31-Jan 7 always (Lagos)', () => {
+  const at = (iso: string) => new Date(iso)
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: true, now: at('2026-11-30T23:59:00+01:00') }), null)
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: true, now: at('2026-12-01T00:00:00+01:00') }), 'christmas')
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: true, now: at('2026-12-30T23:59:00+01:00') }), 'christmas')
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: false, now: at('2026-12-30T23:59:00+01:00') }), null)
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: true, now: at('2026-12-31T00:00:00+01:00') }), 'new-year')
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: false, now: at('2026-12-31T00:00:00+01:00') }), 'new-year')
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: false, now: at('2027-01-07T23:59:00+01:00') }), 'new-year')
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: true, now: at('2027-01-08T00:00:00+01:00') }), null)
+  // 23:30 UTC on Jan 7 is already Jan 8 in Lagos.
+  assert.equal(getHeroSeasonalSlide({ festiveEnabled: true, now: at('2027-01-07T23:30:00Z') }), null)
+})
+
+test('New Year hero slide year comes from the Lagos date, never hard-coded', () => {
+  assert.equal(getNewYearEdition({ year: 2026, month: 12, day: 31 }).targetYear, 2027)
+  assert.equal(getNewYearEdition({ year: 2027, month: 1, day: 5 }).targetYear, 2027)
+  assert.equal(getNewYearEdition({ year: 2027, month: 12, day: 31 }).targetYear, 2028)
 })
