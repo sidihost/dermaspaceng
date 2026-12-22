@@ -145,6 +145,19 @@ export function isNewYearSeasonCalendar(cal: CalendarDate): boolean {
   return (cal.month === 12 && cal.day >= 31) || (cal.month === 1 && cal.day <= 7)
 }
 
+/**
+ * The home hero's Christmas slide runs Dec 1 through Dec 30 inclusive
+ * (longer than the Dec 1–26 story/popup season), then switches itself off
+ * so the standard slides return on Dec 31.
+ */
+export function isChristmasHeroSlideCalendar(cal: CalendarDate): boolean {
+  return cal.month === 12 && cal.day >= 1 && cal.day <= 30
+}
+
+export function isChristmasHeroSlideLagos(now: Date = new Date()): boolean {
+  return isChristmasHeroSlideCalendar(getLagosCalendarDate(now))
+}
+
 export function isChristmasSeasonLocal(now: Date = new Date()): boolean {
   return isChristmasSeasonCalendar(getLocalCalendarDate(now))
 }

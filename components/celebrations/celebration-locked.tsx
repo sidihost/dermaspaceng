@@ -17,6 +17,11 @@ import {
   HangingBauble,
   HangingBaubles,
 } from '@/components/shared/christmas-ornaments'
+import {
+  DecoScaleLattice,
+  FestiveBackdrop,
+  ScallopValance,
+} from '@/components/shared/festive-patterns'
 import { MONTHS_FULL, ordinalSuffix, parseIsoDateParts } from '@/lib/birthday'
 import type { CelebrationOccasion } from '@/lib/celebrations'
 import type { CelebrationDenyReason } from '@/lib/celebration-tokens'
@@ -137,8 +142,9 @@ export default function CelebrationLocked({
         : Cake
 
   return (
-    <div className="min-h-screen bg-[#7B2D8E] text-white flex flex-col justify-between px-4 py-6 sm:px-6">
-      <header className="mx-auto flex w-full max-w-lg items-center justify-between">
+    <div className="relative min-h-screen overflow-hidden bg-[#7B2D8E] text-white flex flex-col justify-between px-4 py-6 sm:px-6">
+      <FestiveBackdrop occasion={occasion} />
+      <header className="relative z-10 mx-auto flex w-full max-w-lg items-center justify-between">
         <Link
           href="/dashboard"
           className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#5A1D6A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#7B2D8E]"
@@ -153,10 +159,17 @@ export default function CelebrationLocked({
         />
       </header>
 
-      <main className="mx-auto my-8 w-full max-w-md">
+      <main className="relative z-10 mx-auto my-8 w-full max-w-md">
         <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#3E104B] px-6 py-7 text-center sm:px-8 sm:py-8">
+          {occasion === 'new-year' && (
+            <>
+              <DecoScaleLattice opacity={0.1} />
+              <ScallopValance radius={9} outer="#5A1D6A" inner="#D8B4FE" />
+            </>
+          )}
           {occasion === 'christmas' && (
             <>
+              <ScallopValance radius={9} />
               <HangingBaubles className="pointer-events-none absolute top-0 left-3 h-auto w-[72px] sm:left-5 sm:w-20" />
               <HangingBauble className="pointer-events-none absolute top-0 right-6 h-auto w-7 sm:right-8" />
             </>
@@ -210,7 +223,7 @@ export default function CelebrationLocked({
         </div>
       </main>
 
-      <footer className="text-center text-xs text-white/65">
+      <footer className="relative z-10 text-center text-xs text-white/65">
         Dermaspace &middot; Lagos
       </footer>
     </div>

@@ -47,6 +47,11 @@ import {
 import { useNotify } from '@/components/shared/notify'
 import { HangingBauble } from '@/components/shared/christmas-ornaments'
 import {
+  DecoScaleLattice,
+  FestiveBackdrop,
+  ScallopValance,
+} from '@/components/shared/festive-patterns'
+import {
   formatLongDate,
   formatNairaCompact,
   type RecapPayload,
@@ -448,6 +453,8 @@ export default function CelebrationWrapped({
     >
       {/* Bespoke flat geometric hairline artwork per occasion */}
       <StoryBackdropLines occasion={occasion} />
+      {/* Flat festive pattern field with a top and bottom frieze */}
+      <FestiveBackdrop occasion={occasion} />
 
       {/* Top progress bars & controls */}
       <header className="relative z-30 mx-auto w-full max-w-lg px-4 pt-3 sm:px-5 sm:pt-4">
@@ -870,9 +877,16 @@ function SlideIntro({
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#3E104B] px-5 py-6 text-center sm:px-6 sm:py-7">
+      {theme.occasion === 'new-year' && (
+        <>
+          <DecoScaleLattice opacity={0.1} />
+          <ScallopValance radius={9} outer="#5A1D6A" inner="#D8B4FE" />
+        </>
+      )}
       <OccasionHaloMotif occasion={theme.occasion} />
       {theme.occasion === 'christmas' && (
         <>
+          <ScallopValance radius={9} />
           <HangingBauble className="pointer-events-none absolute top-0 left-5 h-auto w-9 sm:left-7" />
           <HangingBauble className="pointer-events-none absolute top-0 right-6 h-auto w-8 sm:right-8" />
         </>
@@ -1493,6 +1507,7 @@ function FinishedScreen({
       style={{ backgroundColor: BRAND, color: '#FFFFFF' }}
     >
       <StoryBackdropLines occasion={theme.occasion} />
+      <FestiveBackdrop occasion={theme.occasion} />
 
       <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
         {showSongControls && (
