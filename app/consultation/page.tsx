@@ -473,8 +473,20 @@ export default function ConsultationPage() {
         <Header />
         <div className="min-h-[60vh] flex items-center justify-center px-4 py-8">
           <div className="text-center max-w-md w-full">
-            <div className="w-14 h-14 bg-[#7B2D8E]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Check className="w-7 h-7 text-[#7B2D8E]" />
+            {/* Seal: same 56px disc, now solid brand purple with a
+                white tick, sitting on a slow-turning flat rosette halo
+                (stops under reduced motion). The halo reaches 12px past
+                the disc, inside the 16px gap above the title. */}
+            <div className="relative w-14 h-14 mx-auto mb-4">
+              <Rosette
+                color="#7B2D8E"
+                opacity={0.22}
+                spin
+                className="pointer-events-none absolute -left-3 -top-3 h-20 w-20"
+              />
+              <div className="relative w-14 h-14 bg-[#7B2D8E] rounded-full flex items-center justify-center ring-1 ring-[#7B2D8E]/30 ring-offset-2 ring-offset-white">
+                <Check className="w-7 h-7 text-white" />
+              </div>
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">
               You&apos;re all set, {formData.firstName}!
@@ -486,8 +498,17 @@ export default function ConsultationPage() {
               appointment.
             </p>
 
-            <div className="bg-white rounded-2xl p-4 border border-gray-200 text-left mb-6">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-4">
+            {/* Same lattice strip as the review step's summary card, so
+                the confirmation reads as the finished version of it. */}
+            <div className="bg-white rounded-2xl border border-gray-200 text-left mb-6 overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="h-3 bg-[#7B2D8E]"
+                style={latticePattern('#FFFFFF', 0.3, 12)}
+              />
+              <div className="p-4">
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-4">
+                <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-[#7B2D8E]" />
                 Appointment details
               </h2>
               <div className="space-y-4 text-sm">
@@ -522,6 +543,7 @@ export default function ConsultationPage() {
                     <p className="font-medium text-gray-900">{formData.time}</p>
                   </div>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -558,7 +580,8 @@ export default function ConsultationPage() {
 
                 {/* Gentle sign-up nudge — no dashboard for anonymous users. */}
                 <div className="mt-6 bg-[#7B2D8E]/5 rounded-2xl p-4 border border-[#7B2D8E]/15 text-left">
-                  <p className="text-sm font-semibold text-gray-900">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                    <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0 rotate-45 bg-[#7B2D8E]" />
                     Get a more personalised experience
                   </p>
                   <p className="text-xs text-gray-600 mt-1 leading-relaxed text-pretty">

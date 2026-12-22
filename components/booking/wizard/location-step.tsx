@@ -2,6 +2,7 @@
 
 import { MapPin, Clock, Phone, Check } from 'lucide-react'
 import type { WizardLocation } from './types'
+import { latticePattern } from '@/components/membership/membership-ornaments'
 
 interface LocationStepProps {
   locations: WizardLocation[]
@@ -70,10 +71,27 @@ export function LocationStep({
     // selector list.
     <div className="space-y-2">
       {selectedId && (
-        <div className="rounded-lg bg-[#7B2D8E]/5 border border-[#7B2D8E]/15 px-3 py-2">
-          <p className="text-xs font-medium text-[#7B2D8E]">
+        // Preference note, same 12px text and padding as before. A slim
+        // purple lattice rail on the left (the flat membership ornament
+        // the booking hero uses) carries a white diamond, and a
+        // hairline-and-diamond rule closes the row on the right. The
+        // rail is its own column, so the pattern never sits under the
+        // words.
+        <div className="flex items-stretch overflow-hidden rounded-lg border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04]">
+          <span
+            aria-hidden="true"
+            className="flex w-6 shrink-0 items-center justify-center bg-[#7B2D8E]"
+            style={latticePattern('#FFFFFF', 0.3, 12)}
+          >
+            <span className="h-1.5 w-1.5 rotate-45 bg-white" />
+          </span>
+          <p className="min-w-0 flex-1 px-3 py-2 text-xs font-medium text-[#7B2D8E]">
             ✓ Based on your preference
           </p>
+          <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5 pr-3">
+            <span className="h-px w-6 bg-[#7B2D8E]/30 sm:w-10" />
+            <span className="h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]/60" />
+          </span>
         </div>
       )}
       {locations.map((loc) => {
