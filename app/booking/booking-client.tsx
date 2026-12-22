@@ -649,11 +649,11 @@ export default function BookingClient() {
       >
         <Rosette
           opacity={0.3}
-          className="pointer-events-none absolute -left-12 top-1/2 h-32 w-32 -translate-y-1/2 sm:left-[6%] sm:h-40 sm:w-40"
+          className="pointer-events-none absolute -left-16 top-1/2 h-32 w-32 -translate-y-1/2 sm:left-[6%] sm:h-40 sm:w-40"
         />
         <Rosette
           opacity={0.3}
-          className="pointer-events-none absolute -right-12 top-1/2 h-32 w-32 -translate-y-1/2 sm:right-[6%] sm:h-40 sm:w-40"
+          className="pointer-events-none absolute -right-16 top-1/2 h-32 w-32 -translate-y-1/2 sm:right-[6%] sm:h-40 sm:w-40"
         />
         <div
           aria-hidden

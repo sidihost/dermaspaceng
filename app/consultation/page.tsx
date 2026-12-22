@@ -624,7 +624,10 @@ export default function ConsultationPage() {
       {/* App bar — same slim pattern used by /survey so the two
           flows feel like the same product. The "Step X of Y" pill
           on the right doubles as wayfinding for users who skip past
-          the progress dots below.
+          the progress dots below. The pill is solid brand purple so
+          the ornaments never show through behind its text, and the
+          rosettes sit outside the text column (cropped off-screen on
+          phones, in the side margins on wide desktops).
 
           Sizes and layout are unchanged; the bar is dressed with the
           flat membership ornaments the owner approved: a diamond
@@ -638,11 +641,11 @@ export default function ConsultationPage() {
       >
         <Rosette
           opacity={0.3}
-          className="pointer-events-none absolute -right-10 top-1/2 h-36 w-36 -translate-y-1/2 sm:right-[8%] sm:h-44 sm:w-44"
+          className="pointer-events-none absolute -right-20 top-1/2 h-36 w-36 -translate-y-1/2 xl:-right-6 xl:h-44 xl:w-44"
         />
         <Rosette
           opacity={0.16}
-          className="pointer-events-none absolute -left-16 top-1/2 hidden h-36 w-36 -translate-y-1/2 sm:block sm:left-[8%]"
+          className="pointer-events-none absolute -left-6 top-1/2 hidden h-44 w-44 -translate-y-1/2 xl:block"
         />
         <div
           aria-hidden
@@ -662,7 +665,7 @@ export default function ConsultationPage() {
               Book your visit
             </h1>
           </div>
-          <span className="inline-flex items-center px-2.5 py-1 text-[10px] font-semibold text-white bg-white/10 border border-white/15 rounded-full whitespace-nowrap">
+          <span className="relative inline-flex items-center px-2.5 py-1 text-[10px] font-semibold text-white bg-[#7B2D8E] border border-white/25 rounded-full whitespace-nowrap">
             Step {step} of 4
           </span>
         </div>
