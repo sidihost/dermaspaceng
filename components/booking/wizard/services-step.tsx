@@ -183,7 +183,7 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
               key={category.slug}
               className={[
                 'overflow-hidden rounded-2xl border bg-white transition-colors',
-                isOpen ? 'border-[#7B2D8E]/30' : 'border-gray-200',
+                countSelected > 0 || isOpen ? 'border-[#7B2D8E]/30' : 'border-gray-100',
               ].join(' ')}
             >
               <button
@@ -192,10 +192,10 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                   setOpenIds((prev) => ({ ...prev, [category.slug]: !prev[category.slug] }))
                 }
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+                className="flex w-full items-center gap-3 px-4 py-4 text-left sm:px-5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-gray-900">
+                  <p className="text-[15px] font-semibold text-gray-900">
                     {category.title}
                   </p>
                   <p className="mt-0.5 text-[12px] text-gray-500 line-clamp-1">
@@ -203,9 +203,9 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                   </p>
                 </div>
                 {countSelected > 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 px-2 py-0.5 text-[11px] font-semibold text-[#7B2D8E]">
-                    <Check className="h-3 w-3" />
-                    {countSelected}
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[#7B2D8E]">
+                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+                    {countSelected} selected
                   </span>
                 ) : null}
                 <ChevronDown
@@ -252,13 +252,13 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                           }
                           aria-expanded={hasVariants ? variantsOpen : undefined}
                           className={[
-                            'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors',
-                            isSelected ? 'bg-[#7B2D8E]/5' : 'hover:bg-gray-50',
+                            'flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:px-5',
+                            isSelected ? 'bg-[#7B2D8E]/[0.04]' : 'hover:bg-gray-50',
                           ].join(' ')}
                         >
                           <span
                             className={[
-                              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                              'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors',
                               isSelected
                                 ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
                                 : 'border-gray-300 bg-white text-transparent',
@@ -266,31 +266,19 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                             aria-hidden="true"
                           >
                             {isSelected ? (
-                              <Check className="h-3 w-3" strokeWidth={3} />
+                              <Check className="h-3.5 w-3.5" strokeWidth={3} />
                             ) : (
-                              <Plus className="h-3 w-3 text-gray-400" strokeWidth={2.5} />
+                              <Plus className="h-3.5 w-3.5 text-gray-400" strokeWidth={2.5} />
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <p className="text-sm font-semibold text-gray-900">
                                 {tr.name}
                               </p>
                               {tr.popular ? (
-                                // Recoloured from amber → brand
-                                // purple. The amber chip was the
-                                // only non-brand colour in the
-                                // services list and read as a
-                                // generic "warning" pill rather
-                                // than a positive endorsement,
-                                // clashing with the all-purple
-                                // selection states. Same low-chroma
-                                // tinted background (10% brand) +
-                                // deep brand text we use for
-                                // selected categories and the
-                                // cancellation policy banner.
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7B2D8E]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#7B2D8E]">
-                                  <Star className="h-2.5 w-2.5" />
+                                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#7B2D8E]">
+                                  <Star className="h-3 w-3 fill-current" aria-hidden="true" />
                                   Popular
                                 </span>
                               ) : null}
@@ -304,7 +292,7 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                                   <span className="font-semibold text-[#7B2D8E]">
                                     from {formatNaira(priceKobo)}
                                   </span>
-                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-600">
+                                  <span className="inline-flex items-center gap-0.5 font-medium text-gray-600">
                                     {tr.variants!.length} options
                                     <ChevronDown
                                       className={[
@@ -359,7 +347,7 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                                       )
                                     }
                                     className={[
-                                      'flex w-full items-center gap-3 py-2.5 pl-12 pr-4 text-left transition-colors',
+                                      'flex w-full items-center gap-3 py-3 pl-[52px] pr-4 text-left transition-colors sm:pl-14 sm:pr-5',
                                       vSelected
                                         ? 'bg-[#7B2D8E]/5'
                                         : 'hover:bg-gray-100/70',
@@ -420,23 +408,22 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
         })}
       </div>
 
-      {/* Sticky bottom summary so the user always sees what they've
-          picked when scrolling through long category lists. */}
+      {/* Sticky summary so the customer always sees what they've
+          picked while scrolling long category lists. Sits above the
+          phone bottom navigation (fixed, `md:hidden`) on small screens. */}
       {selected.length > 0 ? (
-        <div className="sticky bottom-2 z-10 rounded-2xl border border-[#7B2D8E]/20 bg-white p-3 shadow-md">
-          <div className="flex items-center justify-between text-sm">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-gray-500">
-                {selected.length} {selected.length === 1 ? 'service' : 'services'} • {totalDuration} min
-              </p>
-              <p className="mt-0.5 text-base font-bold text-gray-900">
-                {formatNaira(totalKobo)}
-              </p>
-            </div>
-            <span className="rounded-full bg-[#7B2D8E]/10 px-3 py-1 text-[11px] font-semibold text-[#7B2D8E]">
-              Continue when ready
-            </span>
+        <div className="sticky bottom-24 z-10 flex items-center justify-between gap-3 rounded-2xl bg-[#7B2D8E] px-4 py-3 text-white md:bottom-4">
+          <div className="min-w-0">
+            <p className="text-[12px] text-white/75">
+              {selected.length} {selected.length === 1 ? 'service' : 'services'} · {totalDuration} min
+            </p>
+            <p className="text-base font-semibold tabular-nums">
+              {formatNaira(totalKobo)}
+            </p>
           </div>
+          <p className="shrink-0 text-[12px] font-medium text-white/85">
+            Continue when ready
+          </p>
         </div>
       ) : null}
     </div>

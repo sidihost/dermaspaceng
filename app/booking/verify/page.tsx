@@ -15,17 +15,19 @@
 
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 
 function VerifyingCard({ message }: { message?: string }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center">
-        <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#7B2D8E]" />
-        <p className="mt-3 text-sm font-semibold text-gray-900">
+    <main className="flex min-h-screen items-center justify-center bg-[#FBF9FC] p-4">
+      <div className="w-full max-w-sm rounded-3xl border border-gray-100 bg-white p-8 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#7B2D8E]/10">
+          <Loader2 className="h-6 w-6 animate-spin text-[#7B2D8E]" />
+        </span>
+        <p className="mt-4 text-base font-semibold text-gray-900">
           {message || 'Confirming your payment…'}
         </p>
-        <p className="mt-1 text-[12px] text-gray-500">
+        <p className="mt-1 text-[13px] text-gray-500">
           One sec — we&apos;re double-checking with Paystack.
         </p>
       </div>
@@ -110,20 +112,25 @@ function BookingVerifyInner() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="max-w-md rounded-2xl border border-gray-100 bg-white p-6 text-center">
-        <h1 className="text-base font-bold text-gray-900">Payment not confirmed</h1>
-        <p className="mt-1.5 text-sm text-gray-600">{message}</p>
-        <div className="mt-4 flex flex-col sm:flex-row gap-2 justify-center">
+    <main className="flex min-h-screen items-center justify-center bg-[#FBF9FC] p-4">
+      <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-7 text-center sm:p-8">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+          <AlertCircle className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <h1 className="mt-4 font-serif text-2xl font-semibold tracking-tight text-gray-900">
+          Payment not confirmed
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-gray-600 text-pretty">{message}</p>
+        <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
           <a
             href="/booking"
-            className="inline-flex justify-center rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A]"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-[#7B2D8E] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
           >
             Back to booking
           </a>
           <a
             href="/dashboard/bookings"
-            className="inline-flex justify-center rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            className="inline-flex h-12 items-center justify-center rounded-full border border-gray-200 px-6 text-sm font-semibold text-gray-700 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
           >
             My bookings
           </a>

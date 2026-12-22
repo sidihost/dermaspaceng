@@ -1,12 +1,16 @@
 'use client'
 
-import { MapPin, Clock, Phone } from 'lucide-react'
+import { Clock, Phone } from 'lucide-react'
+import { BranchCard, branchPhoto } from './branch-card'
 import type { WizardLocation } from './types'
 
 interface LocationStepProps {
   locations: WizardLocation[]
   loading: boolean
   selectedId: string | null
+  /** The customer's saved preferred branch, if any. Only used to
+   *  label that card; it never changes the selection. */
+  preferredId?: string | null
   onSelect: (id: string) => void
 }
 
@@ -39,15 +43,16 @@ export function LocationStep({
   locations,
   loading,
   selectedId,
+  preferredId,
   onSelect,
 }: LocationStepProps) {
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {[0, 1].map((i) => (
           <div
             key={i}
-            className="h-24 animate-pulse rounded-2xl border border-gray-100 bg-gray-50"
+            className="h-28 animate-pulse rounded-2xl bg-gray-100 sm:h-64"
           />
         ))}
       </div>
@@ -64,71 +69,48 @@ export function LocationStep({
   }
 
   return (
-    // Tighter rhythm (gap-2 instead of space-y-3) so two cards fit
-    // comfortably above the action row on a 360px-wide phone — same
-    // density as the Google Pay merchant picker / Vercel project
-    // selector list.
-    <div className="space-y-2">
-      {selectedId && (
-        <div className="rounded-lg bg-[#7B2D8E]/5 border border-[#7B2D8E]/15 px-3 py-2">
-          <p className="text-xs font-medium text-[#7B2D8E]">
-            ✓ Based on your preference
-          </p>
-        </div>
-      )}
-      {locations.map((loc) => {
-        const isSelected = selectedId === loc.id
-        return (
-          <button
-            key={loc.id}
-            type="button"
-            onClick={() => onSelect(loc.id)}
-            className={[
-              'group flex w-full gap-3 rounded-2xl border p-3 text-left transition-all',
-              isSelected
-                ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 shadow-sm'
-                : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
-            ].join(' ')}
-          >
-            <span
-              className={[
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-                isSelected ? 'bg-[#7B2D8E] text-white' : 'bg-[#7B2D8E]/10 text-[#7B2D8E]',
-              ].join(' ')}
-              aria-hidden="true"
-            >
-              <MapPin className="h-[18px] w-[18px]" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-900">{loc.name}</p>
-              <p className="mt-0.5 text-[12px] text-gray-500 line-clamp-2">{loc.address}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" aria-hidden="true" />
-                  {/* Hours vary per weekday; the per-day window in
-                      lib/booking.ts governs actual slot availability. */}
+    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+      {locations.map((loc) => (
+        <BranchCard
+          key={loc.id}
+          name={loc.name}
+          address={loc.address}
+          image={branchPhoto(loc.id, loc.image_url)}
+          selected={selectedId === loc.id}
+          onSelect={() => onSelect(loc.id)}
+        >
+          <ul className="space-y-1.5 text-[12px] text-gray-600">
+            <li className="flex items-start gap-1.5">
+              <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7B2D8E]" aria-hidden="true" />
+              {/* Hours vary per weekday; the per-day window in
+                  lib/booking.ts governs actual slot availability. */}
+              <span>
+                <span className="font-medium text-gray-800">
+                  {summariseDays(loc.open_days)}
+                </span>
+                <span className="hidden sm:inline">
+                  {' · '}
                   {loc.open_days.includes(0)
-                    ? 'Sun-Mon 1pm-7pm · Tue-Thu 10am-7pm · Fri-Sat 10am-10pm'
-                    : 'Tue-Thu 10am-7pm · Fri-Sat 10am-10pm'}
+                    ? 'Sun–Mon 1pm–7pm, Tue–Thu 10am–7pm, Fri–Sat 10am–10pm'
+                    : 'Tue–Thu 10am–7pm, Fri–Sat 10am–10pm'}
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="font-medium text-gray-600">
-                    {summariseDays(loc.open_days)}
-                  </span>
-                </span>
-                <a
-                  href={`tel:${loc.phone}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1 text-[#7B2D8E] hover:underline"
-                >
-                  <Phone className="h-3 w-3" aria-hidden="true" />
-                  Call
-                </a>
-              </div>
-            </div>
-          </button>
-        )
-      })}
+              </span>
+            </li>
+            <li className="flex items-center gap-3">
+              <a
+                href={`tel:${loc.phone}`}
+                className="pointer-events-auto relative inline-flex items-center gap-1.5 font-medium text-[#7B2D8E] hover:underline"
+              >
+                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                {loc.phone}
+              </a>
+              {preferredId === loc.id ? (
+                <span className="text-gray-500">Your preferred branch</span>
+              ) : null}
+            </li>
+          </ul>
+        </BranchCard>
+      ))}
     </div>
   )
 }
