@@ -176,10 +176,10 @@ export default function CheckoutClient({
           <div className="mb-4">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
-                <h2 className="text-xl font-bold text-gray-900 leading-tight">
+                <h2 className="text-lg font-bold text-gray-900 leading-tight">
                   {plan.name}
                 </h2>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500">
                   Annual
                 </span>
               </div>

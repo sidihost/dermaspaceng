@@ -747,7 +747,7 @@ export default function DashboardPage() {
                     {shouldPromptEmailVerification(user) && (
                       <Link
                         href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
-                        className="text-[11.5px] md:text-[13px] font-semibold text-[#7B2D8E] underline underline-offset-2 decoration-[#7B2D8E]/30 hover:decoration-[#7B2D8E] transition-colors shrink-0"
+                        className="text-[11px] font-semibold text-[#7B2D8E] underline underline-offset-2 decoration-[#7B2D8E]/30 hover:decoration-[#7B2D8E] transition-colors shrink-0"
                       >
                         Verify your email
                       </Link>
@@ -823,7 +823,7 @@ export default function DashboardPage() {
                           {item.label}
                           {item.id === 'support' && supportUnread > 0 && (
                             <span
-                              className="text-[12px] font-semibold text-[#7B2D8E] tabular-nums"
+                              className="text-[10px] font-semibold text-[#7B2D8E] tabular-nums"
                               aria-label={`${supportUnread} new admin ${supportUnread === 1 ? 'reply' : 'replies'}`}
                             >
                               {supportUnread > 9 ? '9+' : supportUnread} new
@@ -915,10 +915,10 @@ export default function DashboardPage() {
           <Snowflake className="w-4 h-4 text-white" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-white leading-snug sm:truncate">
+          <p className="text-xs sm:text-[13px] font-semibold text-white leading-snug sm:truncate">
             Merry Christmas, {user?.firstName} — your Holiday Glow story is ready
           </p>
-          <p className="text-[11.5px] text-white/75 leading-snug mt-0.5 sm:truncate">
+          <p className="text-[11px] text-white/75 leading-snug mt-0.5 sm:truncate">
             Revisit your festive spa recap or send a Dermaspace gift card.
           </p>
         </div>
@@ -926,7 +926,7 @@ export default function DashboardPage() {
       <div className="relative flex items-center gap-1.5 flex-shrink-0">
         <Link
           href={celebrationLinks.christmas}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-[#F5ECF8] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-[#F5ECF8] transition-colors whitespace-nowrap"
         >
           Open
           <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -948,10 +948,10 @@ export default function DashboardPage() {
           <Clock className="w-4 h-4 text-white" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-white leading-snug sm:truncate">
+          <p className="text-xs sm:text-[13px] font-semibold text-white leading-snug sm:truncate">
             Happy New Year {newYearEdition.targetYear}, {user?.firstName}
           </p>
-          <p className="text-[11.5px] text-white/75 leading-snug mt-0.5 sm:truncate">
+          <p className="text-[11px] text-white/75 leading-snug mt-0.5 sm:truncate">
             Your {newYearEdition.recapYear} Year in Review is ready to explore.
           </p>
         </div>
@@ -959,7 +959,7 @@ export default function DashboardPage() {
       <div className="relative flex items-center gap-1.5 flex-shrink-0">
         <Link
           href={celebrationLinks.newYear}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-[#F5ECF8] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-[#F5ECF8] transition-colors whitespace-nowrap"
         >
           Open
           <ArrowRight className="w-3 h-3" aria-hidden="true" />

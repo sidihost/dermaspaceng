@@ -107,10 +107,10 @@ export default function MembershipPage() {
             Memberships
           </p>
           <OrnamentRule color="#FFFFFF" className="mt-2 mb-4" />
-          <h1 className="text-[1.7rem] leading-tight md:text-4xl font-bold text-white mb-3 text-balance">
+          <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 text-balance">
             Memberships that go further across Dermaspace
           </h1>
-          <p className="text-sm md:text-base text-white/90 max-w-xl mx-auto leading-relaxed">
+          <p className="text-sm text-white/90 max-w-xl mx-auto leading-relaxed">
             Two site-wide tiers for everyone who books on Dermaspace —
             plus our flagship Platinum membership at the Dermaspace spa.
           </p>
@@ -170,7 +170,7 @@ export default function MembershipPage() {
             <p className="text-xs font-medium text-[#7B2D8E] uppercase tracking-widest mb-1">
               What every member gets
             </p>
-            <h2 className="text-lg md:text-2xl font-bold text-gray-900">
+            <h2 className="text-lg md:text-xl font-bold text-gray-900">
               The Dermaspace difference
             </h2>
             <OrnamentRule className="mt-3" />
@@ -189,7 +189,7 @@ export default function MembershipPage() {
                   opacity={0.16}
                   className="absolute -top-12 -right-12 w-28 h-28"
                 />
-                <div className="relative w-11 h-11 rounded-xl bg-[#7B2D8E] flex items-center justify-center flex-shrink-0 sm:mb-3">
+                <div className="relative w-10 h-10 rounded-lg bg-[#7B2D8E] flex items-center justify-center flex-shrink-0 sm:mb-3">
                   <benefit.icon className="w-5 h-5 text-white" />
                 </div>
                 <div className="relative min-w-0 pr-8 sm:pr-0">
@@ -227,7 +227,7 @@ export default function MembershipPage() {
               <ol className="relative space-y-5">
                 <span
                   aria-hidden="true"
-                  className="absolute left-[17px] top-4 bottom-4 border-l-2 border-dashed border-[#7B2D8E]/30"
+                  className="absolute left-[15px] top-4 bottom-4 border-l-2 border-dashed border-[#7B2D8E]/30"
                 />
                 {[
                   {
@@ -244,7 +244,7 @@ export default function MembershipPage() {
                   },
                 ].map((step, idx) => (
                   <li key={step.title} className="relative flex gap-3.5">
-                    <div className="w-9 h-9 rounded-full bg-[#7B2D8E] text-white flex items-center justify-center font-bold text-sm flex-shrink-0 border-[3px] border-white">
+                    <div className="w-8 h-8 rounded-full bg-[#7B2D8E] text-white flex items-center justify-center font-bold text-sm flex-shrink-0 border-[3px] border-white">
                       {idx + 1}
                     </div>
                     <div className="pt-1">

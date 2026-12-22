@@ -148,7 +148,7 @@ export default function MembershipPlansInteractive({
                   <span className="sr-only">Most popular plan.</span>
                 )}
                 <div className="mb-4">
-                  <h3 className="text-xl font-bold text-gray-900 leading-tight">
+                  <h3 className="text-lg font-bold text-gray-900 leading-tight">
                     {plan.name}
                   </h3>
                   <p
