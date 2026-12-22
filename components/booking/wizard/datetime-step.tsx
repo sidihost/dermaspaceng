@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { ChevronLeft, ChevronRight, Calendar as CalIcon, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react'
 import type { WizardLocation, WizardServiceChoice } from './types'
 
 interface DateTimeStepProps {
@@ -132,104 +132,115 @@ export function DateTimeStep({
     return false
   }
 
+  const selectedLabel = selectedDate
+    ? new Date(`${selectedDate}T00:00:00.000Z`).toLocaleDateString('en-NG', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        timeZone: 'UTC',
+      })
+    : null
+
   return (
-    <div className="space-y-4">
-      {/* Month header */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setYearMonth(shiftMonth(yearMonth, -1))}
-          disabled={yearMonth <= today.slice(0, 7)}
-          className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
-          aria-label="Previous month"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <div className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <CalIcon className="h-4 w-4 text-[#7B2D8E]" aria-hidden="true" />
-          {monthLabel}
-        </div>
-        <button
-          type="button"
-          onClick={() => setYearMonth(shiftMonth(yearMonth, 1))}
-          className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100"
-          aria-label="Next month"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* Weekday header */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-        {DAY_LABELS.map((d, i) => (
-          <span key={i}>{d}</span>
-        ))}
-      </div>
-
-      {/* Day grid */}
-      <div className="grid grid-cols-7 gap-1">
-        {cells.map((cell) => {
-          const disabled = isDayDisabled(cell.date, cell.weekday, cell.isInMonth)
-          const isSelected = cell.date === selectedDate
-          return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_230px] lg:gap-5">
+      <div className="rounded-2xl border border-gray-100 p-4 sm:p-5">
+        {/* Month header */}
+        <div className="flex items-center justify-between">
+          <p className="text-[15px] font-semibold text-gray-900">{monthLabel}</p>
+          <div className="flex items-center gap-1">
             <button
-              key={cell.date}
               type="button"
-              onClick={() => onChange(cell.date, null)}
-              disabled={disabled}
-              className={[
-                'flex aspect-square items-center justify-center rounded-xl text-sm font-medium transition-colors',
-                disabled
-                  ? 'text-gray-300'
-                  : isSelected
-                    ? 'bg-[#7B2D8E] text-white shadow-sm'
-                    : 'text-gray-900 hover:bg-[#7B2D8E]/10',
-              ].join(' ')}
-              aria-pressed={isSelected}
+              onClick={() => setYearMonth(shiftMonth(yearMonth, -1))}
+              disabled={yearMonth <= today.slice(0, 7)}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] disabled:opacity-30 disabled:hover:border-gray-200 disabled:hover:text-gray-600"
+              aria-label="Previous month"
             >
-              {cell.day}
+              <ChevronLeft className="h-4 w-4" />
             </button>
-          )
-        })}
+            <button
+              type="button"
+              onClick={() => setYearMonth(shiftMonth(yearMonth, 1))}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
+              aria-label="Next month"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Weekday header */}
+        <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-gray-400">
+          {DAY_LABELS.map((d, i) => (
+            <span key={i} className="py-1">{d}</span>
+          ))}
+        </div>
+
+        {/* Day grid */}
+        <div className="mt-1 grid grid-cols-7 gap-1">
+          {cells.map((cell) => {
+            const disabled = isDayDisabled(cell.date, cell.weekday, cell.isInMonth)
+            const isSelected = cell.date === selectedDate
+            const isToday = cell.date === today
+            return (
+              <button
+                key={cell.date}
+                type="button"
+                onClick={() => onChange(cell.date, null)}
+                disabled={disabled}
+                className={[
+                  'relative mx-auto flex aspect-square w-full max-w-11 items-center justify-center rounded-full text-sm transition-colors',
+                  !cell.isInMonth
+                    ? 'text-transparent'
+                    : disabled
+                      ? 'text-gray-300'
+                      : isSelected
+                        ? 'bg-[#7B2D8E] font-semibold text-white'
+                        : 'font-medium text-gray-900 hover:bg-[#7B2D8E]/10',
+                ].join(' ')}
+                aria-pressed={isSelected}
+                aria-hidden={!cell.isInMonth || undefined}
+                tabIndex={cell.isInMonth ? undefined : -1}
+              >
+                {cell.day}
+                {isToday && cell.isInMonth ? (
+                  <span
+                    aria-hidden="true"
+                    className={[
+                      'absolute bottom-1 h-1 w-1 rounded-full',
+                      isSelected ? 'bg-white' : 'bg-[#7B2D8E]',
+                    ].join(' ')}
+                  />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Time slots */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-            Available times
-          </p>
-          {selectedDate ? (
-            <p className="text-[11px] text-gray-500">
-              {new Date(`${selectedDate}T00:00:00.000Z`).toLocaleDateString('en-NG', {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short',
-                timeZone: 'UTC',
-              })}
-            </p>
-          ) : null}
-        </div>
+      <div className="rounded-2xl border border-gray-100 p-4 sm:p-5">
+        <p className="text-[15px] font-semibold text-gray-900">Time</p>
+        <p className="mt-0.5 text-[12px] text-gray-500">
+          {selectedLabel ?? 'Pick a date to see open slots.'}
+        </p>
 
-        {!selectedDate ? (
-          <p className="text-sm text-gray-500">Pick a date to see open slots.</p>
-        ) : isLoading ? (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {!selectedDate ? null : isLoading ? (
+          <div className="mt-4 grid grid-cols-3 gap-2 lg:grid-cols-2">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-9 animate-pulse rounded-lg bg-gray-100" />
+              <div key={i} className="h-11 animate-pulse rounded-xl bg-gray-100" />
             ))}
           </div>
         ) : error || data?.error ? (
-          <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-[12px] text-red-700">
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-[12px] text-red-700">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{data?.error || 'Could not load slots.'}</span>
           </div>
         ) : slots.length === 0 ? (
-          <p className="text-sm text-gray-500">
+          <p className="mt-4 text-sm text-gray-500">
             Fully booked for this day. Try another date.
           </p>
         ) : (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-3 gap-2 lg:grid-cols-2">
             {slots.map((slot) => {
               const isSelected = selectedTime === slot
               return (
@@ -237,10 +248,11 @@ export function DateTimeStep({
                   key={slot}
                   type="button"
                   onClick={() => onChange(selectedDate, slot)}
+                  aria-pressed={isSelected}
                   className={[
-                    'rounded-lg border px-2 py-2 text-sm font-medium transition-colors',
+                    'h-11 rounded-xl border text-sm font-medium tabular-nums transition-colors',
                     isSelected
-                      ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white shadow-sm'
+                      ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
                       : 'border-gray-200 bg-white text-gray-900 hover:border-[#7B2D8E] hover:text-[#7B2D8E]',
                   ].join(' ')}
                 >

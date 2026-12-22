@@ -303,17 +303,17 @@ export default function BookingDetailPage({
 
       <section className="mx-auto max-w-lg px-4 py-6 print:py-0 print:px-0 print:max-w-none">
         {showSuccess && booking.status === 'confirmed' ? (
-          <div className="mb-3.5 flex items-start gap-2.5 rounded-xl border border-[#7B2D8E]/20 bg-[#F7F2FA] px-3.5 py-2.5 print:hidden">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
-            <div>
-              <p className="text-xs font-semibold text-[#5A1D6A]">
-                You&apos;re booked in!
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#7B2D8E]">
-                A copy has been sent to {booking.customer_email}. See you on{' '}
-                {dateLabel} at {booking.appointment_time}.
-              </p>
-            </div>
+          <div className="mb-5 text-center print:hidden">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
+              <CheckCircle2 className="h-6 w-6" />
+            </span>
+            <h2 className="mt-4 font-serif text-[26px] font-semibold tracking-tight text-gray-900 sm:text-3xl">
+              You&apos;re booked in!
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-gray-600 text-pretty">
+              A copy has been sent to {booking.customer_email}. See you on{' '}
+              {dateLabel} at {booking.appointment_time}.
+            </p>
           </div>
         ) : null}
 
@@ -332,11 +332,10 @@ export default function BookingDetailPage({
         {/* Toolbar — print-hidden */}
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-semibold text-gray-700 border border-[#7B2D8E]/20">
-              <ReceiptIcon className="h-3 w-3 text-[#7B2D8E]" />
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold tracking-wide text-gray-700">
+              <ReceiptIcon className="h-3.5 w-3.5 text-[#7B2D8E]" />
               {booking.booking_reference}
             </span>
-            <StatusPill status={booking.status} payment={booking.payment_status} />
           </div>
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
             {(booking.status === 'pending' || booking.status === 'confirmed') &&
@@ -417,7 +416,7 @@ export default function BookingDetailPage({
               <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-gray-400">
                 Booking reference
               </p>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-[#7B2D8E] tracking-tight">
+              <p className="mt-0.5 text-sm font-semibold tracking-wide text-[#7B2D8E]">
                 {booking.booking_reference}
               </p>
             </div>
@@ -538,7 +537,7 @@ export default function BookingDetailPage({
                 </p>
               )}
               {booking.payment_reference && (
-                <p className="text-[10px] font-mono text-white/70 mt-0.5 truncate max-w-[160px]">
+                <p className="mt-0.5 max-w-[160px] truncate text-[10px] tracking-wide text-white/70">
                   {booking.payment_reference}
                 </p>
               )}
@@ -744,6 +743,8 @@ function Reassure({
   )
 }
 
+// Status as a coloured dot + label (no pill), so it reads as plain
+// information inside the receipt rather than a decorative badge.
 function StatusPill({
   status,
   payment,
@@ -751,12 +752,7 @@ function StatusPill({
   status: Booking['status']
   payment: Booking['payment_status']
 }) {
-  const tone =
-    status === 'cancelled' || status === 'no_show'
-      ? 'brand-muted'
-      : status === 'completed' || status === 'confirmed'
-        ? 'solid'
-        : 'soft'
+  const muted = status === 'cancelled' || status === 'no_show'
   const label = (() => {
     if (status === 'cancelled') {
       return payment === 'refunded' ? 'Cancelled · Refunded' : 'Cancelled'
@@ -766,16 +762,16 @@ function StatusPill({
     if (status === 'confirmed') return 'Confirmed'
     return payment === 'unpaid' ? 'Awaiting payment' : 'Pending'
   })()
-  const cls =
-    tone === 'brand-muted'
-      ? 'bg-gray-100 text-gray-700 ring-gray-200'
-      : tone === 'solid'
-        ? 'bg-[#7B2D8E] text-white ring-[#7B2D8E]'
-        : 'bg-[#F7F2FA] text-[#7B2D8E] ring-[#7B2D8E]/25'
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${cls}`}
+      className={`inline-flex items-center gap-1.5 text-[12px] font-semibold ${
+        muted ? 'text-gray-500' : 'text-[#7B2D8E]'
+      }`}
     >
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 rounded-full ${muted ? 'bg-gray-400' : 'bg-[#7B2D8E]'}`}
+      />
       {label}
     </span>
   )
