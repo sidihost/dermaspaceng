@@ -37,83 +37,83 @@ type Room = {
 const rooms: Room[] = [
   // Victoria Island
   {
-    src: '/images/spaces/vi-reception-area.jpg',
+    src: '/images/spaces-hd/vi-reception-area.jpg',
     alt: 'Reception Area',
     category: 'Victoria Island',
     caption: 'Warm lighting and reception welcome at our VI studio.',
   },
   {
-    src: '/images/spaces/vi-main-lobby.jpg',
+    src: '/images/spaces-hd/vi-main-lobby.jpg',
     alt: 'Main Lobby',
     category: 'Victoria Island',
     caption: 'Calm arrival lounge where every appointment begins.',
     imagePosition: 'object-[center_62%]',
   },
   {
-    src: '/images/spaces/vi-reception-desk.jpg',
+    src: '/images/spaces-hd/vi-reception-desk.jpg',
     alt: 'Reception Desk',
     category: 'Victoria Island',
     caption: 'Seamless check-in with our front-of-house team.',
   },
   {
-    src: '/images/spaces/vi-nail-station.jpg',
+    src: '/images/spaces-hd/vi-nail-station.jpg',
     alt: 'Nail Station',
     category: 'Victoria Island',
     caption: 'Dedicated manicure and pedicure treatment suite.',
     imagePosition: 'object-[center_68%]',
   },
   {
-    src: '/images/spaces/vi-treatment-room.jpg',
+    src: '/images/spaces-hd/vi-treatment-room.jpg',
     alt: 'Treatment Room',
     category: 'Victoria Island',
     caption: 'Private facial and skincare treatment room.',
     imagePosition: 'object-[center_58%]',
   },
   {
-    src: '/images/spaces/vi-treatment-suite.jpg',
+    src: '/images/spaces-hd/vi-treatment-suite.jpg',
     alt: 'Treatment Suite',
     category: 'Victoria Island',
     caption: 'Spacious flagship suite for restorative rituals.',
   },
   {
-    src: '/images/spaces/vi-massage-room.jpg',
+    src: '/images/spaces-hd/vi-massage-room.jpg',
     alt: 'Massage Room',
     category: 'Victoria Island',
     caption: 'Low-lit room built for unhurried massage therapy.',
   },
   // Ikoyi
   {
-    src: '/images/spaces/ikoyi-reception.jpg',
+    src: '/images/spaces-hd/ikoyi-reception.jpg',
     alt: 'Reception',
     category: 'Ikoyi',
     caption: 'Welcome desk at Dermaspace Ikoyi.',
   },
   {
-    src: '/images/spaces/ikoyi-lounge-area.jpg',
+    src: '/images/spaces-hd/ikoyi-lounge-area.jpg',
     alt: 'Lounge Area',
     category: 'Ikoyi',
     caption: 'Soft seating and natural daylight.',
   },
   {
-    src: '/images/spaces/ikoyi-pedicure-lounge.jpg',
+    src: '/images/spaces-hd/ikoyi-pedicure-lounge.jpg',
     alt: 'Pedicure Lounge',
     category: 'Ikoyi',
     caption: 'Comfortable pedicure lounge for quiet relaxation.',
   },
   {
-    src: '/images/spaces/ikoyi-treatment-room.jpg',
+    src: '/images/spaces-hd/ikoyi-treatment-room.jpg',
     alt: 'Private Treatment Room',
     category: 'Ikoyi',
     caption: 'Calm, serene private facial room.',
   },
   {
-    src: '/images/spaces/ikoyi-entrance.jpg',
+    src: '/images/spaces-hd/ikoyi-entrance.jpg',
     alt: 'Ikoyi Entrance',
     category: 'Ikoyi',
     caption: 'Step off the street into calm.',
   },
   {
-    src: '/images/spaces/ikoyi-dispensary.jpg',
+    src: '/images/spaces-hd/ikoyi-dispensary.jpg',
     alt: 'Studio Dispensary',
     category: 'Ikoyi',
     caption: 'Skincare formulations organized for every session.',
@@ -460,7 +460,7 @@ export default function GalleryPage() {
                       src={room.src}
                       alt={room.alt}
                       fill
-                      quality={95}
+                      unoptimized
                       priority={i < 3}
                       referrerPolicy="no-referrer"
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 640px"
@@ -551,7 +551,7 @@ export default function GalleryPage() {
                   src={activeLightboxRoom.src}
                   alt={activeLightboxRoom.alt}
                   fill
-                  quality={95}
+                  unoptimized
                   priority
                   referrerPolicy="no-referrer"
                   sizes="100vw"

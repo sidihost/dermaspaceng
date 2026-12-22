@@ -19,7 +19,7 @@ const services = [
     title: 'Facial Treatments',
     desc: 'Cleansing, peels and acne care',
     tag: 'Skin health',
-    image: '/images/dermaspace-facial-care.jpg',
+    image: '/images/dermaspace-facial-care-hd.jpg',
     imagePosition: 'object-center',
     href: '/services/facial-treatments',
   },
@@ -27,7 +27,7 @@ const services = [
     title: 'Nail Care',
     desc: 'Mani, pedi, gel and soak-off',
     tag: 'Hands & feet',
-    image: '/images/dermaspace-nail-care.jpg',
+    image: '/images/dermaspace-nail-care-hd.jpg',
     imagePosition: 'object-[center_62%]',
     href: '/services/nail-care',
   },
@@ -68,6 +68,7 @@ export default function ServicesSection() {
                   src={service.image}
                   alt={service.title}
                   fill
+                  unoptimized={service.image.startsWith('/images/')}
                   quality={95}
                   sizes="(min-width: 1024px) 828px, (min-width: 640px) 50vw, 100vw"
                   referrerPolicy="no-referrer"

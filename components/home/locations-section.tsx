@@ -53,7 +53,7 @@ const LOCATIONS: LocationInfo[] = [
     phone: '+234 906 183 6625',
     whatsapp: '+2349061836625',
     hours: 'Sun & Mon: 1pm – 7pm · Tue – Thu: 10am – 7pm · Fri & Sat: 10am – 10pm',
-    image: '/images/spaces/vi-reception-area.jpg',
+    image: '/images/spaces-hd/vi-reception-area.jpg',
   },
   {
     id: 'ikoyi',
@@ -62,7 +62,7 @@ const LOCATIONS: LocationInfo[] = [
     phone: '+234 901 313 4945',
     whatsapp: '+2349013134945',
     hours: 'Tue – Thu: 10am – 7pm · Fri & Sat: 10am – 10pm (Closed Sun & Mon)',
-    image: '/images/spaces/ikoyi-reception.jpg',
+    image: '/images/spaces-hd/ikoyi-reception.jpg',
   },
 ]
 

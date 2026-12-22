@@ -120,7 +120,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Radiance Starts Here",
     description:
       "Transform your skin with our expert facial treatments. From deep cleansing to advanced therapies, we offer solutions for every skin type and concern.",
-    image: "/images/dermaspace-facial-care.jpg",
+    image: "/images/dermaspace-facial-care-hd.jpg",
     treatments: [
       {
         id: "deep-cleansing-facial",
@@ -1240,7 +1240,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Beauty at Your Fingertips",
     description:
       "Pamper your hands and feet with our premium nail services. We use only the finest products for beautiful, healthy nails.",
-    image: "/images/dermaspace-nail-care.jpg",
+    image: "/images/dermaspace-nail-care-hd.jpg",
     treatments: [
       {
         id: "classic-manicure",
