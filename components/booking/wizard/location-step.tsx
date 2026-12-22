@@ -1,6 +1,6 @@
 'use client'
 
-import { MapPin, Clock, Phone } from 'lucide-react'
+import { MapPin, Clock, Phone, Check } from 'lucide-react'
 import type { WizardLocation } from './types'
 
 interface LocationStepProps {
@@ -84,10 +84,10 @@ export function LocationStep({
             type="button"
             onClick={() => onSelect(loc.id)}
             className={[
-              'group flex w-full gap-3 rounded-2xl border p-3 text-left transition-all',
+              'group relative flex w-full gap-3 rounded-2xl border p-3 text-left transition-all',
               isSelected
-                ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 shadow-sm'
-                : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
+                ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 ring-1 ring-[#7B2D8E]'
+                : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/[0.02]',
             ].join(' ')}
           >
             <span
@@ -100,7 +100,7 @@ export function LocationStep({
               <MapPin className="h-[18px] w-[18px]" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-900">{loc.name}</p>
+              <p className="pr-7 text-sm font-semibold text-gray-900">{loc.name}</p>
               <p className="mt-0.5 text-[12px] text-gray-500 line-clamp-2">{loc.address}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
                 <span className="inline-flex items-center gap-1">
@@ -126,6 +126,20 @@ export function LocationStep({
                 </a>
               </div>
             </div>
+            {/* Radio mark: hollow ring, filled purple with a check
+                once this branch is picked. Pinned to the corner beside
+                the branch name so the card's text keeps its width. */}
+            <span
+              aria-hidden="true"
+              className={[
+                'absolute right-3 top-3 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                isSelected
+                  ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
+                  : 'border-gray-300 bg-white text-transparent group-hover:border-[#7B2D8E]/50',
+              ].join(' ')}
+            >
+              <Check className="h-3 w-3" strokeWidth={3} />
+            </span>
           </button>
         )
       })}

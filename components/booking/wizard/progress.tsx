@@ -29,7 +29,15 @@ export function WizardProgress({ steps, current }: WizardProgressProps) {
           const isDone = i < current
           const isCurrent = i === current
           return (
-            <li key={step.key} className="flex min-w-0 flex-1 items-center gap-1.5">
+            <li
+              key={step.key}
+              className={[
+                'flex min-w-0 items-center gap-1.5',
+                // The current step gets more room so its label is
+                // shown in full on phones instead of "Locati…".
+                isCurrent ? 'flex-[2] sm:flex-1' : 'flex-1',
+              ].join(' ')}
+            >
               <span
                 aria-current={isCurrent ? 'step' : undefined}
                 className={[
@@ -37,8 +45,8 @@ export function WizardProgress({ steps, current }: WizardProgressProps) {
                   isDone
                     ? 'bg-[#7B2D8E] text-white'
                     : isCurrent
-                      ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-2 ring-[#7B2D8E]'
-                      : 'bg-gray-100 text-gray-400',
+                      ? 'bg-[#7B2D8E] text-white ring-4 ring-[#7B2D8E]/15'
+                      : 'bg-white text-gray-400 ring-1 ring-inset ring-gray-200',
                 ].join(' ')}
               >
                 {isDone ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
@@ -49,10 +57,12 @@ export function WizardProgress({ steps, current }: WizardProgressProps) {
                   the user can scan ahead. */}
               <span
                 className={[
-                  'truncate text-[11px] font-medium',
+                  'truncate text-[11px]',
                   isCurrent
-                    ? 'text-gray-900'
-                    : 'text-gray-400 hidden sm:inline',
+                    ? 'font-semibold text-[#7B2D8E]'
+                    : isDone
+                      ? 'hidden font-medium text-gray-700 sm:inline'
+                      : 'hidden font-medium text-gray-400 sm:inline',
                 ].join(' ')}
               >
                 {step.label}
@@ -60,7 +70,7 @@ export function WizardProgress({ steps, current }: WizardProgressProps) {
               {i < steps.length - 1 ? (
                 <span
                   className={[
-                    'ml-1 hidden h-px flex-1 sm:block',
+                    'ml-1 h-0.5 min-w-2 flex-1 rounded-full',
                     isDone ? 'bg-[#7B2D8E]' : 'bg-gray-200',
                   ].join(' ')}
                   aria-hidden="true"
