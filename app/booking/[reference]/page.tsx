@@ -23,7 +23,7 @@ import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 import {
-  CheckCircle2,
+  Check,
   Calendar,
   Clock,
   MapPin,
@@ -56,6 +56,7 @@ import {
   ReceiptCrownBand,
   ReceiptTearDivider,
 } from '@/components/receipt/receipt-chrome'
+import { latticePattern } from '@/components/membership/membership-ornaments'
 import {
   Dialog,
   DialogContent,
@@ -303,9 +304,22 @@ export default function BookingDetailPage({
 
       <section className="mx-auto max-w-lg px-4 py-6 print:py-0 print:px-0 print:max-w-none">
         {showSuccess && booking.status === 'confirmed' ? (
-          <div className="mb-3.5 flex items-start gap-2.5 rounded-xl border border-[#7B2D8E]/20 bg-[#F7F2FA] px-3.5 py-2.5 print:hidden">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
-            <div>
+          // Success note — same text sizes. A purple lattice rail on the
+          // left (the receipt and membership ornament, flat, no
+          // gradients) holds a white seal with the tick; the words sit
+          // in their own column on the plain lilac, so the pattern
+          // never runs under them.
+          <div className="mb-3.5 flex overflow-hidden rounded-xl border border-[#7B2D8E]/25 bg-[#F7F2FA] print:hidden">
+            <span
+              aria-hidden="true"
+              className="flex w-7 shrink-0 justify-center bg-[#7B2D8E] pt-2.5"
+              style={latticePattern('#FFFFFF', 0.3, 12)}
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#7B2D8E] ring-1 ring-white/40 ring-offset-1 ring-offset-[#7B2D8E]">
+                <Check className="h-3 w-3" strokeWidth={3} />
+              </span>
+            </span>
+            <div className="min-w-0 flex-1 py-2.5 pl-3 pr-3.5">
               <p className="text-xs font-semibold text-[#5A1D6A]">
                 You&apos;re booked in!
               </p>
