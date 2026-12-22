@@ -45,6 +45,7 @@ import {
   DermaspaceWordmark,
 } from '@/components/shared/dermaspace-emblem'
 import { useNotify } from '@/components/shared/notify'
+import { HangingBauble } from '@/components/shared/christmas-ornaments'
 import {
   formatLongDate,
   formatNairaCompact,
@@ -688,6 +689,16 @@ function SongToggleButton({
   )
 }
 
+// Berries along the Christmas backdrop garland: two mirrored quadratic
+// swags, M0 40 Q300 150 600 64 and back out to 1200 40 (x is linear in t).
+const GARLAND_BERRIES = [0.25, 0.5, 0.75].flatMap((t) => {
+  const y = Number(((1 - t) ** 2 * 40 + 2 * (1 - t) * t * 150 + t ** 2 * 64).toFixed(2))
+  return [
+    { x: 600 * t, y },
+    { x: 1200 - 600 * t, y },
+  ]
+})
+
 /**
  * Architectural monochrome hairline background SVG tailored cleanly per occasion.
  * Zero gradients, zero shadows — crisp hairline circles, evergreen compass lines, or clock ticks.
@@ -747,11 +758,11 @@ function StoryBackdropLines({ occasion }: { occasion: CelebrationOccasion }) {
           <line x1="1010" y1="0" x2="1010" y2="180" />
           <circle cx="1010" cy="216" r="36" />
           <circle cx="1010" cy="216" r="22" />
-          {/* Architectural 8-point winter compass star above stage */}
-          <line x1="600" y1="68" x2="600" y2="112" />
-          <line x1="578" y1="90" x2="622" y2="90" />
-          <line x1="585" y1="75" x2="615" y2="105" />
-          <line x1="615" y1="75" x2="585" y2="105" />
+          {/* Hairline garland swag across the top with pearl berries */}
+          <path d="M0 40 Q300 150 600 64 Q900 150 1200 40" />
+          {GARLAND_BERRIES.map((b) => (
+            <circle key={b.x} cx={b.x} cy={b.y} r="3" fill="rgba(255,255,255,0.1)" />
+          ))}
         </g>
       )}
 
@@ -783,14 +794,6 @@ function OccasionHaloMotif({ occasion }: { occasion: CelebrationOccasion }) {
       >
         <circle cx="160" cy="48" r="56" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
         <circle cx="160" cy="48" r="84" fill="none" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 5" strokeWidth="1" />
-        <g stroke="rgba(255,255,255,0.22)" strokeWidth="1.1" strokeLinecap="round">
-          <line x1="58" y1="38" x2="58" y2="58" />
-          <line x1="49.3" y1="43" x2="66.7" y2="53" />
-          <line x1="66.7" y1="43" x2="49.3" y2="53" />
-          <line x1="262" y1="38" x2="262" y2="58" />
-          <line x1="253.3" y1="43" x2="270.7" y2="53" />
-          <line x1="270.7" y1="43" x2="253.3" y2="53" />
-        </g>
       </svg>
     )
   }
@@ -868,6 +871,12 @@ function SlideIntro({
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#3E104B] px-5 py-6 text-center sm:px-6 sm:py-7">
       <OccasionHaloMotif occasion={theme.occasion} />
+      {theme.occasion === 'christmas' && (
+        <>
+          <HangingBauble className="pointer-events-none absolute top-0 left-5 h-auto w-9 sm:left-7" />
+          <HangingBauble className="pointer-events-none absolute top-0 right-6 h-auto w-8 sm:right-8" />
+        </>
+      )}
 
       <div className="relative flex flex-col items-center">
         <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-[#F5ECFA] bg-white text-[#7B2D8E]">

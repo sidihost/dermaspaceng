@@ -6,7 +6,7 @@ import {
   Crown,
   Wallet,
   Receipt,
-  Sparkles,
+  Star,
   Percent,
   Calendar,
   ChevronRight,
@@ -122,17 +122,20 @@ function BenefitRow({
   sublabel?: string
 }) {
   return (
-    <div className="flex items-center gap-3 py-2.5">
+    // Phones & tablets: a row (icon, label, value on the right).
+    // Desktop (lg+): one column per benefit, figure first, so the card
+    // reads as a single strip instead of rows stretched across 1200px.
+    <div className="flex items-center gap-3 py-2.5 lg:flex-col lg:items-start lg:gap-2 lg:py-1 lg:px-5 lg:first:pl-0 lg:last:pr-0">
       <span className="w-9 h-9 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
         <Icon className="w-4 h-4 text-[#7B2D8E]" aria-hidden="true" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:order-2 lg:flex-none">
         <p className="text-[13px] font-medium text-gray-900 leading-tight">{label}</p>
         {sublabel && (
           <p className="text-[11px] text-gray-500 leading-tight mt-0.5">{sublabel}</p>
         )}
       </div>
-      <span className="text-[13px] font-semibold text-gray-900 tabular-nums flex-shrink-0">
+      <span className="text-[13px] lg:order-1 lg:text-lg lg:font-bold lg:leading-tight font-semibold text-gray-900 tabular-nums flex-shrink-0">
         {value}
       </span>
     </div>
@@ -180,10 +183,10 @@ export function MembershipCard({
       --------------------------------------------------------------- */}
       <div className="border-b border-gray-100 p-4 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#7B2D8E] text-white text-[10px] font-bold tracking-wider">
-            <Crown className="w-3 h-3" aria-hidden="true" />
+          <p className="inline-flex items-center gap-1.5 text-[#7B2D8E] text-[11px] font-bold tracking-[0.16em]">
+            <Crown className="w-3.5 h-3.5" aria-hidden="true" />
             {tierLabel}
-          </span>
+          </p>
           <h3 className="mt-1.5 text-lg font-bold text-gray-900 leading-tight truncate">
             {displayName}
           </h3>
@@ -219,16 +222,16 @@ export function MembershipCard({
           already been spent, what was earned at signup, what discount
           the tier unlocks (only when non-zero), and time remaining.
       --------------------------------------------------------------- */}
-      <div className="px-4 pt-3 pb-1">
-        <h4 className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+      <div className="px-4 pt-3 pb-1 lg:pb-4">
+        <h4 className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1 lg:mb-3">
           Membership benefits enjoyed so far
         </h4>
 
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-gray-100 lg:divide-y-0 lg:divide-x lg:grid lg:grid-flow-col lg:auto-cols-fr">
           {/* Glow Points - the headline loyalty reward, shown first
               because it's the benefit every tier earns. */}
           <BenefitRow
-            icon={Sparkles}
+            icon={Star}
             label="Glow Points balance"
             sublabel="Unlocks features across Dermaspace"
             value={formatGlowPoints(membership.glowPoints)}

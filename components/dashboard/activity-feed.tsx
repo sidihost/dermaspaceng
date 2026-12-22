@@ -122,26 +122,28 @@ export default function ActivityFeed() {
     }
   }
 
+  // Status is plain text with a small icon (no pills), in brand tones:
+  // done = brand purple, waiting = gray, declined = muted gray.
   const getStatusColor = (status: string) => {
-    const colors: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
-      pending: { bg: "bg-amber-100", text: "text-amber-700", icon: <Clock className="w-3 h-3" /> },
-      approved: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
-      confirmed: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
-      completed: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
-      resolved: { bg: "bg-[#7B2D8E]/10", text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
-      rejected: { bg: "bg-red-100", text: "text-red-700", icon: <XCircle className="w-3 h-3" /> },
-      cancelled: { bg: "bg-red-100", text: "text-red-700", icon: <XCircle className="w-3 h-3" /> },
-      open: { bg: "bg-orange-100", text: "text-orange-700", icon: <AlertCircle className="w-3 h-3" /> },
-      in_progress: { bg: "bg-purple-100", text: "text-purple-700", icon: <RefreshCw className="w-3 h-3" /> },
+    const colors: Record<string, { text: string; icon: React.ReactNode }> = {
+      pending: { text: "text-gray-500", icon: <Clock className="w-3 h-3" /> },
+      approved: { text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      confirmed: { text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      completed: { text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      resolved: { text: "text-[#7B2D8E]", icon: <CheckCircle2 className="w-3 h-3" /> },
+      rejected: { text: "text-gray-400", icon: <XCircle className="w-3 h-3" /> },
+      cancelled: { text: "text-gray-400", icon: <XCircle className="w-3 h-3" /> },
+      open: { text: "text-[#5A1D6A]", icon: <AlertCircle className="w-3 h-3" /> },
+      in_progress: { text: "text-[#9B4DB0]", icon: <RefreshCw className="w-3 h-3" /> },
     }
     return colors[status] || colors.pending
   }
 
   const getTypeIcon = (type: string) => {
     const icons: Record<string, { icon: React.ReactNode; color: string }> = {
-      gift_card: { icon: <Gift className="w-5 h-5" />, color: "text-pink-600 bg-pink-100" },
-      complaint: { icon: <MessageSquare className="w-5 h-5" />, color: "text-orange-600 bg-orange-100" },
-      consultation: { icon: <Calendar className="w-5 h-5" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
+      gift_card: { icon: <Gift className="w-[18px] h-[18px]" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
+      complaint: { icon: <MessageSquare className="w-[18px] h-[18px]" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
+      consultation: { icon: <Calendar className="w-[18px] h-[18px]" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
     }
     return icons[type] || icons.complaint
   }
@@ -218,7 +220,10 @@ export default function ActivityFeed() {
           >
             Notifications
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-3 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+              <span
+                className="ml-1.5 text-[12px] font-semibold text-[#7B2D8E] tabular-nums"
+                aria-label={`${unreadCount} unread`}
+              >
                 {unreadCount}
               </span>
             )}
@@ -264,15 +269,18 @@ export default function ActivityFeed() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.text}`}>
+                          <span className={`inline-flex items-center gap-1 text-xs font-medium capitalize ${statusConfig.text}`}>
                             {statusConfig.icon}
                             {item.status.replace(/_/g, " ")}
                           </span>
                           {hasReplies && (
-                            <span className="inline-flex items-center gap-1 text-xs text-[#7B2D8E]">
-                              <MessageSquare className="w-3 h-3" />
-                              {item.replies.length} reply
-                            </span>
+                            <>
+                              <span className="text-gray-300 text-xs" aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 text-xs text-[#7B2D8E]">
+                                <MessageSquare className="w-3 h-3" />
+                                {item.replies.length} reply
+                              </span>
+                            </>
                           )}
                         </div>
                       </div>
@@ -366,7 +374,7 @@ export default function ActivityFeed() {
             >
               {/* Status */}
               <div className="flex items-center gap-3">
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium ${getStatusColor(selectedItem.status).bg} ${getStatusColor(selectedItem.status).text}`}>
+                <span className={`inline-flex items-center gap-1.5 text-sm font-medium capitalize ${getStatusColor(selectedItem.status).text}`}>
                   {getStatusColor(selectedItem.status).icon}
                   {selectedItem.status.replace(/_/g, " ")}
                 </span>

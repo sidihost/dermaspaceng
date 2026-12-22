@@ -1493,12 +1493,36 @@ input[type='search']::-ms-reveal {
   animation: christmas-flake-fall var(--flake-dur, 14s) linear var(--flake-delay, 0s) infinite;
 }
 
+/* Tree garland lights: a slow, staggered opacity twinkle (no glow, no blur). */
+@keyframes christmas-twinkle {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+
+/* Hairline halo around the tree's snow-crystal topper. */
+@keyframes christmas-topper-glow {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50%      { transform: scale(1.12); opacity: 1; }
+}
+
+.christmas-twinkle {
+  animation: christmas-twinkle 3s ease-in-out infinite;
+}
+
+.christmas-topper-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: christmas-topper-glow 4.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .christmas-sway-a,
   .christmas-sway-b,
   .christmas-botanical-breathe,
   .christmas-flame-flicker,
-  .christmas-flake-fall {
+  .christmas-flake-fall,
+  .christmas-twinkle,
+  .christmas-topper-glow {
     animation: none !important;
   }
 }

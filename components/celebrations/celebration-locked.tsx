@@ -13,6 +13,10 @@ import {
   DermaspaceEmblem,
   DermaspaceWordmark,
 } from '@/components/shared/dermaspace-emblem'
+import {
+  HangingBauble,
+  HangingBaubles,
+} from '@/components/shared/christmas-ornaments'
 import { MONTHS_FULL, ordinalSuffix, parseIsoDateParts } from '@/lib/birthday'
 import type { CelebrationOccasion } from '@/lib/celebrations'
 import type { CelebrationDenyReason } from '@/lib/celebration-tokens'
@@ -150,8 +154,14 @@ export default function CelebrationLocked({
       </header>
 
       <main className="mx-auto my-8 w-full max-w-md">
-        <div className="rounded-3xl border border-white/25 bg-[#3E104B] px-6 py-7 text-center sm:px-8 sm:py-8">
-          <div className="mx-auto flex items-center justify-center gap-2">
+        <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#3E104B] px-6 py-7 text-center sm:px-8 sm:py-8">
+          {occasion === 'christmas' && (
+            <>
+              <HangingBaubles className="pointer-events-none absolute top-0 left-3 h-auto w-[72px] sm:left-5 sm:w-20" />
+              <HangingBauble className="pointer-events-none absolute top-0 right-6 h-auto w-7 sm:right-8" />
+            </>
+          )}
+          <div className="relative mx-auto flex items-center justify-center gap-2">
             <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-[#F5ECFA] bg-white text-[#7B2D8E]">
               <OccasionIcon className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -160,7 +170,7 @@ export default function CelebrationLocked({
             </span>
           </div>
 
-          <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#5A1D6A] px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#F5ECFA]">
+          <p className="relative mt-4 inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#F5ECFA]/85">
             <Calendar className="h-3 w-3" aria-hidden="true" />
             {copy.badge}
           </p>

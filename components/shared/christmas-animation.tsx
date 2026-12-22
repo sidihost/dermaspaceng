@@ -3,11 +3,12 @@
 /**
  * Christmas / Festive Snowfall & Bells Animation
  * ---------------------------------------------------------------
- * Luxury winter holiday animation designed specifically for Dermaspace.
+ * Quiet winter snowfall with a few swinging bells, designed for Dermaspace.
  *
  * Design constraints strictly enforced:
- *   - Brand color palette: Pure White (#FFFFFF), Signature Purple (#7B2D8E),
- *     Deep Plum (#5A1D6A), and warm Holiday Champagne Gold (#D4AF37).
+ *   - Brand color palette only: Signature Purple (#7B2D8E), Deep Plum
+ *     (#5A1D6A), Orchid (#9B4DB0), Lilac (#D8B4FE) and White.
+ *   - Six-arm snow crystals and round flakes only — no four-point stars.
  *   - Flat design: ZERO gradients (no linear-gradient, no radial-gradient).
  *   - ZERO drop-shadows or box-shadows.
  *   - ZERO Zap or Sparkles icons.
@@ -37,7 +38,7 @@ interface SnowflakeParticle {
   rotationSpeed: number
   opacity: number
   color: string
-  type: 'bell' | 'crystal' | 'star' | 'circle'
+  type: 'bell' | 'crystal' | 'circle'
 }
 
 const fetcher = (url: string) =>
@@ -80,11 +81,12 @@ export default function ChristmasAnimation() {
     let animationFrameId = 0
     let isRunning = true
 
-    // Check prefers-reduced-motion for a gentle, slow drift
+    // prefers-reduced-motion: no falling snow at all.
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) return
 
     let cssWidth = window.innerWidth || document.documentElement.clientWidth || 1024
     let cssHeight = window.innerHeight || document.documentElement.clientHeight || 768
@@ -110,29 +112,23 @@ export default function ChristmasAnimation() {
 
     // Flat colors from Dermaspace palette:
     // Visible against both pure white cards/sections and dark purple hero banners.
-    const FLAKE_COLORS = ['#7B2D8E', '#5A1D6A', '#D4AF37', '#9333EA', '#7B2D8E']
-    const BELL_COLORS = ['#7B2D8E', '#D4AF37', '#7B2D8E', '#5A1D6A']
+    const FLAKE_COLORS = ['#7B2D8E', '#9B4DB0', '#5A1D6A', '#D8B4FE', '#7B2D8E']
+    const BELL_COLORS = ['#7B2D8E', '#5A1D6A', '#9B4DB0']
 
     // Subtle, delicate particle count for low visual clutter and low GPU/CPU overhead
-    const count = reducedMotion
-      ? 6
-      : cssWidth < 640
-        ? 10
-        : 16
+    const count = cssWidth < 640 ? 10 : 16
 
     const particles: SnowflakeParticle[] = []
 
     for (let i = 0; i < count; i++) {
       const typeChoice = Math.random()
-      // ~15% delicate bells, 30% 6-arm crystals, 25% stars, 30% circular snow
+      // ~12% delicate bells, 44% six-arm crystals, 44% round snow
       const type: SnowflakeParticle['type'] =
-        typeChoice < 0.15
+        typeChoice < 0.12
           ? 'bell'
-          : typeChoice < 0.45
+          : typeChoice < 0.56
             ? 'crystal'
-            : typeChoice < 0.70
-              ? 'star'
-              : 'circle'
+            : 'circle'
 
       const radius =
         type === 'bell'
@@ -143,9 +139,7 @@ export default function ChristmasAnimation() {
         x: Math.random() * cssWidth,
         y: Math.random() * cssHeight,
         radius,
-        speedY: reducedMotion
-          ? 0.25
-          : type === 'bell'
+        speedY: type === 'bell'
             ? Math.random() * 0.45 + 0.3
             : Math.random() * 0.65 + 0.35,
         speedX: (Math.random() - 0.5) * 0.25,
@@ -218,7 +212,7 @@ export default function ChristmasAnimation() {
       const clapperX = Math.sin(swayOffset * 2.2) * (size * 0.25)
       context.beginPath()
       context.arc(clapperX, size * 0.74, size * 0.17, 0, Math.PI * 2)
-      context.fillStyle = color === '#7B2D8E' ? '#D4AF37' : '#7B2D8E'
+      context.fillStyle = '#D8B4FE'
       context.fill()
 
       // 5. Tiny festive bow at the top loop (universal arcs)
@@ -269,43 +263,6 @@ export default function ChristmasAnimation() {
       context.restore()
     }
 
-    /**
-     * Draw 4-point star crystal.
-     */
-    function drawStar(
-      context: CanvasRenderingContext2D,
-      x: number,
-      y: number,
-      radius: number,
-      rotation: number,
-      color: string,
-      opacity: number,
-    ) {
-      context.save()
-      context.translate(x, y)
-      context.rotate(rotation)
-      context.strokeStyle = color
-      context.globalAlpha = opacity
-      context.lineWidth = 1.3
-      context.lineCap = 'round'
-
-      for (let i = 0; i < 4; i++) {
-        context.beginPath()
-        context.moveTo(0, 0)
-        context.lineTo(0, radius)
-        context.stroke()
-        context.rotate(Math.PI / 2)
-      }
-
-      // Center decorative pin
-      context.beginPath()
-      context.arc(0, 0, 1.2, 0, Math.PI * 2)
-      context.fillStyle = color
-      context.fill()
-
-      context.restore()
-    }
-
     // Target ~30fps to cut GPU upload & draw overhead in half while
     // keeping slow drifting snow smooth.
     const FRAME_INTERVAL_MS = 33
@@ -348,8 +305,6 @@ export default function ChristmasAnimation() {
             drawBell(ctx, p.x, p.y, p.radius, p.rotation, p.color, p.opacity, p.swayOffset)
           } else if (p.type === 'crystal') {
             drawCrystal(ctx, p.x, p.y, p.radius, p.rotation, p.color, p.opacity)
-          } else if (p.type === 'star') {
-            drawStar(ctx, p.x, p.y, p.radius * 0.9, p.rotation, p.color, p.opacity)
           } else {
             // Soft solid circular snow flake with delicate brand outline
             ctx.save()

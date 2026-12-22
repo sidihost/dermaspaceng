@@ -20,6 +20,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRight, Cake, Clock, Snowflake, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
+import { HangingBauble } from '@/components/shared/christmas-ornaments'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { getLocalCalendarDate } from '@/lib/birthday'
 import {
@@ -221,24 +222,36 @@ export default function BirthdayCelebration() {
         className="pointer-events-auto relative w-full max-w-[328px] sm:w-[344px] overflow-hidden rounded-xl border border-[#7B2D8E]/25 bg-white animate-in fade-in slide-in-from-top-2 duration-200"
       >
         <div className="flex items-stretch">
-          <div className="w-1 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
+          {banner.occasion === 'christmas' ? (
+            // Christmas: a narrow brand-purple panel with a hanging
+            // ornament, echoing the hero slide. Same compact height.
+            <div
+              className="relative w-11 flex-shrink-0 overflow-hidden bg-[#7B2D8E]"
+              aria-hidden="true"
+            >
+              <HangingBauble className="absolute left-1/2 top-0 h-auto w-7 -translate-x-1/2" />
+              <Snowflake className="absolute bottom-2 left-1/2 h-3 w-3 -translate-x-1/2 text-[#E9D5FF]" />
+            </div>
+          ) : (
+            <div className="w-1 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
+          )}
 
           <div className="flex flex-1 items-start gap-2.5 px-3 py-2.5">
-            <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
-              {banner.occasion === 'christmas' ? (
-                <Snowflake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-              ) : banner.occasion === 'new-year' ? (
-                <Clock className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-              ) : (
-                <Cake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-              )}
-            </div>
+            {banner.occasion !== 'christmas' && (
+              <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
+                {banner.occasion === 'new-year' ? (
+                  <Clock className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
+                ) : (
+                  <Cake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
+                )}
+              </div>
+            )}
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-gray-900 leading-tight">
                 {banner.title}
               </p>
-              <p className="mt-0.5 text-[11.5px] leading-snug text-gray-500 line-clamp-1">
+              <p className="mt-0.5 text-[11.5px] leading-snug text-gray-500 line-clamp-2">
                 {banner.subtitle}
               </p>
               <div className="mt-1.5 flex items-center gap-2.5">

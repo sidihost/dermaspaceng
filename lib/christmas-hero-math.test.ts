@@ -4,6 +4,8 @@ import {
   computeSanctuaryViewport,
   generateFestiveSnowflakes,
   computeLaserPulseRings,
+  buildTreeTierPaths,
+  sampleGarlandLights,
 } from './christmas-hero-math'
 
 test('computeSanctuaryViewport adapts cleanly across mobile, tablet, and desktop', () => {
@@ -49,4 +51,35 @@ test('computeLaserPulseRings produces evenly staggered ring delays', () => {
     assert.equal(ring.durationSec, 3.0)
     assert.ok(ring.baseRadius >= 18)
   }
+})
+
+test('buildTreeTierPaths draws a closed tier with an even scalloped hem', () => {
+  const tier = buildTreeTierPaths(210, 84, 186, 54, 4)
+  assert.ok(tier.full.startsWith('M210 84'))
+  assert.ok(tier.full.endsWith('Z'))
+  assert.ok(tier.rightHalf.startsWith('M210 84'))
+  // 2 flared sides + 4 hem arcs on the full tier, 1 side + 2 arcs on the right half
+  assert.equal((tier.full.match(/Q/g) || []).length, 6)
+  assert.equal((tier.rightHalf.match(/Q/g) || []).length, 3)
+  // right half closes on the centre line of the hem
+  assert.ok(/ 210 186 Z$/.test(tier.rightHalf))
+
+  const odd = buildTreeTierPaths(100, 0, 50, 30, 5)
+  assert.equal((odd.full.match(/Q/g) || []).length, 2 + 6)
+  assert.deepEqual(buildTreeTierPaths(210, 84, 186, 54, 4), tier)
+})
+
+test('sampleGarlandLights spaces lights along the garland, never on its ends', () => {
+  const lights = sampleGarlandLights({ x: 0, y: 0 }, { x: 50, y: 40 }, { x: 100, y: 0 }, 4)
+  assert.equal(lights.length, 4)
+  for (let i = 1; i < lights.length; i++) {
+    assert.ok(lights[i].x > lights[i - 1].x)
+  }
+  for (const p of lights) {
+    assert.ok(p.x > 0 && p.x < 100)
+    assert.ok(p.y > 0 && p.y <= 20)
+  }
+  // symmetric curve gives mirrored lights
+  assert.equal(lights[0].y, lights[3].y)
+  assert.equal(sampleGarlandLights({ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 0 }, 0).length, 0)
 })
