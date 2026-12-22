@@ -21,6 +21,7 @@ import { usePathname } from 'next/navigation'
 import { ArrowRight, Cake, Clock, Snowflake, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { HangingBauble } from '@/components/shared/christmas-ornaments'
+import { CrystalLattice, DecoScaleLattice, PearlBurst } from '@/components/shared/festive-patterns'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { getLocalCalendarDate } from '@/lib/birthday'
 import {
@@ -229,21 +230,29 @@ export default function BirthdayCelebration() {
               className="relative w-11 flex-shrink-0 overflow-hidden bg-[#7B2D8E]"
               aria-hidden="true"
             >
+              <CrystalLattice lineOpacity={0.14} crystalOpacity={0.38} />
               <HangingBauble className="absolute left-1/2 top-0 h-auto w-7 -translate-x-1/2" />
               <Snowflake className="absolute bottom-2 left-1/2 h-3 w-3 -translate-x-1/2 text-[#E9D5FF]" />
+            </div>
+          ) : banner.occasion === 'new-year' ? (
+            // New Year: the same narrow purple panel with a deco scale
+            // pattern, pearl-ring fireworks and the clock.
+            <div
+              className="relative w-11 flex-shrink-0 overflow-hidden bg-[#7B2D8E]"
+              aria-hidden="true"
+            >
+              <DecoScaleLattice opacity={0.2} />
+              <PearlBurst className="absolute left-1/2 top-1.5 h-9 w-9 -translate-x-1/2" />
+              <Clock className="absolute bottom-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 text-[#E9D5FF]" />
             </div>
           ) : (
             <div className="w-1 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
           )}
 
           <div className="flex flex-1 items-start gap-2.5 px-3 py-2.5">
-            {banner.occasion !== 'christmas' && (
+            {banner.occasion === 'birthday' && (
               <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
-                {banner.occasion === 'new-year' ? (
-                  <Clock className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-                ) : (
-                  <Cake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-                )}
+                <Cake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
               </div>
             )}
 

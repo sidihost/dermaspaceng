@@ -6,8 +6,10 @@ import Image from 'next/image'
 import useSWR from 'swr'
 import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Snowflake, Star } from 'lucide-react'
 import { ChristmasHeroIllustration } from './christmas-hero-illustration'
+import { isChristmasHeroSlideLagos } from '@/lib/celebrations'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
+// The slide also switches itself off after Dec 30 (Africa/Lagos).
 const CHRISTMAS_HERO_SLIDE_ENABLED = true
 
 const festiveFetcher = (url: string) =>
@@ -150,8 +152,13 @@ export default function Hero() {
     },
   )
 
+  // Dec 1-30 in Africa/Lagos only; from Dec 31 the standard slides return.
+  const inChristmasHeroWindow = useMemo(() => isChristmasHeroSlideLagos(), [])
+
   const showChristmasSlide =
-    CHRISTMAS_HERO_SLIDE_ENABLED && (festiveData ? festiveData.enabled !== false : true)
+    CHRISTMAS_HERO_SLIDE_ENABLED &&
+    inChristmasHeroWindow &&
+    (festiveData ? festiveData.enabled !== false : true)
 
   const slides = useMemo(
     () => (showChristmasSlide ? [CHRISTMAS_SLIDE, ...BASE_SLIDES] : BASE_SLIDES),

@@ -9,6 +9,8 @@ import {
   getCelebrationThemeCopy,
   getNewYearEdition,
   getSeasonalSeenKey,
+  isChristmasHeroSlideCalendar,
+  isChristmasHeroSlideLagos,
   isChristmasSeasonCalendar,
   isNewYearSeasonCalendar,
   isCelebrationStoryRoute,
@@ -165,4 +167,24 @@ test('isCelebrationStoryRoute matches story routes and ignores regular pages', (
   assert.equal(isCelebrationStoryRoute('/dashboard'), false)
   assert.equal(isCelebrationStoryRoute('/'), false)
   assert.equal(isCelebrationStoryRoute(null), false)
+})
+
+test('home hero Christmas slide shows Dec 1-30 in Africa/Lagos and switches off on Dec 31', () => {
+  // Lagos is UTC+1 all year (no DST).
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-11-30T12:00:00+01:00')), false)
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-11-30T23:59:59+01:00')), false)
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-12-01T00:00:00+01:00')), true)
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-12-26T12:00:00+01:00')), true)
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-12-30T23:59:00+01:00')), true)
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-12-31T00:00:00+01:00')), false)
+  // 23:30 UTC on Dec 30 is already 00:30 on Dec 31 in Lagos.
+  assert.equal(isChristmasHeroSlideLagos(new Date('2026-12-30T23:30:00Z')), false)
+  assert.equal(isChristmasHeroSlideLagos(new Date('2027-01-01T12:00:00+01:00')), false)
+})
+
+test('hero Christmas window is wider than the Dec 1-26 story season', () => {
+  assert.equal(isChristmasHeroSlideCalendar({ year: 2026, month: 12, day: 27 }), true)
+  assert.equal(isChristmasSeasonCalendar({ year: 2026, month: 12, day: 27 }), false)
+  assert.equal(isChristmasHeroSlideCalendar({ year: 2026, month: 12, day: 30 }), true)
+  assert.equal(isChristmasHeroSlideCalendar({ year: 2026, month: 12, day: 31 }), false)
 })

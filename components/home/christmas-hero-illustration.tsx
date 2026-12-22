@@ -7,6 +7,7 @@ import {
   generateFestiveSnowflakes,
   sampleGarlandLights,
 } from '@/lib/christmas-hero-math'
+import { CrystalLattice, ScallopValance, SnowyForestHills } from '@/components/shared/festive-patterns'
 
 interface ChristmasHeroIllustrationProps {
   active?: boolean
@@ -211,6 +212,21 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
       aria-hidden="true"
       className="relative w-full h-full overflow-hidden bg-[#7B2D8E] select-none"
     >
+      {/* Harlequin lattice with six-arm snow crystals across the whole slide (faint, behind the text) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <CrystalLattice lineOpacity={0.08} crystalOpacity={0.26} />
+      </div>
+
+      {/* Snowy hills with an evergreen forest along the bottom, above the slide bar */}
+      <div className="absolute inset-x-0 bottom-[74px] h-[64px] sm:h-[44px] lg:h-[52px] overflow-hidden pointer-events-none">
+        <SnowyForestHills height={64} treeHeight={20} className="sm:hidden" />
+        {/* Lower on tablet & desktop so the trust row stays on plain purple */}
+        <SnowyForestHills height={44} treeHeight={13} className="hidden sm:block lg:hidden" />
+        <SnowyForestHills height={52} treeHeight={15} className="hidden lg:block" />
+      </div>
+
+      {/* Two-tone scalloped valance with pearls along the top edge */}
+      <ScallopValance />
       {/* Desktop (lg+): sanctuary arch tableau on the right */}
       <div className="hidden lg:flex absolute inset-x-0 top-0 bottom-[74px] right-[3%] xl:right-[9%] pt-4 pb-2 items-end justify-end pointer-events-none">
         <svg viewBox="0 0 420 450" className="h-full max-h-[360px] xl:max-h-[435px] w-auto block" fill="none">
@@ -272,7 +288,7 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
       {/* Phones & tablets: hanging-ornament garland top right + compact tree
           vignette beside the buttons, clear of the headline and trust row */}
       <div className="lg:hidden absolute inset-0 bottom-[74px] pointer-events-none overflow-hidden">
-        <svg viewBox="0 0 190 90" className="absolute top-0 right-2 w-[176px] h-auto block" fill="none">
+        <svg viewBox="0 0 190 90" className="absolute top-3 right-2 w-[132px] min-[380px]:w-[176px] h-auto block" fill="none">
           <path
             d="M12 10 C54 4, 126 12, 184 54"
             stroke="#D8B4FE"

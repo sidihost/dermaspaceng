@@ -28,6 +28,12 @@ import PageLoader from '@/components/shared/page-loader'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { HangingBaubles } from '@/components/shared/christmas-ornaments'
 import {
+  CrystalLattice,
+  DecoScaleLattice,
+  PearlBurst,
+  ScallopValance,
+} from '@/components/shared/festive-patterns'
+import {
   broadcastUserUpdated,
   clearCachedUser,
   readCachedUser,
@@ -900,7 +906,9 @@ export default function DashboardPage() {
   {showChristmasCard && celebrationLinks.christmas && (
     // Christmas card: compact single row in brand purple with the same
     // hanging ornaments as the hero slide (flat, no shadow/gradient).
-    <div className="relative overflow-hidden rounded-xl bg-[#7B2D8E] pl-3.5 pr-3 py-3 sm:py-2.5 flex items-center justify-between gap-3">
+    <div className="relative overflow-hidden rounded-xl bg-[#7B2D8E] pl-3.5 pr-3 pt-5 pb-3 sm:pt-4 sm:pb-2.5 flex items-center justify-between gap-3">
+      <CrystalLattice lineOpacity={0.1} crystalOpacity={0.3} />
+      <ScallopValance radius={7} />
       <HangingBaubles className="pointer-events-none absolute top-0 right-[88px] hidden sm:block w-[86px] h-auto" />
       <div className="relative flex items-center gap-2.5 min-w-0 sm:pr-[100px]">
         <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
@@ -928,24 +936,30 @@ export default function DashboardPage() {
   )}
 
   {showNewYearCard && celebrationLinks.newYear && (
-    <div className="bg-white rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-          <Clock className="w-4 h-4 text-[#7B2D8E]" aria-hidden="true" />
+    // New Year card: the Christmas card's purple strip with a deco
+    // scale pattern and pearl-ring fireworks (flat, no shadow/gradient).
+    <div className="relative overflow-hidden rounded-xl bg-[#7B2D8E] pl-3.5 pr-3 pt-5 pb-3 sm:pt-4 sm:pb-2.5 flex items-center justify-between gap-3">
+      <DecoScaleLattice opacity={0.16} />
+      <ScallopValance radius={7} outer="#5A1D6A" inner="#D8B4FE" />
+      <PearlBurst className="pointer-events-none absolute top-2 right-[96px] hidden sm:block w-10 h-10" />
+      <PearlBurst className="pointer-events-none absolute bottom-0 right-[140px] hidden sm:block w-7 h-7" tone="#D8B4FE" />
+      <div className="relative flex items-center gap-2.5 min-w-0 sm:pr-[100px]">
+        <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
+          <Clock className="w-4 h-4 text-white" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs sm:text-[13px] font-semibold text-gray-900 truncate">
+          <p className="text-[13px] font-semibold text-white leading-snug sm:truncate">
             Happy New Year {newYearEdition.targetYear}, {user?.firstName}
           </p>
-          <p className="text-[11px] text-gray-500 truncate">
+          <p className="text-[11.5px] text-white/75 leading-snug mt-0.5 sm:truncate">
             Your {newYearEdition.recapYear} Year in Review is ready to explore.
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
+      <div className="relative flex items-center gap-1.5 flex-shrink-0">
         <Link
           href={celebrationLinks.newYear}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#7B2D8E] text-xs font-semibold hover:bg-[#F5ECF8] transition-colors whitespace-nowrap"
         >
           Open
           <ArrowRight className="w-3 h-3" aria-hidden="true" />
