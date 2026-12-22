@@ -136,33 +136,42 @@ export function ReviewStep({
     timeZone: 'UTC',
   })
 
-  const inputClass =
-    'h-12 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20'
-
   return (
     <div className="space-y-4">
-      {/* Booking summary — receipt-style: where/when up top, line
-          items, then the total in large type. */}
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
-        <div className="grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
-          <SummaryItem icon={<MapPin className="h-4 w-4" />} label="Branch">
-            <p className="font-semibold text-gray-900">{location.name}</p>
-            <p className="text-[12px] text-gray-500">{location.address}</p>
-          </SummaryItem>
-          <SummaryItem icon={<Calendar className="h-4 w-4" />} label="Date">
-            <p className="font-semibold text-gray-900">{dateLabel}</p>
-            <p className="text-[12px] text-gray-500">at {time}</p>
-          </SummaryItem>
-          <SummaryItem icon={<Clock className="h-4 w-4" />} label="Duration">
+      {/* Booking summary card */}
+      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+        <div className="border-b border-gray-100 bg-gray-50 px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            Your appointment
+          </p>
+        </div>
+
+        <div className="space-y-3 px-4 py-4 text-sm">
+          <div className="flex items-start gap-3">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
+            <div>
+              <p className="font-semibold text-gray-900">{location.name}</p>
+              <p className="text-[12px] text-gray-500">{location.address}</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
+            <div>
+              <p className="font-semibold text-gray-900">{dateLabel}</p>
+              <p className="text-[12px] text-gray-500">at {time}</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
             <p className="font-semibold text-gray-900">{totalDuration} min</p>
-          </SummaryItem>
+          </div>
         </div>
 
         <ul className="divide-y divide-gray-100 border-t border-gray-100">
           {services.map((s) => (
             <li
               key={`${s.categoryId}::${s.treatmentId}::${s.variantId ?? ''}`}
-              className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5"
+              className="flex items-start justify-between gap-3 px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-gray-900">{s.treatmentName}</p>
@@ -174,52 +183,64 @@ export function ReviewStep({
                     {s.variantLabel}
                   </p>
                 ) : null}
-                <p className="mt-0.5 text-[12px] text-gray-500">
-                  {s.categoryName} · {s.duration} min
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  {s.categoryName} • {s.duration} min
                 </p>
               </div>
-              <span className="shrink-0 text-sm font-semibold text-gray-900 tabular-nums">
+              <span className="shrink-0 text-sm font-semibold text-gray-900">
                 {formatNaira(s.priceKobo)}
               </span>
             </li>
           ))}
         </ul>
 
-        {/* Subtotal / discount / total. With a voucher the customer sees
-            exactly what the code did; without one it collapses to the
-            total alone. */}
-        <div className="space-y-2 border-t border-gray-100 bg-[#FBF9FC] px-4 py-4 sm:px-5">
+        {/* Subtotal / discount / total breakdown.
+            We always render the same triple-row layout when a voucher
+            is applied so the customer can see exactly what we did
+            with their code. Without a voucher we collapse to a single
+            "Total" row, matching the original receipt-style summary. */}
+        <div className="border-t border-gray-100 bg-gray-50 px-4 py-3">
           {discountKobo > 0 ? (
-            <>
-              <div className="flex items-center justify-between text-sm">
+            <div className="space-y-1.5 text-sm">
+              <div className="flex items-center justify-between">
                 <span className="text-gray-500">Subtotal</span>
                 <span className="font-medium text-gray-700 tabular-nums">
                   {formatNaira(subtotalKobo)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-[#7B2D8E]">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1 text-[#7B2D8E]">
                   Voucher{voucher?.code ? ` · ${voucher.code}` : ''}
                 </span>
                 <span className="font-semibold text-[#7B2D8E] tabular-nums">
                   − {formatNaira(discountKobo)}
                 </span>
               </div>
-            </>
-          ) : null}
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm font-semibold text-gray-900">
-              {discountKobo > 0 ? 'Total due' : 'Total'}
-            </span>
-            <span className="text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
-              {formatNaira(totalKobo)}
-            </span>
-          </div>
+              <div className="flex items-center justify-between border-t border-gray-200 pt-1.5">
+                <span className="text-[12px] font-semibold uppercase tracking-wider text-gray-500">
+                  Total due
+                </span>
+                <span className="text-base font-bold text-gray-900 tabular-nums">
+                  {formatNaira(totalKobo)}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-gray-500">
+                Total
+              </span>
+              <span className="text-base font-bold text-gray-900 tabular-nums">
+                {formatNaira(totalKobo)}
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Voucher input lives right under the totals so the customer
-          sees the discount land in the same frame. */}
+      {/* Voucher input — themed as a perforated coupon to encourage
+          discovery. Lives right under the totals so the customer
+          sees the discount land in the same visual frame. */}
       <VoucherInput
         subtotalKobo={subtotalKobo}
         applied={voucher}
@@ -227,83 +248,75 @@ export function ReviewStep({
       />
 
       {/* Customer details */}
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
-        <h3 className="text-[15px] font-semibold text-gray-900">
+      <section className="rounded-2xl border border-gray-200 bg-white p-4">
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
           Who is the appointment for?
-        </h3>
-        <div className="mt-4 space-y-3">
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-gray-700">Full name</span>
+        </p>
+        <div className="space-y-2.5">
+          <input
+            type="text"
+            value={customerName}
+            onChange={(e) => onCustomerChange('name', e.target.value)}
+            placeholder="Full name"
+            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+            autoComplete="name"
+            required
+          />
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <input
-              type="text"
-              value={customerName}
-              onChange={(e) => onCustomerChange('name', e.target.value)}
-              placeholder="Full name"
-              className={inputClass}
-              autoComplete="name"
+              type="email"
+              value={customerEmail}
+              onChange={(e) => onCustomerChange('email', e.target.value)}
+              placeholder="Email"
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              autoComplete="email"
               required
             />
-          </label>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-gray-700">Email</span>
-              <input
-                type="email"
-                value={customerEmail}
-                onChange={(e) => onCustomerChange('email', e.target.value)}
-                placeholder="Email"
-                className={inputClass}
-                autoComplete="email"
-                required
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-gray-700">Phone</span>
-              <input
-                type="tel"
-                value={customerPhone}
-                onChange={(e) => onCustomerChange('phone', e.target.value)}
-                placeholder="Phone"
-                className={inputClass}
-                autoComplete="tel"
-                required
-              />
-            </label>
-          </div>
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-gray-700">
-              Notes <span className="font-normal text-gray-400">(optional)</span>
-            </span>
-            <textarea
-              value={notes}
-              onChange={(e) => onCustomerChange('notes', e.target.value)}
-              placeholder="Anything we should know? (allergies, preferences…)"
-              rows={2}
-              className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+            <input
+              type="tel"
+              value={customerPhone}
+              onChange={(e) => onCustomerChange('phone', e.target.value)}
+              placeholder="Phone"
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              autoComplete="tel"
+              required
             />
-          </label>
+          </div>
+          <textarea
+            value={notes}
+            onChange={(e) => onCustomerChange('notes', e.target.value)}
+            placeholder="Anything we should know? (allergies, preferences…)"
+            rows={2}
+            className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+          />
         </div>
       </section>
 
-      {/* Recurring cadence. Captured as metadata (prepended to the
-          notes on submit) so the salon team can schedule the rest of
-          the series; the customer only pays for this visit. */}
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
-        <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
-            <Repeat className="h-4 w-4" />
+      {/* Make this a recurring appointment.
+          Customers told us they wanted to book the same treatment on
+          a regular cadence (a monthly facial, a fortnightly massage,
+          or a custom rhythm worked out with their therapist). We
+          capture the cadence here as a chip group plus an optional
+          free-text note for "Custom" — the salon team uses this when
+          scheduling the rest of the series. We don't auto-rebill, so
+          the customer only pays for THIS visit; the rest is set up
+          by the team. */}
+      <section className="rounded-2xl border border-gray-200 bg-white p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E]">
+            <Repeat className="h-3.5 w-3.5" />
           </span>
           <div>
-            <h3 className="text-[15px] font-semibold text-gray-900">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               Make this recurring
-            </h3>
-            <p className="mt-0.5 text-[12px] text-gray-500">
+            </p>
+            <p className="text-[11.5px] text-gray-500">
               Pick a cadence — we&apos;ll lock the rest of the series in
               at the salon.
             </p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
+        <div className="flex flex-wrap gap-1.5">
           {(
             [
               { key: 'none', label: 'One-off' },
@@ -319,12 +332,11 @@ export function ReviewStep({
                 key={opt.key}
                 type="button"
                 onClick={() => onRecurrenceChange(opt.key)}
-                aria-pressed={active}
                 className={[
-                  'h-10 whitespace-nowrap rounded-xl border px-2 text-[13px] font-medium transition-colors',
+                  'whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[12px] font-medium transition-colors sm:px-3 sm:text-[12.5px]',
                   active
                     ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
-                    : 'border-gray-200 bg-white text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]',
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5',
                 ].join(' ')}
               >
                 {opt.label}
@@ -339,55 +351,93 @@ export function ReviewStep({
             onChange={(e) => onRecurrenceCustomChange(e.target.value)}
             placeholder="e.g. Every 3 weeks on Thursday afternoons"
             maxLength={120}
-            className={`mt-3 ${inputClass}`}
+            className="mt-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
           />
         )}
         {recurrence !== 'none' && (
-          <p className="mt-3 text-[12px] leading-relaxed text-gray-500">
+          <p className="mt-3 text-[11.5px] text-gray-500 leading-relaxed">
             You&apos;ll only be charged for this visit. The team will
             confirm the rest of the schedule with you.
           </p>
         )}
       </section>
 
-      {/* Payment method. Guests only get Card / Bank (no wallet), so
-          the grid collapses to one full-width option for them. */}
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
-        <h3 className="text-[15px] font-semibold text-gray-900">Pay with</h3>
+      {/* Payment method */}
+      <section className="rounded-2xl border border-gray-200 bg-white p-4">
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+          Pay with
+        </p>
+        {/* When the user is signed in we offer Wallet + Card side-by-side
+            (two columns on >= sm). For guests, only Card / Bank is
+            available, so the grid collapses to a single full-width
+            column — no empty space, no "Balance: ₦0 — insufficient"
+            phantom card. */}
         <div
-          role="radiogroup"
-          aria-label="Payment method"
           className={
             isAuthenticated
-              ? 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2'
-              : 'mt-4 grid grid-cols-1 gap-3'
+              ? 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
+              : 'grid grid-cols-1 gap-2.5'
           }
         >
           {isAuthenticated ? (
-            <PaymentOption
-              selected={paymentMethod === 'wallet'}
-              onSelect={() => onPaymentMethodChange('wallet')}
+            <button
+              type="button"
+              onClick={() => onPaymentMethodChange('wallet')}
               disabled={walletInsufficient}
-              icon={<Wallet className="h-4 w-4" />}
-              title="Wallet"
-              hint={`Balance: ${formatNaira(walletBalance * 100)}`}
-              warning={
-                walletInsufficient ? 'Insufficient — top up or use card' : undefined
-              }
-            />
+              className={[
+                'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors',
+                paymentMethod === 'wallet'
+                  ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
+                  : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
+                walletInsufficient ? 'opacity-60' : '',
+              ].join(' ')}
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E]">
+                <Wallet className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-gray-900">Wallet</p>
+                <p className="text-[11px] text-gray-500">
+                  Balance: {formatNaira(walletBalance * 100)}
+                </p>
+                {walletInsufficient ? (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">
+                    Insufficient &mdash; top up or use card
+                  </p>
+                ) : null}
+              </div>
+            </button>
           ) : null}
-          <PaymentOption
-            selected={paymentMethod === 'paystack'}
-            onSelect={() => onPaymentMethodChange('paystack')}
-            icon={<CreditCard className="h-4 w-4" />}
-            title="Card / Bank"
-            hint="via Paystack"
-          />
+          <button
+            type="button"
+            onClick={() => onPaymentMethodChange('paystack')}
+            className={[
+              'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors',
+              paymentMethod === 'paystack'
+                ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
+                : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
+            ].join(' ')}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E]">
+              <CreditCard className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-gray-900">Card / Bank</p>
+              <p className="text-[11px] text-gray-500">via Paystack</p>
+            </div>
+          </button>
         </div>
       </section>
 
-      {/* Cancellation policy */}
-      <div className="flex items-start gap-2.5 rounded-2xl bg-[#7B2D8E]/[0.06] p-4 text-[12.5px] leading-relaxed text-[#5A1D6A]">
+      {/* Cancellation policy — recoloured from `bg-blue-50 /
+          text-blue-900` to brand purple. The blue read as a generic
+          system-info chip and clashed with the otherwise all-purple
+          booking flow (selected location/service/time pills, primary
+          buttons, links). Using the brand 8%-tint background plus
+          the deep brand text keeps the same "informational" weight
+          (low chroma, tinted, soft) without introducing a second
+          accent colour. */}
+      <div className="flex items-start gap-2 rounded-xl bg-[#7B2D8E]/10 p-3 text-[12px] text-[#5B1F6B]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
         <p>
           Free cancellation up to 12 hours before your appointment — refunds go
@@ -395,82 +445,5 @@ export function ReviewStep({
         </p>
       </div>
     </div>
-  )
-}
-
-function SummaryItem({
-  icon,
-  label,
-  children,
-}: {
-  icon: React.ReactNode
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex items-start gap-3 text-sm">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-medium text-gray-500">{label}</p>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function PaymentOption({
-  selected,
-  onSelect,
-  disabled,
-  icon,
-  title,
-  hint,
-  warning,
-}: {
-  selected: boolean
-  onSelect: () => void
-  disabled?: boolean
-  icon: React.ReactNode
-  title: string
-  hint: string
-  warning?: string
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      disabled={disabled}
-      className={[
-        'flex items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-colors',
-        selected
-          ? 'border-[#7B2D8E] bg-[#7B2D8E]/[0.04]'
-          : 'border-gray-100 bg-white hover:border-[#7B2D8E]/30',
-        disabled ? 'opacity-60' : '',
-      ].join(' ')}
-    >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-gray-900">{title}</span>
-        <span className="block text-[12px] text-gray-500">{hint}</span>
-        {warning ? (
-          <span className="mt-1 block text-[12px] font-medium text-red-600">{warning}</span>
-        ) : null}
-      </span>
-      <span
-        aria-hidden="true"
-        className={[
-          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2',
-          selected ? 'border-[#7B2D8E]' : 'border-gray-300',
-        ].join(' ')}
-      >
-        {selected ? <span className="h-2.5 w-2.5 rounded-full bg-[#7B2D8E]" /> : null}
-      </span>
-    </button>
   )
 }

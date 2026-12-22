@@ -12,10 +12,6 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { getMembershipPlan, formatGlowPoints } from '@/lib/membership-plans'
-import {
-  scallopEdge,
-  tierBandStyle,
-} from '@/components/membership/membership-ornaments'
 
 /*
  * Subscribed-member dashboard card — top of /dashboard for any user
@@ -185,20 +181,8 @@ export function MembershipCard({
           on the right. The brand-purple tint on the chip + avatar
           carries the identity without leaning on a gradient.
       --------------------------------------------------------------- */}
-      {/* Patterned tier band — the same crown band as the plan cards
-          on /membership, in this member's tier colour. Decorative. */}
-      <div
-        aria-hidden="true"
-        className="relative h-14"
-        style={tierBandStyle(plan?.accent ?? '#7B2D8E', plan ? !plan.siteWideOnly : false)}
-      >
-        <div
-          className="absolute inset-x-0 bottom-0 h-2"
-          style={scallopEdge('#FFFFFF', 16)}
-        />
-      </div>
-      <div className="border-b border-gray-100 px-4 pb-4 flex items-end gap-3">
-        <div className="min-w-0 flex-1 pt-3">
+      <div className="border-b border-gray-100 p-4 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
           <p className="inline-flex items-center gap-1.5 text-[#7B2D8E] text-[11px] font-bold tracking-[0.16em]">
             <Crown className="w-3.5 h-3.5" aria-hidden="true" />
             {tierLabel}
@@ -217,13 +201,13 @@ export function MembershipCard({
             Sized to match the YouTube reference (≈56px on mobile) but
             uses our circular brand-purple fallback instead of a flat
             grey ring. */}
-        <div className="relative self-start -mt-8 w-[4.5rem] h-[4.5rem] rounded-full bg-[#7B2D8E] border-4 border-white flex items-center justify-center text-white font-bold text-2xl flex-shrink-0 overflow-hidden">
+        <div className="w-14 h-14 rounded-full bg-[#7B2D8E] flex items-center justify-center text-white font-bold text-xl flex-shrink-0 overflow-hidden">
           {avatarUrl ? (
             <Image
               src={avatarUrl}
               alt={displayName}
-              width={72}
-              height={72}
+              width={56}
+              height={56}
               className="w-full h-full object-cover"
             />
           ) : (

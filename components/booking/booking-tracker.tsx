@@ -18,11 +18,11 @@
  * ---------------
  *   • One brand colour (#7B2D8E) for the active rail + node, neutral
  *     gray for upcoming steps, emerald for the final "completed" tick
- *     once the visit is done. No gradients, shadows or Sparkles / Zap icons.
+ *     once the visit is done. No gradients, no Sparkles / Zap icons.
  *   • Each step has a circular icon node, a short label, and a tiny
  *     timestamp / hint underneath that updates contextually
  *     (e.g. "in 3 days", "today", "moments ago").
- *   • The connecting rails use a flat baseline + a fill bar
+ *   • The connecting rails use a subtle inset shadow + a fill bar
  *     that animates left-to-right when a step advances — same
  *     "trip is moving" affordance as ride-hailing apps.
  *   • Cancelled / no-show paths short-circuit the tracker into a
@@ -284,7 +284,7 @@ export function BookingJourneyTracker({
   return (
     <section
       aria-label="Booking progress"
-      className="mb-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-5 print:hidden"
+      className="mb-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-5 shadow-[0_8px_30px_-18px_rgba(123,45,142,0.18)] print:hidden"
     >
       {/* Headline strip — keeps the tracker meaningful even on the
           smallest screens where the step labels start to feel
@@ -298,6 +298,17 @@ export function BookingJourneyTracker({
             {sub}
           </p>
         </div>
+        <span
+          className={`shrink-0 hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.16em] ${
+            isCompleted
+              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'
+              : isVisitDayOrLater
+                ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-100'
+                : 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/15'
+          }`}
+        >
+          {isCompleted ? 'Live: complete' : 'Live tracking'}
+        </span>
       </header>
 
       {/* Track + nodes. We render the rail in two layers — a faint
@@ -366,7 +377,7 @@ function Node({
   if (state === 'done') {
     return (
       <span
-        className={`relative z-[1] flex h-[36px] w-[36px] items-center justify-center rounded-full text-white ${
+        className={`relative z-[1] flex h-[36px] w-[36px] items-center justify-center rounded-full text-white shadow-sm ${
           isFinalDone ? 'bg-emerald-500' : 'bg-[#7B2D8E]'
         }`}
         aria-current="false"
