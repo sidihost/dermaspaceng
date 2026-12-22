@@ -76,7 +76,7 @@ type StepKey = (typeof ALL_STEPS)[number]['key']
 const STEP_COPY: Record<StepKey, { title: string; hint: string }> = {
   location: {
     title: 'Choose your branch',
-    hint: 'Both studios offer the same team and the same care.',
+    hint: 'Pick the studio that suits you best.',
   },
   services: {
     title: 'Choose your treatments',
@@ -670,7 +670,7 @@ export default function BookingClient() {
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-600 text-pretty sm:text-[15px]">
             Choose your branch, treatments and time, then confirm and pay
-            securely. It takes about two minutes.
+            securely.
           </p>
         </div>
       </section>
