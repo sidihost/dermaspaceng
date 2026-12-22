@@ -12,6 +12,7 @@ import {
   Repeat,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
+import { latticePattern } from '@/components/membership/membership-ornaments'
 import { VoucherInput } from './voucher-input'
 import type { WizardLocation, WizardServiceChoice } from './types'
 
@@ -140,8 +141,12 @@ export function ReviewStep({
     <div className="space-y-4">
       {/* Booking summary card */}
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        <div className="border-b border-gray-100 bg-gray-50 px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+        <div
+          className="border-b border-[#7B2D8E]/10 bg-[#7B2D8E]/[0.05] px-4 py-3"
+          style={latticePattern('#7B2D8E', 0.12, 20)}
+        >
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]" />
             Your appointment
           </p>
         </div>
@@ -199,7 +204,7 @@ export function ReviewStep({
             is applied so the customer can see exactly what we did
             with their code. Without a voucher we collapse to a single
             "Total" row, matching the original receipt-style summary. */}
-        <div className="border-t border-gray-100 bg-gray-50 px-4 py-3">
+        <div className="border-t border-[#7B2D8E]/10 bg-[#7B2D8E]/[0.04] px-4 py-3">
           {discountKobo > 0 ? (
             <div className="space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
@@ -387,8 +392,8 @@ export function ReviewStep({
               className={[
                 'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors',
                 paymentMethod === 'wallet'
-                  ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
-                  : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
+                  ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 ring-1 ring-[#7B2D8E]'
+                  : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/[0.02]',
                 walletInsufficient ? 'opacity-60' : '',
               ].join(' ')}
             >
@@ -414,8 +419,8 @@ export function ReviewStep({
             className={[
               'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors',
               paymentMethod === 'paystack'
-                ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
-                : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
+                ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 ring-1 ring-[#7B2D8E]'
+                : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/[0.02]',
             ].join(' ')}
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E]">

@@ -182,8 +182,8 @@ export function DateTimeStep({
                 disabled
                   ? 'text-gray-300'
                   : isSelected
-                    ? 'bg-[#7B2D8E] text-white shadow-sm'
-                    : 'text-gray-900 hover:bg-[#7B2D8E]/10',
+                    ? 'bg-[#7B2D8E] text-white ring-4 ring-[#7B2D8E]/15'
+                    : 'text-gray-900 hover:bg-[#7B2D8E]/10 hover:text-[#7B2D8E]',
               ].join(' ')}
               aria-pressed={isSelected}
             >
@@ -196,7 +196,8 @@ export function DateTimeStep({
       {/* Time slots */}
       <div className="rounded-2xl border border-gray-200 bg-white p-4">
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]" />
             Available times
           </p>
           {selectedDate ? (
@@ -240,8 +241,8 @@ export function DateTimeStep({
                   className={[
                     'rounded-lg border px-2 py-2 text-sm font-medium transition-colors',
                     isSelected
-                      ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white shadow-sm'
-                      : 'border-gray-200 bg-white text-gray-900 hover:border-[#7B2D8E] hover:text-[#7B2D8E]',
+                      ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white ring-2 ring-[#7B2D8E]/20'
+                      : 'border-gray-200 bg-white text-gray-900 hover:border-[#7B2D8E] hover:bg-[#7B2D8E]/[0.04] hover:text-[#7B2D8E]',
                   ].join(' ')}
                 >
                   {slot}

@@ -40,6 +40,11 @@ import {
 
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
+import {
+  latticePattern,
+  Rosette,
+  scallopEdge,
+} from '@/components/membership/membership-ornaments'
 
 import { WizardProgress } from '@/components/booking/wizard/progress'
 import { LocationStep } from '@/components/booking/wizard/location-step'
@@ -624,65 +629,54 @@ export default function BookingClient() {
       <Header />
 
       {/* ----------------------------------------------------------
-          Booking hero — refined edition.
+          Booking hero — same slim height (`py-2.5 sm:py-3`) and the
+          same 15px / 16px title as before. Decoration only, flat and
+          on the brand palette, reusing the membership ornaments the
+          owner already approved:
 
-          Same compact height as before (`py-2.5 sm:py-3`, ~44–50px
-          on phones) so the wizard progress remains the visual anchor
-          and existing screenshots / lighthouse numbers stay stable.
-          What's new is purely decorative polish, on the established
-          #7B2D8E palette only:
+          • Diamond lattice tiled across the purple bar.
+          • Two big rosettes cropped at the left and right edges.
+          • Diamond-and-hairline rule either side of the title (now on
+            phones too, shorter).
+          • Scalloped bottom edge in the page grey so the bar melts
+            into the wizard below.
 
-          • A soft radial spotlight glows behind the icon — gives
-            the bar a centered focal point instead of a flat block.
-          • The CalendarDays glyph now sits inside a small circular
-            badge with a frosted-glass treatment (white/12 fill,
-            hairline ring) so it reads as an emblem, not a stray
-            icon.
-          • The flanking hairlines now fade out at their inner ends
-            via a mask — much more "ticket header"-like than the
-            previous hard line.
-          • Two small "•" punctuation dots sit between the lines and
-            the title for a quiet typographic accent (the same
-            pattern Stripe / Linear use on their internal banners).
-          • Title gets a hairline tracking bump so it feels
-            considered at 15px without growing.
-          • A 1px highlight at the bottom edge is unchanged; we
-            added a near-invisible top highlight too so the hero
-            reads as a slim "ticket" with light catching both
-            edges.
-
-          No new icons (no Sparkles, no Zap), no new colors. */}
+          No gradients, no shadows, no sparkle / zap shapes. */}
       <section
         className="relative overflow-hidden bg-[#7B2D8E] text-white"
+        style={latticePattern('#FFFFFF', 0.16, 24)}
         aria-labelledby="booking-hero-title"
       >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10"
+        <Rosette
+          opacity={0.3}
+          className="pointer-events-none absolute -left-12 top-1/2 h-32 w-32 -translate-y-1/2 sm:left-[6%] sm:h-40 sm:w-40"
+        />
+        <Rosette
+          opacity={0.3}
+          className="pointer-events-none absolute -right-12 top-1/2 h-32 w-32 -translate-y-1/2 sm:right-[6%] sm:h-40 sm:w-40"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/15"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/15"
         />
-        <div className="relative mx-auto flex max-w-3xl items-center justify-center gap-2.5 px-4 py-2.5 sm:py-3">
-          <span
-            aria-hidden
-            className="hidden h-px flex-1 max-w-[80px] bg-white/25 sm:block"
-          />
-          <span
-            aria-hidden
-            className="hidden h-1 w-1 rounded-full bg-white/40 sm:block"
-          />
-          {/* Glyph badge — circular frosted disc with a hairline
-              ring. Sized small (20px) so the bar height never
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5"
+          style={scallopEdge('#F9FAFB', 12)}
+        />
+        <div className="relative mx-auto flex max-w-3xl items-center justify-center gap-2 px-4 py-2.5 sm:gap-2.5 sm:py-3">
+          <span aria-hidden className="h-px w-5 bg-white/40 sm:w-16" />
+          <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-white/70" />
+          {/* Glyph disc — solid white with a purple glyph so it reads
+              as a seal. Same 20px size, so the bar height never
               changes. */}
           <span
             aria-hidden
-            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.14] ring-1 ring-inset ring-white/25"
+            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#7B2D8E] ring-1 ring-white/40 ring-offset-1 ring-offset-[#7B2D8E]"
           >
             <CalendarDays
               aria-hidden
-              className="h-3 w-3 text-white"
+              className="h-3 w-3"
               strokeWidth={2.5}
             />
           </span>
@@ -692,16 +686,8 @@ export default function BookingClient() {
           >
             Book an appointment
           </h1>
-          {/* Right dot + hairline — mirrored mask so it fades
-              outward symmetrically. */}
-          <span
-            aria-hidden
-            className="hidden h-1 w-1 rounded-full bg-white/40 sm:block"
-          />
-          <span
-            aria-hidden
-            className="hidden h-px flex-1 max-w-[80px] bg-white/25 sm:block"
-          />
+          <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-white/70" />
+          <span aria-hidden className="h-px w-5 bg-white/40 sm:w-16" />
         </div>
       </section>
 
@@ -806,8 +792,8 @@ export default function BookingClient() {
                     showing the full step every time. */}
                 {selectedLocation &&
                 !STEPS.some((s) => s.key === 'location') ? (
-                  <div className="mb-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] text-gray-700">
-                    <span className="inline-flex h-1.5 w-1.5 rounded-full bg-[#7B2D8E]" />
+                  <div className="mb-3 flex items-center gap-2 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] px-3 py-2 text-[12px] text-gray-700">
+                    <span className="inline-flex h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]" />
                     <span className="min-w-0 flex-1 truncate">
                       Booking at <strong className="font-semibold text-gray-900">{selectedLocation.name}</strong>
                     </span>

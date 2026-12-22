@@ -183,7 +183,7 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
               key={category.slug}
               className={[
                 'overflow-hidden rounded-2xl border bg-white transition-colors',
-                isOpen ? 'border-[#7B2D8E]/30' : 'border-gray-200',
+                isOpen ? 'border-[#7B2D8E]/40' : 'border-gray-200 hover:border-[#7B2D8E]/30',
               ].join(' ')}
             >
               <button
@@ -192,8 +192,18 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                   setOpenIds((prev) => ({ ...prev, [category.slug]: !prev[category.slug] }))
                 }
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+                className={[
+                  'flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors',
+                  isOpen ? 'bg-[#7B2D8E]/[0.04]' : 'hover:bg-gray-50',
+                ].join(' ')}
               >
+                <span
+                  aria-hidden="true"
+                  className={[
+                    'h-1.5 w-1.5 shrink-0 rotate-45 transition-colors',
+                    isOpen || countSelected > 0 ? 'bg-[#7B2D8E]' : 'bg-gray-300',
+                  ].join(' ')}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-gray-900">
                     {category.title}
@@ -210,8 +220,8 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                 ) : null}
                 <ChevronDown
                   className={[
-                    'h-5 w-5 shrink-0 text-gray-400 transition-transform',
-                    isOpen ? 'rotate-180' : '',
+                    'h-5 w-5 shrink-0 transition-transform',
+                    isOpen ? 'rotate-180 text-[#7B2D8E]' : 'text-gray-400',
                   ].join(' ')}
                 />
               </button>
@@ -253,7 +263,9 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
                           aria-expanded={hasVariants ? variantsOpen : undefined}
                           className={[
                             'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors',
-                            isSelected ? 'bg-[#7B2D8E]/5' : 'hover:bg-gray-50',
+                            isSelected
+                              ? 'bg-[#7B2D8E]/5'
+                              : 'hover:bg-[#7B2D8E]/[0.03]',
                           ].join(' ')}
                         >
                           <span
@@ -423,7 +435,7 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
       {/* Sticky bottom summary so the user always sees what they've
           picked when scrolling through long category lists. */}
       {selected.length > 0 ? (
-        <div className="sticky bottom-2 z-10 rounded-2xl border border-[#7B2D8E]/20 bg-white p-3 shadow-md">
+        <div className="sticky bottom-2 z-10 rounded-2xl border border-[#7B2D8E]/30 bg-white p-3">
           <div className="flex items-center justify-between text-sm">
             <div>
               <p className="text-[11px] uppercase tracking-wider text-gray-500">

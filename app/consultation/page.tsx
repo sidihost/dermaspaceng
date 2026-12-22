@@ -22,6 +22,11 @@ import {
   Stethoscope,
 } from 'lucide-react'
 import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
+import {
+  latticePattern,
+  Rosette,
+  scallopEdge,
+} from '@/components/membership/membership-ornaments'
 import { resolvePreferredLocationId } from '@/lib/location-pref'
 import { resolveSignedInConsultationIdentity } from '@/lib/consultation-mode'
 import { formatAccountSubtitle } from '@/lib/auth-onboarding'
@@ -619,14 +624,38 @@ export default function ConsultationPage() {
       {/* App bar — same slim pattern used by /survey so the two
           flows feel like the same product. The "Step X of Y" pill
           on the right doubles as wayfinding for users who skip past
-          the progress dots below. */}
-      <section className="bg-[#7B2D8E]">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-          <span className="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
-            <Stethoscope className="w-4 h-4 text-white" />
+          the progress dots below.
+
+          Sizes and layout are unchanged; the bar is dressed with the
+          flat membership ornaments the owner approved: a diamond
+          lattice, a big rosette cropped at the right edge, a white
+          seal for the stethoscope and a scalloped bottom edge that
+          melts into the white progress strip. No gradients, no
+          shadows. */}
+      <section
+        className="relative overflow-hidden bg-[#7B2D8E]"
+        style={latticePattern('#FFFFFF', 0.16, 24)}
+      >
+        <Rosette
+          opacity={0.3}
+          className="pointer-events-none absolute -right-10 top-1/2 h-36 w-36 -translate-y-1/2 sm:right-[8%] sm:h-44 sm:w-44"
+        />
+        <Rosette
+          opacity={0.16}
+          className="pointer-events-none absolute -left-16 top-1/2 hidden h-36 w-36 -translate-y-1/2 sm:block sm:left-[8%]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5"
+          style={scallopEdge('#FFFFFF', 12)}
+        />
+        <div className="relative max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
+          <span className="w-8 h-8 rounded-full bg-white text-[#7B2D8E] ring-1 ring-white/40 ring-offset-2 ring-offset-[#7B2D8E] flex items-center justify-center flex-shrink-0">
+            <Stethoscope className="w-4 h-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-medium text-white/70 uppercase tracking-widest leading-none">
+            <p className="flex items-center gap-1.5 text-[10px] font-medium text-white/80 uppercase tracking-widest leading-none">
+              <span aria-hidden className="w-1 h-1 rotate-45 bg-white/80" />
               Free Consultation
             </p>
             <h1 className="text-sm font-semibold text-white mt-0.5">
@@ -647,10 +676,13 @@ export default function ConsultationPage() {
             {[1, 2, 3, 4].map((s) => (
               <div key={s} className="flex items-center">
                 <div
+                  aria-current={step === s ? 'step' : undefined}
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${
-                    step >= s
-                      ? 'bg-[#7B2D8E] text-white'
-                      : 'bg-gray-100 text-gray-400'
+                    step === s
+                      ? 'bg-[#7B2D8E] text-white ring-4 ring-[#7B2D8E]/15'
+                      : step > s
+                        ? 'bg-[#7B2D8E] text-white'
+                        : 'bg-white text-gray-400 ring-1 ring-inset ring-gray-200'
                   }`}
                 >
                   {step > s ? <Check className="w-3 h-3" /> : s}
@@ -658,7 +690,7 @@ export default function ConsultationPage() {
                 {s < 4 && (
                   <div
                     className={`w-10 sm:w-20 h-0.5 mx-1.5 rounded-full transition-colors ${
-                      step > s ? 'bg-[#7B2D8E]' : 'bg-gray-100'
+                      step > s ? 'bg-[#7B2D8E]' : 'bg-gray-200'
                     }`}
                   />
                 )}
@@ -666,8 +698,19 @@ export default function ConsultationPage() {
             ))}
           </div>
           <div className="flex justify-between mt-1.5 text-[10px] sm:text-xs text-gray-500">
-            {STEP_LABELS.map((label) => (
-              <span key={label}>{label}</span>
+            {STEP_LABELS.map((label, i) => (
+              <span
+                key={label}
+                className={
+                  step === i + 1
+                    ? 'font-semibold text-[#7B2D8E]'
+                    : step > i + 1
+                      ? 'text-gray-700'
+                      : undefined
+                }
+              >
+                {label}
+              </span>
             ))}
           </div>
         </div>
@@ -743,10 +786,10 @@ export default function ConsultationPage() {
                       }
                     })
                   }
-                    className={`p-4 rounded-xl border-2 text-left transition-all ${
+                    className={`group relative p-4 rounded-xl border-2 text-left transition-all ${
                       selected
                         ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
-                        : 'border-gray-100 bg-white hover:border-gray-200'
+                        : 'border-gray-100 bg-white hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/[0.02]'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -754,14 +797,14 @@ export default function ConsultationPage() {
                         className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
                           selected
                             ? 'bg-[#7B2D8E] text-white'
-                            : 'bg-gray-100 text-gray-500'
+                            : 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
                         }`}
                       >
                         <MapPin className="w-4 h-4" />
                       </span>
                       <div className="flex-1 min-w-0">
                         <p
-                          className={`text-sm font-semibold ${
+                          className={`pr-7 text-sm font-semibold ${
                             selected ? 'text-[#7B2D8E]' : 'text-gray-900'
                           }`}
                         >
@@ -771,6 +814,19 @@ export default function ConsultationPage() {
                           {location.address}
                         </p>
                       </div>
+                      {/* Radio mark: hollow ring, filled purple with a
+                          check once this branch is picked. Pinned to the
+                          corner so the address keeps its full width. */}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute right-4 top-4 w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 transition-colors ${
+                          selected
+                            ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
+                            : 'border-gray-300 bg-white text-transparent group-hover:border-[#7B2D8E]/50'
+                        }`}
+                      >
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </span>
                     </div>
                   </button>
                 )
@@ -876,10 +932,10 @@ export default function ConsultationPage() {
                       disabled={disabled}
                       className={`aspect-square rounded-lg text-sm font-medium transition-all ${
                         isSelected
-                          ? 'bg-[#7B2D8E] text-white'
+                          ? 'bg-[#7B2D8E] text-white ring-4 ring-[#7B2D8E]/15'
                           : disabled
                             ? 'text-gray-300 cursor-not-allowed'
-                            : 'text-gray-700 hover:bg-[#7B2D8E]/10'
+                            : 'text-gray-700 hover:bg-[#7B2D8E]/10 hover:text-[#7B2D8E]'
                       }`}
                     >
                       {day}
@@ -891,7 +947,8 @@ export default function ConsultationPage() {
 
             {/* Time slots */}
             <div className="bg-white rounded-2xl p-4 border border-gray-200">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
+                <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-[#7B2D8E]" />
                 Available times
               </h3>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -904,10 +961,10 @@ export default function ConsultationPage() {
                       onClick={() =>
                         setFormData((prev) => ({ ...prev, time }))
                       }
-                      className={`h-10 rounded-lg text-xs font-medium transition-colors ${
+                      className={`h-10 rounded-lg border text-xs font-medium transition-colors ${
                         selected
-                          ? 'bg-[#7B2D8E] text-white'
-                          : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
+                          ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white ring-2 ring-[#7B2D8E]/20'
+                          : 'border-gray-200 bg-white text-gray-700 hover:border-[#7B2D8E] hover:bg-[#7B2D8E]/[0.04] hover:text-[#7B2D8E]'
                       }`}
                     >
                       {time}
@@ -991,8 +1048,8 @@ export default function ConsultationPage() {
                       onClick={() => handleConcernToggle(concern)}
                       className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                         selected
-                          ? 'bg-[#7B2D8E] text-white'
-                          : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300'
+                          ? 'bg-[#7B2D8E] border border-[#7B2D8E] text-white'
+                          : 'bg-white border border-gray-200 text-gray-600 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E]'
                       }`}
                     >
                       {concern}
@@ -1031,7 +1088,13 @@ export default function ConsultationPage() {
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
+            <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="h-3 bg-[#7B2D8E]"
+                style={latticePattern('#FFFFFF', 0.3, 12)}
+              />
+              <div className="divide-y divide-gray-100">
               <SummaryRow
                 icon={<MapPin className="w-4 h-4" />}
                 label="Location"
@@ -1080,6 +1143,7 @@ export default function ConsultationPage() {
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {requiresCaptcha && (
