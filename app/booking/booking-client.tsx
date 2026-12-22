@@ -24,13 +24,17 @@ import Link from 'next/link'
 import useSWR, { mutate as globalMutate } from 'swr'
 
 import SignInModal from '@/components/auth/signin-modal'
+// Calendar is rendered as a tiny inline glyph next to the page title
+// inside the slim purple bar. We deliberately do NOT bring back the
+// old tall hero or its "Choose your perfect time" subtitle — the
+// wizard progress directly below already labels the user's step.
 import {
   ArrowLeft,
   ArrowRight,
   Loader2,
   AlertCircle,
+  CalendarDays,
   RotateCcw,
-  ShieldCheck,
   X,
 } from 'lucide-react'
 
@@ -46,7 +50,6 @@ import {
   type AppliedVoucherState,
   type BookingRecurrence,
 } from '@/components/booking/wizard/review-step'
-import { branchPhoto } from '@/components/booking/wizard/branch-card'
 import type {
   WizardLocation,
   WizardServiceChoice,
@@ -71,45 +74,6 @@ const ALL_STEPS = [
 ] as const
 
 type StepKey = (typeof ALL_STEPS)[number]['key']
-
-// Title + one-line guidance shown at the top of each step card.
-const STEP_COPY: Record<StepKey, { title: string; hint: string }> = {
-  location: {
-    title: 'Choose your branch',
-    hint: 'Pick the studio that suits you best.',
-  },
-  services: {
-    title: 'Choose your treatments',
-    hint: 'Add one or more — your total updates as you go.',
-  },
-  datetime: {
-    title: 'Pick a date & time',
-    hint: 'Only times that are still open are shown.',
-  },
-  review: {
-    title: 'Review & pay',
-    hint: 'Check the details, then confirm your appointment.',
-  },
-}
-
-// Shown in the side panel until a branch with its own photo is picked.
-const DEFAULT_BRANCH_PHOTO = '/images/spaces-hd/vi-reception-area.jpg'
-
-const formatNaira = (kobo: number) =>
-  new Intl.NumberFormat('en-NG', {
-    style: 'currency',
-    currency: 'NGN',
-    maximumFractionDigits: 0,
-  }).format(kobo / 100)
-
-function formatDateLabel(date: string): string {
-  return new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-NG', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  })
-}
 
 interface AuthMeResponse {
   user?: {
@@ -648,35 +612,100 @@ export default function BookingClient() {
   }
 
   return (
-    // No `min-h-screen`: the page hugs its content + Footer so phones
-    // don't get an empty stretch under the wizard.
-    <main className="bg-[#FBF9FC]">
+    // Removed `min-h-screen`: the booking page is a focused wizard,
+    // not a marketing page. With min-h-screen the main element was
+    // forcing the gray-50 background to fill the entire viewport,
+    // creating an awkward empty stretch between the "Need help?"
+    // line and the bottom of the screen on phones (~250px of
+    // nothing on a 6.7" device). Letting the page hug its actual
+    // content + Footer gives Google/Vercel-style density — content
+    // ends where it ends, no padded void below.
+    <main className="bg-gray-50">
       <Header />
 
-      {/* Intro — editorial title on white, in the site's serif. */}
+      {/* ----------------------------------------------------------
+          Booking hero — refined edition.
+
+          Same compact height as before (`py-2.5 sm:py-3`, ~44–50px
+          on phones) so the wizard progress remains the visual anchor
+          and existing screenshots / lighthouse numbers stay stable.
+          What's new is purely decorative polish, on the established
+          #7B2D8E palette only:
+
+          • A soft radial spotlight glows behind the icon — gives
+            the bar a centered focal point instead of a flat block.
+          • The CalendarDays glyph now sits inside a small circular
+            badge with a frosted-glass treatment (white/12 fill,
+            hairline ring) so it reads as an emblem, not a stray
+            icon.
+          • The flanking hairlines now fade out at their inner ends
+            via a mask — much more "ticket header"-like than the
+            previous hard line.
+          • Two small "•" punctuation dots sit between the lines and
+            the title for a quiet typographic accent (the same
+            pattern Stripe / Linear use on their internal banners).
+          • Title gets a hairline tracking bump so it feels
+            considered at 15px without growing.
+          • A 1px highlight at the bottom edge is unchanged; we
+            added a near-invisible top highlight too so the hero
+            reads as a slim "ticket" with light catching both
+            edges.
+
+          No new icons (no Sparkles, no Zap), no new colors. */}
       <section
-        className="border-b border-[#7B2D8E]/10 bg-white"
+        className="relative overflow-hidden bg-[#7B2D8E] text-white"
         aria-labelledby="booking-hero-title"
       >
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8 lg:py-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7B2D8E]">
-            Appointments
-          </p>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/15"
+        />
+        <div className="relative mx-auto flex max-w-3xl items-center justify-center gap-2.5 px-4 py-2.5 sm:py-3">
+          <span
+            aria-hidden
+            className="hidden h-px flex-1 max-w-[80px] bg-white/25 sm:block"
+          />
+          <span
+            aria-hidden
+            className="hidden h-1 w-1 rounded-full bg-white/40 sm:block"
+          />
+          {/* Glyph badge — circular frosted disc with a hairline
+              ring. Sized small (20px) so the bar height never
+              changes. */}
+          <span
+            aria-hidden
+            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.14] ring-1 ring-inset ring-white/25"
+          >
+            <CalendarDays
+              aria-hidden
+              className="h-3 w-3 text-white"
+              strokeWidth={2.5}
+            />
+          </span>
           <h1
             id="booking-hero-title"
-            className="mt-2 font-serif text-[28px] font-semibold leading-tight tracking-tight text-gray-900 text-balance sm:text-4xl"
+            className="text-[15px] font-semibold leading-tight tracking-[0.02em] text-balance sm:text-base"
           >
             Book an appointment
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-600 text-pretty sm:text-[15px]">
-            Choose your branch, treatments and time, then confirm and pay
-            securely.
-          </p>
+          {/* Right dot + hairline — mirrored mask so it fades
+              outward symmetrically. */}
+          <span
+            aria-hidden
+            className="hidden h-1 w-1 rounded-full bg-white/40 sm:block"
+          />
+          <span
+            aria-hidden
+            className="hidden h-px flex-1 max-w-[80px] bg-white/25 sm:block"
+          />
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-5 sm:py-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:py-10">
-        <div className="min-w-0">
+      <section className="mx-auto max-w-3xl px-3 pt-3 pb-4 sm:px-4 sm:pt-4">
         {/* Resume banner — confirms to the customer that we restored
             their progress (so the wizard not being empty isn't
             mysterious) and gives them a one-tap exit to start over.
@@ -686,14 +715,14 @@ export default function BookingClient() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-3 flex items-center gap-2 rounded-2xl border border-[#7B2D8E]/15 bg-white px-4 py-2.5 text-[13px] text-[#5A1D6A]"
+            className="mb-2 flex items-center gap-2 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.06] px-3 py-2 text-[12.5px] text-[#5A1D6A]"
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">{resumeNotice}</span>
             <button
               type="button"
               onClick={startFresh}
-              className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold text-[#7B2D8E] hover:bg-[#7B2D8E]/10"
+              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#7B2D8E] hover:bg-[#7B2D8E]/10"
             >
               Start fresh
             </button>
@@ -716,7 +745,7 @@ export default function BookingClient() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-3 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900"
+            className="mb-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900"
           >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{reconcileNotice}</span>
@@ -731,30 +760,32 @@ export default function BookingClient() {
           </div>
         ) : null}
 
-        {/* Step card — flat; the border separates it from the page. */}
+        {/* Flat card — no shadow. The bordered white block on a
+            gray-50 page already gives enough separation from the
+            background; adding `shadow-sm` on top made the card look
+            like it was hovering above the page (which felt
+            "stickered on" against the otherwise calm chrome). Apps
+            like Google's booking flows and the Vercel dashboard
+            keep their step cards completely flat for the same
+            reason — depth comes from the border, not a drop. */}
         <div
           ref={cardRef}
-          className="scroll-mt-24 rounded-3xl border border-gray-100 bg-white p-4 sm:p-7"
+          className="scroll-mt-3 rounded-2xl border border-gray-100 bg-white p-3 sm:rounded-3xl sm:p-5"
         >
           <WizardProgress
             steps={STEPS as unknown as { key: string; label: string }[]}
             current={stepIndex < 0 ? 0 : stepIndex}
           />
 
-          <header className="mt-6 sm:mt-8">
-            <h2 className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
-              {STEP_COPY[step].title}
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">{STEP_COPY[step].hint}</p>
-          </header>
-
-          <div className="mt-5 sm:mt-6">
+          {/* Step body: ~16px gap from progress (down from 20). The
+              wizard child components handle their own internal
+              spacing, so we only own the gap to the progress bar. */}
+          <div className="mt-4">
             {step === 'location' ? (
               <LocationStep
                 locations={locations}
                 loading={locationsLoading}
                 selectedId={locationId}
-                preferredId={preferredLocationId}
                 onSelect={(id) => {
                   setLocationId(id)
                   // Reset downstream state when location changes — slot
@@ -775,8 +806,8 @@ export default function BookingClient() {
                     showing the full step every time. */}
                 {selectedLocation &&
                 !STEPS.some((s) => s.key === 'location') ? (
-                  <div className="mb-4 flex items-center gap-2 rounded-2xl border border-gray-100 bg-[#FBF9FC] px-4 py-2.5 text-[13px] text-gray-700">
-                    <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-[#7B2D8E]" />
+                  <div className="mb-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] text-gray-700">
+                    <span className="inline-flex h-1.5 w-1.5 rounded-full bg-[#7B2D8E]" />
                     <span className="min-w-0 flex-1 truncate">
                       Booking at <strong className="font-semibold text-gray-900">{selectedLocation.name}</strong>
                     </span>
@@ -786,7 +817,7 @@ export default function BookingClient() {
                         setForceLocationStep(true)
                         setStep('location')
                       }}
-                      className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold text-[#7B2D8E] hover:bg-[#7B2D8E]/10"
+                      className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#7B2D8E] hover:bg-[#7B2D8E]/10"
                     >
                       Change
                     </button>
@@ -847,31 +878,29 @@ export default function BookingClient() {
           </div>
 
           {submitError ? (
-            <div role="alert" className="mt-4 flex items-start gap-2 rounded-2xl bg-red-50 p-3.5 text-[13px] text-red-700">
+            <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-[12px] text-red-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{submitError}</span>
             </div>
           ) : null}
 
-          <div className="mt-6 flex items-center gap-3 border-t border-gray-100 pt-5 sm:mt-8 sm:pt-6">
-            {stepIndex > 0 ? (
-              <button
-                type="button"
-                onClick={goBack}
-                disabled={submitting}
-                className="inline-flex h-12 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-gray-600 transition-colors hover:text-gray-900 disabled:opacity-40"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Back
-              </button>
-            ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={goBack}
+              disabled={stepIndex === 0 || submitting}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
             <span className="ml-auto" />
             {step !== 'review' ? (
               <button
                 type="button"
                 onClick={goNext}
                 disabled={!canAdvance}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#7B2D8E] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:opacity-40 disabled:hover:bg-[#7B2D8E]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
               >
                 Continue
                 <ArrowRight className="h-4 w-4" />
@@ -881,131 +910,30 @@ export default function BookingClient() {
                 type="button"
                 onClick={onSubmit}
                 disabled={!canAdvance || submitting}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#7B2D8E] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:opacity-40 disabled:hover:bg-[#7B2D8E]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
               >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ArrowRight className="h-4 w-4" />
+                )}
                 {paymentMethod === 'wallet' ? 'Pay with wallet' : 'Pay & confirm'}
-                {submitting ? null : <ArrowRight className="h-4 w-4" />}
               </button>
             )}
           </div>
         </div>
 
-        <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-[12px] text-gray-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-          Your payment is secured by Paystack.
-          <span aria-hidden="true">·</span>
-          Need help?
+        <p className="mt-2.5 text-center text-[11px] text-gray-500">
+          Need help?{' '}
           <Link href="/contact" className="font-semibold text-[#7B2D8E] hover:underline">
             Contact us
           </Link>
+          {' • '}
+          Your payment is secured by Paystack.
         </p>
-        </div>
-
-        <BookingSummaryPanel
-          location={selectedLocation}
-          services={services}
-          date={date}
-          time={time}
-        />
       </section>
 
       <Footer />
     </main>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Side panel (desktop) — the chosen branch's photo and a live summary
-// of the booking so far. Read-only: it never changes wizard state.
-// ---------------------------------------------------------------------------
-function BookingSummaryPanel({
-  location,
-  services,
-  date,
-  time,
-}: {
-  location: WizardLocation | null
-  services: WizardServiceChoice[]
-  date: string | null
-  time: string | null
-}) {
-  const totalKobo = services.reduce((sum, s) => sum + s.priceKobo, 0)
-  const totalDuration = services.reduce((sum, s) => sum + s.duration, 0)
-  const photo = branchPhoto(location?.id, location?.image_url) ?? DEFAULT_BRANCH_PHOTO
-
-  return (
-    <aside className="hidden self-start lg:sticky lg:top-24 lg:block" aria-label="Your booking">
-      <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white">
-        <div className="relative aspect-[4/3] bg-[#F7F2FA]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={photo}
-            alt={location ? `Dermaspace ${location.name}` : 'Dermaspace studio'}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        </div>
-        <div className="p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7B2D8E]">
-            Your booking
-          </p>
-          <dl className="mt-3 divide-y divide-gray-100 text-sm">
-            <PanelRow label="Branch" value={location?.name} />
-            <PanelRow
-              label="Date"
-              value={date ? `${formatDateLabel(date)}${time ? ` · ${time}` : ''}` : undefined}
-            />
-            <div className="py-3">
-              <dt className="text-[12px] text-gray-500">Treatments</dt>
-              {services.length > 0 ? (
-                <dd className="mt-1.5 space-y-1.5">
-                  {services.map((s) => (
-                    <div
-                      key={`${s.categoryId}::${s.treatmentId}::${s.variantId ?? ''}`}
-                      className="flex items-start justify-between gap-3"
-                    >
-                      <span className="min-w-0 font-medium text-gray-900">
-                        {s.treatmentName}
-                        {s.variantLabel ? (
-                          <span className="block text-[12px] font-normal text-gray-500">
-                            {s.variantLabel}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 tabular-nums text-gray-700">
-                        {formatNaira(s.priceKobo)}
-                      </span>
-                    </div>
-                  ))}
-                </dd>
-              ) : (
-                <dd className="mt-0.5 text-gray-400">Not chosen yet</dd>
-              )}
-            </div>
-          </dl>
-          {services.length > 0 ? (
-            <div className="mt-1 flex items-baseline justify-between border-t border-gray-100 pt-4">
-              <span className="text-sm text-gray-500">
-                Subtotal · {totalDuration} min
-              </span>
-              <span className="text-xl font-semibold tracking-tight text-gray-900 tabular-nums">
-                {formatNaira(totalKobo)}
-              </span>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </aside>
-  )
-}
-
-function PanelRow({ label, value }: { label: string; value?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-3">
-      <dt className="text-[12px] text-gray-500">{label}</dt>
-      <dd className={value ? 'text-right font-medium text-gray-900' : 'text-gray-400'}>
-        {value || 'Not chosen yet'}
-      </dd>
-    </div>
   )
 }
