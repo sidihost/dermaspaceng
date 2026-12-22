@@ -7,7 +7,7 @@ import useSWR from 'swr'
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, MapPin, Snowflake, Star } from 'lucide-react'
 import { ChristmasHeroIllustration } from './christmas-hero-illustration'
 import { NewYearHeroIllustration } from './new-year-hero-illustration'
-import { getNewYearEdition, isChristmasHeroSlideLagos, isNewYearSeasonLagos } from '@/lib/celebrations'
+import { getHeroSeasonalSlide, getNewYearEdition } from '@/lib/celebrations'
 import { getLagosCalendarDate } from '@/lib/birthday'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
@@ -172,20 +172,27 @@ export default function Hero() {
     },
   )
 
-  // Dec 1-30 in Africa/Lagos only; from Dec 31 the standard slides return.
-  const inChristmasHeroWindow = useMemo(() => isChristmasHeroSlideLagos(), [])
+  // One clock reading per mount, so both seasonal checks see the same date.
+  const seasonNow = useMemo(() => new Date(), [])
 
-  const showChristmasSlide =
-    CHRISTMAS_HERO_SLIDE_ENABLED &&
-    inChristmasHeroWindow &&
-    (festiveData ? festiveData.enabled !== false : true)
+  // The tested rules in lib/celebrations.ts decide the seasonal slide:
+  // Christmas Dec 1-30 (Lagos) while Festive is on and the toggle above is
+  // true; New Year Dec 31-Jan 7 (Lagos) regardless of Festive.
+  const seasonalSlide = getHeroSeasonalSlide({
+    festiveEnabled:
+      CHRISTMAS_HERO_SLIDE_ENABLED && (festiveData ? festiveData.enabled !== false : true),
+    now: seasonNow,
+  })
 
-  // Dec 31–Jan 7 in Africa/Lagos, independent of the Festive switch.
-  const newYearSlide = useMemo(() => {
-    const now = new Date()
-    if (!isNewYearSeasonLagos(now)) return null
-    return buildNewYearSlide(getNewYearEdition(getLagosCalendarDate(now)).targetYear)
-  }, [])
+  const showChristmasSlide = seasonalSlide === 'christmas'
+
+  const newYearSlide = useMemo(
+    () =>
+      seasonalSlide === 'new-year'
+        ? buildNewYearSlide(getNewYearEdition(getLagosCalendarDate(seasonNow)).targetYear)
+        : null,
+    [seasonalSlide, seasonNow],
+  )
 
   const slides = useMemo(
     () => [
