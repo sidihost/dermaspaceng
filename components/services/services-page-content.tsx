@@ -32,7 +32,7 @@ const serviceCategories = [
     title: 'Facial Treatments',
     preferenceKeys: ['Facials'], // Matches dashboard preferences
     description: 'Rejuvenate your skin with our expert facial therapies ranging from deep cleansing to advanced chemical peels.',
-    image: '/images/dermaspace-facial-care.jpg',
+    image: '/images/dermaspace-facial-care-hd.jpg',
     imagePosition: 'object-[center_45%] sm:object-center',
     href: '/services/facial-treatments',
     treatments: ['Deep Cleansing Facial', 'Hydra Facial', 'Acne Facial', 'Microneedling', 'Chemical Peels', 'Signature Facial'],
@@ -43,7 +43,7 @@ const serviceCategories = [
     title: 'Nail Care',
     preferenceKeys: ['Manicure & Pedicure'], // Matches dashboard preferences
     description: 'Perfect manicures and pedicures for beautiful, healthy nails with premium products and expert techniques.',
-    image: '/images/dermaspace-nail-care.jpg',
+    image: '/images/dermaspace-nail-care-hd.jpg',
     imagePosition: 'object-[center_62%]',
     href: '/services/nail-care',
     treatments: ['Hot Wax Mani-Pedi', 'Jelly Pedicure', 'Classic Manicure', 'Classic Pedicure', 'Gel Polish', 'Nail Art'],
@@ -163,6 +163,7 @@ export default function ServicesPageContent() {
                     src={category.image}
                     alt={category.title}
                     fill
+                    unoptimized={category.image.startsWith('/images/')}
                     quality={95}
                     sizes="(max-width: 640px) 100vw, 320px"
                     referrerPolicy="no-referrer"

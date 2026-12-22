@@ -17,8 +17,8 @@ test('facial-treatments and nail-care use authentic Dermaspace treatment photogr
   const facial = getCategoryBySlug('facial-treatments')
   const nail = getCategoryBySlug('nail-care')
   assert.ok(facial && nail)
-  assert.equal(facial.image, '/images/dermaspace-facial-care.jpg')
-  assert.equal(nail.image, '/images/dermaspace-nail-care.jpg')
+  assert.equal(facial.image, '/images/dermaspace-facial-care-hd.jpg')
+  assert.equal(nail.image, '/images/dermaspace-nail-care-hd.jpg')
 })
 
 test('bulk-packages uses real Dermaspace photography instead of placeholder bottle graphic', () => {

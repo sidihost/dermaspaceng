@@ -25,32 +25,32 @@ const allGalleryItems: {
   imagePosition?: string
 }[] = [
   {
-    src: '/images/spaces/vi-reception-area.jpg',
+    src: '/images/spaces-hd/vi-reception-area.jpg',
     alt: 'Reception Area',
     location: 'Victoria Island',
   },
   {
-    src: '/images/spaces/ikoyi-reception.jpg',
+    src: '/images/spaces-hd/ikoyi-reception.jpg',
     alt: 'Reception',
     location: 'Ikoyi',
   },
   {
-    src: '/images/spaces/vi-main-lobby.jpg',
+    src: '/images/spaces-hd/vi-main-lobby.jpg',
     alt: 'Lobby',
     location: 'Victoria Island',
   },
   {
-    src: '/images/spaces/ikoyi-lounge-area.jpg',
+    src: '/images/spaces-hd/ikoyi-lounge-area.jpg',
     alt: 'Lounge Area',
     location: 'Ikoyi',
   },
   {
-    src: '/images/spaces/vi-massage-room.jpg',
+    src: '/images/spaces-hd/vi-massage-room.jpg',
     alt: 'Massage Room',
     location: 'Victoria Island',
   },
   {
-    src: '/images/spaces/ikoyi-treatment-room.jpg',
+    src: '/images/spaces-hd/ikoyi-treatment-room.jpg',
     alt: 'Massage Suite',
     location: 'Ikoyi',
   },
@@ -243,7 +243,7 @@ export default function GalleryPreview() {
                     src={item.src}
                     alt={item.alt}
                     fill
-                    quality={95}
+                    unoptimized
                     referrerPolicy="no-referrer"
                     className={`object-cover ${item.imagePosition ?? 'object-center'} transition-transform duration-500 group-hover:scale-105`}
                     sizes="(max-width: 640px) 90vw, (max-width: 1024px) 70vw, 640px"
@@ -364,7 +364,7 @@ export default function GalleryPreview() {
                 src={galleryItems[modalIndex].src}
                 alt={galleryItems[modalIndex].alt}
                 fill
-                quality={95}
+                unoptimized
                 referrerPolicy="no-referrer"
                 className="object-contain"
                 sizes="100vw"
