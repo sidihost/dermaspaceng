@@ -4,9 +4,11 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
-import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Snowflake, Star } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Clock, MapPin, Snowflake, Star } from 'lucide-react'
 import { ChristmasHeroIllustration } from './christmas-hero-illustration'
-import { isChristmasHeroSlideLagos } from '@/lib/celebrations'
+import { NewYearHeroIllustration } from './new-year-hero-illustration'
+import { getNewYearEdition, isChristmasHeroSlideLagos, isNewYearSeasonLagos } from '@/lib/celebrations'
+import { getLagosCalendarDate } from '@/lib/birthday'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
 // The slide also switches itself off after Dec 30 (Africa/Lagos).
@@ -24,6 +26,8 @@ interface HeroSlide {
   secondaryLabel: string
   secondaryHref: string
   festive?: boolean
+  /** Which seasonal artwork a festive slide shows (defaults to Christmas) */
+  theme?: 'christmas' | 'new-year'
 }
 
 const CHRISTMAS_SLIDE: HeroSlide = {
@@ -36,6 +40,22 @@ const CHRISTMAS_SLIDE: HeroSlide = {
   secondaryLabel: 'Explore Packages',
   secondaryHref: '/packages',
   festive: true,
+  theme: 'christmas',
+}
+
+/** New Year slide (Dec 31–Jan 7, Lagos); the year comes from the date. */
+function buildNewYearSlide(targetYear: number): HeroSlide {
+  return {
+    image: '',
+    eyebrow: 'New Year at Dermaspace',
+    title: 'A fresh year,',
+    highlight: 'a fresh glow',
+    description: `Start ${targetYear} rested and radiant. Book your first facial, massage or spa package of the year.`,
+    secondaryLabel: 'Explore Packages',
+    secondaryHref: '/packages',
+    festive: true,
+    theme: 'new-year',
+  }
 }
 
 const BASE_SLIDES: HeroSlide[] = [
@@ -160,9 +180,20 @@ export default function Hero() {
     inChristmasHeroWindow &&
     (festiveData ? festiveData.enabled !== false : true)
 
+  // Dec 31–Jan 7 in Africa/Lagos, independent of the Festive switch.
+  const newYearSlide = useMemo(() => {
+    const now = new Date()
+    if (!isNewYearSeasonLagos(now)) return null
+    return buildNewYearSlide(getNewYearEdition(getLagosCalendarDate(now)).targetYear)
+  }, [])
+
   const slides = useMemo(
-    () => (showChristmasSlide ? [CHRISTMAS_SLIDE, ...BASE_SLIDES] : BASE_SLIDES),
-    [showChristmasSlide],
+    () => [
+      ...(showChristmasSlide ? [CHRISTMAS_SLIDE] : []),
+      ...(newYearSlide ? [newYearSlide] : []),
+      ...BASE_SLIDES,
+    ],
+    [showChristmasSlide, newYearSlide],
   )
 
   const [currentSlide, setCurrentSlide] = useState(0)
@@ -256,7 +287,9 @@ export default function Hero() {
                   isActiveSlide ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                 }`}
               >
-                {slide.festive ? (
+                {slide.festive && slide.theme === 'new-year' ? (
+                  <NewYearHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
+                ) : slide.festive ? (
                   <ChristmasHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
                 ) : shouldMountPhoto ? (
                   <Image
@@ -383,11 +416,19 @@ export default function Hero() {
               >
                 {active.festive ? (
                   <>
-                    <Snowflake
-                      aria-hidden="true"
-                      className="w-3.5 h-3.5 text-[#E9D5FF] shrink-0"
-                      style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
-                    />
+                    {active.theme === 'new-year' ? (
+                      <Clock
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 text-[#E9D5FF] shrink-0"
+                        style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
+                      />
+                    ) : (
+                      <Snowflake
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 text-[#E9D5FF] shrink-0"
+                        style={{ animation: 'hero-char-in 520ms ease-out 40ms both' }}
+                      />
+                    )}
                     <span
                       className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.28em] text-[#F5ECF8]"
                       style={{
