@@ -11,16 +11,10 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import useSWR from 'swr'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  MapPin,
-  XCircle,
-} from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react'
+import { ConsultationStage } from '@/components/consultation/consultation-detail'
+import { UserAvatar } from '@/components/shared/user-avatar'
+import { branchLabel, parseAppointment } from '@/lib/consultation-when'
 import {
   ConsultationConversation,
   type ConsultationConversationReply,
@@ -36,38 +30,8 @@ interface ConsultationDetail {
   appointmentTime: string | null
   status: string
   createdAt: string
+  customerAvatarUrl?: string | null
   replies?: ConsultationConversationReply[]
-}
-
-const LOCATION_LABELS: Record<string, string> = {
-  vi: 'Victoria Island',
-  ikoyi: 'Ikoyi',
-}
-
-const STATUS: Record<
-  string,
-  { cls: string; label: string; Icon: typeof Clock }
-> = {
-  pending: {
-    cls: 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-[#7B2D8E]/25',
-    label: 'Pending review',
-    Icon: Clock,
-  },
-  confirmed: {
-    cls: 'bg-[#7B2D8E] text-white ring-[#7B2D8E]',
-    label: 'Confirmed',
-    Icon: CheckCircle2,
-  },
-  completed: {
-    cls: 'bg-[#7B2D8E]/[0.15] text-[#7B2D8E] ring-[#7B2D8E]/30',
-    label: 'Completed',
-    Icon: CheckCircle2,
-  },
-  cancelled: {
-    cls: 'bg-white text-[#5A1D6A] ring-[#5A1D6A]/35 line-through decoration-[#5A1D6A]/50',
-    label: 'Cancelled',
-    Icon: XCircle,
-  },
 }
 
 const fetcher = (u: string) =>
@@ -75,17 +39,6 @@ const fetcher = (u: string) =>
     if (!r.ok) throw new Error('Failed to load')
     return r.json()
   })
-
-function formatShortAppointment(date: string | null, time: string | null): string {
-  if (!date) return 'Awaiting confirmation'
-  const long = new Date(`${date}T00:00:00`).toLocaleDateString('en-NG', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-  return time ? `${long} at ${time}` : long
-}
 
 function fullName(c: ConsultationDetail): string {
   const composed = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
@@ -118,18 +71,18 @@ export default function ConsultationResponsesPage() {
   }, [c?.id])
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-6xl space-y-4 px-4 pb-28 pt-6 sm:space-y-5 sm:px-6 sm:pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={id ? `/dashboard/consultations/${id}` : '/dashboard/consultations'}
-          className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-[#7B2D8E]"
+          className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-[#7B2D8E]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to consultation details
         </Link>
         <Link
           href="/dashboard/consultations"
-          className="text-xs font-medium text-gray-500 hover:text-[#7B2D8E]"
+          className="text-sm text-gray-500 hover:text-[#7B2D8E]"
         >
           All consultations
         </Link>
@@ -160,45 +113,24 @@ export default function ConsultationResponsesPage() {
         </div>
       ) : (
         <>
-          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white">
-            <div className="h-1 bg-[#7B2D8E]" aria-hidden="true" />
-            <div className="p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7B2D8E]">
-                    Consultation responses
-                  </p>
-                  <h1 className="mt-0.5 truncate text-lg font-semibold tracking-tight text-gray-900">
-                    {fullName(c)}
-                  </h1>
-                </div>
-                {(() => {
-                  const cfg = STATUS[c.status] || STATUS.pending
-                  return (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ring-1 ${cfg.cls}`}
-                    >
-                      <cfg.Icon className="h-3 w-3" />
-                      {cfg.label}
-                    </span>
-                  )
-                })()}
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-[#7B2D8E]" />
-                  {formatShortAppointment(c.appointmentDate, c.appointmentTime)}
-                </span>
-                {c.location && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[#7B2D8E]" />
-                    {LOCATION_LABELS[c.location] ?? c.location}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <ConsultationStage
+            role="customer"
+            eyebrow="Consultation responses"
+            name={fullName(c)}
+            avatar={
+              <UserAvatar
+                avatarUrl={c.customerAvatarUrl}
+                firstName={c.firstName}
+                lastName={c.lastName}
+                sizePx={152}
+                fallback={(fullName(c) || 'U').charAt(0).toUpperCase()}
+                imgClassName="h-full w-full object-cover"
+              />
+            }
+            status={c.status}
+            when={parseAppointment(c.appointmentDate, c.appointmentTime)}
+            branch={branchLabel(c.location)}
+          />
 
           <ConsultationConversation
             replies={c.replies ?? []}

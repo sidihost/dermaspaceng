@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import type { EmailAttachment } from './email-transport'
 
 export interface SmtpTransportLike {
   sendMail: (mail: {
@@ -6,6 +7,7 @@ export interface SmtpTransportLike {
     to: string
     subject: string
     html: string
+    attachments?: Array<{ filename: string; content: Buffer; contentType: string; cid?: string; contentDisposition?: 'inline' | 'attachment' }>
   }) => Promise<unknown>
   close?: () => void
 }
@@ -44,6 +46,7 @@ export async function sendMailWithRetry(opts: {
   to: string
   subject: string
   html: string
+  attachments?: EmailAttachment[]
   maxAttempts?: number
   retryDelayMs?: number
   createTransport?: SmtpTransporterFactory
@@ -65,6 +68,17 @@ export async function sendMailWithRetry(opts: {
         to: opts.to,
         subject: opts.subject,
         html: opts.html,
+        // Inline (cid) images go out as multipart/related parts.
+        ...(opts.attachments?.length
+          ? {
+              attachments: opts.attachments.map((a) => ({
+                filename: a.filename,
+                content: a.content,
+                contentType: a.contentType,
+                ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}),
+              })),
+            }
+          : {}),
       })
       return true
     } catch (error) {

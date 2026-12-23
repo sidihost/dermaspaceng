@@ -36,22 +36,16 @@ import {
   RefreshCw,
   Send,
   AlertTriangle,
-  Mail,
-  Phone,
-  Calendar as CalendarIcon,
   QrCode,
   Receipt,
 } from "lucide-react"
 import { useNotify } from "@/components/shared/notify"
 import { cn } from "@/lib/utils"
 import { getReceiptHref } from "@/lib/receipt-access"
-import { GiftCardPrintStudio } from "@/components/gift-cards/gift-card-print-studio"
 import {
   findGiftCardDesignById,
   findGiftCardFontById,
-  getGiftCardOccasionMeta,
 } from "@/lib/gift-card-templates"
-import { formatGiftCardSerial } from "@/lib/gift-card-code-helpers"
 import { GiftCardVerifyDialog } from "@/components/gift-cards/gift-card-verify-dialog"
 
 interface GiftCardRequest {
@@ -80,6 +74,7 @@ interface GiftCardRequest {
   invoice_number?: string | null
   recipient_notified_at?: string | null
   verification_code?: string | null
+  used_at?: string | null
   created_at: string
 }
 
@@ -145,7 +140,6 @@ export default function StaffGiftCardsPage() {
   const [newStatus, setNewStatus] = useState("")
   const [adminNote, setAdminNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const [sendingRecipient, setSendingRecipient] = useState(false)
 
   const openActionDialog = (r: GiftCardRequest) => {
     setSelected(r)
@@ -210,7 +204,7 @@ export default function StaffGiftCardsPage() {
         return
       }
       if (adminNote.trim() !== (selected.notes || "").trim()) {
-        await fetch("/api/admin/gift-cards", {
+        const noteResponse = await fetch("/api/admin/gift-cards", {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -220,6 +214,11 @@ export default function StaffGiftCardsPage() {
             notes: adminNote.trim() || null,
           }),
         })
+        if (!noteResponse.ok) {
+          notify.error("Note not saved", "The status was saved, but the note failed. Please retry.")
+          fetchRequests()
+          return
+        }
       }
       notify.success(
         "Updated",
@@ -237,40 +236,6 @@ export default function StaffGiftCardsPage() {
       notify.error("Network error", "Could not update the request.")
     } finally {
       setSubmitting(false)
-    }
-  }
-
-  const handleSendToRecipient = async (req: GiftCardRequest) => {
-    if (!req.recipient_email) {
-      notify.error("Missing email", "Recipient does not have an email address.")
-      return
-    }
-    setSendingRecipient(true)
-    try {
-      const res = await fetch("/api/admin/gift-cards", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requestId: req.id,
-          action: "send_to_recipient",
-        }),
-      })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        notify.error("Email failed", json.error || `HTTP ${res.status}`)
-        return
-      }
-      if (json.request) {
-        setSelected(json.request)
-      }
-      notify.success("Gift card sent", `Delivered to ${req.recipient_email}.`)
-      fetchRequests()
-    } catch (err) {
-      console.error("Send gift card to recipient failed:", err)
-      notify.error("Network error", "Could not deliver the gift card email.")
-    } finally {
-      setSendingRecipient(false)
     }
   }
 
@@ -356,7 +321,7 @@ export default function StaffGiftCardsPage() {
       </div>
 
       {/* Filters */}
-      <Card className="border-gray-100 rounded-2xl">
+      <Card className="border-gray-100 rounded-2xl shadow-none">
         <CardContent className="p-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -371,7 +336,7 @@ export default function StaffGiftCardsPage() {
       </Card>
 
       {/* List */}
-      <Card className="border-gray-100 rounded-2xl">
+      <Card className="border-gray-100 rounded-2xl shadow-none">
         <CardHeader className="border-b border-gray-100 pb-3">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Gift className="h-4 w-4 text-[#7B2D8E]" />
@@ -447,6 +412,7 @@ export default function StaffGiftCardsPage() {
                       <p className="text-[10.5px] text-gray-400">
                         {formatDate(r.created_at)}
                         {r.recipient_notified_at ? " · Recipient emailed" : ""}
+                        {r.used_at ? ` · Used ${formatDate(r.used_at)}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 flex-shrink-0">
@@ -461,14 +427,11 @@ export default function StaffGiftCardsPage() {
                           </Button>
                         ) : null
                       })()}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelected(r)}
-                        className="gap-1 border-gray-200"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        View
+                      <Button asChild variant="outline" size="sm" className="gap-1 border-gray-200 shadow-none">
+                        <Link href={`/staff/gift-cards/${encodeURIComponent(r.id)}`}>
+                          <Eye className="h-3.5 w-3.5" />
+                          View
+                        </Link>
                       </Button>
                       <Button
                         size="sm"
@@ -487,215 +450,6 @@ export default function StaffGiftCardsPage() {
         </CardContent>
       </Card>
 
-      {/* View Dialog */}
-      <Dialog open={!!selected && !actionDialogOpen} onOpenChange={() => setSelected(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto shadow-none border-gray-200 bg-white">
-          <DialogHeader>
-            <DialogTitle>Gift card request</DialogTitle>
-            <DialogDescription>Print-ready card preview, QR verification, and request details</DialogDescription>
-          </DialogHeader>
-          {selected && (() => {
-            const selectedDesign = findGiftCardDesignById(selected.design || selected.design_name)
-            const selectedFont = findGiftCardFontById(selected.font)
-            const selectedOccasionMeta = getGiftCardOccasionMeta(selected.occasion)
-            const selectedCode = selected.verification_code || formatGiftCardSerial(selected.id)
-            return (
-            <div className="space-y-4">
-              <GiftCardPrintStudio
-                id={selected.id}
-                verificationCode={selectedCode}
-                amount={selected.amount}
-                designId={selected.design || selectedDesign.id}
-                designName={selected.design_name || selectedDesign.name}
-                occasion={selected.occasion}
-                fontId={selected.font || selectedFont.id}
-                fontName={selected.font_name || selectedFont.name}
-                recipientName={selected.recipient_name}
-                senderName={selected.sender_name}
-                personalMessage={selected.personal_message}
-                issuedAt={selected.created_at}
-                compact
-                verifyBasePath="/staff/gift-cards/verify"
-              />
-
-              <div className="rounded-lg border border-gray-200 bg-[#FBF9FC] p-3 grid grid-cols-3 gap-2 text-xs">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-gray-500">Colour</p>
-                  <p className="mt-0.5 font-semibold text-gray-900 inline-flex items-center gap-1.5">
-                    <span
-                      className="w-4 h-2.5 rounded border border-black/15 flex-shrink-0 overflow-hidden inline-flex"
-                    >
-                      <span className="w-3/5 h-full" style={{ backgroundColor: selectedDesign.surfaceHex }} />
-                      <span className="w-2/5 h-full" style={{ backgroundColor: selectedDesign.accentHex }} />
-                    </span>
-                    <span className="truncate">{selected.design_name || selectedDesign.name}</span>
-                  </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-gray-500">{selectedDesign.surfaceHex}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-gray-500">Theme</p>
-                  <p className="mt-0.5 font-semibold text-gray-900 truncate">
-                    {selectedOccasionMeta.editionLabel}
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-gray-500 truncate">{selected.occasion || "Standard"}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-gray-500">Font</p>
-                  <p className={`mt-0.5 font-semibold text-gray-900 truncate ${selectedFont.className}`}>
-                    {selected.font_name || selectedFont.name}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Label className="text-xs text-gray-500">From (sender)</Label>
-                  <p className="font-medium text-gray-900">{selected.sender_name || "—"}</p>
-                  <p className="text-xs text-gray-500">{selected.sender_email || "—"}</p>
-                </div>
-                <div>
-                  <Label className="text-xs text-gray-500">Amount</Label>
-                  <p className="text-xl font-bold text-[#7B2D8E] tabular-nums">
-                    {formatCurrency(selected.amount)}
-                  </p>
-                </div>
-              </div>
-              <div>
-                <Label className="text-xs text-gray-500">Recipient</Label>
-                <p className="font-medium text-gray-900">{selected.recipient_name}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                  {selected.recipient_email && (
-                    <span className="inline-flex items-center gap-1">
-                      <Mail className="h-3 w-3" />
-                      {selected.recipient_email}
-                    </span>
-                  )}
-                  {selected.recipient_phone && (
-                    <span className="inline-flex items-center gap-1">
-                      <Phone className="h-3 w-3" />
-                      {selected.recipient_phone}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-gray-200 bg-gray-50/70 p-3 grid gap-2 sm:grid-cols-2 text-xs">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-gray-500">Delivery</p>
-                  <p className="mt-0.5 text-gray-900 inline-flex items-center gap-1 capitalize">
-                    <CalendarIcon className="h-3 w-3 text-[#7B2D8E]" />
-                    {selected.delivery_method || "email"}
-                    {selected.delivery_date ? ` · ${new Date(selected.delivery_date).toLocaleDateString("en-NG")}` : ""}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-gray-500">Recipient Email</p>
-                  <p className="mt-0.5 font-medium text-[#7B2D8E]">
-                    {selected.recipient_notified_at
-                      ? `Sent ${formatDate(selected.recipient_notified_at)}`
-                      : "Not sent yet"}
-                  </p>
-                </div>
-                {(selected.payment_status || selected.payment_method) && (
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-gray-500">Payment</p>
-                    <p className="mt-0.5 text-gray-900 capitalize">
-                      {[selected.payment_status, selected.payment_method?.replace("_", " ")].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                )}
-                {(selected.invoice_number || selected.payment_reference) && (
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase tracking-wider text-gray-500">
-                      {selected.invoice_number ? "Invoice / Ref" : "Reference"}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-gray-800 truncate">
-                      {selected.invoice_number || selected.payment_reference}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {selected.personal_message && (
-                <div>
-                  <Label className="text-xs text-gray-500">Personal message</Label>
-                  <p className="mt-1 rounded-md bg-gray-50 p-3 text-sm">
-                    {selected.personal_message}
-                  </p>
-                </div>
-              )}
-              {selected.notes && (
-                <div>
-                  <Label className="text-xs text-gray-500">Internal notes</Label>
-                  <p className="mt-1 rounded-md bg-[#7B2D8E]/5 p-3 text-sm">
-                    {selected.notes}
-                  </p>
-                </div>
-              )}
-              <div className="flex items-center justify-between border-t border-gray-100 pt-3">
-                <div>
-                  <Label className="text-xs text-gray-500">Status</Label>
-                  <p className="text-sm font-semibold capitalize text-[#7B2D8E]">
-                    {selected.status}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <Label className="text-xs text-gray-500">Submitted</Label>
-                  <p className="text-xs text-gray-700">{formatDate(selected.created_at)}</p>
-                </div>
-              </div>
-            </div>
-            )
-          })()}
-          <DialogFooter className="gap-2 sm:gap-2 flex-wrap">
-            {(() => {
-              const receiptHref = getReceiptHref({ reference: selected?.payment_reference })
-              return receiptHref ? (
-                <Button
-                  asChild
-                  type="button"
-                  variant="outline"
-                  className="gap-1.5 border-gray-200 text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E]"
-                >
-                  <Link href={receiptHref}>
-                    <Receipt className="h-3.5 w-3.5" />
-                    View receipt
-                  </Link>
-                </Button>
-              ) : null
-            })()}
-            {selected?.recipient_email && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={sendingRecipient}
-                onClick={() => handleSendToRecipient(selected)}
-                className="gap-1.5 border-[#7B2D8E]/30 text-[#7B2D8E] hover:bg-[#7B2D8E]/5"
-              >
-                {sendingRecipient ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                {sendingRecipient
-                  ? "Sending…"
-                  : selected.recipient_notified_at
-                    ? "Resend to Recipient"
-                    : "Send to Recipient"}
-              </Button>
-            )}
-            {selected && (
-              <Button
-                onClick={() => openActionDialog(selected)}
-                className="bg-[#7B2D8E] hover:bg-[#5A1D6A]"
-              >
-                Update status
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Action Dialog */}
       <Dialog open={actionDialogOpen} onOpenChange={setActionDialogOpen}>
         <DialogContent className="shadow-none border-gray-200 bg-white">
@@ -712,7 +466,7 @@ export default function StaffGiftCardsPage() {
                 <SelectTrigger className="mt-1">
                   <SelectValue placeholder="Choose status" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="shadow-none">
                   <SelectItem value="pending">Pending</SelectItem>
                   <SelectItem value="processing">Processing</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>

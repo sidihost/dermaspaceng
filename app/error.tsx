@@ -134,7 +134,7 @@ export default function RouteError({
   }
 
   return (
-    <main className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-[#FAF6FB]">
+    <main className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-[#7B2D8E]">
       <SystemStatusCard
         variant={isOffline ? "offline" : "error"}
         onRetry={handleRetry}

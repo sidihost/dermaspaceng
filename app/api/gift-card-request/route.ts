@@ -250,6 +250,9 @@ export async function POST(request: Request) {
         recipientName,
         occasion,
         designName,
+        designId: design,
+        senderName: fullSenderName,
+        fontName: fontName || font,
       })
     } catch (emailErr) {
       console.error('Gift card confirmation email error:', emailErr)

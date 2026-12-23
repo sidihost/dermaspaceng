@@ -32,9 +32,11 @@ export async function GET(
       SELECT
         gcr.*,
         u.first_name AS assigned_first_name,
-        u.last_name AS assigned_last_name
+        u.last_name AS assigned_last_name,
+        NULLIF(TRIM(CONCAT(ub.first_name, ' ', ub.last_name)), '') AS used_by_name
       FROM gift_card_requests gcr
       LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(gcr.assigned_to AS TEXT)
+      LEFT JOIN users ub ON CAST(ub.id AS TEXT) = CAST(gcr.used_by AS TEXT)
       WHERE gcr.id::text = ${trimmedId}
       LIMIT 1
     `) as Array<Record<string, unknown>>

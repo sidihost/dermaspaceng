@@ -94,14 +94,17 @@ export async function GET(req: NextRequest) {
 
     await ensureGiftCardSchema()
 
-    let record: GiftCardRequestRecord | undefined
+    let record: (GiftCardRequestRecord & { used_by_name?: string | null }) | undefined
     if (sigCheck.kind === 'uuid' && sigCheck.serialPrefix) {
-      const candidates = await query<GiftCardRequestRecord>(
-        `SELECT id, amount, design, design_name, occasion, font, font_name,
-                recipient_name, recipient_email, sender_name,
-                status, payment_status, invoice_number, created_at
-           FROM gift_card_requests
-          WHERE REPLACE(UPPER(id::text), '-', '') LIKE $1
+      const candidates = await query<GiftCardRequestRecord & { used_by_name?: string | null }>(
+        `SELECT g.id, g.amount, g.design, g.design_name, g.occasion, g.font, g.font_name,
+                g.recipient_name, g.recipient_email, g.sender_name,
+                g.status, g.payment_status, g.invoice_number, g.created_at,
+                g.used_at, g.used_location,
+                NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') AS used_by_name
+           FROM gift_card_requests g
+           LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(g.used_by AS TEXT)
+          WHERE REPLACE(UPPER(g.id::text), '-', '') LIKE $1
           LIMIT 10`,
         [`${sigCheck.serialPrefix}%`],
       )
@@ -124,12 +127,15 @@ export async function GET(req: NextRequest) {
         }
       }
     } else {
-      const result = await query<GiftCardRequestRecord>(
-        `SELECT id, amount, design, design_name, occasion, font, font_name,
-                recipient_name, recipient_email, sender_name,
-                status, payment_status, invoice_number, created_at
-           FROM gift_card_requests
-          WHERE id::text = $1::text
+      const result = await query<GiftCardRequestRecord & { used_by_name?: string | null }>(
+        `SELECT g.id, g.amount, g.design, g.design_name, g.occasion, g.font, g.font_name,
+                g.recipient_name, g.recipient_email, g.sender_name,
+                g.status, g.payment_status, g.invoice_number, g.created_at,
+                g.used_at, g.used_location,
+                NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') AS used_by_name
+           FROM gift_card_requests g
+           LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(g.used_by AS TEXT)
+          WHERE g.id::text = $1::text
           LIMIT 1`,
         [String(sigCheck.id)],
       )
@@ -153,6 +159,9 @@ export async function GET(req: NextRequest) {
     const evaluation = evaluateGiftCardRedemptionState({
       status: record.status,
       paymentStatus: record.payment_status,
+      usedAt: record.used_at,
+      usedByName: record.used_by_name,
+      usedLocation: record.used_location,
     })
 
     return NextResponse.json({
@@ -177,6 +186,9 @@ export async function GET(req: NextRequest) {
         paymentStatus: record.payment_status || 'unpaid',
         invoiceNumber: record.invoice_number || null,
         issuedAt: record.created_at,
+        usedAt: record.used_at || null,
+        usedByName: record.used_at ? record.used_by_name || null : null,
+        usedLocation: record.used_at ? record.used_location || null : null,
         validLocations: [
           'Victoria Island — 237B Muri Okunola Street',
           'Ikoyi — 9 Agbeke Rotinwa Close',

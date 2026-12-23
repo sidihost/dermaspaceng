@@ -39,6 +39,7 @@ interface GiftCardRequest {
   payment_status?: string | null
   recipient_notified_at?: string | null
   verification_code?: string | null
+  used_at?: string | null
   created_at: string
 }
 
@@ -264,6 +265,11 @@ export default function GiftCardsPage() {
                                 ? 'Digital download'
                                 : 'Pending email'}
                           </p>
+                          {request.used_at && (
+                            <p className="text-[11px] font-semibold text-[#5A1D6A]">
+                              Used {new Date(request.used_at).toLocaleDateString()}
+                            </p>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>

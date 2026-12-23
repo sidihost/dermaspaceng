@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SystemStatusCard } from '@/components/shared/system-status-card'
 
-export default function OfflineContent() {
+export default function OfflineContent({ artSrc }: { artSrc: string }) {
   const [isOnline, setIsOnline] = useState(false)
   const [statusNote, setStatusNote] = useState<string>('Waiting for internet connection…')
   const wasOfflineRef = useRef(false)
@@ -51,9 +51,11 @@ export default function OfflineContent() {
   }
 
   return (
-    <main>
+    // Covers the app chrome: the service worker shows this page on any address.
+    <main className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-[#7B2D8E]">
       <SystemStatusCard
         variant="offline"
+        artSrc={artSrc}
         onRetry={handleRetry}
         statusNote={statusNote}
         connectionRestored={isOnline}

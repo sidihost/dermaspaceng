@@ -1,4 +1,6 @@
-import { sendTransactionalEmail } from './email-transport'
+import QRCode from 'qrcode'
+import { sendTransactionalEmail, type EmailAttachment } from './email-transport'
+import { buildGiftCardVerificationUrl } from './gift-card-code-helpers'
 import {
   findGiftCardDesignById,
   getGiftCardOccasionMeta,
@@ -13,6 +15,8 @@ interface EmailOptions {
   subject: string
   html: string
   sender?: EmailSenderCategory
+  /** Inline images referenced from the HTML as cid:… */
+  attachments?: EmailAttachment[]
 }
 
 // Brand color — exported below so individual templates can reference
@@ -33,6 +37,11 @@ const BRAND_COLOR = '#7B2D8E'
 // available for staging environments that genuinely want a different
 // origin, but the default is the live marketing domain.
 import { resolveEmailOrigin } from './email-url'
+import {
+  GIFT_CARD_EMAIL_PHONE_CSS,
+  formatGiftCardEmailAmount,
+  renderGiftCardEmailCard,
+} from './gift-card-email'
 
 const PUBLIC_ORIGIN = resolveEmailOrigin()
 
@@ -225,6 +234,7 @@ function getEmailTemplate(
       .ds-footer-cell { display: block !important; width: 100% !important; padding: 0 0 8px !important; }
       .ds-h1 { font-size: 18px !important; line-height: 1.3 !important; }
       .ds-body { font-size: 15px !important; line-height: 1.6 !important; }
+      ${GIFT_CARD_EMAIL_PHONE_CSS}
     }
   </style>
 </head>
@@ -447,7 +457,7 @@ export async function sendNewsletterCampaign(input: {
 }
 
 // Send email via configured provider (Zepto Mail by default, with optional Resend or Auto failover)
-async function sendEmail({ to, subject, html, sender = 'general' }: EmailOptions): Promise<boolean> {
+async function sendEmail({ to, subject, html, sender = 'general', attachments }: EmailOptions): Promise<boolean> {
   const safeSubject = String(subject ?? '')
     .replace(/[\r\n\0\u2028\u2029]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -459,6 +469,7 @@ async function sendEmail({ to, subject, html, sender = 'general' }: EmailOptions
     to,
     subject: safeSubject,
     html,
+    ...(attachments?.length ? { attachments } : {}),
   })
 }
 
@@ -1347,7 +1358,7 @@ export async function sendVoucherExpiryReminder(data: {
 }
 
 // Gift card request to admin
-export async function sendGiftCardRequestToAdmin(data: {
+export interface GiftCardRequestToAdminEmailData {
   amount: number
   design: string
   designName?: string
@@ -1366,12 +1377,13 @@ export async function sendGiftCardRequestToAdmin(data: {
   isPaid?: boolean
   paymentMethod?: string
   paymentReference?: string
-}): Promise<boolean> {
+}
+
+export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdminEmailData): string {
   // Safely handle values that could be undefined
   const displayDesignName = escapeHtml(data.designName || data.design || 'Not specified')
   const displayFontName = escapeHtml(data.fontName || data.font || 'Not specified')
   const displayRecipientName = escapeHtml(data.recipientName || 'Not provided')
-  const displayRecipientCardName = escapeHtml(data.recipientName || 'Recipient')
   const displayRecipientEmail = escapeHtml(data.recipientEmail || 'Not provided')
   const displayRecipientPhone = data.recipientPhone ? escapeHtml(data.recipientPhone) : ''
   const rawSenderName = data.senderName || 'Not provided'
@@ -1384,6 +1396,17 @@ export async function sendGiftCardRequestToAdmin(data: {
   const displayPaymentMethod = escapeHtml(data.paymentMethod || 'Online')
   const displayPaymentReference = data.paymentReference ? escapeHtml(data.paymentReference) : ''
 
+  const card = renderGiftCardEmailCard({
+    variant: 'team',
+    design: findGiftCardDesignById(data.design || data.designName),
+    amount: data.amount,
+    recipientName: data.recipientName,
+    senderName: data.senderName || 'Not provided',
+    occasion: data.occasion,
+    font: data.fontName || data.font,
+    origin: PUBLIC_ORIGIN,
+  })
+
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">${data.isPaid ? 'New Paid Gift Card Order' : 'New Gift Card Request'}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
@@ -1392,38 +1415,7 @@ export async function sendGiftCardRequestToAdmin(data: {
         : 'A new gift card request has been submitted. Please review the details below and process the order.'}
     </p>
     
-    <!-- Gift Card Visual Preview -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px;">
-      <tr>
-        <td style="padding: 24px; background-color: #7B2D8E; border-radius: 16px; text-align: center;">
-          <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
-            <tr>
-              <td style="padding: 12px 20px; background-color: rgba(255,255,255,0.95); border-radius: 20px;">
-                <span style="font-weight: 700; color: #7B2D8E; font-size: 14px;">Dermaspace</span>
-              </td>
-              <td style="width: 16px;"></td>
-              <td style="padding: 8px 16px; background-color: rgba(255,255,255,0.2); border-radius: 20px; border: 1px solid rgba(255,255,255,0.3);">
-                <span style="font-weight: 700; color: #ffffff; font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Gift Card</span>
-              </td>
-            </tr>
-          </table>
-          <p style="margin: 20px 0 8px; color: rgba(255,255,255,0.8); font-size: 12px;">For: <strong style="color: #ffffff;">${displayRecipientCardName}</strong></p>
-          <p style="margin: 0 0 8px; color: rgba(255,255,255,0.7); font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Amount</p>
-          <p style="margin: 0 0 16px; color: #ffffff; font-size: 36px; font-weight: 700;">N${data.amount.toLocaleString()}</p>
-          <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
-            <tr>
-              <td style="padding: 6px 12px; background-color: rgba(255,255,255,0.15); border-radius: 20px;">
-                <span style="color: #ffffff; font-size: 11px;">${displayOccasion}</span>
-              </td>
-              <td style="width: 12px;"></td>
-              <td>
-                <span style="color: rgba(255,255,255,0.8); font-size: 12px;">From: <strong style="color: #ffffff;">${displaySenderName}</strong></span>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    ${card}
     
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px; background-color: #f8f5fa; border-radius: 12px;">
       <tr>
@@ -1432,7 +1424,7 @@ export async function sendGiftCardRequestToAdmin(data: {
           <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Amount:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">N${data.amount.toLocaleString()}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">${formatGiftCardEmailAmount(data.amount)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Card Design:</td>
@@ -1517,28 +1509,49 @@ export async function sendGiftCardRequestToAdmin(data: {
     </p>
   `
   
+  return getEmailTemplate(content, { sender: 'team' })
+}
+
+export async function sendGiftCardRequestToAdmin(data: GiftCardRequestToAdminEmailData): Promise<boolean> {
   return sendEmail({
     to: 'admin@dermaspaceng.com',
-    subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${rawSenderName}`,
+    subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${data.senderName || 'Not provided'}`,
     sender: 'team',
-    html: getEmailTemplate(content, { sender: 'team' }),
+    html: buildGiftCardRequestToAdminEmailHtml(data),
   })
 }
 
 // Gift card confirmation to user
-export async function sendGiftCardConfirmation(data: {
+export interface GiftCardConfirmationEmailData {
   userEmail: string
   userName: string
   amount: number
   recipientName: string
   occasion: string
   designName?: string
-}): Promise<boolean> {
+  /** Card colour id and the name and font shown on the card, as on screen. */
+  designId?: string | null
+  senderName?: string | null
+  fontName?: string | null
+}
+
+export function buildGiftCardConfirmationEmailHtml(data: GiftCardConfirmationEmailData): string {
   // Safely handle undefined values
   const displayUserName = escapeHtml(data.userName || 'Valued Customer')
   const displayRecipientName = escapeHtml(data.recipientName || 'Recipient')
   const displayOccasion = escapeHtml(data.occasion || 'Special Occasion')
   const displayDesignName = escapeHtml(data.designName || 'Custom Design')
+
+  const card = renderGiftCardEmailCard({
+    variant: 'buyer',
+    design: findGiftCardDesignById(data.designId || data.designName),
+    amount: data.amount,
+    recipientName: data.recipientName || 'Recipient',
+    senderName: data.senderName || data.userName,
+    occasion: data.occasion,
+    font: data.fontName,
+    origin: PUBLIC_ORIGIN,
+  })
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Gift Card Request Received!</h2>
@@ -1547,17 +1560,7 @@ export async function sendGiftCardConfirmation(data: {
       Thank you for your gift card request! We've received your order and our team will process it shortly.
     </p>
     
-    <!-- Gift Card Visual Preview -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="padding: 20px; background-color: #7B2D8E; border-radius: 12px; text-align: center;">
-          <p style="margin: 0 0 4px; color: rgba(255,255,255,0.8); font-size: 11px;">Gift Card for</p>
-          <p style="margin: 0 0 12px; color: #ffffff; font-size: 16px; font-weight: 600;">${displayRecipientName}</p>
-          <p style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">N${data.amount.toLocaleString()}</p>
-          <p style="margin: 8px 0 0; color: rgba(255,255,255,0.7); font-size: 12px;">${displayOccasion}</p>
-        </td>
-      </tr>
-    </table>
+    ${card}
     
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #ece5f0;">
       <tr>
@@ -1566,7 +1569,7 @@ export async function sendGiftCardConfirmation(data: {
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 120px;">Gift Card Value:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">N${data.amount.toLocaleString()}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">${formatGiftCardEmailAmount(data.amount)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Recipient:</td>
@@ -1598,17 +1601,21 @@ export async function sendGiftCardConfirmation(data: {
     </p>
   `
   
+  return getEmailTemplate(content, {
+    preheader: `Your gift card request is in. We'll email payment instructions shortly.`,
+    eyebrow: 'Gift card request',
+    sender: 'bookings',
+    heroImage: `${PUBLIC_ORIGIN}/emails/hero-giftcard.jpg`,
+    heroAlt: 'A purple gift card with a ribbon bow',
+  })
+}
+
+export async function sendGiftCardConfirmation(data: GiftCardConfirmationEmailData): Promise<boolean> {
   return sendEmail({
     to: data.userEmail,
     subject: 'Gift Card Request Confirmed - Dermaspace Bookings',
     sender: 'bookings',
-    html: getEmailTemplate(content, {
-      preheader: `Your gift card request is in. We'll email payment instructions shortly.`,
-      eyebrow: 'Gift card request',
-      sender: 'bookings',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-giftcard.jpg`,
-      heroAlt: 'A purple gift card with a ribbon bow',
-    }),
+    html: buildGiftCardConfirmationEmailHtml(data),
   })
 }
 
@@ -1659,7 +1666,7 @@ export async function sendFormConfirmation(data: {
 }
 
 // Payment receipt email for gift cards (Paystack integration ready)
-export async function sendGiftCardPaymentReceipt(data: {
+export interface GiftCardPaymentReceiptEmailData {
   userEmail: string
   userName: string
   amount: number
@@ -1668,13 +1675,30 @@ export async function sendGiftCardPaymentReceipt(data: {
   designName: string
   transactionRef: string
   paymentDate: string
-}): Promise<boolean> {
+  /** Card colour id and the name and font shown on the card, as on screen. */
+  designId?: string | null
+  senderName?: string | null
+  fontName?: string | null
+}
+
+export function buildGiftCardPaymentReceiptEmailHtml(data: GiftCardPaymentReceiptEmailData): string {
   const displayUserName = escapeHtml(data.userName || 'Valued Customer')
   const displayRecipientName = escapeHtml(data.recipientName || 'Recipient')
   const displayOccasion = escapeHtml(data.occasion || 'Special Occasion')
   const displayDesignName = escapeHtml(data.designName || 'Custom Design')
   const displayTransactionRef = escapeHtml(data.transactionRef || '')
   const displayPaymentDate = escapeHtml(data.paymentDate || '')
+
+  const card = renderGiftCardEmailCard({
+    variant: 'buyer',
+    design: findGiftCardDesignById(data.designId || data.designName),
+    amount: data.amount,
+    recipientName: data.recipientName || 'Recipient',
+    senderName: data.senderName || data.userName,
+    occasion: data.occasion,
+    font: data.fontName,
+    origin: PUBLIC_ORIGIN,
+  })
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Confirmed!</h2>
@@ -1694,17 +1718,7 @@ export async function sendGiftCardPaymentReceipt(data: {
       </tr>
     </table>
     
-    <!-- Gift Card Visual Preview -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="padding: 20px; background-color: #7B2D8E; border-radius: 12px; text-align: center;">
-          <p style="margin: 0 0 4px; color: rgba(255,255,255,0.8); font-size: 11px;">Gift Card for</p>
-          <p style="margin: 0 0 12px; color: #ffffff; font-size: 16px; font-weight: 600;">${displayRecipientName}</p>
-          <p style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">N${data.amount.toLocaleString()}</p>
-          <p style="margin: 8px 0 0; color: rgba(255,255,255,0.7); font-size: 12px;">${displayOccasion}</p>
-        </td>
-      </tr>
-    </table>
+    ${card}
     
     <!-- Payment Receipt -->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px;">
@@ -1714,7 +1728,7 @@ export async function sendGiftCardPaymentReceipt(data: {
           <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Amount Paid:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">N${data.amount.toLocaleString()}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">${formatGiftCardEmailAmount(data.amount)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Transaction Ref:</td>
@@ -1749,11 +1763,15 @@ export async function sendGiftCardPaymentReceipt(data: {
     </p>
   `
   
+  return getEmailTemplate(content, { sender: 'bookings' })
+}
+
+export async function sendGiftCardPaymentReceipt(data: GiftCardPaymentReceiptEmailData): Promise<boolean> {
   return sendEmail({
     to: data.userEmail,
     subject: 'Payment Confirmed - Gift Card Order - Dermaspace Bookings',
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: buildGiftCardPaymentReceiptEmailHtml(data),
   })
 }
 
@@ -1771,7 +1789,7 @@ export async function sendGiftCardPaymentCancelled(data: {
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Cancelled</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${displayUserName},<br><br>
-      Your gift card payment of N${data.amount.toLocaleString()} for ${displayRecipientName} was cancelled or did not complete.
+      Your gift card payment of ${formatGiftCardEmailAmount(data.amount)} for ${displayRecipientName} was cancelled or did not complete.
     </p>
     
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fef2f2; border-radius: 12px; border: 1px solid #fecaca;">
@@ -4186,7 +4204,7 @@ export async function sendBookingCompletedEmail(data: {
 }
 
 // Gift card delivery directly to the recipient (uses untouched getEmailTemplate shell)
-export async function sendGiftCardToRecipient(data: {
+export interface GiftCardToRecipientEmailData {
   recipientEmail: string
   recipientName: string
   senderName: string
@@ -4196,12 +4214,42 @@ export async function sendGiftCardToRecipient(data: {
   designName?: string | null
   fontName?: string | null
   personalMessage?: string | null
+  /** Order reference. Shown only when there is no code, for the team to look up. */
   giftCardRef?: string | null
-}): Promise<boolean> {
-  if (!data.recipientEmail || !data.recipientEmail.includes('@')) {
-    return false
-  }
+  /** Signed DSGC code reception checks. Only this email carries it. */
+  verificationCode?: string | null
+  /** Image source for the QR (cid:… when sent). No QR without it. */
+  qrImageSrc?: string | null
+}
 
+/** Content id of the QR image attached inline to the recipient email. */
+export const GIFT_CARD_QR_CID = 'gift-card-qr@dermaspaceng'
+
+/** Where the emailed QR leads: the existing reception check for this code. */
+export function giftCardRecipientVerificationUrl(code: string): string {
+  return buildGiftCardVerificationUrl(PUBLIC_ORIGIN, code)
+}
+
+function renderGiftCardCodeBlock(code: string, qrImageSrc?: string | null): string {
+  const safeCode = escapeHtml(code)
+  const qr = qrImageSrc
+    ? `<img src="${escapeHtml(qrImageSrc)}" alt="QR code for ${safeCode}" width="152" height="152" style="display: block; margin: 16px auto 0; width: 152px; height: 152px; border: 0; outline: none; font-size: 12px; color: #666;" />`
+    : ''
+  return `
+    <!-- Gift card code: live text first, so it works with images blocked -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px; background-color: #ffffff; border: 1px solid #ece5f0; border-radius: 12px;">
+      <tr>
+        <td align="center" style="padding: 20px 18px; text-align: center;">
+          <p style="margin: 0; font-size: 12px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Your gift card code</p>
+          <p style="margin: 10px 0 0; font-family: 'Courier New', Courier, monospace; font-size: 20px; font-weight: 700; letter-spacing: 1px; color: #1a1a1a; word-break: break-all;">${safeCode}</p>
+          ${qr}
+          <p style="margin: 14px 0 0; font-size: 13px; color: #666; line-height: 1.5;">Show this code${qr ? ' or QR code' : ''} at reception. Anyone with it can use your gift card, so keep it to yourself.</p>
+        </td>
+      </tr>
+    </table>`
+}
+
+export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmailData): string {
   const design = findGiftCardDesignById(data.designId || data.designName)
   const occasionMeta = getGiftCardOccasionMeta(data.occasion)
   const safeRecipient = escapeHtml(data.recipientName || 'Valued Guest')
@@ -4210,17 +4258,26 @@ export async function sendGiftCardToRecipient(data: {
   const safeOccasion = escapeHtml(data.occasion || 'Special Occasion')
   const safeDesignName = escapeHtml(data.designName || design.name)
   const safeFontName = escapeHtml(data.fontName || 'Elegant')
-  const safeRef = data.giftCardRef ? escapeHtml(data.giftCardRef) : ''
+  const code = data.verificationCode?.trim() || ''
+  // Without a code the order reference helps the team find the card; with
+  // one, the code is the only thing to show.
+  const safeRef = !code && data.giftCardRef ? escapeHtml(data.giftCardRef) : ''
   const safeMessage = data.personalMessage ? escapeHtml(data.personalMessage) : ''
-  const formattedAmount = `N${Math.round(Number(data.amount) || 0).toLocaleString('en-NG')}`
+  const formattedAmount = formatGiftCardEmailAmount(data.amount)
+  // The preheader is escaped as plain text, so it takes the sign itself.
+  const plainAmount = `\u20A6${Math.round(Number(data.amount) || 0).toLocaleString('en-NG')}`
   const bookUrl = `${PUBLIC_ORIGIN}/book`
 
-  const fontStack =
-    safeFontName.toLowerCase().includes('modern')
-      ? "'Helvetica Neue', Arial, sans-serif"
-      : safeFontName.toLowerCase().includes('playful')
-        ? "'Courier New', Courier, monospace"
-        : "Georgia, 'Times New Roman', serif"
+  const card = renderGiftCardEmailCard({
+    variant: 'recipient',
+    design,
+    amount: data.amount,
+    recipientName: data.recipientName || 'Valued Guest',
+    senderName: data.senderName || 'Someone Special',
+    occasion: data.occasion,
+    font: data.fontName,
+    origin: PUBLIC_ORIGIN,
+  })
 
   const content = `
     <h2 style="margin: 0 0 12px; font-size: 24px; font-weight: 700; color: #1a1a1a; line-height: 1.25;">
@@ -4231,50 +4288,9 @@ export async function sendGiftCardToRecipient(data: {
       <strong style="color: #1a1a1a;">${safeSender}</strong> sent you a Dermaspace Esthetic &amp; Wellness gift card${data.occasion ? ` for <strong style="color: #1a1a1a;">${safeOccasion}</strong>` : ''}.
     </p>
 
-    <!-- Recipient Gift Card Visual in Sender's Chosen Colour -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px;">
-      <tr>
-        <td style="padding: 18px; background-color: ${design.surfaceHex}; border-radius: 16px; border: 1px solid #E5C896;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid rgba(229, 200, 150, 0.45); border-radius: 12px;">
-            <tr>
-              <td style="padding: 20px 22px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                  <tr>
-                    <td style="font-size: 12px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; color: #ffffff;">
-                      Dermaspace
-                    </td>
-                    <td align="right" style="font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #E5C896;">
-                      Gift Card
-                    </td>
-                  </tr>
-                </table>
+    ${card}
 
-                <p style="margin: 22px 0 4px; font-family: ${fontStack}; font-size: 12px; color: rgba(255,255,255,0.82);">
-                  For: <strong style="color: #ffffff;">${safeRecipient}</strong>
-                </p>
-                <p style="margin: 10px 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #E5C896;">
-                  Gift Value
-                </p>
-                <p style="margin: 0 0 22px; font-family: ${fontStack}; font-size: 32px; font-weight: 700; color: #ffffff; line-height: 1.1;">
-                  ${formattedAmount}
-                </p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                  <tr>
-                    <td style="font-size: 12px; color: rgba(255,255,255,0.92); font-weight: 500;">
-                      ${safeEdition}
-                    </td>
-                    <td align="right" style="font-size: 12px; color: rgba(255,255,255,0.85);">
-                      From: <strong style="color: #ffffff;">${safeSender}</strong>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    ${code ? renderGiftCardCodeBlock(code, data.qrImageSrc) : ''}
 
     ${safeMessage ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px; background-color: #faf7fc; border-radius: 12px; border-left: 3px solid ${BRAND_COLOR};">
@@ -4298,7 +4314,7 @@ export async function sendGiftCardToRecipient(data: {
               <td style="padding: 6px 0; font-size: 14px; color: ${BRAND_COLOR}; font-weight: 700;">${formattedAmount}</td>
             </tr>
             ${safeRef ? `<tr>
-              <td style="padding: 6px 0; font-size: 13px; color: #666;">Gift Reference:</td>
+              <td style="padding: 6px 0; font-size: 13px; color: #666;">Order Reference:</td>
               <td style="padding: 6px 0; font-size: 13px; color: #1a1a1a; font-family: monospace; font-weight: 600;">${safeRef}</td>
             </tr>` : ''}
             <tr>
@@ -4320,7 +4336,9 @@ export async function sendGiftCardToRecipient(data: {
 
     <h3 style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: #1a1a1a;">How to Redeem</h3>
     <p style="margin: 0 0 18px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
-      Book your preferred facial, massage, or wellness ritual online or visit us at Victoria Island (237B Muri Okunola St) or Ikoyi (9 Agbeke Rotinwa Cl) and present your gift reference${safeRef ? ` (<strong style="font-family: monospace;">${safeRef}</strong>)` : ''}.
+      Book your preferred facial, massage, or wellness ritual online or visit us at Victoria Island (237B Muri Okunola St) or Ikoyi (9 Agbeke Rotinwa Cl). ${code
+        ? `At reception, show your gift card code (<strong style="font-family: monospace;">${escapeHtml(code)}</strong>)${data.qrImageSrc ? ' or the QR code above' : ''}.`
+        : 'At reception, give your name and this email address and our team will find your gift card.'}
     </p>
 
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
@@ -4338,16 +4356,56 @@ export async function sendGiftCardToRecipient(data: {
     </p>
   `
 
-  return sendEmail({
+  return getEmailTemplate(content, {
+    preheader: `${data.senderName || 'Someone special'} gifted you ${plainAmount} to enjoy at Dermaspace.`,
+    eyebrow: 'Your gift card',
+    sender: 'general',
+  })
+}
+
+/**
+ * Everything the recipient email sends: one address, the code as text and,
+ * when it can be drawn, the QR as an inline (cid) attachment. The QR is
+ * never a hosted image, so the code is not reachable by URL.
+ */
+export async function prepareGiftCardToRecipientEmail(
+  data: GiftCardToRecipientEmailData,
+): Promise<{ to: string; subject: string; html: string; attachments: EmailAttachment[] } | null> {
+  if (!data.recipientEmail || !data.recipientEmail.includes('@')) {
+    return null
+  }
+  const code = data.verificationCode?.trim() || null
+  const attachments: EmailAttachment[] = []
+  if (code) {
+    try {
+      const png = await QRCode.toBuffer(giftCardRecipientVerificationUrl(code), {
+        type: 'png',
+        errorCorrectionLevel: 'M',
+        margin: 2,
+        width: 456,
+        color: { dark: '#1A1A1A', light: '#FFFFFF' },
+      })
+      attachments.push({ filename: 'gift-card-qr.png', content: png, contentType: 'image/png', cid: GIFT_CARD_QR_CID })
+    } catch (err) {
+      console.error('[sendGiftCardToRecipient] QR image skipped:', err instanceof Error ? err.message : 'unknown error')
+    }
+  }
+  return {
     to: data.recipientEmail,
     subject: `${data.senderName || 'Someone special'} sent you a Dermaspace Gift Card`,
-    sender: 'general',
-    html: getEmailTemplate(content, {
-      preheader: `${data.senderName || 'Someone special'} gifted you ${formattedAmount} to enjoy at Dermaspace.`,
-      eyebrow: 'Your gift card',
-      sender: 'general',
+    html: buildGiftCardToRecipientEmailHtml({
+      ...data,
+      verificationCode: code,
+      qrImageSrc: attachments.length ? `cid:${GIFT_CARD_QR_CID}` : null,
     }),
-  })
+    attachments,
+  }
+}
+
+export async function sendGiftCardToRecipient(data: GiftCardToRecipientEmailData): Promise<boolean> {
+  const email = await prepareGiftCardToRecipientEmail(data)
+  if (!email) return false
+  return sendEmail({ ...email, sender: 'general' })
 }
 
 /**

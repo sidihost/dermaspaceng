@@ -1,11 +1,10 @@
 import QRCode from 'qrcode'
 import {
   findGiftCardDesignById,
-  getDesignMedallionHex,
   getGiftCardOccasionMeta,
   resolveOccasionMotif,
-  type GiftCardOccasionMotif,
 } from './gift-card-templates'
+import { GIFT_CARD_ART, GIFT_CARD_ROSETTE, GIFT_CARD_WING, giftCardArtBox, loadGiftCardArt, type GiftCardArtId } from './gift-card-art'
 import { buildGiftCardVerificationUrl } from './gift-card-code-helpers'
 
 export const CR80_SPEC = {
@@ -250,137 +249,93 @@ function drawCropMarks(
   )
 }
 
-function drawFrontMotifVector(
+/**
+ * Colour, curved wing, engraved lines, frame and photo. Both sides use it.
+ * The wing and photo run out to the bleed edge; everything else stays in trim.
+ */
+function drawCardSurface(
   doc: JsPdfInstance,
-  cx: number,
-  cy: number,
-  motif: GiftCardOccasionMotif,
-  medallionRgb: [number, number, number],
+  bleedX: number,
+  bleedY: number,
+  trimX: number,
+  trimY: number,
+  surfaceRgb: [number, number, number],
   accentRgb: [number, number, number],
+  artId: GiftCardArtId,
+  art: string | null,
 ) {
-  const lavender: [number, number, number] = [233, 213, 255]
-  const cream: [number, number, number] = [248, 240, 252]
-  const blush: [number, number, number] = [249, 213, 229]
-  const sage: [number, number, number] = [167, 215, 197]
-  const gold: [number, number, number] = lavender
+  const { bleedWidthMm: bw, bleedHeightMm: bh, trimWidthMm: tw, trimHeightMm: th } = CR80_SPEC
+  doc.setFillColor(...surfaceRgb)
+  doc.rect(bleedX, bleedY, bw, bh, 'F')
 
-  // Outer medallion halo
-  doc.setFillColor(...medallionRgb)
-  doc.setDrawColor(...lavender)
-  doc.setLineWidth(0.38)
-  doc.circle(cx, cy, 10.2, 'FD')
-
-  doc.setDrawColor(...cream)
-  doc.setLineWidth(0.18)
-  doc.circle(cx, cy, 8.2, 'S')
-
-  switch (motif) {
-    case 'christmas': {
-      // Crisp 6-branch snowflake star
-      doc.setDrawColor(...cream)
-      doc.setLineWidth(0.4)
-      for (let i = 0; i < 3; i++) {
-        const angle = (i * Math.PI) / 3
-        const dx = Math.cos(angle) * 5.4
-        const dy = Math.sin(angle) * 5.4
-        doc.line(cx - dx, cy - dy, cx + dx, cy + dy)
-      }
-      doc.setFillColor(...gold)
-      doc.circle(cx, cy, 1.3, 'F')
-      break
-    }
-    case 'birthday': {
-      // Tiered celebration silhouette + candle dots
-      doc.setFillColor(...cream)
-      doc.roundedRect(cx - 5, cy + 0.5, 10, 3.6, 0.7, 0.7, 'F')
-      doc.setFillColor(...blush)
-      doc.roundedRect(cx - 3.5, cy - 2.6, 7, 3.1, 0.6, 0.6, 'F')
-      doc.setFillColor(...gold)
-      doc.rect(cx - 5, cy + 4.3, 10, 0.8, 'F')
-      for (const offset of [-2, 0, 2]) {
-        doc.setFillColor(...cream)
-        doc.rect(cx + offset - 0.3, cy - 4.7, 0.6, 2.1, 'F')
-        doc.setFillColor(...gold)
-        doc.circle(cx + offset, cy - 5.4, 0.6, 'F')
-      }
-      break
-    }
-    case 'anniversary':
-    case 'wedding': {
-      // Interlocking metallic rings + diamond crown
-      doc.setDrawColor(...gold)
-      doc.setLineWidth(0.65)
-      doc.circle(cx - 2.1, cy + 0.4, 3.6, 'S')
-      doc.setDrawColor(...cream)
-      doc.setLineWidth(0.65)
-      doc.circle(cx + 2.1, cy + 0.4, 3.6, 'S')
-      doc.setFillColor(...cream)
-      doc.triangle(cx, cy - 6.2, cx - 1.5, cy - 4.5, cx + 1.5, cy - 4.5, 'F')
-      doc.triangle(cx, cy - 2.8, cx - 1.5, cy - 4.5, cx + 1.5, cy - 4.5, 'F')
-      break
-    }
-    case 'valentines': {
-      // Twin overlapping stylized hearts
-      doc.setFillColor(212, 87, 122)
-      doc.circle(cx - 2.0, cy - 1.2, 2.3, 'F')
-      doc.circle(cx + 2.0, cy - 1.2, 2.3, 'F')
-      doc.triangle(cx - 4.2, cy - 0.4, cx + 4.2, cy - 0.4, cx, cy + 4.8, 'F')
-      doc.setFillColor(...gold)
-      doc.circle(cx - 1.8, cy - 1.5, 0.6, 'F')
-      break
-    }
-    case 'self-care': {
-      // Serene lotus petals
-      doc.setFillColor(...sage)
-      doc.ellipse(cx - 2.8, cy + 1.2, 3.1, 1.4, 'F')
-      doc.ellipse(cx + 2.8, cy + 1.2, 3.1, 1.4, 'F')
-      doc.setFillColor(...cream)
-      doc.ellipse(cx, cy - 1.0, 2.1, 4.3, 'F')
-      doc.setFillColor(...gold)
-      doc.circle(cx, cy - 1.0, 1.0, 'F')
-      break
-    }
-    case 'thank-you':
-    case 'mothers-day': {
-      // Blooming botanical rosette
-      for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI) / 3
-        const px = cx + Math.cos(angle) * 3.1
-        const py = cy + Math.sin(angle) * 3.1
-        doc.setFillColor(...(i % 2 === 0 ? blush : cream))
-        doc.circle(px, py, 1.85, 'F')
-      }
-      doc.setFillColor(...gold)
-      doc.circle(cx, cy, 1.6, 'F')
-      break
-    }
-    case 'just-because': {
-      // Wrapped gift box with ribbon bow
-      doc.setFillColor(...cream)
-      doc.roundedRect(cx - 4.2, cy - 1.2, 8.4, 6, 0.8, 0.8, 'F')
-      doc.setFillColor(...gold)
-      doc.rect(cx - 0.7, cy - 2.3, 1.4, 7.1, 'F')
-      doc.setFillColor(...accentRgb)
-      doc.rect(cx - 4.2, cy + 1.4, 8.4, 1.1, 'F')
-      doc.setFillColor(...gold)
-      doc.circle(cx - 1.7, cy - 3.3, 1.2, 'F')
-      doc.circle(cx + 1.7, cy - 3.3, 1.2, 'F')
-      break
-    }
-    case 'classic':
-    default: {
-      // Luxury 4-point botanical star crest
-      doc.setFillColor(...gold)
-      doc.triangle(cx, cy - 5.8, cx - 1.5, cy, cx + 1.5, cy, 'F')
-      doc.triangle(cx, cy + 5.8, cx - 1.5, cy, cx + 1.5, cy, 'F')
-      doc.setFillColor(...cream)
-      doc.triangle(cx - 5.8, cy, cx, cy - 1.5, cx, cy + 1.5, 'F')
-      doc.triangle(cx + 5.8, cy, cx, cy - 1.5, cx, cy + 1.5, 'F')
-      doc.setFillColor(...gold)
-      doc.circle(cx, cy, 1.0, 'F')
-      break
-    }
+  const { top, bulge, upper, lower } = GIFT_CARD_WING
+  const topX = trimX + top * tw
+  const bend = (bulge - top) * tw
+  const right = bleedX + bw - topX
+  doc.setFillColor(...accentRgb)
+  doc.lines(
+    [
+      [right, 0],
+      [0, bh],
+      [-right, 0],
+      [bend, (lower - 1) * bh, bend, (upper - 1) * bh, 0, -bh],
+    ],
+    topX,
+    bleedY,
+    [1, 1],
+    'F',
+    true,
+  )
+  const mix = (t: number) =>
+    surfaceRgb.map((c, i) => Math.round(c + ([233, 213, 255][i] - c) * t)) as [number, number, number]
+  doc.setLineWidth(0.15)
+  for (let i = 4; i >= 0; i--) {
+    doc.setDrawColor(...mix(i === 0 ? 0.6 : 0.24 - i * 0.04))
+    doc.lines([[bend, upper * bh, bend, lower * bh, 0, bh]], topX - i * 1.2, bleedY, [1, 1], 'S')
   }
+  // Engraved lotus behind the photo, over the wing colour
+  doc.setDrawColor(...(accentRgb.map((c, i) => Math.round(c + ([233, 213, 255][i] - c) * GIFT_CARD_ROSETTE.opacity)) as [number, number, number]))
+  const [, , c1x, c1y, c2x, c2y, tipX, tipY, c3x, c3y, c4x, c4y] = (GIFT_CARD_ROSETTE.petal.match(/-?\d+/g) ?? []).map((n) => (Number(n) * tw) / 360)
+  for (let i = 0; i < GIFT_CARD_ROSETTE.count; i++) {
+    const a = (i * 2 * Math.PI) / GIFT_CARD_ROSETTE.count
+    const turn = (x: number, y: number) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
+    const tip = turn(tipX, tipY)
+    const from = (x: number, y: number) => turn(x, y).map((v, k) => v - tip[k])
+    doc.lines(
+      [
+        [...turn(c1x, c1y), ...turn(c2x, c2y), ...tip],
+        [...from(c3x, c3y), ...from(c4x, c4y), ...from(0, 0)],
+      ],
+      trimX + GIFT_CARD_ROSETTE.cx * tw,
+      trimY + GIFT_CARD_ROSETTE.cy * th,
+      [1, 1],
+      'S',
+      true,
+    )
+  }
+  doc.setDrawColor(...mix(0.4))
+  doc.setLineWidth(0.2)
+  doc.roundedRect(trimX + 2, trimY + 2, tw - 4, th - 4, 2.2, 2.2, 'S')
+
+  if (!art) return
+  const box = giftCardArtBox(artId, tw, th)
+  doc.saveGraphicsState()
+  doc.rect(bleedX, bleedY, bw, bh, null)
+  doc.clip()
+  doc.discardPath()
+  doc.addImage(art, 'PNG', trimX + box.x, trimY + box.y, box.side, box.side, artId, 'FAST')
+  doc.restoreGraphicsState()
+}
+
+/** Largest size up to `size` at which `text` fits on one line of `maxW`. */
+function fitFontSize(doc: JsPdfInstance, text: string, size: number, maxW: number): number {
+  doc.setFontSize(size)
+  const w = doc.getTextWidth(text)
+  return w > maxW ? (size * maxW) / w : size
+}
+
+function motifForInput(input: GiftCardPrintInput) {
+  return resolveOccasionMotif(input.occasion, findGiftCardDesignById(input.designId || input.designName).id)
 }
 
 function renderCardFrontAt(
@@ -392,143 +347,67 @@ function renderCardFrontAt(
   input: GiftCardPrintInput,
   whiteLogo: string | null,
   logoAspect: number,
+  art: string | null,
 ) {
-  const { bleedWidthMm, bleedHeightMm, trimWidthMm, trimHeightMm } = CR80_SPEC
   const design = findGiftCardDesignById(input.designId || input.designName)
   const occasionMeta = getGiftCardOccasionMeta(input.occasion)
-  const motif = resolveOccasionMotif(input.occasion, design.id)
+  const motif = motifForInput(input)
   const surfaceRgb = hexToRgb(design.surfaceHex, [123, 45, 142])
   const accentRgb = hexToRgb(design.accentHex, [155, 77, 176])
-  const medallionRgb = hexToRgb(getDesignMedallionHex(design), [74, 21, 88])
   const cardFont = pdfFontForCard(input.fontId || input.fontName)
-  const lightLavender: [number, number, number] = [233, 213, 255]
-  const goldRgb: [number, number, number] = lightLavender
+  const lavender: [number, number, number] = [233, 213, 255]
+  drawCardSurface(doc, bleedX, bleedY, trimX, trimY, surfaceRgb, accentRgb, motif, art)
 
-  // 1. Full-bleed background fill
-  doc.setFillColor(...surfaceRgb)
-  doc.rect(bleedX, bleedY, bleedWidthMm, bleedHeightMm, 'F')
-
-  // 2. Architectural right panel extending to top/right/bottom bleed
-  const rightPanelX = trimX + trimWidthMm * 0.56
-  doc.setFillColor(...accentRgb)
-  doc.rect(
-    rightPanelX,
-    bleedY,
-    bleedX + bleedWidthMm - rightPanelX,
-    bleedHeightMm,
-    'F',
-  )
-
-  // Subtle deeper inlay on far right
-  const innerRightX = trimX + trimWidthMm * 0.65
-  doc.setFillColor(...medallionRgb)
-  doc.rect(
-    innerRightX,
-    bleedY,
-    bleedX + bleedWidthMm - innerRightX,
-    bleedHeightMm,
-    'F',
-  )
-
-  // Vertical brand lavender accent line dividing content & emblem wing
-  doc.setDrawColor(...lightLavender)
-  doc.setLineWidth(0.22)
-  doc.line(rightPanelX, trimY + 3.2, rightPanelX, trimY + trimHeightMm - 3.2)
-
-  // 3. Clean single architectural hairline frame inside trim bounds
-  doc.setDrawColor(...lightLavender)
-  doc.setLineWidth(0.24)
-  doc.roundedRect(
-    trimX + 2.2,
-    trimY + 2.2,
-    trimWidthMm - 4.4,
-    trimHeightMm - 4.4,
-    2.2,
-    2.2,
-    'S',
-  )
-
-  // 4. Right-wing bespoke occasion medallion
-  drawFrontMotifVector(
-    doc,
-    trimX + trimWidthMm * 0.785,
-    trimY + trimHeightMm * 0.52,
-    motif,
-    medallionRgb,
-    accentRgb,
-  )
-
-  // 5. Left content zone (inside 5mm safe margin)
+  // Text column, inside the safe margin and clear of the photo
   const safeX = trimX + CR80_SPEC.safeInsetMm
-  const safeY = trimY + CR80_SPEC.safeInsetMm
-  const safeRight = trimX + trimWidthMm - CR80_SPEC.safeInsetMm
-  const leftMaxW = rightPanelX - safeX - 3
-
-  // Top brand bar
+  const maxW = CR80_SPEC.trimWidthMm * 0.45
   if (whiteLogo) {
-    const logoH = 5.4
-    const logoW = Math.min(logoH * logoAspect, 27)
-    doc.addImage(whiteLogo, 'PNG', safeX, safeY - 0.6, logoW, logoH, undefined, 'FAST')
+    const logoH = 5.2
+    doc.addImage(whiteLogo, 'PNG', safeX, trimY + 5, Math.min(logoH * logoAspect, 27), logoH, undefined, 'FAST')
   } else {
     doc.setFont('times', 'bold')
     doc.setFontSize(9.5)
     doc.setTextColor(255, 255, 255)
-    doc.text('DERMASPACE', safeX, safeY + 3.4)
+    doc.text('DERMASPACE', safeX, trimY + 8.9)
   }
 
-  doc.setFont('helvetica', 'bold')
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(6.6)
+  doc.setTextColor(...lavender)
   doc.setFontSize(5.5)
-  doc.setTextColor(...goldRgb)
-  doc.text('GIFT CARD', safeRight, safeY + 2.4, { align: 'right' })
+  doc.text('GIFT CARD', safeX, trimY + 12)
+  doc.setFontSize(6.6)
+  doc.text('PRESENTED TO', safeX, trimY + 20)
 
-  // Recipient block
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(5.2)
-  doc.setTextColor(...goldRgb)
-  doc.text('PRESENTED TO', safeX, safeY + 13.5)
-
+  const name = (input.recipientName || 'Recipient').trim()
   doc.setFont(cardFont, 'bold')
-  doc.setFontSize(10.5)
   doc.setTextColor(255, 255, 255)
-  doc.text((input.recipientName || 'Recipient').trim(), safeX, safeY + 18.2, {
-    maxWidth: leftMaxW,
-  })
-
-  // Value block
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(5.2)
-  doc.setTextColor(228, 220, 238)
-  doc.text('CARD VALUE', safeX, safeY + 25.5)
-
-  doc.setFont(cardFont, 'bold')
-  doc.setFontSize(15.5)
-  doc.setTextColor(255, 255, 255)
-  doc.text(formatCardAmountForPdf(input.amount), safeX, safeY + 32.0, {
-    maxWidth: leftMaxW,
-  })
-
-  // Bottom footer bar inside safe bounds
-  const bottomRuleY = trimY + trimHeightMm - 9.2
-  doc.setDrawColor(...goldRgb)
-  doc.setLineWidth(0.16)
-  doc.line(safeX, bottomRuleY, safeRight, bottomRuleY)
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(5.8)
-  doc.setTextColor(248, 240, 252)
-  doc.text(occasionMeta.editionLabel.toUpperCase(), safeX, bottomRuleY + 3.4, {
-    maxWidth: leftMaxW,
-  })
-
+  doc.setFontSize(name.length > 16 ? 12 : 15)
+  const nameLines: string[] = doc.splitTextToSize(name, maxW).slice(0, 2)
+  const nameLeading = name.length > 16 ? 4.8 : 5.8
+  nameLines.forEach((line, i) => doc.text(line, safeX, trimY + 25.6 + i * nameLeading))
   if (input.senderName?.trim()) {
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(5.8)
-    doc.setTextColor(...goldRgb)
-    doc.text(`From: ${input.senderName.trim()}`, safeRight, bottomRuleY + 3.4, {
-      align: 'right',
-      maxWidth: 34,
-    })
+    doc.setFontSize(6.6)
+    doc.setTextColor(...lavender)
+    const sender: string[] = doc.splitTextToSize(`From: ${input.senderName.trim()}`, maxW)
+    doc.text(sender[0], safeX, trimY + 25.6 + (nameLines.length - 1) * nameLeading + 4.2)
   }
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(5.2)
+  doc.setTextColor(...lavender)
+  doc.text('CARD VALUE', safeX, trimY + 38)
+  const amount = formatCardAmountForPdf(input.amount)
+  doc.setFont(cardFont, 'bold')
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(fitFontSize(doc, amount, 17, maxW))
+  doc.text(amount, safeX, trimY + 44.6)
+  doc.setFont('helvetica', 'normal')
+  doc.setTextColor(...lavender)
+  const edition = occasionMeta.editionLabel.toUpperCase()
+  doc.setFontSize(fitFontSize(doc, edition, 6.2, maxW))
+  doc.text(edition, safeX, trimY + 48.6)
 }
 
 function renderCardBackAt(
@@ -541,160 +420,105 @@ function renderCardBackAt(
   whiteLogo: string | null,
   logoAspect: number,
   qrDataUrl: string,
+  art: string | null,
 ) {
-  const { bleedWidthMm, bleedHeightMm, trimWidthMm, trimHeightMm, bleedMm } = CR80_SPEC
-  const brandPurple: [number, number, number] = [123, 45, 142]
-  const softLavenderLine: [number, number, number] = [233, 213, 255]
-  const hairlinePurple: [number, number, number] = [225, 212, 234]
+  const { trimWidthMm, trimHeightMm } = CR80_SPEC
+  const design = findGiftCardDesignById(input.designId || input.designName)
+  const surfaceRgb = hexToRgb(design.surfaceHex, [123, 45, 142])
+  const accentRgb = hexToRgb(design.accentHex, [155, 77, 176])
   const cardFont = pdfFontForCard(input.fontId || input.fontName)
-  const whiteBg: [number, number, number] = [255, 255, 255]
-  const textDark: [number, number, number] = [26, 13, 31]
-  const textMuted: [number, number, number] = [88, 76, 98]
+  const lavender: [number, number, number] = [233, 213, 255]
+  const softWhite: [number, number, number] = [248, 240, 252]
 
-  // 1. Full-bleed crisp porcelain white background
-  doc.setFillColor(...whiteBg)
-  doc.rect(bleedX, bleedY, bleedWidthMm, bleedHeightMm, 'F')
-
-  // 2. Top Dermaspace brand purple header band extending smoothly into bleed
-  const headerBottomY = trimY + 11.4
-  doc.setFillColor(...brandPurple)
-  doc.rect(bleedX, bleedY, bleedWidthMm, headerBottomY - bleedY, 'F')
-
-  // Brand lavender hairline under top band (full bleed width)
-  doc.setFillColor(...softLavenderLine)
-  doc.rect(bleedX, headerBottomY, bleedWidthMm, 0.75, 'F')
+  // 1. Same surface as the front, with the lotus in place of the occasion photo
+  drawCardSurface(doc, bleedX, bleedY, trimX, trimY, surfaceRgb, accentRgb, 'lotus', art)
 
   const safeX = trimX + CR80_SPEC.safeInsetMm
-  const safeRight = trimX + trimWidthMm - CR80_SPEC.safeInsetMm
+  const leftColW = trimWidthMm * 0.44
 
-  // Header strip text & white logo
+  // 2. QR tile on the lotus, ringed in the card colour so the pale petals stay clear of it
+  const qrX = trimX + trimWidthMm * GIFT_CARD_ART.lotus.cx
+  const qrY = trimY + trimHeightMm * GIFT_CARD_ART.lotus.cy
+  const tile = 20.4
+  const ring = tile + 1.6
+  const qrSize = 18.8
+  doc.setFillColor(...surfaceRgb)
+  doc.roundedRect(qrX - ring / 2, qrY - ring / 2, ring, ring, 2.4, 2.4, 'F')
+  doc.setFillColor(255, 255, 255)
+  doc.roundedRect(qrX - tile / 2, qrY - tile / 2, tile, tile, 1.8, 1.8, 'F')
+  doc.addImage(qrDataUrl, 'PNG', qrX - qrSize / 2, qrY - qrSize / 2, qrSize, qrSize, undefined, 'FAST')
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(4.7)
+  doc.setTextColor(...lavender)
+  doc.text('SCAN TO VERIFY', qrX, qrY + ring / 2 + 3, { align: 'center' })
+
+  // 3. Top row
   if (whiteLogo) {
     const logoH = 4.6
-    const logoW = Math.min(logoH * logoAspect, 23)
-    doc.addImage(whiteLogo, 'PNG', safeX, trimY + 3.4, logoW, logoH, undefined, 'FAST')
+    doc.addImage(whiteLogo, 'PNG', safeX, trimY + 4.4, Math.min(logoH * logoAspect, 23), logoH, undefined, 'FAST')
   } else {
     doc.setFont('times', 'bold')
     doc.setFontSize(8.5)
     doc.setTextColor(255, 255, 255)
-    doc.text('DERMASPACE', safeX, trimY + 6.9)
+    doc.text('DERMASPACE', safeX, trimY + 7.9)
   }
-
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(4.9)
-  doc.setTextColor(...softLavenderLine)
-  doc.text('AUTHORIZED GIFT CARD', safeRight, trimY + 5.1, { align: 'right' })
-
-  doc.setFont('courier', 'bold')
-  doc.setFontSize(6.1)
-  doc.setTextColor(255, 255, 255)
-  doc.text(input.verificationCode, safeRight, trimY + 8.4, { align: 'right' })
-
-  // 3. Body Grid: Left Unboxed Editorial Message & Terms | Right QR Validation Box
-  const bodyTopY = headerBottomY + 4.4
-  const footerTopY = trimY + trimHeightMm - 8.4
-
-  // Right QR Box
-  const qrBoxW = 24.4
-  const qrBoxH = footerTopY - bodyTopY - 1.5
-  const qrBoxX = safeRight - qrBoxW
-
-  doc.setFillColor(255, 255, 255)
-  doc.setDrawColor(...hairlinePurple)
-  doc.setLineWidth(0.28)
-  doc.roundedRect(qrBoxX, bodyTopY, qrBoxW, qrBoxH, 1.5, 1.5, 'FD')
-
-  const qrSize = 18.8
-  const qrImgX = qrBoxX + (qrBoxW - qrSize) / 2
-  const qrImgY = bodyTopY + 1.8
-  doc.addImage(qrDataUrl, 'PNG', qrImgX, qrImgY, qrSize, qrSize, undefined, 'FAST')
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(4.7)
-  doc.setTextColor(...brandPurple)
-  doc.text('SCAN TO VERIFY', qrBoxX + qrBoxW / 2, qrImgY + qrSize + 2.6, {
-    align: 'center',
-  })
-
-  doc.setFont('courier', 'bold')
-  doc.setFontSize(4.4)
-  doc.setTextColor(...textMuted)
-  doc.text(input.verificationCode, qrBoxX + qrBoxW / 2, qrImgY + qrSize + 4.9, {
-    align: 'center',
-    maxWidth: qrBoxW - 2,
-  })
-
-  // Left Editorial Column — clean unboxed typography directly on card surface
-  const leftColW = qrBoxX - safeX - 4.0
-
-  const hasPersonalNote = Boolean(input.personalMessage?.trim())
-  if (hasPersonalNote) {
-    doc.setFont('helvetica', 'bold')
+  doc.setTextColor(...lavender)
+  doc.text('AUTHORIZED GIFT CARD', safeX, trimY + 10.5)
+  if (input.personalMessage?.trim()) {
     doc.setFontSize(4.8)
-    doc.setTextColor(...brandPurple)
-    doc.text('PERSONAL NOTE', safeX, bodyTopY + 2.2)
+    doc.text('PERSONAL NOTE', safeX, trimY + 13.5)
   }
-
-  const noteText =
+  // 4. Personal note, set larger when it is short
+  const note =
     input.personalMessage?.trim() ||
     'An invitation to rest, restore, and glow at Dermaspace Esthetic & Wellness Centre.'
+  const [notePt, noteLeading, noteLines] =
+    note.length <= 60 ? [8, 3.5, 4] : note.length <= 130 ? [6.5, 2.8, 5] : [5.5, 2.3, 6]
   doc.setFont(cardFont, 'normal')
-  doc.setFontSize(6.3)
-  doc.setTextColor(...textDark)
-  const wrappedNote = doc.splitTextToSize(`"${noteText}"`, leftColW).slice(0, 3)
-  doc.text(wrappedNote, safeX, hasPersonalNote ? bodyTopY + 5.6 : bodyTopY + 3.2)
-
+  doc.setFontSize(notePt)
+  doc.setTextColor(255, 255, 255)
+  const allLines: string[] = doc.splitTextToSize(`"${note}"`, leftColW)
+  const lines = allLines.slice(0, noteLines)
+  if (allLines.length > noteLines) {
+    lines[noteLines - 1] = `${lines[noteLines - 1].replace(/\W*\s*\S+$/, '')}..."`
+  }
+  const noteY = trimY + 17
+  lines.forEach((line, i) => doc.text(line, safeX, noteY + i * noteLeading))
   if (input.senderName?.trim()) {
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(5.1)
-    doc.setTextColor(...brandPurple)
-    doc.text(`— ${input.senderName.trim()}`, safeX, bodyTopY + 14.0, {
-      maxWidth: leftColW,
-    })
+    doc.setFontSize(5.8)
+    doc.setTextColor(...lavender)
+    const sender: string[] = doc.splitTextToSize(`— ${input.senderName.trim()}`, leftColW)
+    doc.text(sender[0], safeX, noteY + (lines.length - 1) * noteLeading + 3.6)
   }
 
-  // Hairline divider before redemption terms
-  const dividerY = bodyTopY + 15.8
-  doc.setDrawColor(...hairlinePurple)
-  doc.setLineWidth(0.2)
-  doc.line(safeX, dividerY, safeX + leftColW, dividerY)
-
-  const termsY = dividerY + 2.8
+  // 5. Code and redemption terms
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(4.7)
-  doc.setTextColor(...textDark)
-  doc.text('HOW TO REDEEM', safeX, termsY)
-
+  doc.setFontSize(7)
+  doc.setTextColor(255, 255, 255)
+  doc.text(input.verificationCode, safeX, trimY + 36.4)
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(4.6)
-  doc.setTextColor(...textMuted)
-  doc.text('Present card at Victoria Island or Ikoyi reception.', safeX, termsY + 2.4, {
-    maxWidth: leftColW,
-  })
-  doc.text('Valid on all spa treatments · Never expires.', safeX, termsY + 4.7, {
-    maxWidth: leftColW,
-  })
+  doc.setFontSize(5)
+  doc.setTextColor(...softWhite)
+  doc.setFontSize(4.7)
+  doc.text('HOW TO REDEEM', safeX, trimY + 39)
+  doc.setFontSize(4.2)
+  doc.text('Present card at Victoria Island or Ikoyi reception.', safeX, trimY + 41.2)
+  doc.text('Valid on all spa treatments · Never expires.', safeX, trimY + 43.2)
 
-  // 4. Bottom Branch Footer
-  doc.setDrawColor(...hairlinePurple)
-  doc.setLineWidth(0.2)
-  doc.line(safeX, footerTopY, safeRight, footerTopY)
-
+  // 6. Branch footer
+  const ruleY = trimY + trimHeightMm - 10.6
+  doc.setDrawColor(...lavender)
+  doc.setLineWidth(0.16)
+  doc.line(safeX, ruleY, safeX + leftColW, ruleY)
+  doc.setFontSize(4.3)
+  doc.text('237B Muri Okunola St, VI  ·  9 Agbeke Rotinwa Cl, Ikoyi', safeX, ruleY + 2.7)
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(4.8)
-  doc.setTextColor(...textDark)
-  doc.text(
-    '237B Muri Okunola St, VI  ·  9 Agbeke Rotinwa Cl, Ikoyi',
-    safeX,
-    footerTopY + 3.1,
-  )
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(4.8)
-  doc.setTextColor(...brandPurple)
-  doc.text('dermaspaceng.com', safeRight, footerTopY + 3.1, { align: 'right' })
-
-  // Silence unused bleedMm lint note by checking consistency
-  void bleedMm
+  doc.setTextColor(255, 255, 255)
+  doc.text('dermaspaceng.com', safeX, ruleY + 5)
 }
 
 async function createHighResQrPng(verificationUrl: string): Promise<string> {
@@ -719,9 +543,11 @@ export async function generateGiftCardPrintShopPdfBlob(
     (typeof window !== 'undefined' ? window.location.origin : 'https://dermaspaceng.com')
   const verificationUrl = buildGiftCardVerificationUrl(baseUrl, input.verificationCode)
 
-  const [{ whiteLogo, aspect }, qrDataUrl] = await Promise.all([
+  const [{ whiteLogo, aspect }, qrDataUrl, frontArt, backArt] = await Promise.all([
     loadBrandLogos(),
     createHighResQrPng(verificationUrl),
+    loadGiftCardArt(motifForInput(input), 880),
+    loadGiftCardArt('lotus', 880),
   ])
 
   const doc = new jsPDF({
@@ -741,6 +567,7 @@ export async function generateGiftCardPrintShopPdfBlob(
     input,
     whiteLogo,
     aspect,
+    frontArt?.dataUrl ?? null,
   )
   drawCropMarks(
     doc,
@@ -764,6 +591,7 @@ export async function generateGiftCardPrintShopPdfBlob(
     whiteLogo,
     aspect,
     qrDataUrl,
+    backArt?.dataUrl ?? null,
   )
   drawCropMarks(
     doc,
@@ -772,7 +600,7 @@ export async function generateGiftCardPrintShopPdfBlob(
     cr80.trimWidthMm,
     cr80.trimHeightMm,
     cr80.bleedMm,
-    [24, 24, 27],
+    [255, 255, 255],
   )
 
   const filename = sanitizeGiftCardPrintFilename(input.verificationCode, 'press-cr80')
@@ -793,9 +621,11 @@ export async function generateGiftCardA4CutSheetPdfBlob(
     (typeof window !== 'undefined' ? window.location.origin : 'https://dermaspaceng.com')
   const verificationUrl = buildGiftCardVerificationUrl(baseUrl, input.verificationCode)
 
-  const [{ whiteLogo, purpleLogo, aspect }, qrDataUrl] = await Promise.all([
+  const [{ whiteLogo, purpleLogo, aspect }, qrDataUrl, frontArt, backArt] = await Promise.all([
     loadBrandLogos(),
     createHighResQrPng(verificationUrl),
+    loadGiftCardArt(motifForInput(input), 880),
+    loadGiftCardArt('lotus', 880),
   ])
 
   const doc = new jsPDF({
@@ -897,6 +727,7 @@ export async function generateGiftCardA4CutSheetPdfBlob(
     input,
     whiteLogo,
     aspect,
+    frontArt?.dataUrl ?? null,
   )
   drawCropMarks(
     doc,
@@ -941,6 +772,7 @@ export async function generateGiftCardA4CutSheetPdfBlob(
     whiteLogo,
     aspect,
     qrDataUrl,
+    backArt?.dataUrl ?? null,
   )
   drawCropMarks(
     doc,
@@ -949,7 +781,7 @@ export async function generateGiftCardA4CutSheetPdfBlob(
     sheet.trimWidthMm,
     sheet.trimHeightMm,
     CR80_SPEC.bleedMm,
-    [24, 24, 27],
+    [255, 255, 255],
   )
   doc.setDrawColor(160, 160, 170)
   doc.setLineDashPattern([1.2, 1.2], 0)

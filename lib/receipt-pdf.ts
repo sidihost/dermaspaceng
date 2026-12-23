@@ -6,6 +6,7 @@ import {
   resolveOccasionMotif,
   type GiftCardOccasionMotif,
 } from './gift-card-templates'
+import { renderGiftCardCanvas } from './gift-card-canvas'
 import {
   classifyStatusTone,
   measureLedgerRows,
@@ -805,342 +806,7 @@ async function loadLogoAssets(): Promise<{
   return { dataUrl: logoDataUrl, whiteDataUrl, whiteCanvas, bitmap, aspect }
 }
 
-/**
- * Draws the exact Dermaspace Gift Card occasion medallion motif in jsPDF
- * (pt coordinate space), matching GiftCardPreview & gift-card-print-pdf.
- */
-function drawPdfGiftCardMotif(
-  doc: import('jspdf').jsPDF,
-  cx: number,
-  cy: number,
-  radius: number,
-  motif: GiftCardOccasionMotif,
-  medallionRgb: [number, number, number],
-  accentRgb: [number, number, number],
-): void {
-  const s = radius / 10.2
-  const lavender: [number, number, number] = [233, 213, 255]
-  const cream: [number, number, number] = [248, 240, 252]
-  const blush: [number, number, number] = [249, 213, 229]
-  const sage: [number, number, number] = [167, 215, 197]
-
-  doc.setFillColor(...medallionRgb)
-  doc.setDrawColor(...lavender)
-  doc.setLineWidth(0.95)
-  doc.circle(cx, cy, 10.2 * s, 'FD')
-
-  doc.setDrawColor(...cream)
-  doc.setLineWidth(0.45)
-  doc.circle(cx, cy, 8.2 * s, 'S')
-
-  switch (motif) {
-    case 'christmas': {
-      doc.setDrawColor(...cream)
-      doc.setLineWidth(1.0)
-      for (let i = 0; i < 3; i++) {
-        const angle = (i * Math.PI) / 3
-        const dx = Math.cos(angle) * 5.4 * s
-        const dy = Math.sin(angle) * 5.4 * s
-        doc.line(cx - dx, cy - dy, cx + dx, cy + dy)
-      }
-      doc.setFillColor(...lavender)
-      doc.circle(cx, cy, 1.3 * s, 'F')
-      break
-    }
-    case 'birthday': {
-      doc.setFillColor(...cream)
-      doc.roundedRect(cx - 5 * s, cy + 0.5 * s, 10 * s, 3.6 * s, 1.5, 1.5, 'F')
-      doc.setFillColor(...blush)
-      doc.roundedRect(cx - 3.5 * s, cy - 2.6 * s, 7 * s, 3.1 * s, 1.2, 1.2, 'F')
-      doc.setFillColor(...lavender)
-      doc.rect(cx - 5 * s, cy + 4.3 * s, 10 * s, 0.8 * s, 'F')
-      for (const offset of [-2, 0, 2]) {
-        doc.setFillColor(...cream)
-        doc.rect(cx + (offset - 0.3) * s, cy - 4.7 * s, 0.6 * s, 2.1 * s, 'F')
-        doc.setFillColor(...lavender)
-        doc.circle(cx + offset * s, cy - 5.4 * s, 0.6 * s, 'F')
-      }
-      break
-    }
-    case 'anniversary':
-    case 'wedding': {
-      doc.setDrawColor(...lavender)
-      doc.setLineWidth(1.5)
-      doc.circle(cx - 2.1 * s, cy + 0.4 * s, 3.6 * s, 'S')
-      doc.setDrawColor(...cream)
-      doc.setLineWidth(1.5)
-      doc.circle(cx + 2.1 * s, cy + 0.4 * s, 3.6 * s, 'S')
-      doc.setFillColor(...cream)
-      doc.triangle(cx, cy - 6.2 * s, cx - 1.5 * s, cy - 4.5 * s, cx + 1.5 * s, cy - 4.5 * s, 'F')
-      doc.triangle(cx, cy - 2.8 * s, cx - 1.5 * s, cy - 4.5 * s, cx + 1.5 * s, cy - 4.5 * s, 'F')
-      break
-    }
-    case 'valentines': {
-      doc.setFillColor(212, 87, 122)
-      doc.circle(cx - 2.0 * s, cy - 1.2 * s, 2.3 * s, 'F')
-      doc.circle(cx + 2.0 * s, cy - 1.2 * s, 2.3 * s, 'F')
-      doc.triangle(cx - 4.2 * s, cy - 0.4 * s, cx + 4.2 * s, cy - 0.4 * s, cx, cy + 4.8 * s, 'F')
-      doc.setFillColor(...lavender)
-      doc.circle(cx - 1.8 * s, cy - 1.5 * s, 0.6 * s, 'F')
-      break
-    }
-    case 'self-care': {
-      doc.setFillColor(...sage)
-      doc.ellipse(cx - 2.8 * s, cy + 1.2 * s, 3.1 * s, 1.4 * s, 'F')
-      doc.ellipse(cx + 2.8 * s, cy + 1.2 * s, 3.1 * s, 1.4 * s, 'F')
-      doc.setFillColor(...cream)
-      doc.ellipse(cx, cy - 1.0 * s, 2.1 * s, 4.3 * s, 'F')
-      doc.setFillColor(...lavender)
-      doc.circle(cx, cy - 1.0 * s, 1.0 * s, 'F')
-      break
-    }
-    case 'thank-you':
-    case 'mothers-day': {
-      for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI) / 3
-        const px = cx + Math.cos(angle) * 3.1 * s
-        const py = cy + Math.sin(angle) * 3.1 * s
-        doc.setFillColor(...(i % 2 === 0 ? blush : cream))
-        doc.circle(px, py, 1.85 * s, 'F')
-      }
-      doc.setFillColor(...lavender)
-      doc.circle(cx, cy, 1.6 * s, 'F')
-      break
-    }
-    case 'just-because': {
-      doc.setFillColor(...cream)
-      doc.roundedRect(cx - 4.2 * s, cy - 1.2 * s, 8.4 * s, 6 * s, 1.6, 1.6, 'F')
-      doc.setFillColor(...lavender)
-      doc.rect(cx - 0.7 * s, cy - 2.3 * s, 1.4 * s, 7.1 * s, 'F')
-      doc.setFillColor(...accentRgb)
-      doc.rect(cx - 4.2 * s, cy + 1.4 * s, 8.4 * s, 1.1 * s, 'F')
-      doc.setFillColor(...lavender)
-      doc.circle(cx - 1.7 * s, cy - 3.3 * s, 1.2 * s, 'F')
-      doc.circle(cx + 1.7 * s, cy - 3.3 * s, 1.2 * s, 'F')
-      break
-    }
-    case 'classic':
-    default: {
-      doc.setFillColor(...lavender)
-      doc.triangle(cx, cy - 5.8 * s, cx - 1.5 * s, cy, cx + 1.5 * s, cy, 'F')
-      doc.triangle(cx, cy + 5.8 * s, cx - 1.5 * s, cy, cx + 1.5 * s, cy, 'F')
-      doc.setFillColor(...cream)
-      doc.triangle(cx - 5.8 * s, cy, cx, cy - 1.5 * s, cx, cy + 1.5 * s, 'F')
-      doc.triangle(cx + 5.8 * s, cy, cx, cy - 1.5 * s, cx, cy + 1.5 * s, 'F')
-      doc.setFillColor(...lavender)
-      doc.circle(cx, cy, 1.0 * s, 'F')
-      break
-    }
-  }
-}
-
-/**
- * Draws the exact Dermaspace Gift Card occasion medallion motif on Canvas 2D
- * for PNG receipt downloads, matching GiftCardPreview & gift-card-print-pdf.
- */
-function drawCanvasGiftCardMotif(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  motif: GiftCardOccasionMotif,
-  medallionHex: string,
-  accentHex: string,
-): void {
-  const s = radius / 10.2
-  const lavender = '#E9D5FF'
-  const cream = '#F8F0FC'
-  const blush = '#F9D5E5'
-  const sage = '#A7D7C5'
-
-  ctx.save()
-  ctx.beginPath()
-  ctx.arc(cx, cy, 10.2 * s, 0, Math.PI * 2)
-  ctx.fillStyle = medallionHex
-  ctx.fill()
-  ctx.strokeStyle = lavender
-  ctx.lineWidth = 1.4
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.arc(cx, cy, 8.2 * s, 0, Math.PI * 2)
-  ctx.strokeStyle = 'rgba(248,240,252,0.55)'
-  ctx.lineWidth = 0.85
-  ctx.stroke()
-
-  switch (motif) {
-    case 'christmas': {
-      ctx.strokeStyle = cream
-      ctx.lineWidth = 1.5
-      for (let i = 0; i < 3; i++) {
-        const angle = (i * Math.PI) / 3
-        const dx = Math.cos(angle) * 5.4 * s
-        const dy = Math.sin(angle) * 5.4 * s
-        ctx.beginPath()
-        ctx.moveTo(cx - dx, cy - dy)
-        ctx.lineTo(cx + dx, cy + dy)
-        ctx.stroke()
-      }
-      ctx.beginPath()
-      ctx.arc(cx, cy, 1.3 * s, 0, Math.PI * 2)
-      ctx.fillStyle = lavender
-      ctx.fill()
-      break
-    }
-    case 'birthday': {
-      drawRoundedRectPath(ctx, cx - 5 * s, cy + 0.5 * s, 10 * s, 3.6 * s, 2)
-      ctx.fillStyle = cream
-      ctx.fill()
-      drawRoundedRectPath(ctx, cx - 3.5 * s, cy - 2.6 * s, 7 * s, 3.1 * s, 1.8)
-      ctx.fillStyle = blush
-      ctx.fill()
-      ctx.fillStyle = lavender
-      ctx.fillRect(cx - 5 * s, cy + 4.3 * s, 10 * s, 0.8 * s)
-      for (const offset of [-2, 0, 2]) {
-        ctx.fillStyle = cream
-        ctx.fillRect(cx + (offset - 0.3) * s, cy - 4.7 * s, 0.6 * s, 2.1 * s)
-        ctx.beginPath()
-        ctx.arc(cx + offset * s, cy - 5.4 * s, 0.6 * s, 0, Math.PI * 2)
-        ctx.fillStyle = lavender
-        ctx.fill()
-      }
-      break
-    }
-    case 'anniversary':
-    case 'wedding': {
-      ctx.lineWidth = 2.1
-      ctx.beginPath()
-      ctx.arc(cx - 2.1 * s, cy + 0.4 * s, 3.6 * s, 0, Math.PI * 2)
-      ctx.strokeStyle = lavender
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(cx + 2.1 * s, cy + 0.4 * s, 3.6 * s, 0, Math.PI * 2)
-      ctx.strokeStyle = cream
-      ctx.stroke()
-      ctx.fillStyle = cream
-      ctx.beginPath()
-      ctx.moveTo(cx, cy - 6.2 * s)
-      ctx.lineTo(cx - 1.5 * s, cy - 4.5 * s)
-      ctx.lineTo(cx, cy - 2.8 * s)
-      ctx.lineTo(cx + 1.5 * s, cy - 4.5 * s)
-      ctx.closePath()
-      ctx.fill()
-      break
-    }
-    case 'valentines': {
-      ctx.fillStyle = '#D4577A'
-      ctx.beginPath()
-      ctx.arc(cx - 2.0 * s, cy - 1.2 * s, 2.3 * s, 0, Math.PI * 2)
-      ctx.arc(cx + 2.0 * s, cy - 1.2 * s, 2.3 * s, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(cx - 4.2 * s, cy - 0.4 * s)
-      ctx.lineTo(cx + 4.2 * s, cy - 0.4 * s)
-      ctx.lineTo(cx, cy + 4.8 * s)
-      ctx.closePath()
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(cx - 1.8 * s, cy - 1.5 * s, 0.6 * s, 0, Math.PI * 2)
-      ctx.fillStyle = lavender
-      ctx.fill()
-      break
-    }
-    case 'self-care': {
-      ctx.fillStyle = sage
-      ctx.beginPath()
-      ctx.ellipse(cx - 2.8 * s, cy + 1.2 * s, 3.1 * s, 1.4 * s, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.ellipse(cx + 2.8 * s, cy + 1.2 * s, 3.1 * s, 1.4 * s, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = cream
-      ctx.beginPath()
-      ctx.ellipse(cx, cy - 1.0 * s, 2.1 * s, 4.3 * s, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = lavender
-      ctx.beginPath()
-      ctx.arc(cx, cy - 1.0 * s, 1.0 * s, 0, Math.PI * 2)
-      ctx.fill()
-      break
-    }
-    case 'thank-you':
-    case 'mothers-day': {
-      for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI) / 3
-        const px = cx + Math.cos(angle) * 3.1 * s
-        const py = cy + Math.sin(angle) * 3.1 * s
-        ctx.beginPath()
-        ctx.arc(px, py, 1.85 * s, 0, Math.PI * 2)
-        ctx.fillStyle = i % 2 === 0 ? blush : cream
-        ctx.fill()
-      }
-      ctx.beginPath()
-      ctx.arc(cx, cy, 1.6 * s, 0, Math.PI * 2)
-      ctx.fillStyle = lavender
-      ctx.fill()
-      break
-    }
-    case 'just-because': {
-      drawRoundedRectPath(ctx, cx - 4.2 * s, cy - 1.2 * s, 8.4 * s, 6 * s, 2)
-      ctx.fillStyle = cream
-      ctx.fill()
-      ctx.fillStyle = lavender
-      ctx.fillRect(cx - 0.7 * s, cy - 2.3 * s, 1.4 * s, 7.1 * s)
-      ctx.fillStyle = accentHex
-      ctx.fillRect(cx - 4.2 * s, cy + 1.4 * s, 8.4 * s, 1.1 * s)
-      ctx.fillStyle = lavender
-      ctx.beginPath()
-      ctx.arc(cx - 1.7 * s, cy - 3.3 * s, 1.2 * s, 0, Math.PI * 2)
-      ctx.arc(cx + 1.7 * s, cy - 3.3 * s, 1.2 * s, 0, Math.PI * 2)
-      ctx.fill()
-      break
-    }
-    case 'classic':
-    default: {
-      ctx.fillStyle = lavender
-      ctx.beginPath()
-      ctx.moveTo(cx, cy - 5.8 * s)
-      ctx.lineTo(cx - 1.5 * s, cy)
-      ctx.lineTo(cx + 1.5 * s, cy)
-      ctx.closePath()
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(cx, cy + 5.8 * s)
-      ctx.lineTo(cx - 1.5 * s, cy)
-      ctx.lineTo(cx + 1.5 * s, cy)
-      ctx.closePath()
-      ctx.fill()
-      ctx.fillStyle = cream
-      ctx.beginPath()
-      ctx.moveTo(cx - 5.8 * s, cy)
-      ctx.lineTo(cx, cy - 1.5 * s)
-      ctx.lineTo(cx, cy + 1.5 * s)
-      ctx.closePath()
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(cx + 5.8 * s, cy)
-      ctx.lineTo(cx, cy - 1.5 * s)
-      ctx.lineTo(cx, cy + 1.5 * s)
-      ctx.closePath()
-      ctx.fill()
-      ctx.fillStyle = lavender
-      ctx.beginPath()
-      ctx.arc(cx, cy, 1.0 * s, 0, Math.PI * 2)
-      ctx.fill()
-      break
-    }
-  }
-  ctx.restore()
-}
-
-function pdfFontFamilyForGiftCard(
-  fontName?: string | null,
-): 'times' | 'helvetica' | 'courier' {
-  const lower = (fontName || '').toLowerCase()
-  if (lower.includes('modern') || lower.includes('sans')) return 'helvetica'
-  if (lower.includes('playful') || lower.includes('mono')) return 'courier'
-  return 'times'
-}
+const BRAND_CARD_HEX = '#7B2D8E'
 
 function resolveSiteFonts(): { sansFont: string; serifFont: string } {
   const fallbackSans =
@@ -1508,7 +1174,7 @@ export async function downloadReceiptPdf(
 
   const {
     dataUrl: logoDataUrl,
-    whiteDataUrl: whiteLogoDataUrl,
+    whiteCanvas: whiteLogoCanvas,
     aspect: logoAspect,
   } = await loadLogoAssets()
 
@@ -1627,128 +1293,28 @@ export async function downloadReceiptPdf(
   // 4. Optional Exact Gift Card Specimen Card (CR80 1.586:1 layout matching GiftCardPreview)
   if (data.giftCardVisual) {
     const gc = data.giftCardVisual
-    const gcW = Math.min(260, innerW)
+    const gcW = Math.min(290, innerW)
     const cardVisualH = Math.round(gcW / 1.586)
     const specLineH = 18
     y = ensureSpace(cardVisualH + specLineH + 10, y)
 
     const gcX = centerX - gcW / 2
-    const surfaceRgb = hexToRgb(gc.surfaceHex, brandPurple)
-    const accentRgb = hexToRgb(gc.accentHex, brandPurple)
-    const medallionRgb = hexToRgb(gc.medallionHex, brandPurple)
-    const lightLavender: [number, number, number] = [233, 213, 255]
-    const gcFont = pdfFontFamilyForGiftCard(gc.fontName)
-    const motif = gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId)
-
-    // Base card fill
-    doc.setFillColor(...surfaceRgb)
-    doc.roundedRect(gcX, y, gcW, cardVisualH, 10, 10, 'F')
-
-    // Right architectural wing (56% accent + 65% deeper medallion inlay)
-    const rightWingX = gcX + gcW * 0.56
-    const rightWingW = gcW - gcW * 0.56
-    doc.setFillColor(...accentRgb)
-    doc.roundedRect(rightWingX, y, rightWingW, cardVisualH, 10, 10, 'F')
-    doc.rect(rightWingX, y, 10, cardVisualH, 'F')
-
-    const innerWingX = gcX + gcW * 0.65
-    const innerWingW = gcW - gcW * 0.65
-    doc.setFillColor(...medallionRgb)
-    doc.roundedRect(innerWingX, y, innerWingW, cardVisualH, 10, 10, 'F')
-    doc.rect(innerWingX, y, 10, cardVisualH, 'F')
-
-    // Vertical lavender divider + clean architectural inset frame
-    doc.setDrawColor(...lightLavender)
-    doc.setLineWidth(0.55)
-    doc.line(rightWingX, y + 8, rightWingX, y + cardVisualH - 8)
-    doc.setLineWidth(0.6)
-    doc.roundedRect(gcX + 6, y + 6, gcW - 12, cardVisualH - 12, 6, 6, 'S')
-
-    // Exact occasion medallion artwork in the right wing
-    drawPdfGiftCardMotif(
-      doc,
-      gcX + gcW * 0.785,
-      y + cardVisualH * 0.51,
-      27,
-      motif,
-      medallionRgb,
-      accentRgb,
-    )
-
-    // Top row: real white Dermaspace logo (left) + GIFT CARD (right)
-    const safeLeft = gcX + 15
-    const safeRight = gcX + gcW - 15
-    const leftZoneMaxW = rightWingX - safeLeft - 8
-    if (whiteLogoDataUrl) {
-      const cardLogoH = 15
-      const cardLogoW = Math.min(cardLogoH * logoAspect, 78)
-      doc.addImage(
-        whiteLogoDataUrl,
-        'PNG',
-        safeLeft,
-        y + 13,
-        cardLogoW,
-        cardLogoH,
-        undefined,
-        'FAST',
-      )
-    } else {
-      doc.setFont('times', 'bold')
-      doc.setFontSize(10.5)
-      doc.setTextColor(255, 255, 255)
-      doc.text('DERMASPACE', safeLeft, y + 23)
-    }
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(6.2)
-    doc.setTextColor(...lightLavender)
-    doc.text('GIFT CARD', safeRight, y + 22, { align: 'right' })
-
-    // Center-left: PRESENTED TO + recipient, CARD VALUE + amount
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(5.8)
-    doc.setTextColor(...lightLavender)
-    doc.text('PRESENTED TO', safeLeft, y + 52)
-
-    doc.setFont(gcFont, 'bold')
-    doc.setFontSize(11.5)
-    doc.setTextColor(255, 255, 255)
-    const recLines = wrapTextLines(
-      gc.recipientName,
-      (t) => doc.getTextWidth(t),
-      leftZoneMaxW,
-    ).slice(0, 2)
-    doc.text(recLines, safeLeft, y + 65)
-
-    const valLabelY = recLines.length > 1 ? y + 92 : y + 87
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(5.8)
-    doc.setTextColor(235, 228, 242)
-    doc.text('CARD VALUE', safeLeft, valLabelY)
-
-    doc.setFont(gcFont, 'bold')
-    doc.setFontSize(15.5)
-    doc.setTextColor(255, 255, 255)
-    doc.text(gc.amountFormatted, safeLeft, valLabelY + 16)
-
-    // Bottom hairline rule + edition label + sender
-    const bottomRuleY = y + cardVisualH - 25
-    doc.setDrawColor(...lightLavender)
-    doc.setLineWidth(0.45)
-    doc.line(safeLeft, bottomRuleY, safeRight, bottomRuleY)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.2)
-    doc.setTextColor(245, 238, 250)
-    doc.text(gc.editionLabel, safeLeft, y + cardVisualH - 12)
-    if (gc.senderName) {
-      const fromText = wrapTextLines(
-        `From: ${gc.senderName}`,
-        (t) => doc.getTextWidth(t),
-        104,
-      )[0]
-      doc.text(fromText || '', safeRight, y + cardVisualH - 12, {
-        align: 'right',
-      })
+    const siteFonts = resolveSiteFonts()
+    const cardCanvas = await renderGiftCardCanvas({
+      surfaceHex: gc.surfaceHex || BRAND_CARD_HEX,
+      accentHex: gc.accentHex || BRAND_CARD_HEX,
+      motif: gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId),
+      recipientName: gc.recipientName,
+      senderName: gc.senderName,
+      amountText: gc.amountFormatted,
+      editionLabel: gc.editionLabel,
+      cardFont: canvasFontFamilyForGiftCard(gc.fontName, siteFonts),
+      sansFont: siteFonts.sansFont,
+      whiteLogo: whiteLogoCanvas,
+      logoAspect,
+    })
+    if (cardCanvas) {
+      doc.addImage(cardCanvas.toDataURL('image/png'), 'PNG', gcX, y, gcW, cardVisualH, undefined, 'FAST')
     }
 
     y += cardVisualH + 13
@@ -2553,125 +2119,23 @@ export async function downloadReceiptImage(
     const gcCardW = gcCardWMeasure
     const gcCardH = gcCardHMeasure
     const gcX = centerX - gcCardW / 2
-    const gcFont = canvasFontFamilyForGiftCard(gc.fontName, siteFonts)
-    const motif = gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId)
-    const rightWingX = gcX + gcCardW * 0.56
-    const innerWingX = gcX + gcCardW * 0.65
-
-    // Clip card surface cleanly to rounded CR80 corners
-    ctx.save()
-    drawRoundedRectPath(ctx, gcX, y, gcCardW, gcCardH, 14)
-    ctx.clip()
-
-    // Base flat surface
-    ctx.fillStyle = gc.surfaceHex || brandHex
-    ctx.fillRect(gcX, y, gcCardW, gcCardH)
-
-    // Right architectural wing (56% accent + 65% deeper medallion inlay)
-    ctx.fillStyle = gc.accentHex || brandHex
-    ctx.fillRect(rightWingX, y, gcCardW - gcCardW * 0.56, gcCardH)
-    ctx.fillStyle = gc.medallionHex || brandHex
-    ctx.fillRect(innerWingX, y, gcCardW - gcCardW * 0.65, gcCardH)
-
-    // Vertical lavender accent divider
-    ctx.strokeStyle = 'rgba(233,213,255,0.65)'
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.moveTo(rightWingX, y + 10)
-    ctx.lineTo(rightWingX, y + gcCardH - 10)
-    ctx.stroke()
-
-    ctx.restore()
-
-    // Outer card hairline border + inner architectural frame
-    drawRoundedRectPath(ctx, gcX, y, gcCardW, gcCardH, 14)
-    ctx.strokeStyle = 'rgba(233,213,255,0.45)'
-    ctx.lineWidth = 1.1
-    ctx.stroke()
-
-    drawRoundedRectPath(ctx, gcX + 8, y + 8, gcCardW - 16, gcCardH - 16, 9)
-    ctx.strokeStyle = 'rgba(233,213,255,0.45)'
-    ctx.lineWidth = 0.85
-    ctx.stroke()
-
-    // Exact occasion medallion artwork in the right wing
-    drawCanvasGiftCardMotif(
-      ctx,
-      gcX + gcCardW * 0.785,
-      y + gcCardH * 0.5,
-      36,
-      motif,
-      gc.medallionHex || brandHex,
-      gc.accentHex || brandHex,
+    const cardCanvas = await renderGiftCardCanvas(
+      {
+        surfaceHex: gc.surfaceHex || BRAND_CARD_HEX,
+        accentHex: gc.accentHex || BRAND_CARD_HEX,
+        motif: gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId),
+        recipientName: gc.recipientName,
+        senderName: gc.senderName,
+        amountText: gc.amountFormatted,
+        editionLabel: gc.editionLabel,
+        cardFont: canvasFontFamilyForGiftCard(gc.fontName, siteFonts),
+        sansFont,
+        whiteLogo: whiteLogoCanvas,
+        logoAspect,
+      },
+      gcCardW * scale,
     )
-
-    // Top Row: real white Dermaspace logo mark (left) + GIFT CARD (right)
-    const safeLeft = gcX + 20
-    const safeRight = gcX + gcCardW - 20
-    const leftMaxW = rightWingX - safeLeft - 10
-    if (whiteLogoCanvas) {
-      const cardLogoH = 20
-      const cardLogoW = Math.min(cardLogoH * logoAspect, 108)
-      ctx.drawImage(whiteLogoCanvas, safeLeft, y + 17, cardLogoW, cardLogoH)
-    } else {
-      ctx.fillStyle = '#FFFFFF'
-      ctx.font = `700 13px ${serifFont}`
-      ctx.fillText('DERMASPACE', safeLeft, y + 31)
-    }
-    ctx.textAlign = 'right'
-    ctx.fillStyle = '#E9D5FF'
-    ctx.font = `700 9px ${sansFont}`
-    ctx.fillText('GIFT CARD', safeRight, y + 30)
-    ctx.textAlign = 'left'
-
-    // Center Left: PRESENTED TO + recipient, CARD VALUE + formatted amount
-    ctx.fillStyle = '#E9D5FF'
-    ctx.font = `700 8.5px ${sansFont}`
-    ctx.fillText('PRESENTED TO', safeLeft, y + 72)
-
-    ctx.fillStyle = '#FFFFFF'
-    const recLines = wrapTextLines(
-      gc.recipientName,
-      measureWithFont(`700 15.5px ${gcFont}`),
-      leftMaxW,
-    ).slice(0, 2)
-    ctx.font = `700 15.5px ${gcFont}`
-    recLines.forEach((line, idx) => {
-      ctx.fillText(line, safeLeft, y + 91 + idx * 19)
-    })
-
-    const valueLabelY = recLines.length > 1 ? y + 129 : y + 123
-    ctx.fillStyle = 'rgba(245,238,250,0.82)'
-    ctx.font = `700 8.5px ${sansFont}`
-    ctx.fillText('CARD VALUE', safeLeft, valueLabelY)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.font = `700 22px ${gcFont}`
-    ctx.fillText(gc.amountFormatted, safeLeft, valueLabelY + 23)
-
-    // Bottom Row: hairline divider + edition label + sender
-    const bottomRuleY = y + gcCardH - 34
-    ctx.strokeStyle = 'rgba(233,213,255,0.4)'
-    ctx.lineWidth = 0.9
-    ctx.beginPath()
-    ctx.moveTo(safeLeft, bottomRuleY)
-    ctx.lineTo(safeRight, bottomRuleY)
-    ctx.stroke()
-
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'
-    ctx.font = `500 10.5px ${sansFont}`
-    ctx.fillText(gc.editionLabel, safeLeft, y + gcCardH - 16)
-    if (gc.senderName) {
-      const fromText = wrapTextLines(
-        `From: ${gc.senderName}`,
-        measureWithFont(`500 10.5px ${sansFont}`),
-        142,
-      )[0]
-      ctx.textAlign = 'right'
-      ctx.fillStyle = '#E9D5FF'
-      ctx.font = `500 10.5px ${sansFont}`
-      ctx.fillText(fromText || '', safeRight, y + gcCardH - 16)
-      ctx.textAlign = 'left'
-    }
+    if (cardCanvas) ctx.drawImage(cardCanvas, gcX, y, gcCardW, gcCardH)
 
     y += gcCardH + 16
     ctx.textAlign = 'center'

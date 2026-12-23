@@ -13,6 +13,8 @@ import {
 } from './email'
 import { sendInvoiceEmail } from './wallet-emails'
 import { invalidateAfterQueueWrite } from './stats-cache'
+import { buildGiftCardVerificationCodeIfConfigured } from './gift-card-verification'
+import { GIFT_CARD_USE_SCHEMA_STATEMENTS } from './gift-card-redemption'
 
 export interface GiftCardDetailsInput {
   amount: number
@@ -56,6 +58,9 @@ export interface GiftCardRequestRecord {
   payment_status: string | null
   invoice_number: string | null
   recipient_notified_at?: string | null
+  used_at?: string | null
+  used_by?: string | null
+  used_location?: string | null
   created_at: string
   updated_at: string
 }
@@ -172,6 +177,7 @@ export async function ensureGiftCardSchema(): Promise<void> {
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS payment_status VARCHAR(50) DEFAULT 'unpaid'`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS invoice_number VARCHAR(100)`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS recipient_notified_at TIMESTAMP`,
+        ...GIFT_CARD_USE_SCHEMA_STATEMENTS,
         `ALTER TABLE gift_card_requests ALTER COLUMN recipient_email DROP NOT NULL`,
       ]
       let allColumnsOk = true
@@ -270,6 +276,7 @@ export async function deliverGiftCardToRecipient(
               updated_at = NOW()
         WHERE id::text = $1::text
           AND recipient_notified_at IS NULL
+          AND used_at IS NULL
           AND recipient_email IS NOT NULL
           AND TRIM(recipient_email) <> ''
         RETURNING *`,
@@ -278,8 +285,16 @@ export async function deliverGiftCardToRecipient(
     row = claim.rows[0] ?? null
   }
 
-  if (!row || !row.recipient_email || !row.recipient_email.includes('@')) {
+  // Only the recipient's own address; never the buyer's as a stand-in.
+  // A used card is not sent again: its code no longer buys anything.
+  if (!row || !row.recipient_email || !row.recipient_email.includes('@') || row.used_at) {
     return { sent: false, record: row }
+  }
+
+  // The signed code reception scans. Built here, for this email only.
+  const verificationCode = buildGiftCardVerificationCodeIfConfigured(row.id)
+  if (!verificationCode) {
+    console.warn('[deliverGiftCardToRecipient] no gift card signing secret; sending without a code for request', String(row.id))
   }
 
   let sent = false
@@ -295,6 +310,7 @@ export async function deliverGiftCardToRecipient(
       fontName: row.font_name || row.font,
       personalMessage: row.personal_message,
       giftCardRef: row.payment_reference || row.invoice_number || `GC-${row.id}`,
+      verificationCode,
     })
   } catch (err) {
     console.error('[deliverGiftCardToRecipient] send error:', err)

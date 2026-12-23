@@ -40,6 +40,7 @@ export type GiftCardValidationState =
   | 'pending_activation'
   | 'payment_required'
   | 'cancelled'
+  | 'used'
   | 'not_found'
   | 'invalid_code'
 
@@ -48,6 +49,31 @@ export interface GiftCardRedemptionEvaluation {
   isValidForRedemption: boolean
   headline: string
   summary: string
+}
+
+/**
+ * The secret from the environment, or null when none is set. Codes made
+ * without it (a per-process fallback) would never verify, so emails use
+ * this and say so instead of showing a code that cannot work.
+ */
+export function getConfiguredGiftCardSigningSecret(): string | null {
+  return (
+    process.env.GIFT_CARD_SIGNING_SECRET?.trim() ||
+    process.env.JWT_SECRET?.trim() ||
+    process.env.AUTH_PEPPER?.trim() ||
+    null
+  )
+}
+
+/** The signed DSGC code, or null when no signing secret is configured. */
+export function buildGiftCardVerificationCodeIfConfigured(id: number | string): string | null {
+  const secret = getConfiguredGiftCardSigningSecret()
+  if (!secret) return null
+  try {
+    return buildGiftCardVerificationCode(id, secret)
+  } catch {
+    return null
+  }
 }
 
 export function getGiftCardSigningSecret(): string {
@@ -178,12 +204,29 @@ export function verifyGiftCardCodeSignature(
   }
 }
 
+/** When a card was marked as used, Lagos time, e.g. "23 Dec 2026, 4:05 pm". */
+export function formatGiftCardUsedAt(usedAt: string | Date): string {
+  const value = new Date(usedAt)
+  if (Number.isNaN(value.getTime())) return String(usedAt)
+  return value.toLocaleString('en-NG', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Lagos',
+  })
+}
+
 export function evaluateGiftCardRedemptionState({
   status,
   paymentStatus,
+  usedAt,
+  usedByName,
+  usedLocation,
 }: {
   status?: string | null
   paymentStatus?: string | null
+  usedAt?: string | Date | null
+  usedByName?: string | null
+  usedLocation?: string | null
 }): GiftCardRedemptionEvaluation {
   const normalizedStatus = (status || 'pending').trim().toLowerCase()
   const normalizedPayment = (paymentStatus || 'unpaid').trim().toLowerCase()
@@ -195,6 +238,17 @@ export function evaluateGiftCardRedemptionState({
       headline: 'Gift Card Voided',
       summary:
         'This gift card has been cancelled or rejected and cannot be redeemed.',
+    }
+  }
+
+  if (usedAt) {
+    const by = usedByName?.trim() || 'a team member'
+    const where = usedLocation?.trim() ? ` at ${usedLocation.trim()}` : ''
+    return {
+      state: 'used',
+      isValidForRedemption: false,
+      headline: 'Already used',
+      summary: `Marked as used on ${formatGiftCardUsedAt(usedAt)} WAT by ${by}${where}. Do not accept it again.`,
     }
   }
 
