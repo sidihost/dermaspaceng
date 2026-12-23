@@ -224,10 +224,10 @@ export function ConsultationConversation({
             </p>
             <Link
               href="/consultation"
-              className="inline-flex w-full sm:w-auto flex-shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#7B2D8E] px-4 py-2 sm:py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
+              className="inline-flex h-9 w-full sm:w-auto flex-shrink-0 items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
             >
               Book a new consultation
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         ) : (
@@ -271,16 +271,16 @@ export function ConsultationConversation({
               <button
                 type="submit"
                 disabled={sending || !message.trim()}
-                className="inline-flex w-full sm:w-auto flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#7B2D8E] px-4 py-2.5 sm:py-2 text-xs font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 w-full sm:w-auto flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#7B2D8E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                     Sending…
                   </>
                 ) : (
                   <>
-                    <Send className="h-3.5 w-3.5" />
+                    <Send className="h-4 w-4" />
                     Send response
                   </>
                 )}

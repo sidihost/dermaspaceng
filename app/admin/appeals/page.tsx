@@ -17,6 +17,7 @@ import {
 import { markSurfaceSeen } from '@/components/admin/sidebar'
 import { AiTextToolbar } from '@/components/admin/ai-text-toolbar'
 import { useNotify } from '@/components/shared/notify'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 interface AppealItem {
   id: string
@@ -283,19 +284,16 @@ export default function AdminAppealsPage() {
                 <article key={appeal.id} className="p-4 sm:p-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      {appeal.avatar_url ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={appeal.avatar_url}
-                          alt=""
-                          aria-hidden="true"
-                          className="w-10 h-10 rounded-full object-cover ring-1 ring-[#7B2D8E]/15 flex-shrink-0"
+                      <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center text-xs font-bold overflow-hidden ring-1 ring-[#7B2D8E]/15 flex-shrink-0">
+                        <UserAvatar
+                          avatarUrl={appeal.avatar_url}
+                          firstName={appeal.first_name}
+                          lastName={appeal.last_name}
+                          role={role}
+                          sizePx={80}
+                          fallback={initialsFrom(displayName, appeal.user_email)}
                         />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center text-xs font-bold flex-shrink-0">
-                          {initialsFrom(displayName, appeal.user_email)}
-                        </div>
-                      )}
+                      </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link

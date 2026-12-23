@@ -242,7 +242,7 @@ export function GiftCardVerifyClient({
                 : 'Staff Gift Card Verification'}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#1a0d1f] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#1a0d1f] tracking-tight">
             Scan or Verify a Gift Card
           </h1>
           <p className="text-sm text-gray-600 leading-relaxed">
@@ -560,6 +560,19 @@ export function GiftCardVerifyClient({
                     <dt className="text-gray-500">Occasion</dt>
                     <dd className="font-medium text-[#1a0d1f] text-right">
                       {card.occasion}
+                    </dd>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-gray-500">Card Style</dt>
+                    <dd className="font-medium text-[#1a0d1f] text-right inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                        style={{ backgroundColor: cardDesign.surfaceHex }}
+                      />
+                      <span>{card.designName || cardDesign.name}</span>
+                      <span className="text-gray-400" aria-hidden="true">·</span>
+                      <span className={cardFont.className}>{card.fontName || cardFont.name} font</span>
                     </dd>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-3">

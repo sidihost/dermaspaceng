@@ -251,8 +251,14 @@ export function findGiftCardDesignById(id?: string | null): GiftCardDesign {
 
 export function findGiftCardFontById(id?: string | null): GiftCardFont {
   const normalized = typeof id === 'string' ? id.trim().toLowerCase() : ''
+  if (!normalized) return GIFT_CARD_FONTS[0]
   return (
-    GIFT_CARD_FONTS.find((f) => f.id === normalized) ?? GIFT_CARD_FONTS[0]
+    GIFT_CARD_FONTS.find(
+      (f) =>
+        f.id.toLowerCase() === normalized ||
+        f.name.toLowerCase() === normalized ||
+        f.className.toLowerCase() === normalized,
+    ) ?? GIFT_CARD_FONTS[0]
   )
 }
 

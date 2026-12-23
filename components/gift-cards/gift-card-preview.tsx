@@ -159,7 +159,7 @@ export function GiftCardPreview({
           data-testid="gift-card-preview"
           data-template={design.id}
           data-occasion-motif={motif}
-          className="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl border border-[#E9D5FF]/40 text-white"
+          className="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl border border-[#E9D5FF]/40 font-sans text-white"
           style={{ backgroundColor: design.surfaceHex }}
         >
           <CardSurface accentHex={design.accentHex} />
@@ -305,7 +305,7 @@ export function GiftCardBackPreview({
       <div
         data-testid="gift-card-back-preview"
         data-verification-code={verificationCode || undefined}
-        className="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl border border-[#E9D5FF]/40 text-white"
+        className="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl border border-[#E9D5FF]/40 font-sans text-white"
         style={{ backgroundColor: design.surfaceHex }}
       >
         <CardSurface accentHex={design.accentHex} />

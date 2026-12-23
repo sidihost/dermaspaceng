@@ -256,10 +256,10 @@ export default function StaffGiftCardsPage() {
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+          <h1 className="text-xl font-semibold text-gray-900">
             Gift card requests
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-0.5 text-sm text-gray-500">
             Approve, verify, and process customer gift card orders.
           </p>
         </div>
@@ -267,9 +267,9 @@ export default function StaffGiftCardsPage() {
           <GiftCardVerifyDialog userRole="staff" />
           <Link
             href="/staff/gift-cards/verify"
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-[#7B2D8E]/30 bg-white text-xs font-semibold text-[#7B2D8E] hover:bg-[#FAF6FB] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-[#7B2D8E]/30 bg-white text-sm font-semibold text-[#7B2D8E] hover:bg-[#FAF6FB] transition-colors whitespace-nowrap"
           >
-            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+            <QrCode className="w-4 h-4" aria-hidden="true" />
             <span>Reception Verifier</span>
           </Link>
         </div>
@@ -338,7 +338,7 @@ export default function StaffGiftCardsPage() {
       {/* List */}
       <Card className="border-gray-100 rounded-2xl shadow-none">
         <CardHeader className="border-b border-gray-100 pb-3">
-          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Gift className="h-4 w-4 text-[#7B2D8E]" />
             Requests
           </CardTitle>
@@ -366,7 +366,7 @@ export default function StaffGiftCardsPage() {
               {filtered.map((r) => {
                 const cfg = statusConfig[r.status] || statusConfig.pending
                 const chosenDesign = findGiftCardDesignById(r.design || r.design_name)
-                const chosenFont = findGiftCardFontById(r.font)
+                const chosenFont = findGiftCardFontById(r.font || r.font_name)
                 return (
                   <li
                     key={r.id}
@@ -374,7 +374,7 @@ export default function StaffGiftCardsPage() {
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-gray-900">
+                        <span className="text-sm font-semibold text-gray-900">
                           {r.recipient_name}
                         </span>
                         <span
@@ -387,13 +387,13 @@ export default function StaffGiftCardsPage() {
                           {cfg.label}
                         </span>
                         {r.payment_status && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                             · {r.payment_status}
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-gray-500">
-                        <span className="font-bold text-[#7B2D8E]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500">
+                        <span className="font-semibold text-[#7B2D8E] tabular-nums">
                           {formatCurrency(r.amount)}
                         </span>
                         {r.sender_name && <span>From: {r.sender_name}</span>}
@@ -406,10 +406,10 @@ export default function StaffGiftCardsPage() {
                             <span className="w-3/5 h-full" style={{ backgroundColor: chosenDesign.surfaceHex }} />
                             <span className="w-2/5 h-full" style={{ backgroundColor: chosenDesign.accentHex }} />
                           </span>
-                          {r.design_name || chosenDesign.name} · {r.font_name || chosenFont.name}
+                          {r.design_name || chosenDesign.name} · {r.font_name || chosenFont.name} font
                         </span>
                       </div>
-                      <p className="text-[10.5px] text-gray-400">
+                      <p className="text-xs text-gray-400">
                         {formatDate(r.created_at)}
                         {r.recipient_notified_at ? " · Recipient emailed" : ""}
                         {r.used_at ? ` · Used ${formatDate(r.used_at)}` : ""}

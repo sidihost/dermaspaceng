@@ -16,6 +16,7 @@ import { AttachmentList } from '@/components/shared/attachment-list'
 import { AttachmentComposer } from '@/components/shared/attachment-composer'
 import type { ReplyAttachment } from '@/lib/attachments'
 import { clearCachedUser } from '@/lib/auth-cache'
+import { UserAvatar as SharedUserAvatar } from '@/components/shared/user-avatar'
 
 interface UserData {
   id: string
@@ -37,17 +38,13 @@ function UserAvatar({ user, size = 36 }: { user: UserData | null; size?: number 
       className="rounded-full bg-[#7B2D8E] flex items-center justify-center text-white text-xs font-medium shrink-0 overflow-hidden"
       style={{ width: dim, height: dim }}
     >
-      {user?.avatarUrl ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          src={user.avatarUrl}
-          alt=""
-          aria-hidden="true"
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <>{user?.firstName?.[0]}{user?.lastName?.[0]}</>
-      )}
+      <SharedUserAvatar
+        avatarUrl={user?.avatarUrl}
+        firstName={user?.firstName}
+        lastName={user?.lastName}
+        sizePx={size * 2}
+        fallback="U"
+      />
     </div>
   )
 }
@@ -94,17 +91,13 @@ function StaffAvatar({
       className="rounded-full bg-[#7B2D8E] flex items-center justify-center text-white text-xs font-medium shrink-0 overflow-hidden ring-1 ring-[#7B2D8E]/15"
       style={{ width: dim, height: dim }}
     >
-      {resolved ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          src={resolved}
-          alt=""
-          aria-hidden="true"
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <span aria-hidden="true">{initials || 'DS'}</span>
-      )}
+      <SharedUserAvatar
+        avatarUrl={resolved}
+        role={role || 'staff'}
+        gender={gender}
+        sizePx={size * 2}
+        fallback={initials || 'DS'}
+      />
     </div>
   )
 }

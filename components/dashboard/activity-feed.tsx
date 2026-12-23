@@ -425,7 +425,7 @@ export default function ActivityFeed() {
                           <span className="w-2/5 h-full" style={{ backgroundColor: designObj.accentHex }} />
                         </span>
                         {selectedItem.design_name || designObj.name}
-                        {selectedItem.font_name ? ` · ${selectedItem.font_name}` : ""}
+                        {selectedItem.font_name ? ` · ${selectedItem.font_name} font` : ""}
                       </span>
                     </div>
                   )}

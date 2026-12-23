@@ -28,6 +28,7 @@ import {
   User as UserIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 type FeatureRequest = {
   id: string
@@ -365,22 +366,18 @@ function Avatar({ name, src }: { name: string; src?: string | null }) {
     .slice(0, 2)
     .join('')
     .toUpperCase()
-  if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return (
-      <img
-        src={src || '/placeholder.svg'}
-        alt={name}
-        className="w-7 h-7 rounded-full object-cover shrink-0"
-      />
-    )
-  }
   return (
     <span
-      className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#7B2D8E]/10 text-[11px] font-semibold text-[#7B2D8E] shrink-0"
+      className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#7B2D8E]/10 text-[11px] font-semibold text-[#7B2D8E] shrink-0 overflow-hidden"
       aria-hidden
     >
-      {initials || 'C'}
+      <UserAvatar
+        avatarUrl={src}
+        sizePx={56}
+        alt={name}
+        fallback={initials || 'C'}
+        imgClassName="w-full h-full object-cover"
+      />
     </span>
   )
 }

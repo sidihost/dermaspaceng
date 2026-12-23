@@ -35,17 +35,17 @@ export function GiftCardFlip({ front, back }: { front: ReactNode; back: ReactNod
           <div className={`absolute inset-0 [transform:rotateY(180deg)] ${face}`} aria-hidden={!flipped}>{back}</div>
         </button>
       </div>
-      <div className="mt-2.5 flex justify-center print:hidden">
-        <div role="group" aria-label="Card side" className="inline-flex items-center gap-1 rounded-full border border-[#E9D5FF]/25 p-0.5">
+      <div className="mt-3 flex justify-center print:hidden">
+        <div role="group" aria-label="Card side" className="inline-flex items-center gap-1 rounded-full border border-[#E9D5FF]/25 p-1">
           {(['front', 'back'] as const).map(s => (
             <button
               key={s}
               type="button"
               aria-pressed={side === s}
               onClick={() => setSide(s)}
-              className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white ${side === s ? 'bg-white text-[#5A1D6A]' : 'text-[#E9D5FF] hover:text-white'}`}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white ${side === s ? 'bg-white text-[#5A1D6A]' : 'text-[#E9D5FF] hover:text-white'}`}
             >
-              {s === 'back' && <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden />}
+              {s === 'back' && <FlipHorizontal2 className="h-4 w-4" aria-hidden />}
               {s === 'front' ? 'Front' : 'Back'}
             </button>
           ))}

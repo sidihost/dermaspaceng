@@ -21,6 +21,7 @@
  */
 
 import * as React from 'react'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   X,
   Link2,
@@ -264,22 +265,16 @@ export function ShareSheet({ open, onClose, url, shareText, profile }: Props) {
               user can confirm the shared identity at a glance. */}
           <div className="rounded-2xl border border-gray-100 bg-gradient-to-br from-[#F7F1F9] to-white p-4 flex items-center gap-3">
             <div
-              className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0 ring-2 ring-white"
+              className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center text-white text-base font-bold flex-shrink-0 ring-2 ring-white"
               style={{ backgroundColor: BRAND }}
             >
-              {profile.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={profile.avatarUrl}
-                  alt=""
-                  aria-hidden="true"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-white text-base font-bold">
-                  {initials}
-                </span>
-              )}
+              <UserAvatar
+                avatarUrl={profile.avatarUrl}
+                firstName={profile.firstName}
+                lastName={profile.lastName}
+                sizePx={112}
+                fallback={initials}
+              />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-gray-900 truncate">

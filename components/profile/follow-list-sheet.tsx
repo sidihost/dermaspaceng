@@ -18,6 +18,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
 import { X, UserPlus, UserCheck, Loader2, Users } from 'lucide-react'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 const BRAND = '#7B2D8E'
 
@@ -100,20 +101,15 @@ function PersonRow({
         className="flex items-center gap-3 min-w-0 flex-1 group"
       >
         <span
-          className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0"
+          className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0 text-white text-sm font-bold"
           style={{ backgroundColor: BRAND }}
         >
-          {person.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={person.avatarUrl || '/placeholder.svg'}
-              alt=""
-              aria-hidden="true"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <span className="text-white text-sm font-bold">{initials}</span>
-          )}
+          <UserAvatar
+            avatarUrl={person.avatarUrl}
+            sizePx={88}
+            fallback={initials}
+            imgClassName="w-full h-full object-cover"
+          />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-gray-900 truncate group-hover:text-[#7B2D8E] transition-colors">

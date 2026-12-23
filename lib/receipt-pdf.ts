@@ -808,31 +808,37 @@ async function loadLogoAssets(): Promise<{
 
 const BRAND_CARD_HEX = '#7B2D8E'
 
-function resolveSiteFonts(): { sansFont: string; serifFont: string } {
+function resolveSiteFonts(): { sansFont: string; serifFont: string; monoFont: string } {
   const fallbackSans =
     "'Lexend Deca', 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
   const fallbackSerif = "'Playfair Display', Georgia, serif"
+  const fallbackMono =
+    "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return { sansFont: fallbackSans, serifFont: fallbackSerif }
+    return { sansFont: fallbackSans, serifFont: fallbackSerif, monoFont: fallbackMono }
   }
   const rootStyle = getComputedStyle(document.documentElement)
   const bodyStyle = document.body ? getComputedStyle(document.body) : null
   const lexend = rootStyle.getPropertyValue('--font-lexend').trim()
   const poppins = rootStyle.getPropertyValue('--font-poppins').trim()
   const playfair = rootStyle.getPropertyValue('--font-playfair').trim()
+  const geistMono = rootStyle.getPropertyValue('--font-geist-mono').trim()
   const bodyFamily = bodyStyle?.fontFamily?.trim()
 
   const sansParts = [lexend, poppins, bodyFamily, fallbackSans].filter(Boolean)
   const serifParts = [playfair, fallbackSerif].filter(Boolean)
+  const monoParts = [geistMono, fallbackMono].filter(Boolean)
   return {
     sansFont: sansParts.join(', '),
     serifFont: serifParts.join(', '),
+    monoFont: monoParts.join(', '),
   }
 }
 
 async function ensureSiteFontsLoaded(
   sansFont: string,
   serifFont: string,
+  monoFont?: string,
 ): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return
   try {
@@ -843,6 +849,12 @@ async function ensureSiteFontsLoaded(
       document.fonts.load(`700 14px ${sansFont}`),
       document.fonts.load(`700 32px ${serifFont}`),
       document.fonts.load(`italic 14px ${serifFont}`),
+      ...(monoFont
+        ? [
+            document.fonts.load(`600 18px ${monoFont}`),
+            document.fonts.load(`700 28px ${monoFont}`),
+          ]
+        : []),
     ])
   } catch {
     // Graceful fallback if font loading fails
@@ -851,14 +863,14 @@ async function ensureSiteFontsLoaded(
 
 function canvasFontFamilyForGiftCard(
   fontName: string | null | undefined,
-  siteFonts: { sansFont: string; serifFont: string },
+  siteFonts: { sansFont: string; serifFont: string; monoFont: string },
 ): string {
   const lower = (fontName || '').toLowerCase()
   if (lower.includes('modern') || lower.includes('sans')) {
     return siteFonts.sansFont
   }
   if (lower.includes('playful') || lower.includes('mono')) {
-    return "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    return siteFonts.monoFont
   }
   return siteFonts.serifFont
 }
@@ -1819,8 +1831,8 @@ export async function downloadReceiptImage(
   data: ReceiptDocumentData,
 ): Promise<string> {
   const siteFonts = resolveSiteFonts()
-  const { sansFont, serifFont } = siteFonts
-  await ensureSiteFontsLoaded(sansFont, serifFont)
+  const { sansFont, serifFont, monoFont } = siteFonts
+  await ensureSiteFontsLoaded(sansFont, serifFont, monoFont)
 
   const scale = 3
   const width = 620

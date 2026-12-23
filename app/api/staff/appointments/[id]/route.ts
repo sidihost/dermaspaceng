@@ -21,6 +21,7 @@ import { requireAdminOrStaff } from '@/lib/auth'
 import { notifyUser } from '@/lib/notifications'
 import { sendBookingCompletedEmail, sendBookingCancellation } from '@/lib/email'
 import { resolveStaffBookingAccessRole } from '@/lib/receipt-access'
+import { resolveAdminAvatar } from '@/lib/admin-avatars'
 
 interface AccessRow {
   is_admin: boolean
@@ -40,6 +41,8 @@ async function loadBookingForStaff(bookingId: string, staffId: string) {
            b.customer_email                          AS customer_email,
            b.customer_phone                          AS customer_phone,
            cu.avatar_url                             AS customer_avatar_url,
+           cu.role                                   AS customer_role,
+           cu.gender                                 AS customer_gender,
            b.location_name                           AS location_name,
            b.status                                  AS status,
            b.payment_status                          AS payment_status,
@@ -55,9 +58,16 @@ async function loadBookingForStaff(bookingId: string, staffId: string) {
         ON sba.booking_id = b.id AND sba.staff_id = ${staffId}
  LEFT JOIN users u
         ON u.id = ${staffId}
- LEFT JOIN users cu
-        ON cu.id = b.user_id
-        OR (b.user_id IS NULL AND LOWER(cu.email) = LOWER(b.customer_email))
+ LEFT JOIN LATERAL (
+        SELECT avatar_url, role, gender
+        FROM users
+        WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+           OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+        ORDER BY
+          CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+          CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+        LIMIT 1
+      ) cu ON TRUE
      WHERE b.id = ${bookingId}
      LIMIT 1
   `) as any[]
@@ -153,7 +163,9 @@ async function loadBookingForStaff(bookingId: string, staffId: string) {
     customer_name: row.customer_name,
     customer_email: row.customer_email,
     customer_phone: row.customer_phone,
-    customer_avatar_url: row.customer_avatar_url ?? null,
+    customer_avatar_url: resolveAdminAvatar(row.customer_avatar_url, row.customer_role, row.customer_gender),
+    customer_role: row.customer_role ?? null,
+    customer_gender: row.customer_gender ?? null,
     location_name: row.location_name,
     status: row.status,
     payment_status: row.payment_status,

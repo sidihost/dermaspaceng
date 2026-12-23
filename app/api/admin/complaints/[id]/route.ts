@@ -36,9 +36,17 @@ export async function GET(
           COALESCE(st.status, 'open')     AS status,
           COALESCE(st.priority, 'normal') AS priority,
           st.category, st.ticket_id, st.created_at,
-          cu.avatar_url                   AS customer_avatar_url
+          cu.avatar_url                   AS customer_avatar_url,
+          cu.role                         AS customer_role,
+          cu.gender                       AS customer_gender
         FROM support_tickets st
-        LEFT JOIN users cu ON LOWER(cu.email) = LOWER(st.email)
+        LEFT JOIN LATERAL (
+          SELECT avatar_url, role, gender
+          FROM users
+          WHERE st.email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(st.email))
+          ORDER BY CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+          LIMIT 1
+        ) cu ON TRUE
         WHERE st.id = ${numericId}
         LIMIT 1
       `
@@ -68,10 +76,18 @@ export async function GET(
         cm.resolved_at,
         u.first_name                    AS assigned_first_name,
         u.last_name                     AS assigned_last_name,
-        cu.avatar_url                   AS customer_avatar_url
+        cu.avatar_url                   AS customer_avatar_url,
+        cu.role                         AS customer_role,
+        cu.gender                       AS customer_gender
       FROM contact_messages cm
       LEFT JOIN users u ON u.id::text = cm.assigned_to::text
-      LEFT JOIN users cu ON LOWER(cu.email) = LOWER(cm.email)
+      LEFT JOIN LATERAL (
+        SELECT avatar_url, role, gender
+        FROM users
+        WHERE cm.email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(cm.email))
+        ORDER BY CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+        LIMIT 1
+      ) cu ON TRUE
       WHERE cm.id = ${numericId}
       LIMIT 1
     `

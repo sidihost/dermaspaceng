@@ -27,6 +27,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   Phone,
   AtSign,
@@ -579,19 +580,13 @@ function PhotoStep({
       </p>
 
       <div className="relative mx-auto mt-4 h-20 w-20 sm:h-24 sm:w-24">
-        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 ring-4 ring-white border border-gray-100">
-          {avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={avatarUrl || "/placeholder.svg"}
-              alt=""
-              className="h-full w-full rounded-full object-cover"
-            />
-          ) : (
-            <span className="text-2xl font-bold text-[#7B2D8E] sm:text-3xl">
-              {initials}
-            </span>
-          )}
+        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 ring-4 ring-white border border-gray-100 text-2xl font-bold text-[#7B2D8E] sm:text-3xl">
+          <UserAvatar
+            avatarUrl={avatarUrl}
+            sizePx={192}
+            fallback={initials}
+            imgClassName="h-full w-full rounded-full object-cover"
+          />
         </div>
 
         {/* Tap-to-edit camera badge — small affordance pinned to the

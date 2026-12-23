@@ -27,7 +27,7 @@ export default async function StaffGiftCardVerifyPage({
             <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Staff Reception Desk</span>
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-900">
+          <h1 className="mt-1 text-xl font-semibold tracking-tight text-gray-900">
             Verify Guest Gift Card
           </h1>
           <p className="mt-0.5 text-sm text-gray-500">

@@ -8,6 +8,7 @@ import {
   sendBookingReceipt,
 } from '@/lib/email'
 import { invalidateAfterBookingChange } from '@/lib/stats-cache'
+import { resolveAdminAvatar } from '@/lib/admin-avatars'
 
 // ---------------------------------------------------------------------------
 // GET    /api/admin/bookings/[id]  → full booking detail (admin scope)
@@ -62,6 +63,7 @@ async function loadFullBooking(id: string) {
     ? ((await sql`
         SELECT b.*,
                u.role        AS user_role,
+               u.gender      AS user_gender,
                u.first_name  AS user_first_name,
                u.last_name   AS user_last_name,
                u.email       AS user_email,
@@ -73,9 +75,20 @@ async function loadFullBooking(id: string) {
                s.first_name  AS staff_first_name,
                s.last_name   AS staff_last_name,
                s.email       AS staff_email,
-               s.avatar_url  AS staff_avatar_url
+               s.avatar_url  AS staff_avatar_url,
+               s.role        AS staff_role,
+               s.gender      AS staff_gender
           FROM bookings b
-          LEFT JOIN users u ON u.id = b.user_id
+          LEFT JOIN LATERAL (
+            SELECT role, gender, first_name, last_name, email, phone, avatar_url, created_at, bookings_count, total_spent_kobo
+            FROM users
+            WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+               OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+            ORDER BY
+              CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+              CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+            LIMIT 1
+          ) u ON TRUE
           LEFT JOIN users s ON s.id = b.assigned_staff_id
          WHERE b.booking_reference = ${id}
          LIMIT 1
@@ -83,6 +96,7 @@ async function loadFullBooking(id: string) {
     : ((await sql`
         SELECT b.*,
                u.role        AS user_role,
+               u.gender      AS user_gender,
                u.first_name  AS user_first_name,
                u.last_name   AS user_last_name,
                u.email       AS user_email,
@@ -94,9 +108,20 @@ async function loadFullBooking(id: string) {
                s.first_name  AS staff_first_name,
                s.last_name   AS staff_last_name,
                s.email       AS staff_email,
-               s.avatar_url  AS staff_avatar_url
+               s.avatar_url  AS staff_avatar_url,
+               s.role        AS staff_role,
+               s.gender      AS staff_gender
           FROM bookings b
-          LEFT JOIN users u ON u.id = b.user_id
+          LEFT JOIN LATERAL (
+            SELECT role, gender, first_name, last_name, email, phone, avatar_url, created_at, bookings_count, total_spent_kobo
+            FROM users
+            WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+               OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+            ORDER BY
+              CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+              CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+            LIMIT 1
+          ) u ON TRUE
           LEFT JOIN users s ON s.id = b.assigned_staff_id
          WHERE b.id = ${id}
          LIMIT 1
@@ -116,11 +141,12 @@ async function loadFullBooking(id: string) {
     user_id: row.user_id,
     user: {
       role: row.user_role,
+      gender: row.user_gender,
       first_name: row.user_first_name,
       last_name: row.user_last_name,
       email: row.user_email,
       phone: row.user_phone,
-      avatar_url: row.user_avatar_url,
+      avatar_url: resolveAdminAvatar(row.user_avatar_url, row.user_role, row.user_gender),
       created_at: row.user_created_at,
       bookings_count: Number(row.user_bookings_count || 0),
       total_spent_kobo: Number(row.user_total_spent_kobo || 0),
@@ -161,7 +187,7 @@ async function loadFullBooking(id: string) {
           first_name: row.staff_first_name,
           last_name: row.staff_last_name,
           email: row.staff_email,
-          avatar_url: row.staff_avatar_url,
+          avatar_url: resolveAdminAvatar(row.staff_avatar_url, row.staff_role, row.staff_gender),
         }
       : null,
     price_override_kobo:

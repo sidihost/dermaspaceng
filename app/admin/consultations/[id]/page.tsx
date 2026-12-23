@@ -402,9 +402,9 @@ export default function ConsultationDetailPage() {
           <button
             type="button"
             onClick={() => setShowDelete(true)}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-xs font-medium text-red-700 transition-colors hover:border-red-200 hover:bg-red-50"
+            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-red-700 transition-colors hover:border-red-200 hover:bg-red-50"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-4 w-4" />
             Delete
           </button>
         )}
@@ -430,9 +430,9 @@ export default function ConsultationDetailPage() {
       />
 
       <ConsultationProgress role="admin" status={currentStatus} createdAt={consultation.created_at} when={when}>
-        <p className="mb-2.5 flex items-center gap-2 text-xs sm:text-sm text-gray-500">
+        <p className="mb-3 flex items-center gap-2 text-sm text-gray-500">
           Move to
-          {updating && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />}
+          {updating && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
         </p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">
           {STATUSES.map((s) => {
@@ -440,12 +440,11 @@ export default function ConsultationDetailPage() {
             return (
               <Button
                 key={s}
-                size="sm"
                 variant="outline"
                 disabled={updating || active}
                 aria-pressed={active}
                 onClick={() => changeStatus(s)}
-                className={`rounded-full text-xs capitalize shadow-none ${active ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`}
+                className={`rounded-full px-4 capitalize shadow-none ${active ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`}
               >
                 {s}
               </Button>
@@ -625,9 +624,9 @@ function ContactRow({
           type="button"
           onClick={onCopy}
           aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
-          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F3E8F7] text-[#5A1D6A] transition-colors hover:bg-[#E9D5FF]"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F3E8F7] text-[#5A1D6A] transition-colors hover:bg-[#E9D5FF]"
         >
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         </button>
       )}
     </div>

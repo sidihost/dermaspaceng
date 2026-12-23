@@ -218,16 +218,18 @@ export default function GiftCardsClient() {
           setCompletedReceiptRef(tx.payment_reference || tx.reference || ref)
           setCompletedInvoiceNumber(tx.invoice?.invoice_number || gc?.invoice_number || null)
           setCompletedPaymentMethod(tx.payment_method === 'wallet' ? 'Wallet' : 'Card / Paystack')
+          const resolvedDesign = findGiftCardDesignById(String(gc?.design || gc?.design_name || metaDetails.design || metaDetails.designName || ''))
+          const resolvedFont = findGiftCardFontById(String(gc?.font || gc?.font_name || metaDetails.font || metaDetails.fontName || ''))
           setCompletedDetails({
             amount: Number(tx.amount) || 0,
             recipientName: String(gc?.recipient_name || metaDetails.recipientName || 'Recipient'),
             recipientEmail: gc?.recipient_email || (metaDetails.recipientEmail ? String(metaDetails.recipientEmail) : null),
             senderName: gc?.sender_name || (metaDetails.senderName ? String(metaDetails.senderName) : senderName || null),
             occasion: String(gc?.occasion || metaDetails.occasion || 'Special Occasion'),
-            designName: String(gc?.design_name || metaDetails.designName || 'Custom Design'),
-            designId: String(gc?.design || metaDetails.design || 'royal'),
-            fontId: String(gc?.font || metaDetails.font || 'elegant'),
-            fontName: String(gc?.font_name || metaDetails.fontName || 'Elegant'),
+            designName: String(gc?.design_name || metaDetails.designName || resolvedDesign.name),
+            designId: resolvedDesign.id,
+            fontId: resolvedFont.id,
+            fontName: String(gc?.font_name || metaDetails.fontName || resolvedFont.name),
             deliveryMethod: gc?.delivery_method || (metaDetails.deliveryMethod ? String(metaDetails.deliveryMethod) : null),
             deliveryDate: gc?.delivery_date || (metaDetails.deliveryDate ? String(metaDetails.deliveryDate) : null),
             personalMessage: gc?.personal_message || (metaDetails.personalMessage ? String(metaDetails.personalMessage) : null),
@@ -357,8 +359,8 @@ export default function GiftCardsClient() {
     const summarySender = completedDetails?.senderName ?? (senderName || null)
     const summaryOccasion = completedDetails?.occasion || selectedOccasion
     const summaryDesign = completedDetails?.designName || selectedDesign.name
-    const summaryDesignObj = findGiftCardDesignById(completedDetails?.designId || selectedDesign.id)
-    const summaryFontObj = findGiftCardFontById(completedDetails?.fontId || selectedFont.id)
+    const summaryDesignObj = findGiftCardDesignById(completedDetails?.designId || completedDetails?.designName || selectedDesign.id)
+    const summaryFontObj = findGiftCardFontById(completedDetails?.fontId || completedDetails?.fontName || selectedFont.id)
     const summaryOccasionMeta = getGiftCardOccasionMeta(summaryOccasion)
     const summaryDeliveryMethod = completedDetails?.deliveryMethod ?? deliveryMethod
     const summaryDeliveryDate = completedDetails?.deliveryDate ?? (deliveryDate || null)
@@ -489,7 +491,7 @@ export default function GiftCardsClient() {
                         className="inline-block w-2 h-2 rounded-full border border-black/15"
                         style={{ backgroundColor: summaryDesignObj.surfaceHex }}
                       />
-                      {summaryDesign} · {completedDetails?.fontName || summaryFontObj.name}
+                      {summaryDesign} · {completedDetails?.fontName || summaryFontObj.name} font
                     </span>
                   </div>
                   {completedPaymentMethod && (

@@ -20,6 +20,7 @@ import { useNotify } from '@/components/shared/notify'
 import { isPlaceholderEmail } from '@/lib/auth-onboarding'
 import { AiTextToolbar } from '@/components/admin/ai-text-toolbar'
 import type { AdminClientEmailRecord } from '@/lib/admin-email-history'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 interface AdminUserSummary {
   id: string
@@ -245,18 +246,17 @@ export default function AdminEmailClientPage() {
           {/* Recipient header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-gray-100">
             <div className="flex items-center gap-3.5 min-w-0">
-              {user.avatar_url ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={user.avatar_url}
+              <div className="w-12 h-12 rounded-2xl bg-[#7B2D8E] text-sm font-semibold text-white flex items-center justify-center overflow-hidden ring-1 ring-[#7B2D8E]/15 flex-shrink-0">
+                <UserAvatar
+                  avatarUrl={user.avatar_url}
+                  firstName={user.first_name}
+                  lastName={user.last_name}
+                  role={user.role}
+                  sizePx={96}
                   alt={fullName}
-                  className="w-12 h-12 rounded-2xl object-cover ring-1 ring-[#7B2D8E]/15 bg-[#7B2D8E]/5 flex-shrink-0"
+                  fallback={initials}
                 />
-              ) : (
-                <div className="w-12 h-12 rounded-2xl bg-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-                  <span className="text-sm font-semibold text-white">{initials}</span>
-                </div>
-              )}
+              </div>
               <div className="min-w-0">
                 <h1 className="text-lg font-semibold text-gray-900 truncate">
                   Email {fullName}

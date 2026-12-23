@@ -94,7 +94,16 @@ export async function GET(req: Request) {
              COALESCE(u.first_name, '') AS user_first_name,
              COALESCE(u.last_name, '')  AS user_last_name
         FROM bookings b
-        LEFT JOIN users u ON u.id = b.user_id
+        LEFT JOIN LATERAL (
+          SELECT role, gender, avatar_url, first_name, last_name
+          FROM users
+          WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+             OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+          ORDER BY
+            CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+            CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+          LIMIT 1
+        ) u ON TRUE
        WHERE (${useStatus === ''} OR b.status = ${useStatus})
          AND (${usePayment === ''} OR b.payment_status = ${usePayment})
          AND (${location === ''} OR b.location_id = ${location})
@@ -125,7 +134,16 @@ export async function GET(req: Request) {
              COALESCE(u.first_name, '') AS user_first_name,
              COALESCE(u.last_name, '')  AS user_last_name
         FROM bookings b
-        LEFT JOIN users u ON u.id = b.user_id
+        LEFT JOIN LATERAL (
+          SELECT role, gender, avatar_url, first_name, last_name
+          FROM users
+          WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+             OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+          ORDER BY
+            CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+            CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+          LIMIT 1
+        ) u ON TRUE
        WHERE (${useStatus === ''} OR b.status = ${useStatus})
          AND (${usePayment === ''} OR b.payment_status = ${usePayment})
          AND (${location === ''} OR b.location_id = ${location})

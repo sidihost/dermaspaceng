@@ -24,6 +24,7 @@ import ReplyComposer from '@/components/admin/reply-composer'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { useAuth } from '@/hooks/use-auth'
 import { useNotify } from '@/components/shared/notify'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 interface Complaint {
   id: number
@@ -43,6 +44,8 @@ interface Complaint {
   source: 'complaint' | 'ticket'
   ticket_id: string | null
   customer_avatar_url?: string | null
+  customer_role?: string | null
+  customer_gender?: string | null
 }
 
 interface Reply {
@@ -422,17 +425,14 @@ export default function ComplaintDetailPage() {
             <div className="relative bg-[#7B2D8E] px-5 sm:px-7 py-5 text-white">
               <div className="flex items-start gap-3 sm:gap-4">
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/12 ring-1 ring-white/25 flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
-                  {complaint.customer_avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={complaint.customer_avatar_url}
-                      alt=""
-                      aria-hidden="true"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    headerInitials
-                  )}
+                  <UserAvatar
+                    avatarUrl={complaint.customer_avatar_url}
+                    role={complaint.customer_role}
+                    gender={complaint.customer_gender}
+                    sizePx={112}
+                    fallback={headerInitials}
+                    imgClassName="h-full w-full object-cover"
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
@@ -619,16 +619,18 @@ export default function ComplaintDetailPage() {
                           : 'bg-gray-100 text-gray-700 ring-1 ring-gray-200'
                     }`}
                   >
-                    {isStaffReply && reply.author_avatar_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={reply.author_avatar_url}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      initials
-                    )}
+                    <UserAvatar
+                      avatarUrl={
+                        isStaffReply
+                          ? reply.author_avatar_url
+                          : reply.author_avatar_url || complaint.customer_avatar_url
+                      }
+                      role={isStaffReply ? 'staff' : complaint.customer_role}
+                      gender={!isStaffReply ? complaint.customer_gender : undefined}
+                      sizePx={64}
+                      fallback={initials}
+                      imgClassName="h-full w-full object-cover"
+                    />
                   </div>
                   <div
                     className={`max-w-[80%] min-w-0 flex flex-col ${

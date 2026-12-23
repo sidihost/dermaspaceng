@@ -32,9 +32,9 @@ export function GiftCardVerifyDialog({
         type="button"
         onClick={() => setOpen(true)}
         data-testid="open-gift-card-scanner-dialog"
-        className={`inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${className}`}
+        className={`inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${className}`}
       >
-        <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+        <QrCode className="w-4 h-4" aria-hidden="true" />
         <span>{buttonLabel}</span>
       </button>
 

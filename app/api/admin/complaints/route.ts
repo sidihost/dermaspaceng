@@ -81,10 +81,18 @@ export async function GET(request: NextRequest) {
               ) AS reply_count,
               u.first_name                    AS assigned_first_name,
               u.last_name                     AS assigned_last_name,
-              cu.avatar_url                   AS customer_avatar_url
+              cu.avatar_url                   AS customer_avatar_url,
+              cu.role                         AS customer_role,
+              cu.gender                       AS customer_gender
             FROM contact_messages cm
             LEFT JOIN users u ON u.id::text = cm.assigned_to::text
-            LEFT JOIN users cu ON LOWER(cu.email) = LOWER(cm.email)
+            LEFT JOIN LATERAL (
+              SELECT avatar_url, role, gender
+              FROM users
+              WHERE cm.email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(cm.email))
+              ORDER BY CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+              LIMIT 1
+            ) cu ON TRUE
             WHERE
               (${status} = '' OR COALESCE(cm.status, 'open') = ${status})
               AND (${priority} = '' OR COALESCE(cm.priority, 'normal') = ${priority})
@@ -133,9 +141,17 @@ export async function GET(request: NextRequest) {
                   WHERE tr.ticket_id = st.ticket_id AND tr.is_staff = true),
                 0
               ) AS reply_count,
-              cu.avatar_url                   AS customer_avatar_url
+              cu.avatar_url                   AS customer_avatar_url,
+              cu.role                         AS customer_role,
+              cu.gender                       AS customer_gender
             FROM support_tickets st
-            LEFT JOIN users cu ON LOWER(cu.email) = LOWER(st.email)
+            LEFT JOIN LATERAL (
+              SELECT avatar_url, role, gender
+              FROM users
+              WHERE st.email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(st.email))
+              ORDER BY CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+              LIMIT 1
+            ) cu ON TRUE
             WHERE
               (${status} = '' OR COALESCE(st.status, 'open') = ${status})
               AND (${priority} = '' OR COALESCE(st.priority, 'normal') = ${priority})
@@ -179,6 +195,8 @@ export async function GET(request: NextRequest) {
       // for contact-form rows.
       ticket_source?: 'app' | 'email' | null
       customer_avatar_url?: string | null
+      customer_role?: string | null
+      customer_gender?: string | null
     }
 
     const complaints: Row[] = (complaintsRows as Record<string, unknown>[]).map((r) => ({
@@ -201,6 +219,8 @@ export async function GET(request: NextRequest) {
       ticket_id: null,
       source: 'complaint',
       customer_avatar_url: (r.customer_avatar_url as string | null) ?? null,
+      customer_role: (r.customer_role as string | null) ?? null,
+      customer_gender: (r.customer_gender as string | null) ?? null,
     }))
 
     const tickets: Row[] = (ticketsRows as Record<string, unknown>[]).map((r) => ({
@@ -224,6 +244,8 @@ export async function GET(request: NextRequest) {
       source: 'ticket',
       ticket_source: (r.ticket_source as 'app' | 'email' | null) ?? 'app',
       customer_avatar_url: (r.customer_avatar_url as string | null) ?? null,
+      customer_role: (r.customer_role as string | null) ?? null,
+      customer_gender: (r.customer_gender as string | null) ?? null,
     }))
 
     // Merge + sort. Previously we sorted strictly by priority first

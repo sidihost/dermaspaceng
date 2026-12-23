@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useNotify } from '@/components/shared/notify'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 type FeatureRequest = {
   id: string
@@ -449,25 +450,21 @@ function Avatar({
     .join('')
     .toUpperCase()
 
-  if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return (
-      <img
-        src={src || '/placeholder.svg'}
-        alt={name}
-        className={cn('rounded-full object-cover shrink-0', className)}
-      />
-    )
-  }
   return (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-full bg-[#7B2D8E]/10 font-semibold text-[#7B2D8E] shrink-0',
+        'inline-flex items-center justify-center rounded-full bg-[#7B2D8E]/10 font-semibold text-[#7B2D8E] shrink-0 overflow-hidden',
         className,
       )}
       aria-hidden
     >
-      {initials || 'C'}
+      <UserAvatar
+        avatarUrl={src}
+        sizePx={56}
+        alt={name}
+        fallback={initials || 'C'}
+        imgClassName="w-full h-full object-cover"
+      />
     </span>
   )
 }

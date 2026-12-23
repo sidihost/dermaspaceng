@@ -10,6 +10,10 @@ import {
   maskEmailForVerification,
   verifyGiftCardCodeSignature,
 } from '@/lib/gift-card-verification'
+import {
+  findGiftCardDesignById,
+  findGiftCardFontById,
+} from '@/lib/gift-card-templates'
 
 export const dynamic = 'force-dynamic'
 
@@ -163,6 +167,8 @@ export async function GET(req: NextRequest) {
       usedByName: record.used_by_name,
       usedLocation: record.used_location,
     })
+    const resolvedDesign = findGiftCardDesignById(record.design || record.design_name)
+    const resolvedFont = findGiftCardFontById(record.font || record.font_name)
 
     return NextResponse.json({
       valid: evaluation.isValidForRedemption,
@@ -178,10 +184,10 @@ export async function GET(req: NextRequest) {
         recipientEmailMasked: maskEmailForVerification(record.recipient_email),
         senderName: record.sender_name || null,
         occasion: record.occasion || 'Gift Card',
-        design: record.design || 'royal',
-        designName: record.design_name || 'Royal Purple',
-        font: record.font || 'elegant',
-        fontName: record.font_name || 'Elegant',
+        design: resolvedDesign.id,
+        designName: record.design_name || resolvedDesign.name,
+        font: resolvedFont.id,
+        fontName: record.font_name || resolvedFont.name,
         status: record.status || 'pending',
         paymentStatus: record.payment_status || 'unpaid',
         invoiceNumber: record.invoice_number || null,

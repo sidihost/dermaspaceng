@@ -69,7 +69,16 @@ export async function GET(req: NextRequest) {
                  ELSE 'shared'
                END AS access_role
           FROM bookings b
-     LEFT JOIN users cu ON cu.id = b.user_id
+     LEFT JOIN LATERAL (
+            SELECT avatar_url
+            FROM users
+            WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+               OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+            ORDER BY
+              CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+              CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+            LIMIT 1
+          ) cu ON TRUE
          WHERE b.status IN ('completed', 'cancelled', 'no_show')
             OR b.appointment_date < CURRENT_DATE
          ORDER BY b.appointment_date DESC, b.appointment_time DESC
@@ -98,7 +107,16 @@ export async function GET(req: NextRequest) {
                  ELSE 'shared'
                END AS access_role
           FROM bookings b
-     LEFT JOIN users cu ON cu.id = b.user_id
+     LEFT JOIN LATERAL (
+            SELECT avatar_url
+            FROM users
+            WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+               OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+            ORDER BY
+              CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+              CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+            LIMIT 1
+          ) cu ON TRUE
          ORDER BY b.appointment_date DESC, b.appointment_time DESC
          LIMIT 200
       `) as any[]
@@ -126,7 +144,16 @@ export async function GET(req: NextRequest) {
                  ELSE 'shared'
                END AS access_role
           FROM bookings b
-     LEFT JOIN users cu ON cu.id = b.user_id
+     LEFT JOIN LATERAL (
+            SELECT avatar_url
+            FROM users
+            WHERE (b.user_id IS NOT NULL AND id = b.user_id)
+               OR (b.customer_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(b.customer_email)))
+            ORDER BY
+              CASE WHEN b.user_id IS NOT NULL AND id = b.user_id THEN 0 ELSE 1 END,
+              CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+            LIMIT 1
+          ) cu ON TRUE
          WHERE b.status IN ('pending', 'confirmed')
            AND b.appointment_date >= CURRENT_DATE
          ORDER BY b.appointment_date ASC, b.appointment_time ASC

@@ -27,6 +27,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   Check,
   Crown,
@@ -307,21 +308,19 @@ function UpgradeSheet({
               <div className="relative inline-flex items-center justify-center">
                 <span className="relative inline-block">
                   {isAuthenticated ? (
-                    <span className="block w-16 h-16 rounded-full bg-[#5A1D6A] border-2 border-white/40 overflow-hidden flex items-center justify-center">
-                      {user?.avatarUrl ? (
-                        <Image
-                          src={user.avatarUrl || '/placeholder.svg'}
-                          alt={user.firstName ?? 'Your avatar'}
-                          width={96}
-                          height={96}
-                          className="w-full h-full object-cover"
+                    <span className="block w-16 h-16 rounded-full bg-[#5A1D6A] border-2 border-white/40 overflow-hidden flex items-center justify-center text-xl font-bold text-white">
+                      {user?.avatarUrl || initials ? (
+                        <UserAvatar
+                          avatarUrl={user?.avatarUrl}
+                          firstName={user?.firstName}
+                          lastName={user?.lastName}
+                          sizePx={96}
+                          alt={user?.firstName ?? 'Your avatar'}
+                          fallback={initials || 'DS'}
+                          imgClassName="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-xl font-bold text-white">
-                          {initials || (
-                            <Crown className="w-7 h-7 text-white" />
-                          )}
-                        </span>
+                        <Crown className="w-7 h-7 text-white" />
                       )}
                     </span>
                   ) : (

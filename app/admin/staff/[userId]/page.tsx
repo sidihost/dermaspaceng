@@ -28,6 +28,7 @@ import {
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { useNotify } from '@/components/shared/notify'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 interface StaffUser {
   id: string
@@ -333,19 +334,16 @@ export default function StaffProfilePage() {
       <div className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="relative flex-shrink-0">
-            {user.avatar_url ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={user.avatar_url}
-                alt=""
-                aria-hidden="true"
-                className="w-16 h-16 rounded-2xl object-cover ring-1 ring-[#7B2D8E]/15"
+            <div className="w-16 h-16 rounded-2xl bg-[#7B2D8E] text-lg font-semibold text-white flex items-center justify-center overflow-hidden ring-1 ring-[#7B2D8E]/15">
+              <UserAvatar
+                avatarUrl={user.avatar_url}
+                firstName={user.first_name}
+                lastName={user.last_name}
+                role={user.role}
+                sizePx={128}
+                fallback={initials || 'DS'}
               />
-            ) : (
-              <div className="w-16 h-16 rounded-2xl bg-[#7B2D8E] flex items-center justify-center">
-                <span className="text-lg font-semibold text-white">{initials || 'DS'}</span>
-              </div>
-            )}
+            </div>
             <span
               className={`absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full ring-2 ring-white ${
                 user.is_active ? 'bg-[#7B2D8E]' : 'bg-gray-400'

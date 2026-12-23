@@ -36,6 +36,7 @@ import {
   CheckCircle2,
   Monitor,
 } from 'lucide-react'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 type Feedback = {
   id: number
@@ -54,6 +55,8 @@ type Feedback = {
   account_first_name: string | null
   account_last_name: string | null
   account_avatar_url: string | null
+  account_role?: string | null
+  account_gender?: string | null
   account_email: string | null
 }
 
@@ -219,17 +222,16 @@ export default function FeedbackDetailPage() {
         <div className="bg-[#7B2D8E] px-5 py-4 sm:px-6 sm:py-5 text-white">
           <div className="flex items-start gap-3.5 sm:gap-4">
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/12 ring-1 ring-white/25 text-white flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
-              {feedback.account_avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={feedback.account_avatar_url}
-                  alt=""
-                  aria-hidden="true"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                (displayName.charAt(0) || 'A').toUpperCase()
-              )}
+              <UserAvatar
+                avatarUrl={feedback.account_avatar_url}
+                role={feedback.account_role}
+                gender={feedback.account_gender}
+                firstName={feedback.account_first_name}
+                lastName={feedback.account_last_name}
+                sizePx={112}
+                fallback={(displayName.charAt(0) || 'A').toUpperCase()}
+                imgClassName="w-full h-full object-cover"
+              />
             </div>
 
             <div className="min-w-0 flex-1">

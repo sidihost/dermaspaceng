@@ -33,10 +33,38 @@ export async function GET(
         gcr.*,
         u.first_name AS assigned_first_name,
         u.last_name AS assigned_last_name,
+        u.avatar_url AS assigned_avatar_url,
+        u.role AS assigned_role,
+        u.gender AS assigned_gender,
+        su.avatar_url AS sender_avatar_url,
+        su.role AS sender_role,
+        su.gender AS sender_gender,
+        ru.avatar_url AS recipient_avatar_url,
+        ru.role AS recipient_role,
+        ru.gender AS recipient_gender,
         NULLIF(TRIM(CONCAT(ub.first_name, ' ', ub.last_name)), '') AS used_by_name
       FROM gift_card_requests gcr
       LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(gcr.assigned_to AS TEXT)
       LEFT JOIN users ub ON CAST(ub.id AS TEXT) = CAST(gcr.used_by AS TEXT)
+      LEFT JOIN LATERAL (
+        SELECT avatar_url, role, gender
+        FROM users
+        WHERE (gcr.user_id IS NOT NULL AND CAST(id AS TEXT) = CAST(gcr.user_id AS TEXT))
+           OR (gcr.sender_email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(gcr.sender_email)))
+        ORDER BY
+          CASE WHEN gcr.user_id IS NOT NULL AND CAST(id AS TEXT) = CAST(gcr.user_id AS TEXT) THEN 0 ELSE 1 END,
+          CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+        LIMIT 1
+      ) su ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT avatar_url, role, gender
+        FROM users
+        WHERE gcr.recipient_email IS NOT NULL
+          AND TRIM(LOWER(email)) = TRIM(LOWER(gcr.recipient_email))
+        ORDER BY
+          CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+        LIMIT 1
+      ) ru ON TRUE
       WHERE gcr.id::text = ${trimmedId}
       LIMIT 1
     `) as Array<Record<string, unknown>>

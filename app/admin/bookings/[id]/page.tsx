@@ -52,6 +52,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useNotify } from '@/components/shared/notify'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 
 interface AdminBookingDetail {
@@ -59,6 +60,7 @@ interface AdminBookingDetail {
   user_id: string | null
   user: {
     role: string | null
+    gender?: string | null
     first_name: string | null
     last_name: string | null
     email: string | null
@@ -526,18 +528,18 @@ export default function AdminBookingDetailPage() {
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] py-1 pl-1 pr-2.5 text-[11.5px]">
-              {booking.user.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={booking.user.avatar_url || "/placeholder.svg"}
-                  alt={booking.customer_name}
-                  className="h-5 w-5 rounded-full object-cover ring-1 ring-[#7B2D8E]/20"
+              <span className="grid h-5 w-5 place-items-center overflow-hidden rounded-full bg-[#7B2D8E] text-[9px] font-bold text-white ring-1 ring-[#7B2D8E]/20 shrink-0">
+                <UserAvatar
+                  avatarUrl={booking.user.avatar_url}
+                  role={booking.user.role}
+                  gender={booking.user.gender}
+                  firstName={booking.user.first_name}
+                  lastName={booking.user.last_name}
+                  sizePx={40}
+                  fallback={(booking.customer_name || 'U').charAt(0).toUpperCase()}
+                  imgClassName="h-full w-full object-cover"
                 />
-              ) : (
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-[#7B2D8E] text-[9px] font-bold text-white">
-                  {(booking.customer_name || 'U').charAt(0).toUpperCase()}
-                </span>
-              )}
+              </span>
               <span className="font-medium text-gray-900 max-w-[160px] truncate">
                 {booking.customer_name}
               </span>
@@ -643,18 +645,18 @@ export default function AdminBookingDetailPage() {
                     every card on the page reads with the same
                     weight (we lean on the hairline border + brand
                     strip for separation, not a hovering effect). */}
-                {booking.user.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={booking.user.avatar_url}
-                    alt={booking.customer_name}
-                    className="w-14 h-14 rounded-2xl object-cover ring-1 ring-[#7B2D8E]/15 bg-[#7B2D8E]/5 flex-shrink-0"
+                <div className="w-14 h-14 rounded-2xl bg-[#7B2D8E] text-white text-lg font-semibold flex items-center justify-center flex-shrink-0 overflow-hidden ring-1 ring-[#7B2D8E]/15">
+                  <UserAvatar
+                    avatarUrl={booking.user.avatar_url}
+                    role={booking.user.role}
+                    gender={booking.user.gender}
+                    firstName={booking.user.first_name}
+                    lastName={booking.user.last_name}
+                    sizePx={112}
+                    fallback={(booking.customer_name || 'U').charAt(0).toUpperCase()}
+                    imgClassName="h-full w-full object-cover"
                   />
-                ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#7B2D8E] to-[#5A1D6A] text-white text-lg font-semibold flex items-center justify-center flex-shrink-0">
-                    {(booking.customer_name || 'U').charAt(0).toUpperCase()}
-                  </div>
-                )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-semibold text-gray-900 truncate">
                     {booking.customer_name}

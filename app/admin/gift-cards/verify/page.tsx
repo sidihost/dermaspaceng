@@ -27,7 +27,7 @@ export default async function AdminGiftCardVerifyPage({
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Admin Audit &amp; Verification</span>
           </div>
-          <h1 className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900">
+          <h1 className="mt-1 text-xl font-semibold tracking-tight text-gray-900">
             Gift Card Verification &amp; Order Audit
           </h1>
           <p className="mt-0.5 text-sm text-gray-500">

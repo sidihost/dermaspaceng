@@ -70,6 +70,7 @@ import {
 import { useNotify } from '@/components/shared/notify'
 import { useAuth } from '@/hooks/use-auth'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 type ActiveSection = 'team' | 'invitations'
 
@@ -976,19 +977,16 @@ export default function StaffPage() {
                         >
                           <TableCell className="py-3.5">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 border border-[#7B2D8E]/15 flex items-center justify-center shrink-0 overflow-hidden">
-                                {member.avatar_url ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    src={member.avatar_url}
-                                    alt={fullName}
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <span className="text-xs font-semibold text-[#7B2D8E]">
-                                    {initials}
-                                  </span>
-                                )}
+                              <div className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 border border-[#7B2D8E]/15 text-xs font-semibold text-[#7B2D8E] flex items-center justify-center shrink-0 overflow-hidden">
+                                <UserAvatar
+                                  avatarUrl={member.avatar_url}
+                                  firstName={member.first_name}
+                                  lastName={member.last_name}
+                                  role={member.role}
+                                  sizePx={72}
+                                  alt={fullName}
+                                  fallback={initials}
+                                />
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
@@ -1293,19 +1291,16 @@ export default function StaffPage() {
                     <div key={member.id} className="p-4 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 border border-[#7B2D8E]/15 flex items-center justify-center shrink-0 overflow-hidden">
-                            {member.avatar_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={member.avatar_url}
-                                alt={fullName}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-xs font-semibold text-[#7B2D8E]">
-                                {initials}
-                              </span>
-                            )}
+                          <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 border border-[#7B2D8E]/15 text-xs font-semibold text-[#7B2D8E] flex items-center justify-center shrink-0 overflow-hidden">
+                            <UserAvatar
+                              avatarUrl={member.avatar_url}
+                              firstName={member.first_name}
+                              lastName={member.last_name}
+                              role={member.role}
+                              sizePx={80}
+                              alt={fullName}
+                              fallback={initials}
+                            />
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">

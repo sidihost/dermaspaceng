@@ -122,9 +122,9 @@ export default function GiftCardsPage() {
           <GiftCardVerifyDialog userRole="admin" />
           <Link
             href="/admin/gift-cards/verify"
-            className="inline-flex items-center gap-2 h-8 px-3 rounded-lg border border-[#7B2D8E]/30 bg-white text-xs font-semibold text-[#7B2D8E] hover:bg-[#FAF6FB] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-[#7B2D8E]/30 bg-white text-sm font-semibold text-[#7B2D8E] hover:bg-[#FAF6FB] transition-colors whitespace-nowrap"
           >
-            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+            <QrCode className="w-4 h-4" aria-hidden="true" />
             <span>Admin Verifier</span>
           </Link>
         </div>
@@ -199,7 +199,7 @@ export default function GiftCardsPage() {
               <TableBody>
                 {requests.map((request) => {
                   const chosenDesign = findGiftCardDesignById(request.design || request.design_name)
-                  const chosenFont = findGiftCardFontById(request.font)
+                  const chosenFont = findGiftCardFontById(request.font || request.font_name)
                   const occasionMeta = getGiftCardOccasionMeta(request.occasion)
                   const isDownload = (request.delivery_method || '').toLowerCase() === 'download'
                   return (
@@ -219,7 +219,7 @@ export default function GiftCardsPage() {
                           ₦{request.amount.toLocaleString()}
                         </span>
                         {request.payment_status && (
-                          <p className="text-[11px] text-gray-500 capitalize mt-0.5">
+                          <p className="text-xs text-gray-500 capitalize mt-0.5">
                             {request.payment_status}
                           </p>
                         )}
@@ -234,10 +234,10 @@ export default function GiftCardsPage() {
                             <span className="w-2/5 h-full" style={{ backgroundColor: chosenDesign.accentHex }} />
                           </span>
                           <div className="min-w-0">
-                            <p className="text-xs font-medium text-gray-900 truncate">
+                            <p className="text-sm font-medium text-gray-900 truncate">
                               {request.design_name || chosenDesign.name}
                             </p>
-                            <p className="text-[11px] text-gray-500 truncate">
+                            <p className="text-xs text-gray-500 truncate">
                               {request.font_name || chosenFont.name} font
                             </p>
                           </div>
@@ -245,10 +245,10 @@ export default function GiftCardsPage() {
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <div>
-                          <p className="text-xs sm:text-sm font-medium text-gray-800">
+                          <p className="text-sm font-medium text-gray-900">
                             {request.occasion || 'Standard'}
                           </p>
-                          <p className="text-[11px] text-gray-500">
+                          <p className="text-xs text-gray-500">
                             {occasionMeta.editionLabel}
                           </p>
                         </div>
@@ -258,7 +258,7 @@ export default function GiftCardsPage() {
                           <Badge variant="outline" className={statusColors[request.status] || statusColors.pending}>
                             {request.status || 'pending'}
                           </Badge>
-                          <p className="text-[11px] text-gray-500">
+                          <p className="text-xs text-gray-500">
                             {request.recipient_notified_at
                               ? 'Recipient emailed'
                               : isDownload
@@ -266,19 +266,19 @@ export default function GiftCardsPage() {
                                 : 'Pending email'}
                           </p>
                           {request.used_at && (
-                            <p className="text-[11px] font-semibold text-[#5A1D6A]">
-                              Used {new Date(request.used_at).toLocaleDateString()}
+                            <p className="text-xs font-semibold text-[#5A1D6A]">
+                              Used {new Date(request.used_at).toLocaleDateString('en-NG')}
                             </p>
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <div className="space-y-0.5">
-                          <span className="text-xs sm:text-sm text-gray-500 block">
-                            {new Date(request.created_at).toLocaleDateString()}
+                          <span className="text-sm text-gray-600 block">
+                            {new Date(request.created_at).toLocaleDateString('en-NG')}
                           </span>
                           {request.verification_code && (
-                            <span className="font-mono text-[10px] text-gray-500 block">
+                            <span className="font-mono text-[11px] text-gray-500 block">
                               {request.verification_code}
                             </span>
                           )}
@@ -309,7 +309,7 @@ export default function GiftCardsPage() {
               <button
                 onClick={() => setPagination(p => ({ ...p, page: p.page - 1 }))}
                 disabled={pagination.page === 1}
-                className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-50"
+                className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-50"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -319,7 +319,7 @@ export default function GiftCardsPage() {
               <button
                 onClick={() => setPagination(p => ({ ...p, page: p.page + 1 }))}
                 disabled={pagination.page === pagination.totalPages}
-                className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-50"
+                className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-50"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

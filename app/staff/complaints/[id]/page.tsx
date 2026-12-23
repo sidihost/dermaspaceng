@@ -48,6 +48,7 @@ import {
 import ReplyComposer from "@/components/admin/reply-composer"
 import { useAuth } from "@/hooks/use-auth"
 import { useNotify } from "@/components/shared/notify"
+import { UserAvatar } from "@/components/shared/user-avatar"
 import { cn } from "@/lib/utils"
 
 interface Complaint {
@@ -68,6 +69,8 @@ interface Complaint {
   source: "complaint" | "ticket"
   ticket_id: string | null
   customer_avatar_url?: string | null
+  customer_role?: string | null
+  customer_gender?: string | null
 }
 
 interface Reply {
@@ -410,20 +413,16 @@ export default function StaffComplaintDetailPage() {
         <div className="flex items-start gap-4">
           <div
             aria-hidden="true"
-            className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0 overflow-hidden"
+            className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 text-lg font-semibold text-[#7B2D8E] flex items-center justify-center flex-shrink-0 overflow-hidden"
           >
-            {complaint.customer_avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={complaint.customer_avatar_url}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-lg font-semibold text-[#7B2D8E]">
-                {initialsFor(complaint.name)}
-              </span>
-            )}
+            <UserAvatar
+              avatarUrl={complaint.customer_avatar_url}
+              role={complaint.customer_role}
+              gender={complaint.customer_gender}
+              sizePx={96}
+              fallback={initialsFor(complaint.name)}
+              imgClassName="h-full w-full object-cover"
+            />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -581,7 +580,13 @@ export default function StaffComplaintDetailPage() {
                 key={reply.id}
                 side={isStaffReply ? "right" : "left"}
                 initials={initialsFor(name)}
-                avatarUrl={isStaffReply ? reply.author_avatar_url ?? null : null}
+                avatarUrl={
+                  isStaffReply
+                    ? (reply.author_avatar_url ?? null)
+                    : (reply.author_avatar_url || complaint.customer_avatar_url || null)
+                }
+                accountRole={isStaffReply ? "staff" : complaint.customer_role}
+                gender={!isStaffReply ? complaint.customer_gender : undefined}
                 name={name}
                 timestamp={reply.created_at}
                 message={reply.message}
@@ -631,6 +636,8 @@ function ConversationBubble({
   side,
   initials,
   avatarUrl,
+  accountRole,
+  gender,
   name,
   timestamp,
   message,
@@ -640,6 +647,8 @@ function ConversationBubble({
   side: "left" | "right"
   initials: string
   avatarUrl?: string | null
+  accountRole?: string | null
+  gender?: string | null
   name: string
   timestamp: string
   message: string
@@ -666,12 +675,14 @@ function ConversationBubble({
               : "bg-gray-100 text-gray-700 ring-1 ring-gray-200",
         )}
       >
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-        ) : (
-          initials
-        )}
+        <UserAvatar
+          avatarUrl={avatarUrl}
+          role={accountRole}
+          gender={gender}
+          sizePx={64}
+          fallback={initials}
+          imgClassName="h-full w-full object-cover"
+        />
       </div>
       <div
         className={cn(

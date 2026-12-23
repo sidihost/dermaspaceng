@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { DetailField, DetailPanel, DetailStage, DetailSteps, type DetailStep } from '@/components/shared/detail-page'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import { GiftCardFlip } from '@/components/gift-cards/gift-card-flip'
 import { GiftCardBackPreview, GiftCardPreview } from '@/components/gift-cards/gift-card-preview'
 import { GiftCardPrintStudio } from '@/components/gift-cards/gift-card-print-studio'
@@ -46,6 +47,15 @@ interface GiftCardDetail {
   used_at?: string | null
   used_by_name?: string | null
   used_location?: string | null
+  sender_avatar_url?: string | null
+  sender_role?: string | null
+  sender_gender?: string | null
+  recipient_avatar_url?: string | null
+  recipient_role?: string | null
+  recipient_gender?: string | null
+  assigned_avatar_url?: string | null
+  assigned_role?: string | null
+  assigned_gender?: string | null
 }
 
 class GiftCardActionError extends Error {
@@ -63,10 +73,33 @@ const fetcher = async (url: string): Promise<{ request: GiftCardDetail }> => {
   return data
 }
 
-function Person({ role, name, lines }: { role: string; name: string | null; lines: (string | null)[] }) {
+function Person({
+  role,
+  name,
+  lines,
+  avatarUrl,
+  accountRole,
+  gender,
+}: {
+  role: string
+  name: string | null
+  lines: (string | null)[]
+  avatarUrl?: string | null
+  accountRole?: string | null
+  gender?: string | null
+}) {
   const initials = (name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
   return <div className="flex min-w-0 items-start gap-3">
-    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3E8F7] text-xs font-semibold text-[#5A1D6A]">{initials || '–'}</span>
+    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F3E8F7] text-xs font-semibold text-[#5A1D6A]">
+      <UserAvatar
+        avatarUrl={avatarUrl}
+        role={accountRole}
+        gender={gender}
+        sizePx={80}
+        fallback={initials || '–'}
+        imgClassName="h-full w-full object-cover"
+      />
+    </span>
     <div className="min-w-0"><p className="text-xs text-gray-500">{role}</p><p className="text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{name || '—'}</p>{lines.filter(Boolean).map((line, index) => <p key={index} className="mt-0.5 text-xs sm:text-sm text-gray-600 [overflow-wrap:anywhere]">{line}</p>)}</div>
   </div>
 }
@@ -209,25 +242,25 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
         <p className="mt-2.5 text-sm text-[#E9D5FF] [overflow-wrap:anywhere]"><span className="mr-2">Amount</span><span className="text-base font-semibold tabular-nums text-white">{money(req.amount)}</span>{req.sender_name ? <span className="mt-1 block text-xs sm:text-sm">{role === 'staff' ? 'From (sender)' : 'Sender'}{' '}{req.sender_name}</span> : null}</p>
       </DetailStage>
 
-      <DetailPanel title={team ? 'Status' : 'Progress'} action={team && <Button size="sm" className="rounded-full shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update status</Button>}>
+      <DetailPanel title={team ? 'Status' : 'Progress'} action={team && <Button className="rounded-full px-4 shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update status</Button>}>
         <DetailSteps label="Gift card progress" steps={giftJourney(req, role)} />
         {team && <div className="mt-4 border-t border-gray-100 pt-4 print:hidden">
-          <p className="mb-2 text-xs font-medium text-gray-500">Update status</p>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} size="sm" variant="outline" disabled={busy || req.status === s || (Boolean(req.used_at) && s !== 'approved' && s !== 'completed')} aria-pressed={req.status === s} className={`rounded-full text-xs capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
+          <p className="mb-2.5 text-xs font-medium text-gray-500">Update status</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" disabled={busy || req.status === s || (Boolean(req.used_at) && s !== 'approved' && s !== 'completed')} aria-pressed={req.status === s} className={`rounded-full px-4 capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
         </div>}
         {team && <div className="mt-4 border-t border-gray-100 pt-4 print:hidden" data-testid="gift-card-use">
-          <p className="mb-2 text-xs font-medium text-gray-500">Gift card use</p>
+          <p className="mb-2.5 text-xs font-medium text-gray-500">Gift card use</p>
           {useStep === 'mark' ? <GiftCardUseConfirm amountText={money(req.amount)} recipientName={req.recipient_name} busy={busy} error={useError} onConfirm={locationId => void changeUse('mark_used', locationId)} onCancel={() => { setUseStep('idle'); setUseError(null) }} />
           : useStep === 'undo' ? <div role="group" aria-label="Confirm undo" className="space-y-3 rounded-xl border border-[#7B2D8E]/30 bg-white p-3.5">
             <div><p className="text-sm font-semibold text-gray-900">Undo this use?</p><p className="mt-0.5 text-xs sm:text-sm text-gray-600">The gift card becomes valid again. This is recorded in the activity log.</p></div>
             {useError && <p role="alert" className="text-xs sm:text-sm text-red-700">{useError}</p>}
-            <div className="grid grid-cols-2 gap-2 sm:max-w-xs"><Button size="sm" variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setUseStep('idle'); setUseError(null) }}>Cancel</Button><Button size="sm" className="rounded-full shadow-none" disabled={busy} onClick={() => void changeUse('undo_used')}>{busy ? 'Saving…' : 'Yes, undo'}</Button></div>
+            <div className="grid grid-cols-2 gap-2 sm:max-w-xs"><Button variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setUseStep('idle'); setUseError(null) }}>Cancel</Button><Button className="rounded-full shadow-none" disabled={busy} onClick={() => void changeUse('undo_used')}>{busy ? 'Saving…' : 'Yes, undo'}</Button></div>
           </div>
           : req.used_at ? <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs sm:text-sm font-medium text-gray-900"><span className="mr-2 inline-flex rounded-full bg-[#F3E8F7] px-2.5 py-0.5 text-xs font-semibold text-[#5A1D6A]">Used</span>{describeGiftCardUse({ usedAt: req.used_at, usedByName: req.used_by_name, usedLocation: req.used_location })}</p>
-            {role === 'admin' && <Button size="sm" variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setFeedback(null); setUseStep('undo') }}>Undo use</Button>}
+            {role === 'admin' && <Button variant="outline" className="rounded-full px-4 shadow-none" disabled={busy} onClick={() => { setFeedback(null); setUseStep('undo') }}>Undo use</Button>}
           </div>
-          : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button size="sm" className="h-9 w-full gap-1.5 rounded-full shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
+          : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button className="h-10 w-full gap-2 rounded-full px-5 shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
           : <p className="text-xs sm:text-sm text-gray-600">Can be marked as used once it is paid and approved.</p>}
         </div>}
         {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-4 flex items-start gap-2 rounded-xl p-3 text-xs sm:text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<div>{feedback.title && <p className="font-semibold">{feedback.title}</p>}{feedback.text}</div></div>}
@@ -236,12 +269,26 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
       <div className={`grid gap-4 ${req.personal_message ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
         {req.personal_message && <section className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl bg-[#F3E8F7] p-4 text-[#3D1048] sm:p-5">
           <div><h2 className="text-xs sm:text-sm font-medium text-[#5A1D6A]">Personal message</h2><p className={`mt-2 whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] ${req.personal_message.length > 220 ? 'text-sm' : 'text-base sm:text-[17px]'} ${font.className}`}>{role === 'admin' ? `"${req.personal_message}"` : req.personal_message}</p></div>
-          {req.sender_name && <p className="text-sm font-medium">{req.sender_name}</p>}
+          {req.sender_name && <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden className="inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E9D5FF] text-[10px] font-semibold text-[#5A1D6A]"><UserAvatar avatarUrl={req.sender_avatar_url} role={req.sender_role} gender={req.sender_gender} sizePx={48} fallback={req.sender_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '–'} imgClassName="h-full w-full object-cover" /></span><span>{req.sender_name}</span></p>}
         </section>}
         <DetailPanel title="People">
           <div className={`grid gap-4 sm:grid-cols-2 ${req.personal_message ? 'lg:grid-cols-1' : ''}`}>
-            <Person role="Recipient" name={req.recipient_name} lines={role === 'admin' ? [req.recipient_email || 'N/A', req.recipient_phone || 'N/A'] : [req.recipient_email, req.recipient_phone]} />
-            <Person role={role === 'staff' ? 'From (sender)' : 'Sender'} name={req.sender_name} lines={[req.sender_email || (role === 'admin' ? 'N/A' : '—')]} />
+            <Person
+              role="Recipient"
+              name={req.recipient_name}
+              lines={role === 'admin' ? [req.recipient_email || 'N/A', req.recipient_phone || 'N/A'] : [req.recipient_email, req.recipient_phone]}
+              avatarUrl={req.recipient_avatar_url}
+              accountRole={req.recipient_role}
+              gender={req.recipient_gender}
+            />
+            <Person
+              role={role === 'staff' ? 'From (sender)' : 'Sender'}
+              name={req.sender_name}
+              lines={[req.sender_email || (role === 'admin' ? 'N/A' : '—')]}
+              avatarUrl={req.sender_avatar_url}
+              accountRole={req.sender_role}
+              gender={req.sender_gender}
+            />
           </div>
         </DetailPanel>
       </div>
@@ -249,7 +296,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <DetailPanel title={role === 'admin' ? 'Delivery & Recipient Email' : 'Delivery'}>
           <dl><DetailField label="Method"><span className="capitalize">{req.delivery_method || 'email'}</span></DetailField><DetailField label="Scheduled for">{deliveryDate(req.delivery_date)}</DetailField><DetailField label="Recipient Email">{req.recipient_notified_at ? `${role === 'admin' ? 'Sent on' : 'Sent'} ${date(req.recipient_notified_at)} WAT` : role === 'admin' ? 'Not sent to recipient yet' : 'Not sent yet'}</DetailField></dl>
-          {team && req.recipient_email && !req.used_at && <Button size="sm" variant="outline" className="mt-4 w-full gap-1.5 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}{busy ? 'Sending…' : req.recipient_notified_at ? 'Resend to Recipient' : 'Send to Recipient'}</Button>}
+          {team && req.recipient_email && !req.used_at && <Button variant="outline" className="mt-4 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{busy ? 'Sending…' : req.recipient_notified_at ? 'Resend to Recipient' : 'Send to Recipient'}</Button>}
         </DetailPanel>
         <DetailPanel title={role === 'admin' ? 'Payment & Invoice' : 'Payment'}>
           <dl><DetailField label="Status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></DetailField><DetailField label={role === 'admin' ? 'Method:' : 'Method'}><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></DetailField><DetailField label={role === 'admin' ? 'Invoice:' : role === 'staff' ? 'Invoice / Ref' : 'Invoice'}>{req.invoice_number}</DetailField><DetailField label={role === 'admin' ? 'Reference:' : 'Reference'}>{req.payment_reference}</DetailField></dl>
@@ -260,7 +307,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
         </DetailPanel>
       </div>
 
-      {team && (req.notes || req.assigned_first_name) && <DetailPanel title="Team details"><dl><DetailField label="Assigned to">{[req.assigned_first_name, req.assigned_last_name].filter(Boolean).join(' ')}</DetailField></dl>{req.notes && <div className="mt-3 border-t border-gray-100 pt-3"><h3 className="text-xs font-medium text-gray-500">Internal notes</h3><p className="mt-1 max-w-[70ch] whitespace-pre-wrap text-xs sm:text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">{req.notes}</p></div>}</DetailPanel>}
+      {team && (req.notes || req.assigned_first_name) && <DetailPanel title="Team details"><dl><DetailField label="Assigned to">{req.assigned_first_name ? <span className="inline-flex items-center gap-2"><span aria-hidden className="inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F3E8F7] text-[10px] font-semibold text-[#5A1D6A]"><UserAvatar avatarUrl={req.assigned_avatar_url} firstName={req.assigned_first_name} lastName={req.assigned_last_name} role={req.assigned_role} gender={req.assigned_gender} sizePx={48} fallback="–" imgClassName="h-full w-full object-cover" /></span><span>{[req.assigned_first_name, req.assigned_last_name].filter(Boolean).join(' ')}</span></span> : null}</DetailField></dl>{req.notes && <div className="mt-3 border-t border-gray-100 pt-3"><h3 className="text-xs font-medium text-gray-500">Internal notes</h3><p className="mt-1 max-w-[70ch] whitespace-pre-wrap text-xs sm:text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">{req.notes}</p></div>}</DetailPanel>}
 
       {team && <details className="group rounded-2xl border border-gray-200 bg-white">
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-primary sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"><Printer className="h-4 w-4 shrink-0 text-primary" aria-hidden /><span className="min-w-0 flex-1 text-sm sm:text-base font-semibold tracking-tight">Print studio &amp; verification code</span><ChevronDown className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden /></summary>

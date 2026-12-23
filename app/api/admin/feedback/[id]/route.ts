@@ -44,9 +44,20 @@ export async function GET(
         u.first_name AS account_first_name,
         u.last_name  AS account_last_name,
         u.avatar_url AS account_avatar_url,
+        u.role       AS account_role,
+        u.gender     AS account_gender,
         u.email      AS account_email
       FROM feedback_submissions f
-      LEFT JOIN users u ON u.id = f.user_id
+      LEFT JOIN LATERAL (
+        SELECT first_name, last_name, avatar_url, role, gender, email
+        FROM users
+        WHERE (f.user_id IS NOT NULL AND id = f.user_id)
+           OR (f.email IS NOT NULL AND TRIM(LOWER(email)) = TRIM(LOWER(f.email)))
+        ORDER BY
+          CASE WHEN f.user_id IS NOT NULL AND id = f.user_id THEN 0 ELSE 1 END,
+          CASE WHEN avatar_url IS NOT NULL AND TRIM(avatar_url) <> '' THEN 0 ELSE 1 END
+        LIMIT 1
+      ) u ON TRUE
       WHERE f.id = ${numericId}
       LIMIT 1
     `

@@ -62,11 +62,11 @@ export function ConsultationResponsesSummary({
 
         <Link
           href={href}
-          className="inline-flex w-full sm:w-auto flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#7B2D8E] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
+          className="inline-flex h-10 w-full sm:w-auto flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#7B2D8E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A]"
         >
-          <MailOpen className="h-3.5 w-3.5" aria-hidden="true" />
+          <MailOpen className="h-4 w-4" aria-hidden="true" />
           {ctaLabel}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
 

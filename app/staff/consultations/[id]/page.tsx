@@ -233,9 +233,8 @@ export default function StaffConsultationDetailPage({
             {nextActions.map((a) => (
               <Button
                 key={a.value}
-                size="sm"
                 variant={a.value === "cancelled" ? "outline" : "default"}
-                className="rounded-full px-4 text-xs shadow-none"
+                className="rounded-full px-5 shadow-none"
                 disabled={updating !== null}
                 onClick={() => setStatus(a.value)}
               >
@@ -266,7 +265,7 @@ export default function StaffConsultationDetailPage({
               rows={4}
               className="mt-2 rounded-xl border-gray-200 shadow-none"
             />
-            <Button size="sm" onClick={saveNote} disabled={!note.trim() || savingNote} className="mt-3 rounded-full px-5 text-xs shadow-none">
+            <Button onClick={saveNote} disabled={!note.trim() || savingNote} className="mt-3 rounded-full px-5 shadow-none">
               {savingNote ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save note"}
             </Button>
           </DetailPanel>

@@ -307,12 +307,12 @@ export function GiftCardPrintStudio({
             type="button"
             onClick={handleDownloadPressPdf}
             disabled={downloadingType !== null}
-            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {downloadingType === 'press' ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4" />
             )}
             <span>Print-Shop PDF (CR80)</span>
           </button>
@@ -321,12 +321,12 @@ export function GiftCardPrintStudio({
             type="button"
             onClick={handleDownloadA4Sheet}
             disabled={downloadingType !== null}
-            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-[#7B2D8E]/30 bg-white hover:bg-[#F7F2FA] text-[#7B2D8E] text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg border border-[#7B2D8E]/30 bg-white hover:bg-[#F7F2FA] text-[#7B2D8E] text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {downloadingType === 'a4' ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-4 h-4" />
             )}
             <span>A4 Cut Sheet</span>
           </button>
@@ -335,9 +335,9 @@ export function GiftCardPrintStudio({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-gray-200 bg-white hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] text-gray-700 text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg border border-gray-200 bg-white hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] text-gray-700 text-sm font-semibold transition-colors cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
+              <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
           )}
@@ -346,9 +346,9 @@ export function GiftCardPrintStudio({
             <button
               type="button"
               onClick={() => setViewMode(viewMode === 'front' ? 'back' : 'front')}
-              className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] cursor-pointer"
             >
-              <FlipHorizontal2 className="w-3.5 h-3.5" />
+              <FlipHorizontal2 className="w-4 h-4" />
               <span>Flip</span>
             </button>
           )}

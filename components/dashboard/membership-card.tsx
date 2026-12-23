@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   Crown,
   Wallet,
@@ -218,17 +218,14 @@ export function MembershipCard({
             uses our circular brand-purple fallback instead of a flat
             grey ring. */}
         <div className="relative self-start -mt-8 w-14 h-14 rounded-full bg-[#7B2D8E] border-4 border-white flex items-center justify-center text-white font-bold text-xl flex-shrink-0 overflow-hidden">
-          {avatarUrl ? (
-            <Image
-              src={avatarUrl}
-              alt={displayName}
-              width={56}
-              height={56}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <span aria-hidden="true">{initial}</span>
-          )}
+          <UserAvatar
+            avatarUrl={avatarUrl}
+            firstName={firstName}
+            lastName={lastName}
+            sizePx={112}
+            alt={displayName}
+            fallback={initial}
+          />
         </div>
       </div>
 

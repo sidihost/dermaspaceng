@@ -19,6 +19,7 @@ import { AiTextToolbar } from '@/components/admin/ai-text-toolbar'
 import { useNotify } from '@/components/shared/notify'
 import { isPlaceholderEmail } from '@/lib/auth-onboarding'
 import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 interface UserDetail {
   id: string
@@ -740,18 +741,17 @@ export default function AdminUserDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
           <div className="flex items-start gap-4">
             <div className="relative flex-shrink-0">
-              {user.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.avatar_url}
+              <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center overflow-hidden ring-1 ring-[#7B2D8E]/15 text-xl sm:text-[22px] font-semibold text-white">
+                <UserAvatar
+                  avatarUrl={user.avatar_url}
+                  firstName={user.first_name}
+                  lastName={user.last_name}
+                  role={user.role}
+                  sizePx={144}
                   alt={`${user.first_name} ${user.last_name}`}
-                  className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover ring-1 ring-[#7B2D8E]/15 bg-[#7B2D8E]/5"
+                  fallback={initials || 'U'}
                 />
-              ) : (
-                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center">
-                  <span className="text-xl sm:text-[22px] font-semibold text-white">{initials || 'U'}</span>
-                </div>
-              )}
+              </div>
               {user.is_active !== false ? (
                 <span
                   className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-[#7B2D8E] ring-2 ring-white"

@@ -54,6 +54,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useNotify } from "@/components/shared/notify"
+import { UserAvatar } from "@/components/shared/user-avatar"
 
 interface StaffReview {
   rating: number
@@ -75,6 +76,8 @@ interface StaffBooking {
   customer_email: string | null
   customer_phone: string | null
   customer_avatar_url: string | null
+  customer_role?: string | null
+  customer_gender?: string | null
   location_name: string
   status: string
   payment_status: string
@@ -215,24 +218,23 @@ export default function StaffAppointmentDetailPage({
                 for walk-ins or seeded accounts that haven't picked a
                 portrait yet. */}
             <span className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#7B2D8E] text-base sm:text-lg font-bold uppercase text-white ring-2 ring-[#7B2D8E]/15">
-              {booking.customer_avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={booking.customer_avatar_url}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                (booking.customer_name || "?")
-                  .trim()
-                  .split(/\s+/)
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((p) => p[0])
-                  .join("")
-                  .toUpperCase() || "?"
-              )}
+              <UserAvatar
+                avatarUrl={booking.customer_avatar_url}
+                role={booking.customer_role}
+                gender={booking.customer_gender}
+                sizePx={112}
+                fallback={
+                  (booking.customer_name || "?")
+                    .trim()
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((p) => p[0])
+                    .join("")
+                    .toUpperCase() || "?"
+                }
+                imgClassName="h-full w-full object-cover"
+              />
             </span>
             <div className="flex flex-col gap-1 min-w-0 flex-1">
               <span className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#7B2D8E]">

@@ -615,18 +615,14 @@ export async function GET(request: NextRequest) {
         (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       ).map((r) => {
         const row = r as Record<string, unknown>
-        // Only staff/admin authored bubbles get a portrait; customer
-        // bubbles fall back to initials in the UI.
         const isStaff = row.is_staff !== false
         return {
           ...row,
-          author_avatar_url: isStaff
-            ? resolveAdminAvatar(
-                row.author_avatar_url as string | null,
-                row.author_role as string | null,
-                row.author_gender as string | null,
-              )
-            : null,
+          author_avatar_url: resolveAdminAvatar(
+            row.author_avatar_url as string | null,
+            isStaff ? ((row.author_role as string | null) || 'staff') : (row.author_role as string | null),
+            row.author_gender as string | null,
+          ),
         }
       })
       console.log(
@@ -707,13 +703,11 @@ export async function GET(request: NextRequest) {
       const isStaff = row.is_staff !== false
       return {
         ...row,
-        author_avatar_url: isStaff
-          ? resolveAdminAvatar(
-              row.author_avatar_url as string | null,
-              row.author_role as string | null,
-              row.author_gender as string | null,
-            )
-          : null,
+        author_avatar_url: resolveAdminAvatar(
+          row.author_avatar_url as string | null,
+          isStaff ? ((row.author_role as string | null) || 'staff') : (row.author_role as string | null),
+          row.author_gender as string | null,
+        ),
       }
     })
 

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Lexend_Deca, Poppins, Playfair_Display } from 'next/font/google'
+import { Lexend_Deca, Poppins, Playfair_Display, Geist_Mono } from 'next/font/google'
 import Script from 'next/script'
 import MobileNav from '@/components/layout/mobile-nav'
 import BodyWrapper from '@/components/layout/body-wrapper'
@@ -48,6 +48,12 @@ const poppins = Poppins({
 const playfair = Playfair_Display({
   subsets: ["latin"],
   variable: '--font-playfair',
+  display: 'swap',
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: '--font-geist-mono',
   display: 'swap',
 });
 
@@ -149,7 +155,7 @@ export default async function RootLayout({
   const initialAuth = await getServerInitialAuth()
 
   return (
-    <html lang="en" className={`${lexendDeca.variable} ${poppins.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${lexendDeca.variable} ${poppins.variable} ${playfair.variable} ${geistMono.variable}`}>
       <head>
         {/* ─────────────────────────────────────────────────────────────
             Inline pre-React error reporter.

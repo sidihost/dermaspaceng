@@ -54,6 +54,7 @@ import { UserAnalyticsCharts } from "@/components/shared/user-analytics-charts"
 import { ClientPaymentsTab } from "@/components/staff/client-payments-tab"
 import { safeFetcher } from "@/lib/safe-fetcher"
 import { DataLoadError } from "@/components/shared/data-load-error"
+import { UserAvatar } from "@/components/shared/user-avatar"
 import { isPlaceholderEmail } from "@/lib/auth-onboarding"
 
 // `safeFetcher` throws on non-OK responses so SWR's `error` slot
@@ -157,34 +158,26 @@ function ClientAvatar({
   email: string
   size?: number
 }) {
-  const [imgError, setImgError] = useState(false)
   const dimension = { width: size, height: size }
   const fontSize = size <= 36 ? "text-[11px]" : "text-sm"
-
-  if (url && !imgError) {
-    return (
-      <img
-        src={url || "/placeholder.svg"}
-        alt={[first, last].filter(Boolean).join(" ") || email}
-        width={size}
-        height={size}
-        style={dimension}
-        onError={() => setImgError(true)}
-        className="flex-shrink-0 rounded-full object-cover ring-1 ring-[#7B2D8E]/10"
-        crossOrigin="anonymous"
-      />
-    )
-  }
 
   return (
     <span
       style={dimension}
       className={cn(
-        "flex flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10 font-bold uppercase text-[#7B2D8E]",
+        "flex flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 font-bold uppercase text-[#7B2D8E] ring-1 ring-[#7B2D8E]/10",
         fontSize
       )}
     >
-      {initials(first, last, email)}
+      <UserAvatar
+        avatarUrl={url}
+        firstName={first}
+        lastName={last}
+        sizePx={size * 2}
+        alt={[first, last].filter(Boolean).join(" ") || email}
+        fallback={initials(first, last, email)}
+        imgClassName="h-full w-full object-cover"
+      />
     </span>
   )
 }

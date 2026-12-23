@@ -17,6 +17,7 @@ import {
   Filter,
   AlertCircle,
 } from 'lucide-react'
+import { UserAvatar } from '@/components/shared/user-avatar'
 
 /**
  * Admin feedback inbox.
@@ -45,6 +46,8 @@ type FeedbackRow = {
   account_first_name: string | null
   account_last_name: string | null
   account_avatar_url: string | null
+  account_role?: string | null
+  account_gender?: string | null
   account_email: string | null
 }
 
@@ -313,16 +316,16 @@ export default function AdminFeedbackPage() {
                   >
                     <div className="flex items-start gap-3">
                       <div className="w-9 h-9 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
-                        {row.account_avatar_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={row.account_avatar_url}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          (displayName.charAt(0) || 'A').toUpperCase()
-                        )}
+                        <UserAvatar
+                          avatarUrl={row.account_avatar_url}
+                          role={row.account_role}
+                          gender={row.account_gender}
+                          firstName={row.account_first_name}
+                          lastName={row.account_last_name}
+                          sizePx={72}
+                          fallback={(displayName.charAt(0) || 'A').toUpperCase()}
+                          imgClassName="w-full h-full object-cover"
+                        />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">

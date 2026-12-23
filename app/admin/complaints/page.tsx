@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { markSurfaceSeen } from '@/components/admin/sidebar'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   getTicketPriorityMeta,
   getTicketStatusMeta,
@@ -47,6 +48,8 @@ interface Complaint {
   last_activity_at?: string
   reply_count?: number
   customer_avatar_url?: string | null
+  customer_role?: string | null
+  customer_gender?: string | null
 }
 
 interface Pagination {
@@ -438,19 +441,15 @@ export default function ComplaintsPage() {
                   >
                     {/* Customer Avatar / Initials + Status Dot */}
                     <div className="relative flex-shrink-0 pt-0.5">
-                      <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 border border-[#7B2D8E]/15">
-                        {complaint.customer_avatar_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={complaint.customer_avatar_url}
-                            alt={complaint.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span className="text-xs font-bold text-[#7B2D8E]">
-                            {initialsFrom(complaint.name, complaint.email)}
-                          </span>
-                        )}
+                      <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 border border-[#7B2D8E]/15 text-xs font-bold text-[#7B2D8E]">
+                        <UserAvatar
+                          avatarUrl={complaint.customer_avatar_url}
+                          role={complaint.customer_role}
+                          gender={complaint.customer_gender}
+                          sizePx={88}
+                          fallback={initialsFrom(complaint.name, complaint.email)}
+                          imgClassName="h-full w-full object-cover"
+                        />
                       </div>
                       <span
                         className="absolute -bottom-0.5 -right-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white"

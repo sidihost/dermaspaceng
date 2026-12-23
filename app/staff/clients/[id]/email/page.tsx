@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useNotify } from "@/components/shared/notify"
 import { isPlaceholderEmail } from "@/lib/auth-onboarding"
+import { UserAvatar } from "@/components/shared/user-avatar"
 
 interface StaffClientSummary {
   id: string
@@ -145,18 +146,16 @@ export default function StaffEmailClientPage() {
       <section className="rounded-2xl border border-gray-100 bg-white overflow-hidden">
         <div className="border-b border-gray-100 px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            {client.avatarUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={client.avatarUrl}
+            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 ring-1 ring-[#7B2D8E]/10 text-sm font-bold uppercase text-[#7B2D8E]">
+              <UserAvatar
+                avatarUrl={client.avatarUrl}
+                firstName={client.firstName}
+                lastName={client.lastName}
+                sizePx={96}
                 alt={fullName}
-                className="h-12 w-12 rounded-full object-cover ring-1 ring-[#7B2D8E]/10 flex-shrink-0"
+                fallback={getInitials(client.firstName, client.lastName, client.email)}
               />
-            ) : (
-              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10 text-sm font-bold uppercase text-[#7B2D8E]">
-                {getInitials(client.firstName, client.lastName, client.email)}
-              </span>
-            )}
+            </span>
             <div className="min-w-0">
               <h1 className="text-lg font-semibold text-gray-900 truncate">
                 Email {fullName}
