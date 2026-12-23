@@ -240,7 +240,7 @@ export default function TransactionDetailPage() {
       </Link>
 
       {/* Hero — amount + status, brand purple */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#7B2D8E] text-white p-6 sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl bg-[#7B2D8E] text-white p-5 sm:p-6">
         <div
           aria-hidden="true"
           className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10"
@@ -266,11 +266,11 @@ export default function TransactionDetailPage() {
             {tx.status}
           </span>
         </div>
-        <div className="relative mt-5">
-          <p className="text-3xl sm:text-4xl font-bold tracking-tight">
+        <div className="relative mt-4">
+          <p className="text-2xl sm:text-[26px] font-semibold tracking-tight">
             {tMeta.prefix}{tx.formattedAmount}
           </p>
-          <p className="mt-1.5 text-sm text-white/80">
+          <p className="mt-1 text-sm text-white/80">
             {tx.description || 'Transaction'}
           </p>
         </div>

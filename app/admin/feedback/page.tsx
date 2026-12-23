@@ -153,15 +153,15 @@ export default function AdminFeedbackPage() {
   }, [newCount])
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
         <div>
           <div className="flex items-center gap-2 text-[#7B2D8E] mb-1">
             <ClipboardList className="w-4 h-4" />
             <span className="text-xs font-semibold uppercase tracking-widest">Admin</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 leading-tight">
             User Feedback
           </h1>
           <p className="text-sm text-gray-500 mt-1">

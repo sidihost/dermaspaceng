@@ -225,15 +225,6 @@ const nextConfig = {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
           },
-          ...(process.env.APP_URL
-            ? []
-            : [
-                { key: 'X-Frame-Options', value: 'DENY' },
-                {
-                  key: 'Content-Security-Policy',
-                  value: "frame-ancestors 'none'",
-                },
-              ]),
           // X-XSS-Protection is deprecated in modern browsers (and
           // actively dangerous on old IE), but legacy WAFs / scanners
           // still flag its absence. Setting it to `0` explicitly

@@ -1,11 +1,9 @@
-import { put } from '@vercel/blob'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 
-// Images attached to chat messages live in Vercel Blob so the multimodal model
-// (openai/gpt-5-mini) can read them by URL. We keep them public-read because
-// OpenAI needs to fetch the URL server-to-server; a long random suffix makes
-// the URL unguessable.
+// In-memory stub replacing @vercel/blob for AI Studio runtime.
+const blobStore = new Map<string, { dataUrl: string; contentType: string; size: number }>()
+
 export const runtime = 'nodejs'
 export const maxDuration = 30
 
@@ -39,14 +37,12 @@ export async function POST(req: Request) {
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
     const key = `derma-ai/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
 
-    const blob = await put(key, file, {
-      access: 'public',
-      contentType: file.type,
-      addRandomSuffix: false,
-    })
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const dataUrl = `data:${file.type};base64,${buffer.toString('base64')}`
+    blobStore.set(key, { dataUrl, contentType: file.type, size: file.size })
 
     return NextResponse.json({
-      url: blob.url,
+      url: dataUrl,
       contentType: file.type,
       name: file.name,
       size: file.size,

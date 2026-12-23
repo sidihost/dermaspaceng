@@ -91,7 +91,7 @@ export default function ConsultationDetailPage() {
   }, [c?.id])
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-4 pb-28 pt-6 text-gray-900 sm:space-y-5 sm:px-6 sm:pb-12 [--primary:var(--derma-purple)]">
+    <div className="mx-auto max-w-4xl space-y-4 p-4 pb-24 text-gray-900 sm:p-6 sm:pb-12 [--primary:var(--derma-purple)]">
       <Link
         href="/dashboard/consultations"
         className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary"
@@ -163,18 +163,18 @@ export default function ConsultationDetailPage() {
 
               {c.analysis && (
                 <DetailPanel title="Your personalised skin analysis">
-                  <p className="leading-relaxed text-gray-700 text-pretty">{c.analysis.summary}</p>
+                  <p className="text-sm leading-relaxed text-gray-700 text-pretty">{c.analysis.summary}</p>
 
                   <AnalysisList title="What we noticed" items={(c.analysis.concerns ?? []).map((i) => [i.title, i.insight])} />
                   <AnalysisList title={getRecommendationsEyebrow(true)} items={(c.analysis.recommendations ?? []).map((i) => [i.title, i.reason])} />
 
                   {c.analysis.routineTips?.length > 0 && (
-                    <div className="mt-6 border-t border-gray-100 pt-5">
-                      <h3 className="font-semibold text-gray-900">While you wait</h3>
-                      <ul className="mt-3 space-y-2.5">
+                    <div className="mt-4 border-t border-gray-100 pt-4">
+                      <h3 className="text-sm font-semibold text-gray-900">While you wait</h3>
+                      <ul className="mt-2.5 space-y-2">
                         {c.analysis.routineTips.map((tip) => (
-                          <li key={tip} className="flex gap-3 text-sm leading-relaxed text-gray-600">
-                            <Check className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                          <li key={tip} className="flex gap-2.5 text-sm leading-relaxed text-gray-600">
+                            <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                             {tip}
                           </li>
                         ))}
@@ -183,14 +183,14 @@ export default function ConsultationDetailPage() {
                   )}
 
                   {c.analysis.nextSteps && (
-                    <div className="mt-6 border-t border-gray-100 pt-5">
-                      <h3 className="font-semibold text-gray-900">What happens next</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-gray-600 text-pretty">{c.analysis.nextSteps}</p>
+                    <div className="mt-4 border-t border-gray-100 pt-4">
+                      <h3 className="text-sm font-semibold text-gray-900">What happens next</h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-gray-600 text-pretty">{c.analysis.nextSteps}</p>
                     </div>
                   )}
 
                   {c.analysis.disclaimer && (
-                    <p className="mt-6 text-xs leading-relaxed text-gray-500 text-pretty">{c.analysis.disclaimer}</p>
+                    <p className="mt-4 text-xs leading-relaxed text-gray-500 text-pretty">{c.analysis.disclaimer}</p>
                   )}
                 </DetailPanel>
               )}
@@ -213,9 +213,9 @@ export default function ConsultationDetailPage() {
 function AnalysisList({ title, items }: { title: string; items: [string, string][] }) {
   if (!items.length) return null
   return (
-    <div className="mt-6 border-t border-gray-100 pt-5">
-      <h3 className="font-semibold text-gray-900">{title}</h3>
-      <dl className="mt-3 space-y-4">
+    <div className="mt-4 border-t border-gray-100 pt-4">
+      <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+      <dl className="mt-2.5 space-y-3">
         {items.map(([name, text]) => (
           <div key={name}>
             <dt className="text-sm font-medium text-gray-900">{name}</dt>

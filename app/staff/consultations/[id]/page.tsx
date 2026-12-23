@@ -195,7 +195,7 @@ export default function StaffConsultationDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 pb-10 text-gray-900 sm:space-y-5 [--primary:var(--derma-purple)]">
+    <div className="mx-auto max-w-5xl space-y-4 pb-10 text-gray-900 [--primary:var(--derma-purple)]">
       <button
         type="button"
         onClick={() => router.back()}
@@ -233,8 +233,9 @@ export default function StaffConsultationDetailPage({
             {nextActions.map((a) => (
               <Button
                 key={a.value}
+                size="sm"
                 variant={a.value === "cancelled" ? "outline" : "default"}
-                className="rounded-full px-6 shadow-none"
+                className="rounded-full px-4 text-xs shadow-none"
                 disabled={updating !== null}
                 onClick={() => setStatus(a.value)}
               >
@@ -265,7 +266,7 @@ export default function StaffConsultationDetailPage({
               rows={4}
               className="mt-2 rounded-xl border-gray-200 shadow-none"
             />
-            <Button onClick={saveNote} disabled={!note.trim() || savingNote} className="mt-3 rounded-full px-6 shadow-none">
+            <Button size="sm" onClick={saveNote} disabled={!note.trim() || savingNote} className="mt-3 rounded-full px-5 text-xs shadow-none">
               {savingNote ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save note"}
             </Button>
           </DetailPanel>

@@ -162,18 +162,18 @@ export default function AdminNotificationsPage() {
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <div className="mb-5 sm:mb-6">
+    <div className="w-full max-w-3xl mx-auto pb-8">
+      <div className="mb-4 sm:mb-5">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 hover:text-[#7B2D8E] transition-colors mb-3"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 hover:text-[#7B2D8E] transition-colors mb-2.5"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to admin
         </Link>
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 leading-tight">
+            <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 leading-tight">
               Admin notifications
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">

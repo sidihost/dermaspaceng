@@ -56,15 +56,44 @@ const mockRedis = {
     inMemoryStore.set(key, { value, expiresAt: ttl })
     return 'OK'
   },
-  del: async (key: string) => {
-    inMemoryStore.delete(key)
-    return 1
+  del: async (...keys: string[]) => {
+    let removed = 0
+    for (const k of keys) {
+      if (inMemoryStore.delete(k)) removed++
+    }
+    return removed
   },
   incr: async (key: string) => {
     const current = inMemoryStore.get(key)
-    const val = typeof current?.value === 'number' ? current.value + 1 : 1
-    inMemoryStore.set(key, { value: val, expiresAt: current?.expiresAt ?? 0 })
+    const active = current && (!current.expiresAt || current.expiresAt >= Date.now()) ? current : undefined
+    const val = typeof active?.value === 'number' ? active.value + 1 : 1
+    inMemoryStore.set(key, { value: val, expiresAt: active?.expiresAt ?? 0 })
     return val
+  },
+  expire: async (key: string, seconds: number) => {
+    const current = inMemoryStore.get(key)
+    if (!current) return 0
+    current.expiresAt = Date.now() + seconds * 1000
+    inMemoryStore.set(key, current)
+    return 1
+  },
+  ttl: async (key: string) => {
+    const current = inMemoryStore.get(key)
+    if (!current) return -2
+    if (!current.expiresAt) return -1
+    const rem = Math.ceil((current.expiresAt - Date.now()) / 1000)
+    return rem > 0 ? rem : -2
+  },
+  scan: async (_cursor: string | number, opts?: { match?: string }) => {
+    const pattern = opts?.match ?? '*'
+    const prefix = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern
+    const matches: string[] = []
+    for (const k of inMemoryStore.keys()) {
+      if (pattern === '*' || (pattern.endsWith('*') ? k.startsWith(prefix) : k === pattern)) {
+        matches.push(k)
+      }
+    }
+    return ['0', matches]
   },
 } as unknown as Redis
 

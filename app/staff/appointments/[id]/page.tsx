@@ -194,7 +194,7 @@ export default function StaffAppointmentDetailPage({
     booking.status === "no_show"
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Back link */}
       <button
         onClick={() => router.back()}
@@ -207,14 +207,14 @@ export default function StaffAppointmentDetailPage({
       </button>
 
       {/* Hero — booking reference, appointment headline, status pill */}
-      <section className="relative overflow-hidden rounded-3xl border border-gray-100 bg-white">
+      <section className="relative overflow-hidden rounded-2xl border border-gray-100 bg-white">
         <div className="absolute inset-y-0 left-0 w-1.5 bg-[#7B2D8E]" aria-hidden />
-        <div className="relative p-5 sm:p-7">
-          <div className="flex items-start gap-4 sm:gap-5">
+        <div className="relative p-4 sm:p-5">
+          <div className="flex items-start gap-3.5 sm:gap-4">
             {/* Real customer avatar — falls back to brand-purple initials
                 for walk-ins or seeded accounts that haven't picked a
                 portrait yet. */}
-            <span className="flex h-16 w-16 sm:h-[72px] sm:w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#7B2D8E] text-xl font-bold uppercase text-white ring-2 ring-[#7B2D8E]/15">
+            <span className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#7B2D8E] text-base sm:text-lg font-bold uppercase text-white ring-2 ring-[#7B2D8E]/15">
               {booking.customer_avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -234,7 +234,7 @@ export default function StaffAppointmentDetailPage({
                   .toUpperCase() || "?"
               )}
             </span>
-            <div className="flex flex-col gap-1.5 min-w-0 flex-1">
+            <div className="flex flex-col gap-1 min-w-0 flex-1">
               <span className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#7B2D8E]">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#7B2D8E]" aria-hidden />
                 Appointment
@@ -242,15 +242,15 @@ export default function StaffAppointmentDetailPage({
                   · {booking.booking_reference}
                 </span>
               </span>
-              <h1 className="text-2xl sm:text-[28px] font-semibold leading-tight text-gray-900 tracking-tight text-balance">
+              <h1 className="text-xl sm:text-[22px] font-semibold leading-tight text-gray-900 tracking-tight text-balance">
                 {booking.customer_name}
               </h1>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBF9FC] px-2.5 py-1 text-[12.5px] font-medium text-gray-700 ring-1 ring-gray-100">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBF9FC] px-2.5 py-1 text-xs font-medium text-gray-700 ring-1 ring-gray-100">
                   <Calendar className="h-3.5 w-3.5 text-[#7B2D8E]" />
                   {formatLongDate(booking.appointment_date)}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBF9FC] px-2.5 py-1 text-[12.5px] font-medium text-gray-700 ring-1 ring-gray-100">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBF9FC] px-2.5 py-1 text-xs font-medium text-gray-700 ring-1 ring-gray-100">
                   <Clock className="h-3.5 w-3.5 text-[#7B2D8E]" />
                   {booking.appointment_time}
                 </span>
@@ -258,7 +258,7 @@ export default function StaffAppointmentDetailPage({
             </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-between gap-2 flex-wrap border-t border-gray-100 pt-4">
+          <div className="mt-4 flex items-center justify-between gap-2 flex-wrap border-t border-gray-100 pt-3.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider ring-1 ${
@@ -312,13 +312,13 @@ export default function StaffAppointmentDetailPage({
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         {/* Left column */}
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* Customer */}
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
             <SectionHeader icon={<User className="w-4 h-4" />} title="Customer" />
-            <div className="mt-4 grid sm:grid-cols-2 gap-3">
+            <div className="mt-3.5 grid sm:grid-cols-2 gap-3">
               <Field icon={<User className="w-4 h-4" />} label="Name" value={booking.customer_name} />
               <Field
                 icon={<Mail className="w-4 h-4" />}
@@ -339,7 +339,7 @@ export default function StaffAppointmentDetailPage({
           </section>
 
           {/* Services */}
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
             <SectionHeader icon={<Receipt className="w-4 h-4" />} title="Services" />
             <ul className="mt-4 space-y-2">
               {booking.services.map((s, i) => (
@@ -381,7 +381,7 @@ export default function StaffAppointmentDetailPage({
 
           {/* Notes */}
           {(booking.notes || booking.can_edit) && (
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6">
+            <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <SectionHeader icon={<StickyNote className="w-4 h-4" />} title="Notes" />
                 {booking.can_edit && !editingNotes && (
@@ -452,7 +452,7 @@ export default function StaffAppointmentDetailPage({
           {booking.review ? (
             <CustomerReviewCard review={booking.review} />
           ) : booking.status === "completed" ? (
-            <section className="rounded-2xl border border-dashed border-gray-200 bg-white p-5 sm:p-6">
+            <section className="rounded-2xl border border-dashed border-gray-200 bg-white p-4 sm:p-5">
               <SectionHeader
                 icon={<MessageSquareQuote className="w-4 h-4" />}
                 title="Customer review"
@@ -466,8 +466,8 @@ export default function StaffAppointmentDetailPage({
         </div>
 
         {/* Right column — actions */}
-        <div className="space-y-5 lg:sticky lg:top-5 lg:self-start">
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6">
+        <div className="space-y-4 lg:sticky lg:top-5 lg:self-start">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
             <SectionHeader
               icon={<ShieldCheck className="w-4 h-4" />}
               title={booking.can_edit ? "Status" : "Access"}
@@ -533,13 +533,13 @@ export default function StaffAppointmentDetailPage({
             )}
           </section>
 
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
             <SectionHeader icon={<Wallet className="w-4 h-4" />} title="Payment" />
-            <div className="mt-4 rounded-xl bg-[#7B2D8E]/[0.06] p-4 ring-1 ring-[#7B2D8E]/10">
+            <div className="mt-3.5 rounded-xl bg-[#7B2D8E]/[0.06] p-3.5 ring-1 ring-[#7B2D8E]/10">
               <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#7B2D8E]/70">
                 Total charged
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[#7B2D8E]">
+              <p className="mt-0.5 text-xl font-bold tabular-nums text-[#7B2D8E]">
                 {formatNaira(booking.total_price_kobo)}
               </p>
             </div>
@@ -593,7 +593,7 @@ export default function StaffAppointmentDetailPage({
             </Link>
           </section>
 
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
             <SectionHeader icon={<Calendar className="w-4 h-4" />} title="When" />
             <div className="mt-4 space-y-3">
               <Field

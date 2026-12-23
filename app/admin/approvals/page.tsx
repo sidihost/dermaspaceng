@@ -112,9 +112,9 @@ export default function ApprovalsPage() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Pending approvals</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">Pending approvals</h1>
         <p className="mt-1 text-sm text-gray-500">
           Review and approve/reject staff requests
         </p>

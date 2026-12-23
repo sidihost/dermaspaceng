@@ -71,7 +71,7 @@ export default function ConsultationResponsesPage() {
   }, [c?.id])
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-4 pb-28 pt-6 sm:space-y-5 sm:px-6 sm:pb-12">
+    <div className="mx-auto max-w-4xl space-y-4 p-4 pb-24 sm:p-6 sm:pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={id ? `/dashboard/consultations/${id}` : '/dashboard/consultations'}

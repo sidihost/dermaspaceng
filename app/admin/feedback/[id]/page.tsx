@@ -197,7 +197,7 @@ export default function FeedbackDetailPage() {
   const reviewed = feedback.reviewed_at ? new Date(feedback.reviewed_at) : null
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-4 pb-12">
+    <div className="max-w-5xl mx-auto space-y-4 pb-10">
       {/* Breadcrumb */}
       <Link
         href="/admin/feedback"
@@ -216,9 +216,9 @@ export default function FeedbackDetailPage() {
       {/* Identity + rating card — branded purple hero for a fuller,
           more premium detail view that matches the consultation page. */}
       <section className="bg-white rounded-2xl border border-gray-200/80 overflow-hidden">
-        <div className="bg-[#7B2D8E] px-5 sm:px-7 py-5 sm:py-6 text-white">
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/12 ring-1 ring-white/25 text-white flex items-center justify-center text-lg sm:text-xl font-semibold flex-shrink-0 overflow-hidden">
+        <div className="bg-[#7B2D8E] px-5 py-4 sm:px-6 sm:py-5 text-white">
+          <div className="flex items-start gap-3.5 sm:gap-4">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/12 ring-1 ring-white/25 text-white flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
               {feedback.account_avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -258,15 +258,15 @@ export default function FeedbackDetailPage() {
         </div>
 
         {/* Rating block */}
-        <div className="p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-2.5">
+        <div className="p-4 sm:p-5">
+          <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Rating
             </span>
             <span className="inline-flex items-baseline gap-1 text-gray-900">
               <Star className="w-4 h-4 text-[#7B2D8E] fill-[#7B2D8E] self-center" />
-              <span className="text-lg font-bold">{feedback.rating}</span>
-              <span className="text-sm text-gray-400">/10</span>
+              <span className="text-base font-bold">{feedback.rating}</span>
+              <span className="text-xs text-gray-400">/10</span>
             </span>
           </div>
           <RatingBar rating={feedback.rating} />
@@ -274,12 +274,12 @@ export default function FeedbackDetailPage() {
       </section>
 
       {/* Message card */}
-      <section className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6">
-        <h2 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 mb-3">
+      <section className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5">
+        <h2 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 mb-2.5">
           Message
         </h2>
         <blockquote className="relative pl-4 border-l-2 border-[#7B2D8E]/40">
-          <p className="text-[15px] leading-relaxed text-gray-800 whitespace-pre-wrap">
+          <p className="text-sm leading-relaxed text-gray-800 whitespace-pre-wrap">
             {feedback.message}
           </p>
         </blockquote>
@@ -318,8 +318,8 @@ export default function FeedbackDetailPage() {
         {/* Right rail — status workflow */}
         <div className="lg:col-span-1 lg:sticky lg:top-6">
       {/* Status workflow card */}
-      <section className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6">
-        <h2 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 mb-3">
+      <section className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5">
+        <h2 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 mb-2.5">
           Status
         </h2>
         <div className="space-y-2">
@@ -332,7 +332,7 @@ export default function FeedbackDetailPage() {
                 type="button"
                 onClick={() => changeStatus(s.value)}
                 disabled={active || updating !== null}
-                className={`w-full flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-default ${
+                className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:cursor-default ${
                   active
                     ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
                     : 'border-gray-100 hover:border-[#7B2D8E]/40 hover:bg-gray-50'

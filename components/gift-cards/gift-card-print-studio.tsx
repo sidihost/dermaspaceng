@@ -196,12 +196,12 @@ export function GiftCardPrintStudio({
       </div>
 
       {/* Card Canvas Stage */}
-      <div className={compact ? 'p-4 space-y-4' : 'p-5 sm:p-6 space-y-5'}>
+      <div className={compact ? 'p-3.5 space-y-3.5' : 'p-4 sm:p-5 space-y-4'}>
         <div
-          className={`grid gap-5 items-start ${
+          className={`grid gap-4 items-start ${
             viewMode === 'both' && !compact
               ? 'lg:grid-cols-2'
-              : 'grid-cols-1 max-w-md mx-auto'
+              : 'grid-cols-1 max-w-sm mx-auto'
           }`}
         >
           {(viewMode === 'front' || viewMode === 'both') && (

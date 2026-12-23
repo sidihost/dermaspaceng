@@ -225,10 +225,10 @@ export default function StaffMoneyPage() {
       </div>
 
       {/* Dark flat wallet card (brand purple surface, zero gradients) */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#1F0626] p-5 sm:p-6 text-white border border-[#7B2D8E]/30">
+      <section className="relative overflow-hidden rounded-2xl bg-[#1F0626] p-4 sm:p-5 text-white border border-[#7B2D8E]/30">
         <div className="relative z-10 grid gap-4 lg:grid-cols-2">
           {/* Available balance */}
-          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 sm:p-5">
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-4">
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/15">
                 <Wallet className="h-4 w-4" />
@@ -237,7 +237,7 @@ export default function StaffMoneyPage() {
                 <div className="flex items-center gap-1.5 text-xs text-white/70">
                   Available Balance <Info className="h-3.5 w-3.5" />
                 </div>
-                <p className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight tabular-nums">
+                <p className="mt-1 text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
                   {wallet ? naira(wallet.availableBalance) : "₦0"}
                 </p>
                 <p className="mt-1 text-xs text-white/70">
@@ -269,7 +269,7 @@ export default function StaffMoneyPage() {
           </div>
 
           {/* Virtual account */}
-          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 sm:p-5">
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-4">
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/15">
                 <Database className="h-4 w-4" />
@@ -278,7 +278,7 @@ export default function StaffMoneyPage() {
                 <div className="flex items-center gap-1.5 text-xs text-white/70">
                   Settlement Account <Info className="h-3.5 w-3.5" />
                 </div>
-                <p className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight tabular-nums truncate">
+                <p className="mt-1 text-xl sm:text-2xl font-bold tracking-tight tabular-nums truncate">
                   {hasAccountNumber ? va!.accountNumber : "Not configured"}
                 </p>
                 <p className="mt-1 text-xs text-white/70 truncate">

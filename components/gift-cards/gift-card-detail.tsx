@@ -65,9 +65,9 @@ const fetcher = async (url: string): Promise<{ request: GiftCardDetail }> => {
 
 function Person({ role, name, lines }: { role: string; name: string | null; lines: (string | null)[] }) {
   const initials = (name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
-  return <div className="flex min-w-0 items-start gap-4">
-    <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F3E8F7] text-sm font-semibold text-[#5A1D6A]">{initials || '–'}</span>
-    <div className="min-w-0"><p className="text-sm text-gray-500">{role}</p><p className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{name || '—'}</p>{lines.filter(Boolean).map((line, index) => <p key={index} className="mt-1 text-sm text-gray-600 [overflow-wrap:anywhere]">{line}</p>)}</div>
+  return <div className="flex min-w-0 items-start gap-3">
+    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3E8F7] text-xs font-semibold text-[#5A1D6A]">{initials || '–'}</span>
+    <div className="min-w-0"><p className="text-xs text-gray-500">{role}</p><p className="text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{name || '—'}</p>{lines.filter(Boolean).map((line, index) => <p key={index} className="mt-0.5 text-xs sm:text-sm text-gray-600 [overflow-wrap:anywhere]">{line}</p>)}</div>
   </div>
 }
 
@@ -183,7 +183,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
   const verifyUrl = code ? buildGiftCardVerificationUrl(typeof window !== 'undefined' ? window.location.origin : 'https://dermaspaceng.com', code) : null
   const receipt = req.payment_reference ? `/dashboard/transactions/${encodeURIComponent(req.payment_reference)}` : null
 
-  return <div className="mx-auto max-w-6xl space-y-4 pb-10 sm:space-y-5 text-gray-900 [--primary:var(--derma-purple)]">
+  return <div className="mx-auto max-w-5xl space-y-4 pb-8 text-gray-900 [--primary:var(--derma-purple)]">
     <nav className="flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Gift card navigation">
       <Link href={base} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary"><ArrowLeft className="h-4 w-4" />{team ? 'Back to gift cards' : 'Back to dashboard'}</Link>
       {team && <div className="flex flex-wrap items-center gap-3">
@@ -192,11 +192,11 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
       </div>}
     </nav>
 
-    <article className="space-y-4 sm:space-y-5">
+    <article className="space-y-4">
       <DetailStage
-        asideClassName="lg:grid-cols-[1fr_440px]"
+        asideClassName="lg:grid-cols-[1fr_290px]"
         aside={
-          <div className="mx-auto w-full max-w-[440px]">
+          <div className="mx-auto w-full max-w-[290px]">
             <GiftCardFlip
               front={<GiftCardPreview design={design} amountText={money(req.amount)} recipientName={req.recipient_name} senderName={req.sender_name} occasion={req.occasion} fontClassName={font.className} showStack={false} />}
               back={<GiftCardBackPreview design={design} verificationCode={code || null} verificationUrl={verifyUrl} senderName={req.sender_name} personalMessage={req.personal_message} fontClassName={font.className} />}
@@ -204,67 +204,67 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
           </div>
         }
       >
-        <p className="text-sm text-[#E9D5FF] [overflow-wrap:anywhere]">{team ? `Gift card request #${req.id}` : `Gift Card Request - ₦${req.amount.toLocaleString()}`}</p>
-        <h1 className="mt-3 lg:mt-5"><span className="block text-[#E9D5FF]">Presented To</span>{' '}<span className={`mt-1 block text-[30px] font-semibold leading-[1.12] tracking-tight [overflow-wrap:anywhere] lg:text-[42px] ${font.className}`}>{req.recipient_name}</span></h1>
-        <p className="mt-3 text-[#E9D5FF] [overflow-wrap:anywhere]"><span className="mr-2">Amount</span><span className="text-lg font-semibold tabular-nums text-white">{money(req.amount)}</span>{req.sender_name ? <span className="mt-2 block">{role === 'staff' ? 'From (sender)' : 'Sender'}{' '}{req.sender_name}</span> : null}</p>
+        <p className="text-xs sm:text-sm text-[#E9D5FF] [overflow-wrap:anywhere]">{team ? `Gift card request #${req.id}` : `Gift Card Request - ₦${req.amount.toLocaleString()}`}</p>
+        <h1 className="mt-2 lg:mt-3"><span className="block text-xs text-[#E9D5FF]">Presented To</span>{' '}<span className={`mt-0.5 block text-xl sm:text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] ${font.className}`}>{req.recipient_name}</span></h1>
+        <p className="mt-2.5 text-sm text-[#E9D5FF] [overflow-wrap:anywhere]"><span className="mr-2">Amount</span><span className="text-base font-semibold tabular-nums text-white">{money(req.amount)}</span>{req.sender_name ? <span className="mt-1 block text-xs sm:text-sm">{role === 'staff' ? 'From (sender)' : 'Sender'}{' '}{req.sender_name}</span> : null}</p>
       </DetailStage>
 
-      <DetailPanel title={team ? 'Status' : 'Progress'} action={team && <Button className="rounded-full shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update status</Button>}>
+      <DetailPanel title={team ? 'Status' : 'Progress'} action={team && <Button size="sm" className="rounded-full shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update status</Button>}>
         <DetailSteps label="Gift card progress" steps={giftJourney(req, role)} />
-        {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden">
-          <p className="mb-3 text-sm text-gray-500">Update status</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" disabled={busy || req.status === s || (Boolean(req.used_at) && s !== 'approved' && s !== 'completed')} aria-pressed={req.status === s} className={`rounded-full capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
+        {team && <div className="mt-4 border-t border-gray-100 pt-4 print:hidden">
+          <p className="mb-2 text-xs font-medium text-gray-500">Update status</p>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} size="sm" variant="outline" disabled={busy || req.status === s || (Boolean(req.used_at) && s !== 'approved' && s !== 'completed')} aria-pressed={req.status === s} className={`rounded-full text-xs capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
         </div>}
-        {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden" data-testid="gift-card-use">
-          <p className="mb-3 text-sm text-gray-500">Gift card use</p>
+        {team && <div className="mt-4 border-t border-gray-100 pt-4 print:hidden" data-testid="gift-card-use">
+          <p className="mb-2 text-xs font-medium text-gray-500">Gift card use</p>
           {useStep === 'mark' ? <GiftCardUseConfirm amountText={money(req.amount)} recipientName={req.recipient_name} busy={busy} error={useError} onConfirm={locationId => void changeUse('mark_used', locationId)} onCancel={() => { setUseStep('idle'); setUseError(null) }} />
-          : useStep === 'undo' ? <div role="group" aria-label="Confirm undo" className="space-y-4 rounded-2xl border border-[#7B2D8E]/30 bg-white p-4">
-            <div><p className="text-base font-semibold text-gray-900">Undo this use?</p><p className="mt-1 text-sm text-gray-600">The gift card becomes valid again. This is recorded in the activity log.</p></div>
-            {useError && <p role="alert" className="text-sm text-red-700">{useError}</p>}
-            <div className="grid grid-cols-2 gap-2 sm:max-w-sm"><Button variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setUseStep('idle'); setUseError(null) }}>Cancel</Button><Button className="rounded-full shadow-none" disabled={busy} onClick={() => void changeUse('undo_used')}>{busy ? 'Saving…' : 'Yes, undo'}</Button></div>
+          : useStep === 'undo' ? <div role="group" aria-label="Confirm undo" className="space-y-3 rounded-xl border border-[#7B2D8E]/30 bg-white p-3.5">
+            <div><p className="text-sm font-semibold text-gray-900">Undo this use?</p><p className="mt-0.5 text-xs sm:text-sm text-gray-600">The gift card becomes valid again. This is recorded in the activity log.</p></div>
+            {useError && <p role="alert" className="text-xs sm:text-sm text-red-700">{useError}</p>}
+            <div className="grid grid-cols-2 gap-2 sm:max-w-xs"><Button size="sm" variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setUseStep('idle'); setUseError(null) }}>Cancel</Button><Button size="sm" className="rounded-full shadow-none" disabled={busy} onClick={() => void changeUse('undo_used')}>{busy ? 'Saving…' : 'Yes, undo'}</Button></div>
           </div>
           : req.used_at ? <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-gray-900"><span className="mr-2 inline-flex rounded-full bg-[#F3E8F7] px-2.5 py-0.5 text-xs font-semibold text-[#5A1D6A]">Used</span>{describeGiftCardUse({ usedAt: req.used_at, usedByName: req.used_by_name, usedLocation: req.used_location })}</p>
-            {role === 'admin' && <Button variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setFeedback(null); setUseStep('undo') }}>Undo use</Button>}
+            <p className="text-xs sm:text-sm font-medium text-gray-900"><span className="mr-2 inline-flex rounded-full bg-[#F3E8F7] px-2.5 py-0.5 text-xs font-semibold text-[#5A1D6A]">Used</span>{describeGiftCardUse({ usedAt: req.used_at, usedByName: req.used_by_name, usedLocation: req.used_location })}</p>
+            {role === 'admin' && <Button size="sm" variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setFeedback(null); setUseStep('undo') }}>Undo use</Button>}
           </div>
-          : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button className="h-11 w-full gap-2 rounded-full shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
-          : <p className="text-sm text-gray-600">Can be marked as used once it is paid and approved.</p>}
+          : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button size="sm" className="h-9 w-full gap-1.5 rounded-full shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
+          : <p className="text-xs sm:text-sm text-gray-600">Can be marked as used once it is paid and approved.</p>}
         </div>}
-        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<div>{feedback.title && <p className="font-semibold">{feedback.title}</p>}{feedback.text}</div></div>}
+        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-4 flex items-start gap-2 rounded-xl p-3 text-xs sm:text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<div>{feedback.title && <p className="font-semibold">{feedback.title}</p>}{feedback.text}</div></div>}
       </DetailPanel>
 
-      <div className={`grid gap-4 sm:gap-5 ${req.personal_message ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
-        {req.personal_message && <section className="flex min-w-0 flex-col justify-between gap-8 rounded-3xl bg-[#F3E8F7] p-6 text-[#3D1048] sm:p-8">
-          <div><h2 className="text-sm text-[#5A1D6A]">Personal message</h2><p className={`mt-4 whitespace-pre-wrap leading-[1.4] [overflow-wrap:anywhere] ${req.personal_message.length > 220 ? 'text-lg' : 'text-xl lg:text-2xl'} ${font.className}`}>{role === 'admin' ? `"${req.personal_message}"` : req.personal_message}</p></div>
-          {req.sender_name && <p className="font-medium">{req.sender_name}</p>}
+      <div className={`grid gap-4 ${req.personal_message ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+        {req.personal_message && <section className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl bg-[#F3E8F7] p-4 text-[#3D1048] sm:p-5">
+          <div><h2 className="text-xs sm:text-sm font-medium text-[#5A1D6A]">Personal message</h2><p className={`mt-2 whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] ${req.personal_message.length > 220 ? 'text-sm' : 'text-base sm:text-[17px]'} ${font.className}`}>{role === 'admin' ? `"${req.personal_message}"` : req.personal_message}</p></div>
+          {req.sender_name && <p className="text-sm font-medium">{req.sender_name}</p>}
         </section>}
         <DetailPanel title="People">
-          <div className={`grid gap-6 sm:grid-cols-2 ${req.personal_message ? 'lg:grid-cols-1' : ''}`}>
+          <div className={`grid gap-4 sm:grid-cols-2 ${req.personal_message ? 'lg:grid-cols-1' : ''}`}>
             <Person role="Recipient" name={req.recipient_name} lines={role === 'admin' ? [req.recipient_email || 'N/A', req.recipient_phone || 'N/A'] : [req.recipient_email, req.recipient_phone]} />
             <Person role={role === 'staff' ? 'From (sender)' : 'Sender'} name={req.sender_name} lines={[req.sender_email || (role === 'admin' ? 'N/A' : '—')]} />
           </div>
         </DetailPanel>
       </div>
 
-      <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <DetailPanel title={role === 'admin' ? 'Delivery & Recipient Email' : 'Delivery'}>
           <dl><DetailField label="Method"><span className="capitalize">{req.delivery_method || 'email'}</span></DetailField><DetailField label="Scheduled for">{deliveryDate(req.delivery_date)}</DetailField><DetailField label="Recipient Email">{req.recipient_notified_at ? `${role === 'admin' ? 'Sent on' : 'Sent'} ${date(req.recipient_notified_at)} WAT` : role === 'admin' ? 'Not sent to recipient yet' : 'Not sent yet'}</DetailField></dl>
-          {team && req.recipient_email && !req.used_at && <Button variant="outline" className="mt-5 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{busy ? 'Sending…' : req.recipient_notified_at ? 'Resend to Recipient' : 'Send to Recipient'}</Button>}
+          {team && req.recipient_email && !req.used_at && <Button size="sm" variant="outline" className="mt-4 w-full gap-1.5 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}{busy ? 'Sending…' : req.recipient_notified_at ? 'Resend to Recipient' : 'Send to Recipient'}</Button>}
         </DetailPanel>
         <DetailPanel title={role === 'admin' ? 'Payment & Invoice' : 'Payment'}>
           <dl><DetailField label="Status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></DetailField><DetailField label={role === 'admin' ? 'Method:' : 'Method'}><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></DetailField><DetailField label={role === 'admin' ? 'Invoice:' : role === 'staff' ? 'Invoice / Ref' : 'Invoice'}>{req.invoice_number}</DetailField><DetailField label={role === 'admin' ? 'Reference:' : 'Reference'}>{req.payment_reference}</DetailField></dl>
-          {receipt && <Link href={receipt} className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">View receipt<ArrowUpRight className="h-4 w-4" /></Link>}
+          {receipt && <Link href={receipt} className="mt-4 inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-primary hover:underline">View receipt<ArrowUpRight className="h-3.5 w-3.5" /></Link>}
         </DetailPanel>
         <DetailPanel title={role === 'admin' ? 'Chosen card style' : role === 'customer' ? 'Card Style' : 'Card design'} className="md:col-span-2 lg:col-span-1">
-          <dl><DetailField label={role === 'admin' ? 'Colour & Design' : role === 'customer' ? 'Card Style' : 'Colour'}><span className="inline-flex items-center gap-2"><span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: design.surfaceHex }} />{req.design_name || design.name}</span></DetailField><DetailField label={role === 'admin' ? 'Occasion Theme' : role === 'staff' ? 'Theme' : 'Occasion'}>{role === 'staff' ? occasion.editionLabel : req.occasion || 'Standard'}{team && <span className="mt-1 block text-xs text-gray-500">{role === 'staff' ? req.occasion || 'Standard' : occasion.editionLabel}</span>}</DetailField>{!team && <DetailField label="Edition">{occasion.editionLabel}</DetailField>}<DetailField label={role === 'admin' ? 'Font Style' : 'Font'}><span className={font.className}>{req.font_name || font.name}{role === 'admin' && <span className="font-normal text-gray-400"> (Aa)</span>}</span></DetailField>{team && <DetailField label={role === 'admin' ? 'Palette Hex' : 'Palette'}>{design.surfaceHex}</DetailField>}</dl>
+          <dl><DetailField label={role === 'admin' ? 'Colour & Design' : role === 'customer' ? 'Card Style' : 'Colour'}><span className="inline-flex items-center gap-2"><span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: design.surfaceHex }} />{req.design_name || design.name}</span></DetailField><DetailField label={role === 'admin' ? 'Occasion Theme' : role === 'staff' ? 'Theme' : 'Occasion'}>{role === 'staff' ? occasion.editionLabel : req.occasion || 'Standard'}{team && <span className="mt-0.5 block text-xs text-gray-500">{role === 'staff' ? req.occasion || 'Standard' : occasion.editionLabel}</span>}</DetailField>{!team && <DetailField label="Edition">{occasion.editionLabel}</DetailField>}<DetailField label={role === 'admin' ? 'Font Style' : 'Font'}><span className={font.className}>{req.font_name || font.name}{role === 'admin' && <span className="font-normal text-gray-400"> (Aa)</span>}</span></DetailField>{team && <DetailField label={role === 'admin' ? 'Palette Hex' : 'Palette'}>{design.surfaceHex}</DetailField>}</dl>
         </DetailPanel>
       </div>
 
-      {team && (req.notes || req.assigned_first_name) && <DetailPanel title="Team details"><dl><DetailField label="Assigned to">{[req.assigned_first_name, req.assigned_last_name].filter(Boolean).join(' ')}</DetailField></dl>{req.notes && <div className="mt-3 border-t border-gray-100 pt-3"><h3 className="text-sm text-gray-500">Internal notes</h3><p className="mt-1 max-w-[70ch] whitespace-pre-wrap text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">{req.notes}</p></div>}</DetailPanel>}
+      {team && (req.notes || req.assigned_first_name) && <DetailPanel title="Team details"><dl><DetailField label="Assigned to">{[req.assigned_first_name, req.assigned_last_name].filter(Boolean).join(' ')}</DetailField></dl>{req.notes && <div className="mt-3 border-t border-gray-100 pt-3"><h3 className="text-xs font-medium text-gray-500">Internal notes</h3><p className="mt-1 max-w-[70ch] whitespace-pre-wrap text-xs sm:text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">{req.notes}</p></div>}</DetailPanel>}
 
-      {team && <details className="group rounded-3xl border border-gray-200 bg-white">
-        <summary className="flex cursor-pointer list-none items-center gap-4 rounded-3xl p-5 focus-visible:outline-2 focus-visible:outline-primary sm:px-8 sm:py-6 [&::-webkit-details-marker]:hidden"><Printer className="h-5 w-5 shrink-0 text-primary" aria-hidden /><span className="min-w-0 flex-1 text-lg font-semibold tracking-tight">Print studio &amp; verification code</span><ChevronDown className="h-5 w-5 shrink-0 text-gray-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden /></summary>
-        <div className="px-3 pb-3 sm:px-8 sm:pb-8"><GiftCardPrintStudio id={req.id} verificationCode={code} amount={req.amount} designId={req.design || design.id} designName={req.design_name || design.name} occasion={req.occasion} fontId={req.font || font.id} fontName={req.font_name || font.name} recipientName={req.recipient_name} senderName={req.sender_name} personalMessage={req.personal_message} issuedAt={req.created_at} verifyBasePath={`${base}/verify`} /></div>
+      {team && <details className="group rounded-2xl border border-gray-200 bg-white">
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-primary sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"><Printer className="h-4 w-4 shrink-0 text-primary" aria-hidden /><span className="min-w-0 flex-1 text-sm sm:text-base font-semibold tracking-tight">Print studio &amp; verification code</span><ChevronDown className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden /></summary>
+        <div className="px-3 pb-3 sm:px-5 sm:pb-5"><GiftCardPrintStudio id={req.id} verificationCode={code} amount={req.amount} designId={req.design || design.id} designName={req.design_name || design.name} occasion={req.occasion} fontId={req.font || font.id} fontName={req.font_name || font.name} recipientName={req.recipient_name} senderName={req.sender_name} personalMessage={req.personal_message} issuedAt={req.created_at} verifyBasePath={`${base}/verify`} /></div>
       </details>}
     </article>
     {team && <Dialog open={editing} onOpenChange={open => { if (!busy) setEditing(open) }}>
