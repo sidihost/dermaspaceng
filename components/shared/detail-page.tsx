@@ -50,7 +50,7 @@ export type DetailStep = { label: string; detail: string; state: 'done' | 'waiti
 
 export function DetailSteps({ steps, label }: { steps: DetailStep[]; label: string }) {
   return (
-    <ol aria-label={label} className={`grid ${steps.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+    <ol aria-label={label} className={`grid ${steps.length === 3 ? 'lg:grid-cols-3' : steps.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
       {steps.map((step, i) => {
         const line = step.state === 'done' && steps[i + 1]?.state === 'done' ? 'bg-primary' : 'bg-gray-200'
         return (
