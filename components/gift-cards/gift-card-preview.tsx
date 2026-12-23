@@ -166,10 +166,10 @@ export function GiftCardPreview({
           <CardArt id={motif} />
 
           <div className="absolute inset-y-[5.6cqw] left-[5.8cqw] flex w-[45cqw] flex-col justify-between">
-            <CardLogo />
+            <div><CardLogo /><p className="mt-[1cqw] text-[2.3cqw] leading-none text-[#E9D5FF]">Gift Card</p></div>
 
             <div className="min-w-0">
-              <p className="text-[2.9cqw] leading-none text-[#E9D5FF]">A gift for</p>
+              <p className="text-[2.9cqw] leading-none text-[#E9D5FF]">Presented To</p>
               <p
                 className={`mt-[1.6cqw] line-clamp-2 font-semibold leading-[1.12] [overflow-wrap:anywhere] ${fontClassName}`}
                 style={{ fontSize: `${giftCardNameSize(name)}cqw` }}
@@ -183,11 +183,12 @@ export function GiftCardPreview({
                 ))}
               </p>
               <p className="mt-[1.6cqw] truncate text-[2.9cqw] leading-[1.3] text-[#E9D5FF]">
-                From <span className="font-semibold text-white">{senderName?.trim() || 'Your Name'}</span>
+                From: <span className="font-semibold text-white">{senderName?.trim() || 'Your Name'}</span>
               </p>
             </div>
 
             <div className="min-w-0">
+              <p className="mb-[1.2cqw] text-[2.3cqw] leading-none text-[#E9D5FF]">Card Value</p>
               <p
                 className={`whitespace-nowrap font-bold leading-none tracking-tight lining-nums ${
                   amountText.length > 10 ? 'text-[6.2cqw]' : 'text-[7.8cqw]'
@@ -196,7 +197,7 @@ export function GiftCardPreview({
                 {amountText}
               </p>
               <p className="mt-[2cqw] truncate text-[2.7cqw] leading-[1.2] text-[#E9D5FF]">
-                {occasion ? occasionMeta.editionLabel : 'Signature Edition'} gift card
+                {occasion ? occasionMeta.editionLabel : 'Signature Edition'}
               </p>
             </div>
           </div>
@@ -293,10 +294,10 @@ export function GiftCardBackPreview({
   // Sizes are in container units, so the back keeps its proportions at any width.
   const noteSize =
     note.length <= 60
-      ? 'text-[4.4cqw] line-clamp-4'
+      ? 'text-[3.3cqw] line-clamp-3'
       : note.length <= 130
-        ? 'text-[3.15cqw] line-clamp-5'
-        : 'text-[2.5cqw] line-clamp-6'
+        ? 'text-[2.7cqw] line-clamp-3'
+        : 'text-[2.2cqw] line-clamp-3'
   const isPrivate = !verificationCode || !verificationUrl
 
   return (
@@ -318,16 +319,18 @@ export function GiftCardBackPreview({
 
         <div className="absolute left-[5.5cqw] top-[5cqw]">
           <CardLogo />
+          {!isPrivate && <p className="mt-[0.8cqw] text-[2cqw] leading-none text-[#E9D5FF]">Authorized Gift Card</p>}
         </div>
 
-        <div className="absolute bottom-[13cqw] left-[5.5cqw] top-[14cqw] flex w-[44cqw] flex-col justify-between">
+        <div className="absolute bottom-[12cqw] left-[5.5cqw] top-[16cqw] flex w-[44cqw] flex-col justify-between">
           <div className="min-w-0">
+            {personalMessage?.trim() && <p className="mb-[1cqw] text-[2cqw] leading-none text-[#E9D5FF]">Personal Note</p>}
             <p className={`font-medium leading-[1.35] ${noteSize} ${fontClassName}`}>
               {`\u201C${note}\u201D`}
             </p>
             {senderName?.trim() && (
               <p className="mt-[1.4cqw] truncate text-[2.6cqw] font-semibold text-[#E9D5FF]">
-                {senderName.trim()}
+                — {senderName.trim()}
               </p>
             )}
           </div>
@@ -335,10 +338,11 @@ export function GiftCardBackPreview({
             <p className="mb-[1.6cqw] whitespace-nowrap text-[2.9cqw] font-semibold leading-none">
               {isPrivate ? 'For the recipient only' : verificationCode}
             </p>
+            <p className="mb-[0.8cqw] text-[2cqw] font-semibold leading-none">How to Redeem</p>
             <p className="whitespace-nowrap text-[2.05cqw] leading-[1.45] text-white/85">
-              Present at our VI or Ikoyi reception.
+              Present card at VI or Ikoyi reception.
               <br />
-              Valid on spa treatments. Never expires.
+              Valid on spa treatments · Never expires.
             </p>
           </div>
         </div>
@@ -356,6 +360,7 @@ export function GiftCardBackPreview({
             <div className="rounded-[2.2cqw] bg-white p-[1cqw]">
               <GiftCardQrCode value={verificationUrl!} size={160} />
             </div>
+            <p className="mt-[1cqw] text-center text-[2cqw] font-semibold leading-none">Scan to Verify</p>
           </div>
         )}
 

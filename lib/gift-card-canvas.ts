@@ -184,8 +184,12 @@ export async function renderGiftCardCanvas(input: GiftCardCanvasInput, width = 1
   } else {
     ctx.fillStyle = '#FFFFFF'
     ctx.font = `600 ${4 * cq}px ${input.cardFont}`
-    ctx.fillText('Dermaspace', left, 10 * cq)
+    ctx.fillText('DERMASPACE', left, 10 * cq)
   }
+
+  ctx.fillStyle = lavender
+  ctx.font = `400 ${2.3 * cq}px ${input.sansFont}`
+  ctx.fillText('GIFT CARD', left, 14 * cq)
 
   const nameSize = giftCardNameSize(input.recipientName) * cq
   const nameLeading = nameSize * 1.12
@@ -198,7 +202,7 @@ export async function renderGiftCardCanvas(input: GiftCardCanvasInput, width = 1
 
   ctx.fillStyle = lavender
   ctx.font = `400 ${2.9 * cq}px ${input.sansFont}`
-  ctx.fillText('A gift for', left, y + 2.5 * cq)
+  ctx.fillText('PRESENTED TO', left, y + 2.5 * cq)
   y += 4.5 * cq
   ctx.fillStyle = '#FFFFFF'
   ctx.font = `600 ${nameSize}px ${input.cardFont}`
@@ -210,8 +214,8 @@ export async function renderGiftCardCanvas(input: GiftCardCanvasInput, width = 1
     y += 1.6 * cq + 2.8 * cq
     ctx.fillStyle = lavender
     ctx.font = `400 ${2.9 * cq}px ${input.sansFont}`
-    ctx.fillText('From ', left, y)
-    const fromW = ctx.measureText('From ').width
+    ctx.fillText('From: ', left, y)
+    const fromW = ctx.measureText('From: ').width
     ctx.fillStyle = '#FFFFFF'
     ctx.font = `600 ${2.9 * cq}px ${input.sansFont}`
     ctx.fillText(wrapCardName(sender.replace(/\s+/g, '\u00A0'), (t) => ctx.measureText(t).width, maxW - fromW)[0], left + fromW, y)
@@ -223,6 +227,10 @@ export async function renderGiftCardCanvas(input: GiftCardCanvasInput, width = 1
   const amountFont = () => {
     ctx.font = `700 ${amountSize}px ${figures}`
   }
+  ctx.fillStyle = lavender
+  ctx.font = `400 ${2.3 * cq}px ${input.sansFont}`
+  ctx.fillText('CARD VALUE', left, h - 20.6 * cq)
+  ctx.fillStyle = '#FFFFFF'
   amountFont()
   const amountW = ctx.measureText(amount).width
   if (amountW > maxW) {
@@ -232,7 +240,7 @@ export async function renderGiftCardCanvas(input: GiftCardCanvasInput, width = 1
   ctx.fillText(amount, left, h - 11.6 * cq)
   ctx.fillStyle = lavender
   ctx.font = `400 ${2.7 * cq}px ${input.sansFont}`
-  ctx.fillText(`${input.editionLabel} gift card`, left, h - 6.3 * cq)
+  ctx.fillText(input.editionLabel, left, h - 6.3 * cq)
   ctx.restore()
 
   // Card edge

@@ -40,7 +40,7 @@ export function SystemStatusCard({
   return (
     <SystemScene
       artSrc={artSrc ?? `/images/system/${isOffline ? 'offline' : 'maintenance'}.webp`}
-      status={isOffline ? (restored ? 'Connected' : 'No connection') : 'Service notice'}
+      status={isOffline ? (restored ? 'Back online' : 'Offline') : 'Service notice'}
       title={restored ? 'Back online' : copy.heading}
       description={
         restored

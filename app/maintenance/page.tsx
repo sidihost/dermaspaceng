@@ -37,7 +37,8 @@ export default async function MaintenancePage() {
       <SystemScene
         artSrc="/images/system/maintenance.webp"
         status="Maintenance"
-        title="We’ll be right back"
+        title="We're down for maintenance"
+        emailLabel="Email us"
         description={settings.message}
         note={
           eta ? (

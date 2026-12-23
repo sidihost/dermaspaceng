@@ -114,7 +114,8 @@ export default function ConsultationResponsesPage() {
       ) : (
         <>
           <ConsultationStage
-            eyebrow="Your consultation messages"
+            role="customer"
+            eyebrow="Consultation responses"
             name={fullName(c)}
             avatar={
               <UserAvatar

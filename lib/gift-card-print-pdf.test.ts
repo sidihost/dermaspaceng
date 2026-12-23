@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  generateGiftCardPrintShopPdfBlob,
+  generateGiftCardA4CutSheetPdfBlob,
   CR80_SPEC,
   computeA4CutSheetGeometry,
   computeCr80BleedGeometry,
@@ -49,4 +51,22 @@ test('formats currency safely for PDF Type1 standard fonts and sanitizes filenam
     sanitizeGiftCardPrintFilename('DSGC 00012 / test', 'a4-sheet'),
     'Dermaspace-GiftCard-DSGC-00012-test-A4-Cut-Sheet.pdf',
   )
+})
+
+
+test('both print formats draw the original card labels', async () => {
+  const { inflateSync } = await import('node:zlib')
+  for (const generate of [generateGiftCardPrintShopPdfBlob, generateGiftCardA4CutSheetPdfBlob]) {
+    const { blob } = await generate({
+      id: 1042, amount: 50000, recipientName: 'Riley', senderName: 'Sam', personalMessage: 'Enjoy',
+      verificationCode: 'DSGC-01042-TEST', occasion: 'Birthday', verificationBaseUrl: 'https://example.test',
+    })
+    const pdf = Buffer.from(await blob.arrayBuffer()).toString('latin1')
+    let streams = ''
+    for (const match of pdf.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+      try { streams += inflateSync(Buffer.from(match[1], 'latin1')).toString('latin1') } catch { /* image/non-Flate streams */ }
+    }
+    for (const label of ['GIFT CARD', 'PRESENTED TO', 'CARD VALUE', 'From: Sam', 'SCAN TO VERIFY', 'AUTHORIZED GIFT CARD', 'PERSONAL NOTE', 'HOW TO REDEEM']) assert.ok(streams.includes(label), label)
+    assert.ok(!streams.includes('A gift for'))
+  }
 })

@@ -188,10 +188,10 @@ export default function StaffConsultationDetailPage({
   const nextActions: Array<{ value: string; label: string }> = []
   if (consultation.status === "pending") {
     nextActions.push({ value: "confirmed", label: "Confirm" })
-    nextActions.push({ value: "cancelled", label: "Cancel consultation" })
+    nextActions.push({ value: "cancelled", label: "Cancel" })
   } else if (consultation.status === "confirmed") {
     nextActions.push({ value: "completed", label: "Mark completed" })
-    nextActions.push({ value: "cancelled", label: "Cancel consultation" })
+    nextActions.push({ value: "cancelled", label: "Cancel" })
   }
 
   return (
@@ -202,11 +202,13 @@ export default function StaffConsultationDetailPage({
         className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-500 transition-colors hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
-        Consultations
+        Back
       </button>
 
       <ConsultationStage
-        eyebrow={`Consultation request #${String(consultation.id).slice(0, 8)}`}
+        role="staff"
+        scheduledAtFallback={!consultation.appointment_date && Boolean(consultation.scheduled_at)}
+        eyebrow={`Consultation · #${consultation.id}`}
         name={name}
         avatar={
           <UserAvatar
@@ -225,7 +227,7 @@ export default function StaffConsultationDetailPage({
         branch={branchLabel(consultation.location)}
       />
 
-      <ConsultationProgress status={consultation.status} createdAt={consultation.created_at} when={when}>
+      <ConsultationProgress role="staff" status={consultation.status} createdAt={consultation.created_at} when={when}>
         {nextActions.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {nextActions.map((a) => (
@@ -246,20 +248,20 @@ export default function StaffConsultationDetailPage({
 
       <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4 sm:space-y-5">
-          <ConsultationRequest title="What they asked for" concerns={concerns} note={consultation.message} />
+          <ConsultationRequest title="Customer message" concernsTitle="Concerns" concerns={concerns} note={consultation.message} />
 
-          <DetailPanel title="Internal note">
+          <DetailPanel title="Add internal note">
             {internalNote && (
-              <p className="mb-5 whitespace-pre-wrap text-sm leading-relaxed text-gray-700 [overflow-wrap:anywhere]">{internalNote}</p>
+              <div><h3 className="mb-2 text-sm font-semibold">Internal notes</h3><p className="mb-5 whitespace-pre-wrap text-sm leading-relaxed text-gray-700 [overflow-wrap:anywhere]">{internalNote}</p></div>
             )}
             <Label htmlFor="consultation-note" className="text-sm font-normal text-gray-500">
-              Only staff and admin can see this
+              Visible to staff and admin only
             </Label>
             <Textarea
               id="consultation-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Allergies, prep notes, follow-up reminders"
+              placeholder="Allergies, prep notes, follow-up reminders..."
               rows={4}
               className="mt-2 rounded-xl border-gray-200 shadow-none"
             />
@@ -269,11 +271,11 @@ export default function StaffConsultationDetailPage({
           </DetailPanel>
         </div>
 
-        <DetailPanel title="Contact">
+        <DetailPanel title="Customer">
           <dl>
             <DetailField label="Email"><a className="hover:text-primary hover:underline" href={`mailto:${consultation.email}`}>{consultation.email}</a></DetailField>
             <DetailField label="Phone">{consultation.phone && <a className="hover:text-primary hover:underline" href={`tel:${consultation.phone}`}>{consultation.phone}</a>}</DetailField>
-            <DetailField label="Branch">{branchLabel(consultation.location)}</DetailField>
+            <DetailField label="Preferred location">{branchLabel(consultation.location)}</DetailField>
           </dl>
         </DetailPanel>
       </div>

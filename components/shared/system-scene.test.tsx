@@ -22,3 +22,14 @@ test('system pages keep to flat colour', () => {
     assert.ok(!/gradient|shadow/i.test(html), variant)
   }
 })
+
+
+test('connection chips retain main wording without false cached-page claims', () => {
+  for (const restored of [false, true]) {
+    const html = renderToStaticMarkup(<SystemStatusCard variant="offline" connectionRestored={restored} onRetry={() => {}} />)
+    assert.ok(html.includes(restored ? '>Back online</p>' : '>Offline</p>'))
+    assert.ok(!html.includes('Available offline'))
+    assert.ok(!html.includes('Cached pages'))
+    assert.ok(!html.includes("Pages you&#x27;ve already visited"))
+  }
+})

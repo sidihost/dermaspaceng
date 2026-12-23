@@ -33,7 +33,7 @@ describe('email gift card', () => {
     assert.ok(html.includes(`src="${origin}/images/gift-card-email/self-care-v1.png"`))
     assert.ok(html.includes(`src="${origin}${giftCardEmailLogoPath()}"`))
     assert.ok(html.includes('&#8358;1,250,000'))
-    assert.ok(html.includes('Self-Care Ritual gift card'))
+    assert.ok(html.includes('Self-Care Ritual</p>'))
     assert.ok(html.includes('alt="Self-Care photo"'))
   })
 
@@ -41,7 +41,7 @@ describe('email gift card', () => {
     const html = renderGiftCardEmailCard({ design: findGiftCardDesignById('royal'), amount: 5000, origin })
     assert.ok(!/E5C896/i.test(html))
     assert.ok(!/gradient|box-shadow|text-shadow/i.test(html))
-    assert.ok(html.includes('Signature Edition gift card'))
+    assert.ok(html.includes('Signature Edition</p>'))
     assert.ok(html.includes('/images/gift-card-email/classic-v1.png'))
   })
 
@@ -126,5 +126,38 @@ describe('gift card emails', () => {
 
   it('keeps the recipient preheader readable', () => {
     assert.ok(recipient.includes('gifted you \u20A650,000 to enjoy'))
+  })
+})
+
+
+describe('main email-card wording is specific to each caller', () => {
+  const input = { design: findGiftCardDesignById('royal'), amount: 50000, origin }
+  it('restores team badge, labels, occasion and missing-sender fallback', () => {
+    const html = renderGiftCardEmailCard({ ...input, variant: 'team' })
+    for (const text of ['>Gift Card</p>', '>For:</p>', '>Amount</p>', '>Not specified</p>', '>Not provided</strong>']) {
+      assert.ok(html.includes(text), text)
+    }
+    assert.ok(!html.includes('Gift Value'))
+  })
+  it('restores buyer labels and occasion without a team/recipient amount label', () => {
+    for (const build of [buildGiftCardConfirmationEmailHtml, buildGiftCardPaymentReceiptEmailHtml]) {
+      const data = {
+        userEmail: 'buyer@example.test', userName: 'Buyer', amount: 50000, recipientName: 'Guest',
+        occasion: '', transactionRef: 'DEMO', paymentDate: '23 December 2026',
+      }
+      const html = build(data)
+      assert.ok(html.includes('>Gift Card for</p>'))
+      assert.ok(html.includes('>Special Occasion</p>'))
+      assert.ok(!html.includes('>Gift Value</p>'))
+      assert.ok(!html.includes('>Amount</p>'))
+    }
+  })
+  it('restores recipient badge, amount label and caller-specific fallbacks', () => {
+    const html = renderGiftCardEmailCard({ ...input, variant: 'recipient' })
+    for (const text of ['>Gift Card</p>', '>For:</p>', '>Gift Value</p>', '>Valued Guest</p>', 'From:', '>Someone Special</strong>']) {
+      assert.ok(html.includes(text), text)
+    }
+    assert.ok(!html.includes('A gift for'))
+    assert.ok(!html.includes('Edition gift card'))
   })
 })

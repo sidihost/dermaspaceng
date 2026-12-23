@@ -60,6 +60,7 @@ const CARD_WIDTH = 500
 
 export interface GiftCardEmailCardInput {
   design: GiftCardDesign
+  variant?: 'team' | 'buyer' | 'recipient'
   amount: number
   recipientName?: string | null
   senderName?: string | null
@@ -70,18 +71,20 @@ export interface GiftCardEmailCardInput {
 }
 
 export function renderGiftCardEmailCard(input: GiftCardEmailCardInput): string {
-  const { design } = input
+  const { design, variant = 'recipient' } = input
   const origin = input.origin.replace(/\/+$/, '')
   const motif = resolveOccasionMotif(input.occasion, design.id)
   const meta = getGiftCardOccasionMeta(input.occasion)
-  const rawName = String(input.recipientName || '').trim() || 'Recipient'
+  const rawName = String(input.recipientName || '').trim() || (variant === 'recipient' ? 'Valued Guest' : 'Recipient')
   // Whole words per line, as on screen: a hyphenated name never splits at the hyphen.
   const name = rawName
     .split(/\s+/)
     .map((word) => (word.includes('-') ? `<span style="white-space: nowrap;">${escape(word)}</span>` : escape(word)))
     .join(' ')
-  const sender = escape(String(input.senderName || '').trim() || 'Someone special')
-  const edition = escape(input.occasion ? meta.editionLabel : 'Signature Edition')
+  const sender = escape(String(input.senderName || '').trim() || (variant === 'recipient' ? 'Someone Special' : variant === 'team' ? 'Not provided' : 'Someone special'))
+  const edition = escape(variant === 'recipient' ? meta.editionLabel : input.occasion || (variant === 'team' ? 'Not specified' : 'Special Occasion'))
+  const recipientLabel = variant === 'buyer' ? 'Gift Card for' : 'For:'
+  const amountLabel = variant === 'team' ? 'Amount' : variant === 'recipient' ? 'Gift Value' : null
   const amount = formatGiftCardEmailAmount(input.amount)
   const amountLength = String(Math.round(Number(input.amount) || 0).toLocaleString('en-NG')).length + 1
   const font = giftCardEmailFontStack(input.font)
@@ -101,11 +104,13 @@ export function renderGiftCardEmailCard(input: GiftCardEmailCardInput): string {
             <tr>
               <td valign="top" width="56%" class="ds-gc-text" style="width: 56%; padding: 26px 8px 24px 28px; vertical-align: top; color: #ffffff; text-align: left;">
                 <img src="${origin}${giftCardEmailLogoPath()}" alt="Dermaspace" width="104" height="21" class="ds-gc-logo" style="display: block; width: 104px; height: 21px; border: 0; outline: none; color: #ffffff; font-family: ${SANS}; font-size: 15px; font-weight: 600; line-height: 21px;" />
-                <p class="ds-gc-label ds-gc-gap" style="margin: 62px 0 0; font-family: ${SANS}; font-size: 12px; line-height: 1; color: ${LILAC};">A gift for</p>
+                ${variant !== 'buyer' ? `<p style="margin: 8px 0 0; font-family: ${SANS}; font-size: 11px; color: ${LILAC};">Gift Card</p>` : ''}
+                <p class="ds-gc-label ds-gc-gap" style="margin: 62px 0 0; font-family: ${SANS}; font-size: 12px; line-height: 1; color: ${LILAC};">${recipientLabel}</p>
                 <p class="${nameClass}" style="margin: 7px 0 0; font-family: ${font}; font-size: ${nameSize}px; font-weight: 600; line-height: 1.12; color: #ffffff; word-break: normal; overflow-wrap: anywhere;">${name}</p>
-                <p class="ds-gc-label" style="margin: 7px 0 0; font-family: ${SANS}; font-size: 12px; line-height: 1.3; color: ${LILAC};">From <strong style="font-weight: 600; color: #ffffff;">${sender}</strong></p>
-                <p class="${amountClass} ds-gc-gap" style="margin: 56px 0 0; font-family: ${font}; font-size: ${amountSize}px; font-weight: 700; line-height: 1; color: #ffffff; white-space: nowrap; letter-spacing: -0.5px;">${amount}</p>
-                <p class="ds-gc-small" style="margin: 9px 0 0; font-family: ${SANS}; font-size: 11px; line-height: 1.2; color: ${LILAC};">${edition} gift card</p>
+                <p class="ds-gc-label" style="margin: 7px 0 0; font-family: ${SANS}; font-size: 12px; line-height: 1.3; color: ${LILAC};">From: <strong style="font-weight: 600; color: #ffffff;">${sender}</strong></p>
+                ${amountLabel ? `<p class="ds-gc-label ds-gc-gap" style="margin: 36px 0 7px; font-family: ${SANS}; font-size: 11px; color: ${LILAC};">${amountLabel}</p>` : ''}
+                <p class="${amountClass}${amountLabel ? '' : ' ds-gc-gap'}" style="margin: ${amountLabel ? 0 : 56}px 0 0; font-family: ${font}; font-size: ${amountSize}px; font-weight: 700; line-height: 1; color: #ffffff; white-space: nowrap; letter-spacing: -0.5px;">${amount}</p>
+                <p class="ds-gc-small" style="margin: 9px 0 0; font-family: ${SANS}; font-size: 11px; line-height: 1.2; color: ${LILAC};">${edition}</p>
               </td>
               <td valign="middle" align="center" width="44%" bgcolor="${design.accentHex}" class="ds-gc-wing" style="width: 44%; padding: 12px 6px; vertical-align: middle; text-align: center; background-color: ${design.accentHex}; border-left: 1px solid ${LILAC}; border-left-color: rgba(233, 213, 255, 0.6); border-radius: 0 15px 15px 0;">
                 <img src="${origin}${giftCardEmailArtPath(motif)}" alt="${artAlt}" width="200" height="200" class="ds-gc-art" style="display: block; margin: 0 auto; width: 200px; max-width: 100%; height: auto; border: 0; outline: none; color: ${LILAC}; font-family: ${SANS}; font-size: 12px; line-height: 1.4;" />

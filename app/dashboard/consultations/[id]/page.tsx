@@ -97,7 +97,7 @@ export default function ConsultationDetailPage() {
         className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
-        My consultations
+        Back to consultations
       </Link>
 
       {error && !data ? (
@@ -125,7 +125,9 @@ export default function ConsultationDetailPage() {
       ) : (
         <>
           <ConsultationStage
-            eyebrow="Your consultation"
+            role="customer"
+            eyebrow="Consultation request"
+            showAppointmentLabel
             name={fullName(c)}
             avatar={
               <UserAvatar
@@ -143,7 +145,7 @@ export default function ConsultationDetailPage() {
             branch={branchLabel(c.location)}
           />
 
-          <ConsultationProgress status={c.status} createdAt={c.createdAt} when={when} />
+          <ConsultationProgress role="customer" status={c.status} createdAt={c.createdAt} when={when} />
 
           <ConsultationResponsesSummary
             replies={c.replies ?? []}
@@ -154,13 +156,13 @@ export default function ConsultationDetailPage() {
           <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-4 sm:space-y-5">
               <ConsultationRequest
-                title="What you told us"
+                title="Your note"
                 concerns={c.concerns.length ? c.concerns : c.concernType ? [c.concernType] : []}
                 note={c.notes}
               />
 
               {c.analysis && (
-                <DetailPanel title="Your skin analysis">
+                <DetailPanel title="Your personalised skin analysis">
                   <p className="leading-relaxed text-gray-700 text-pretty">{c.analysis.summary}</p>
 
                   <AnalysisList title="What we noticed" items={(c.analysis.concerns ?? []).map((i) => [i.title, i.insight])} />
@@ -194,7 +196,7 @@ export default function ConsultationDetailPage() {
               )}
             </div>
 
-            <DetailPanel title="Your details">
+            <DetailPanel title="Contact details">
               <dl>
                 <DetailField label="Email">{c.email}</DetailField>
                 <DetailField label="Phone">{c.phone}</DetailField>

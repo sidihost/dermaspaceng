@@ -396,7 +396,7 @@ export default function ConsultationDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link href="/admin/consultations" className="inline-flex items-center gap-2 text-sm text-gray-500 transition-colors hover:text-primary">
           <ArrowLeft className="h-4 w-4" />
-          Consultations
+          Back to consultations
         </Link>
         {currentUser?.role === 'admin' && (
           <button
@@ -411,7 +411,8 @@ export default function ConsultationDetailPage() {
       </div>
 
       <ConsultationStage
-        eyebrow={`Consultation request #${String(consultation.id).slice(0, 8)}`}
+        role="admin"
+        eyebrow={`Consultation #${String(consultation.id).slice(0, 8)}`}
         name={displayName}
         avatar={
           <UserAvatar
@@ -428,9 +429,9 @@ export default function ConsultationDetailPage() {
         branch={branchLabel(consultation.location)}
       />
 
-      <ConsultationProgress status={currentStatus} createdAt={consultation.created_at} when={when}>
+      <ConsultationProgress role="admin" status={currentStatus} createdAt={consultation.created_at} when={when}>
         <p className="mb-3 flex items-center gap-2 text-sm text-gray-500">
-          Set status
+          Move to
           {updating && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
         </p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">
@@ -454,7 +455,7 @@ export default function ConsultationDetailPage() {
 
       <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4 sm:space-y-5">
-          <ConsultationRequest title="What they asked for" concerns={concerns} note={consultation.message} />
+          <ConsultationRequest title="Customer notes" concerns={concerns} note={consultation.message} />
 
           <DetailPanel
             title="Conversation"
@@ -462,7 +463,7 @@ export default function ConsultationDetailPage() {
           >
             {replies.length === 0 ? (
               <p className="text-sm leading-relaxed text-gray-500">
-                No replies yet. Your first reply goes to the customer by email and in their account.
+                No replies yet<br />Send the first reply below — the customer will get an email and an in-app notification.
               </p>
             ) : (
               <ol className="space-y-5">
@@ -534,10 +535,10 @@ export default function ConsultationDetailPage() {
           )}
 
           {hasDevice && (
-            <DetailPanel title="Sent from">
+            <DetailPanel title="Device & submission">
               <dl>
                 {consultation.is_anonymous != null && (
-                  <DetailField label="Sender">{consultation.is_anonymous ? 'Visitor, not signed in' : 'Signed-in customer'}</DetailField>
+                  <DetailField label="Sender">{consultation.is_anonymous ? 'Submitted by an anonymous visitor' : 'Submitted by a signed-in customer'}</DetailField>
                 )}
                 {deviceLine && <DetailField label="Device">{deviceLine}</DetailField>}
                 {geoLine && <DetailField label="Location">{geoLine}</DetailField>}
@@ -545,7 +546,7 @@ export default function ConsultationDetailPage() {
               </dl>
               {consultation.user_agent && (
                 <details className="mt-3 border-t border-gray-100 pt-3">
-                  <summary className="cursor-pointer text-sm text-gray-500 hover:text-primary">Browser details</summary>
+                  <summary className="cursor-pointer text-sm text-gray-500 hover:text-primary">User agent</summary>
                   <p className="mt-2 break-all text-xs leading-relaxed text-gray-600">{consultation.user_agent}</p>
                 </details>
               )}

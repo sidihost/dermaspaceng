@@ -1397,10 +1397,11 @@ export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdmi
   const displayPaymentReference = data.paymentReference ? escapeHtml(data.paymentReference) : ''
 
   const card = renderGiftCardEmailCard({
+    variant: 'team',
     design: findGiftCardDesignById(data.design || data.designName),
     amount: data.amount,
     recipientName: data.recipientName,
-    senderName: data.senderName,
+    senderName: data.senderName || 'Not provided',
     occasion: data.occasion,
     font: data.fontName || data.font,
     origin: PUBLIC_ORIGIN,
@@ -1542,9 +1543,10 @@ export function buildGiftCardConfirmationEmailHtml(data: GiftCardConfirmationEma
   const displayDesignName = escapeHtml(data.designName || 'Custom Design')
 
   const card = renderGiftCardEmailCard({
+    variant: 'buyer',
     design: findGiftCardDesignById(data.designId || data.designName),
     amount: data.amount,
-    recipientName: data.recipientName,
+    recipientName: data.recipientName || 'Recipient',
     senderName: data.senderName || data.userName,
     occasion: data.occasion,
     font: data.fontName,
@@ -1688,9 +1690,10 @@ export function buildGiftCardPaymentReceiptEmailHtml(data: GiftCardPaymentReceip
   const displayPaymentDate = escapeHtml(data.paymentDate || '')
 
   const card = renderGiftCardEmailCard({
+    variant: 'buyer',
     design: findGiftCardDesignById(data.designId || data.designName),
     amount: data.amount,
-    recipientName: data.recipientName,
+    recipientName: data.recipientName || 'Recipient',
     senderName: data.senderName || data.userName,
     occasion: data.occasion,
     font: data.fontName,
@@ -4266,10 +4269,11 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
   const bookUrl = `${PUBLIC_ORIGIN}/book`
 
   const card = renderGiftCardEmailCard({
+    variant: 'recipient',
     design,
     amount: data.amount,
-    recipientName: data.recipientName,
-    senderName: data.senderName,
+    recipientName: data.recipientName || 'Valued Guest',
+    senderName: data.senderName || 'Someone Special',
     occasion: data.occasion,
     font: data.fontName,
     origin: PUBLIC_ORIGIN,

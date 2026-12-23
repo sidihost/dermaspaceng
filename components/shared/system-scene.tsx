@@ -20,6 +20,7 @@ interface SystemSceneProps {
   note?: ReactNode
   actions: ReactNode
   children?: ReactNode
+  emailLabel?: string
 }
 
 /**
@@ -27,7 +28,7 @@ interface SystemSceneProps {
  * one small object that says what is happening. No logo.
  * Server-safe, so /maintenance ships no client code for it.
  */
-export function SystemScene({ artSrc, status, title, description, note, actions, children }: SystemSceneProps) {
+export function SystemScene({ artSrc, status, title, description, note, actions, children, emailLabel }: SystemSceneProps) {
   return (
     <div className="relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden bg-[#7B2D8E] text-white">
       <svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full lg:block">
@@ -81,7 +82,7 @@ export function SystemScene({ artSrc, status, title, description, note, actions,
             className="col-span-2 inline-flex w-fit items-center gap-2 text-[#E9D5FF] hover:text-white hover:underline"
           >
             <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {DERMASPACE_EMAIL}
+            {emailLabel ?? DERMASPACE_EMAIL}
           </a>
         </address>
       </div>

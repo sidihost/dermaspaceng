@@ -374,7 +374,10 @@ function renderCardFrontAt(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(6.6)
   doc.setTextColor(...lavender)
-  doc.text('A gift for', safeX, trimY + 20)
+  doc.setFontSize(5.5)
+  doc.text('GIFT CARD', safeX, trimY + 12)
+  doc.setFontSize(6.6)
+  doc.text('PRESENTED TO', safeX, trimY + 20)
 
   const name = (input.recipientName || 'Recipient').trim()
   doc.setFont(cardFont, 'bold')
@@ -387,10 +390,14 @@ function renderCardFrontAt(
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(6.6)
     doc.setTextColor(...lavender)
-    const sender: string[] = doc.splitTextToSize(`From ${input.senderName.trim()}`, maxW)
+    const sender: string[] = doc.splitTextToSize(`From: ${input.senderName.trim()}`, maxW)
     doc.text(sender[0], safeX, trimY + 25.6 + (nameLines.length - 1) * nameLeading + 4.2)
   }
 
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(5.2)
+  doc.setTextColor(...lavender)
+  doc.text('CARD VALUE', safeX, trimY + 38)
   const amount = formatCardAmountForPdf(input.amount)
   doc.setFont(cardFont, 'bold')
   doc.setTextColor(255, 255, 255)
@@ -398,7 +405,7 @@ function renderCardFrontAt(
   doc.text(amount, safeX, trimY + 44.6)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...lavender)
-  const edition = `${occasionMeta.editionLabel} gift card`
+  const edition = occasionMeta.editionLabel.toUpperCase()
   doc.setFontSize(fitFontSize(doc, edition, 6.2, maxW))
   doc.text(edition, safeX, trimY + 48.6)
 }
@@ -441,6 +448,11 @@ function renderCardBackAt(
   doc.roundedRect(qrX - tile / 2, qrY - tile / 2, tile, tile, 1.8, 1.8, 'F')
   doc.addImage(qrDataUrl, 'PNG', qrX - qrSize / 2, qrY - qrSize / 2, qrSize, qrSize, undefined, 'FAST')
 
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(4.7)
+  doc.setTextColor(...lavender)
+  doc.text('SCAN TO VERIFY', qrX, qrY + ring / 2 + 3, { align: 'center' })
+
   // 3. Top row
   if (whiteLogo) {
     const logoH = 4.6
@@ -451,12 +463,20 @@ function renderCardBackAt(
     doc.setTextColor(255, 255, 255)
     doc.text('DERMASPACE', safeX, trimY + 7.9)
   }
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(4.9)
+  doc.setTextColor(...lavender)
+  doc.text('AUTHORIZED GIFT CARD', safeX, trimY + 10.5)
+  if (input.personalMessage?.trim()) {
+    doc.setFontSize(4.8)
+    doc.text('PERSONAL NOTE', safeX, trimY + 13.5)
+  }
   // 4. Personal note, set larger when it is short
   const note =
     input.personalMessage?.trim() ||
     'An invitation to rest, restore, and glow at Dermaspace Esthetic & Wellness Centre.'
   const [notePt, noteLeading, noteLines] =
-    note.length <= 60 ? [10, 4.6, 4] : note.length <= 130 ? [8, 3.7, 5] : [6.5, 3, 6]
+    note.length <= 60 ? [8, 3.5, 4] : note.length <= 130 ? [6.5, 2.8, 5] : [5.5, 2.3, 6]
   doc.setFont(cardFont, 'normal')
   doc.setFontSize(notePt)
   doc.setTextColor(255, 255, 255)
@@ -465,13 +485,13 @@ function renderCardBackAt(
   if (allLines.length > noteLines) {
     lines[noteLines - 1] = `${lines[noteLines - 1].replace(/\W*\s*\S+$/, '')}..."`
   }
-  const noteY = trimY + 14.6
+  const noteY = trimY + 17
   lines.forEach((line, i) => doc.text(line, safeX, noteY + i * noteLeading))
   if (input.senderName?.trim()) {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(5.8)
     doc.setTextColor(...lavender)
-    const sender: string[] = doc.splitTextToSize(input.senderName.trim(), leftColW)
+    const sender: string[] = doc.splitTextToSize(`— ${input.senderName.trim()}`, leftColW)
     doc.text(sender[0], safeX, noteY + (lines.length - 1) * noteLeading + 3.6)
   }
 
@@ -483,8 +503,11 @@ function renderCardBackAt(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(5)
   doc.setTextColor(...softWhite)
-  doc.text('Present at our VI or Ikoyi reception.', safeX, trimY + 39.3)
-  doc.text('Valid on spa treatments. Never expires.', safeX, trimY + 41.5)
+  doc.setFontSize(4.7)
+  doc.text('HOW TO REDEEM', safeX, trimY + 39)
+  doc.setFontSize(4.2)
+  doc.text('Present card at Victoria Island or Ikoyi reception.', safeX, trimY + 41.2)
+  doc.text('Valid on all spa treatments · Never expires.', safeX, trimY + 43.2)
 
   // 6. Branch footer
   const ruleY = trimY + trimHeightMm - 10.6

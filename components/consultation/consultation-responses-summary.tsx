@@ -32,9 +32,7 @@ export function ConsultationResponsesSummary({
   const teamReplyCount = replies.filter((r) => r.isStaff).length
 
   const ctaLabel =
-    replies.length === 0
-      ? 'Send a message'
-      : 'Open messages'
+    replies.length <= 1 ? 'View response' : 'View responses'
 
   return (
     <section
@@ -46,18 +44,18 @@ export function ConsultationResponsesSummary({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold tracking-tight text-gray-900">
-                Messages
+                Consultation responses
               </h2>
               {replies.length > 0 && (
                 <span className="text-sm tabular-nums text-gray-500">
-                  {replies.length} {replies.length === 1 ? 'message' : 'messages'}
+                  {replies.length} {replies.length === 1 ? 'response' : 'responses'}
                 </span>
               )}
             </div>
             <p className="mt-1 text-sm leading-relaxed text-gray-500 text-pretty">
               {teamReplyCount > 0
-                ? 'Read our guidance and reply to the team.'
-                : 'Nothing yet. You can add a message while you wait.'}
+                ? 'Read consultation guidance and send a response to our team on the dedicated responses page.'
+                : 'View consultation responses or send a follow-up response on the dedicated responses page.'}
             </p>
           </div>
         </div>
@@ -92,7 +90,7 @@ export function ConsultationResponsesSummary({
             </p>
           ) : (
             <p className="text-xs text-gray-500">
-              Attachment shared. Open the messages to view it.
+              Attachment shared — open responses to view.
             </p>
           )}
         </div>

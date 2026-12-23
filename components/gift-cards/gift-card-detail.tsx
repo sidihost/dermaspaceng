@@ -48,6 +48,10 @@ interface GiftCardDetail {
   used_location?: string | null
 }
 
+class GiftCardActionError extends Error {
+  constructor(message: string, public title: string) { super(message) }
+}
+
 const STATUSES = ['pending', 'processing', 'approved', 'rejected', 'completed']
 const money = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 const date = (value?: string | null) => value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }) : 'Not scheduled'
@@ -55,7 +59,7 @@ const deliveryDate = (value: string | null) => value ? new Date(value).toLocaleD
 const fetcher = async (url: string): Promise<{ request: GiftCardDetail }> => {
   const response = await fetch(url, { credentials: 'include', cache: 'no-store' })
   const data = await response.json()
-  if (!response.ok) throw new Error(data.error || 'Could not load gift card.')
+  if (!response.ok) throw new Error(data.error || 'Failed to load')
   return data
 }
 
@@ -63,20 +67,20 @@ function Person({ role, name, lines }: { role: string; name: string | null; line
   const initials = (name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
   return <div className="flex min-w-0 items-start gap-4">
     <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F3E8F7] text-sm font-semibold text-[#5A1D6A]">{initials || '–'}</span>
-    <div className="min-w-0"><p className="text-sm text-gray-500">{role}</p><p className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{name || '—'}</p>{lines.filter(Boolean).map(line => <p key={line} className="mt-1 text-sm text-gray-600 [overflow-wrap:anywhere]">{line}</p>)}</div>
+    <div className="min-w-0"><p className="text-sm text-gray-500">{role}</p><p className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{name || '—'}</p>{lines.filter(Boolean).map((line, index) => <p key={index} className="mt-1 text-sm text-gray-600 [overflow-wrap:anywhere]">{line}</p>)}</div>
   </div>
 }
 
-function giftJourney(req: GiftCardDetail): DetailStep[] {
+function giftJourney(req: GiftCardDetail, role: 'admin' | 'staff' | 'customer'): DetailStep[] {
   const paid = req.payment_status === 'paid'
   const approved = req.status === 'approved' || req.status === 'completed'
   const rejected = req.status === 'rejected'
   const paymentStopped = ['failed', 'cancelled', 'refunded'].includes(req.payment_status || '')
   return [
-    { label: 'Order placed', detail: `${date(req.created_at)} WAT`, state: 'done' },
+    { label: 'Submitted', detail: `${date(req.created_at)} WAT`, state: 'done' },
     { label: 'Payment', detail: paid ? 'Paid' : (req.payment_status || 'Not recorded').replaceAll('_', ' '), state: paid ? 'done' : paymentStopped ? 'stopped' : 'waiting' },
-    { label: 'Approval', detail: req.status === 'pending' ? 'Waiting for review' : req.status, state: approved ? 'done' : rejected ? 'stopped' : 'waiting' },
-    { label: 'Sent to recipient', detail: req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : req.delivery_date ? `Planned for ${deliveryDate(req.delivery_date)}` : 'Not sent yet', state: req.recipient_notified_at ? 'done' : 'waiting' },
+    { label: role === 'customer' ? 'In Review' : 'Approval', detail: req.status === 'pending' ? 'Awaiting review' : req.status, state: approved ? 'done' : rejected ? 'stopped' : 'waiting' },
+    { label: role === 'staff' ? 'Recipient Email' : 'Sent to recipient', detail: req.recipient_notified_at ? `${role === 'admin' ? 'Sent on' : 'Sent'} ${date(req.recipient_notified_at)} WAT` : req.delivery_date ? `Planned for ${deliveryDate(req.delivery_date)}` : role === 'admin' ? 'Not sent to recipient yet' : 'Not sent yet', state: req.recipient_notified_at ? 'done' : 'waiting' },
     { label: 'Used', detail: req.used_at ? `${formatGiftCardUseDate(req.used_at)} WAT` : 'Not used yet', state: req.used_at ? 'done' : 'waiting' },
   ]
 }
@@ -88,7 +92,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
   const { data, error, isLoading, mutate } = useSWR(url, fetcher)
   const req = data?.request
   const [busy, setBusy] = useState(false)
-  const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null)
+  const [feedback, setFeedback] = useState<{ error: boolean; text: string; title?: string } | null>(null)
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState('')
   const [note, setNote] = useState('')
@@ -114,12 +118,19 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
   }
 
   async function update(action: string, extra: Record<string, unknown> = {}) {
+    const sending = action === 'send_to_recipient'
     const response = await fetch('/api/admin/gift-cards', {
       method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ requestId: req!.id, action, ...extra }),
+    }).catch(() => {
+      throw new GiftCardActionError(role === 'staff'
+        ? sending ? 'Could not deliver the gift card email.' : 'Could not update the request.'
+        : sending ? 'Network error while sending email.' : 'Network error while updating status.', 'Network error')
     })
-    const result = await response.json()
-    if (!response.ok) throw new Error(result.error || 'Could not update gift card.')
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) throw new GiftCardActionError(result.error || (role === 'staff'
+      ? `HTTP ${response.status}`
+      : sending ? 'Could not send gift card to recipient.' : 'Could not update status.'), sending ? 'Email failed' : 'Update failed')
     return result
   }
 
@@ -138,12 +149,18 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
           throw new Error('Status saved, but the internal note was not saved. Please retry the note.')
         }
       }
-      setFeedback({ error: false, text: action === 'send_to_recipient'
-        ? `Gift card sent to ${req!.recipient_email}.`
-        : `Status updated to ${value}.${result.recipientEmailSent ? ' The recipient was emailed.' : ''}` })
+      setFeedback({ error: false, title: role === 'staff' ? action === 'send_to_recipient' ? 'Gift card sent' : 'Updated' : undefined,
+        text: action === 'send_to_recipient'
+          ? role === 'staff' ? `Delivered to ${req!.recipient_email}.` : `Gift card email delivered to ${req!.recipient_email}.`
+          : role === 'staff'
+            ? result.recipientEmailSent ? `Marked as ${value} and emailed recipient.` : `Marked as ${value}.`
+            : result.recipientEmailSent ? `Status updated to ${value} and gift card sent to ${req!.recipient_email}.` : `Status updated to ${value}.` })
       setEditing(false)
     } catch (e) {
-      setFeedback({ error: true, text: e instanceof Error ? e.message : 'Something went wrong. Please retry.' })
+      setFeedback({ error: true, title: role === 'staff' && e instanceof GiftCardActionError ? e.title : undefined,
+        text: e instanceof Error ? e.message : role === 'staff'
+          ? action === 'send_to_recipient' ? 'Could not deliver the gift card email.' : 'Could not update the request.'
+          : action === 'send_to_recipient' ? 'Network error while sending email.' : 'Network error while updating status.' })
     } finally {
       await mutate()
       setBusy(false)
@@ -153,8 +170,8 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
   if (isLoading) return <div role="status" className="flex items-center justify-center gap-2 py-24 text-sm text-gray-500"><Loader2 className="h-5 w-5 animate-spin text-primary" />Loading gift card…</div>
   if (error || !req) return <div className="mx-auto max-w-lg space-y-4 border border-gray-200 bg-white p-8 text-center">
     <AlertCircle className="mx-auto h-6 w-6 text-primary" />
-    <h1 className="text-xl font-semibold">Gift card unavailable</h1>
-    <p className="text-sm text-gray-500">{error?.message || 'Gift card not found.'}</p>
+    <h1 className="text-xl font-semibold">Unable to load request</h1>
+    <p className="text-sm text-gray-500">{error?.message || 'Not found'}</p>
     <Button variant="outline" className="shadow-none" onClick={() => mutate()}>Try again</Button>
     <Link className="block text-sm font-medium text-primary" href={base}>Back to {team ? 'gift cards' : 'dashboard'}</Link>
   </div>
@@ -168,9 +185,9 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
 
   return <div className="mx-auto max-w-6xl space-y-4 pb-10 sm:space-y-5 text-gray-900 [--primary:var(--derma-purple)]">
     <nav className="flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Gift card navigation">
-      <Link href={base} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary"><ArrowLeft className="h-4 w-4" />{team ? 'Gift cards' : 'Back to dashboard'}</Link>
+      <Link href={base} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary"><ArrowLeft className="h-4 w-4" />{team ? 'Back to gift cards' : 'Back to dashboard'}</Link>
       {team && <div className="flex flex-wrap items-center gap-3">
-        <GiftCardVerifyDialog userRole={role} initialCode={code} buttonLabel="Verify this card" />
+        <GiftCardVerifyDialog userRole={role} initialCode={code} buttonLabel="Verify This Card" />
         <Link className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline" href={`${base}/verify?code=${encodeURIComponent(code)}`}>{role === 'admin' ? 'Open Admin Verifier' : 'Reception Verifier'}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
       </div>}
     </nav>
@@ -187,15 +204,15 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
           </div>
         }
       >
-        <p className="text-sm text-[#E9D5FF] [overflow-wrap:anywhere]">{team ? 'Gift card request' : 'Your gift card'} #{req.id}</p>
-        <h1 className="mt-3 lg:mt-5"><span className="block text-[#E9D5FF]">A gift for</span>{' '}<span className={`mt-1 block text-[30px] font-semibold leading-[1.12] tracking-tight [overflow-wrap:anywhere] lg:text-[42px] ${font.className}`}>{req.recipient_name}</span></h1>
-        <p className="mt-3 text-[#E9D5FF] [overflow-wrap:anywhere]"><span className="text-lg font-semibold tabular-nums text-white">{money(req.amount)}</span>{req.sender_name ? ` from ${req.sender_name}` : ''}</p>
+        <p className="text-sm text-[#E9D5FF] [overflow-wrap:anywhere]">{team ? `Gift card request #${req.id}` : `Gift Card Request - ₦${req.amount.toLocaleString()}`}</p>
+        <h1 className="mt-3 lg:mt-5"><span className="block text-[#E9D5FF]">Presented To</span>{' '}<span className={`mt-1 block text-[30px] font-semibold leading-[1.12] tracking-tight [overflow-wrap:anywhere] lg:text-[42px] ${font.className}`}>{req.recipient_name}</span></h1>
+        <p className="mt-3 text-[#E9D5FF] [overflow-wrap:anywhere]"><span className="mr-2">Amount</span><span className="text-lg font-semibold tabular-nums text-white">{money(req.amount)}</span>{req.sender_name ? <span className="mt-2 block">{role === 'staff' ? 'From (sender)' : 'Sender'}{' '}{req.sender_name}</span> : null}</p>
       </DetailStage>
 
-      <DetailPanel title="Request status" action={team && <Button className="rounded-full shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update request</Button>}>
-        <DetailSteps label="Gift card progress" steps={giftJourney(req)} />
+      <DetailPanel title={team ? 'Status' : 'Progress'} action={team && <Button className="rounded-full shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update status</Button>}>
+        <DetailSteps label="Gift card progress" steps={giftJourney(req, role)} />
         {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden">
-          <p className="mb-3 text-sm text-gray-500">Set status</p>
+          <p className="mb-3 text-sm text-gray-500">Update status</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" disabled={busy || req.status === s || (Boolean(req.used_at) && s !== 'approved' && s !== 'completed')} aria-pressed={req.status === s} className={`rounded-full capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
         </div>}
         {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden" data-testid="gift-card-use">
@@ -213,33 +230,33 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
           : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button className="h-11 w-full gap-2 rounded-full shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
           : <p className="text-sm text-gray-600">Can be marked as used once it is paid and approved.</p>}
         </div>}
-        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}{feedback.text}</div>}
+        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<div>{feedback.title && <p className="font-semibold">{feedback.title}</p>}{feedback.text}</div></div>}
       </DetailPanel>
 
       <div className={`grid gap-4 sm:gap-5 ${req.personal_message ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
         {req.personal_message && <section className="flex min-w-0 flex-col justify-between gap-8 rounded-3xl bg-[#F3E8F7] p-6 text-[#3D1048] sm:p-8">
-          <div><h2 className="text-sm text-[#5A1D6A]">Personal message</h2><p className={`mt-4 whitespace-pre-wrap leading-[1.4] [overflow-wrap:anywhere] ${req.personal_message.length > 220 ? 'text-lg' : 'text-xl lg:text-2xl'} ${font.className}`}>{req.personal_message}</p></div>
+          <div><h2 className="text-sm text-[#5A1D6A]">Personal message</h2><p className={`mt-4 whitespace-pre-wrap leading-[1.4] [overflow-wrap:anywhere] ${req.personal_message.length > 220 ? 'text-lg' : 'text-xl lg:text-2xl'} ${font.className}`}>{role === 'admin' ? `"${req.personal_message}"` : req.personal_message}</p></div>
           {req.sender_name && <p className="font-medium">{req.sender_name}</p>}
         </section>}
         <DetailPanel title="People">
           <div className={`grid gap-6 sm:grid-cols-2 ${req.personal_message ? 'lg:grid-cols-1' : ''}`}>
-            <Person role="Recipient" name={req.recipient_name} lines={[req.recipient_email, req.recipient_phone]} />
-            <Person role="Sender" name={req.sender_name} lines={[req.sender_email]} />
+            <Person role="Recipient" name={req.recipient_name} lines={role === 'admin' ? [req.recipient_email || 'N/A', req.recipient_phone || 'N/A'] : [req.recipient_email, req.recipient_phone]} />
+            <Person role={role === 'staff' ? 'From (sender)' : 'Sender'} name={req.sender_name} lines={[req.sender_email || (role === 'admin' ? 'N/A' : '—')]} />
           </div>
         </DetailPanel>
       </div>
 
       <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
-        <DetailPanel title="Delivery">
-          <dl><DetailField label="Method"><span className="capitalize">{req.delivery_method || 'email'}</span></DetailField><DetailField label="Scheduled for">{deliveryDate(req.delivery_date)}</DetailField><DetailField label="Recipient emailed">{req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : 'Not yet'}</DetailField></dl>
-          {team && req.recipient_email && !req.used_at && <Button variant="outline" className="mt-5 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{req.recipient_notified_at ? 'Resend to recipient' : 'Send to recipient'}</Button>}
+        <DetailPanel title={role === 'admin' ? 'Delivery & Recipient Email' : 'Delivery'}>
+          <dl><DetailField label="Method"><span className="capitalize">{req.delivery_method || 'email'}</span></DetailField><DetailField label="Scheduled for">{deliveryDate(req.delivery_date)}</DetailField><DetailField label="Recipient Email">{req.recipient_notified_at ? `${role === 'admin' ? 'Sent on' : 'Sent'} ${date(req.recipient_notified_at)} WAT` : role === 'admin' ? 'Not sent to recipient yet' : 'Not sent yet'}</DetailField></dl>
+          {team && req.recipient_email && !req.used_at && <Button variant="outline" className="mt-5 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{busy ? 'Sending…' : req.recipient_notified_at ? 'Resend to Recipient' : 'Send to Recipient'}</Button>}
         </DetailPanel>
-        <DetailPanel title="Payment">
-          <dl><DetailField label="Status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></DetailField><DetailField label="Method"><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></DetailField><DetailField label="Invoice">{req.invoice_number}</DetailField><DetailField label="Reference">{req.payment_reference}</DetailField></dl>
-          {receipt && <Link href={receipt} className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">View payment receipt<ArrowUpRight className="h-4 w-4" /></Link>}
+        <DetailPanel title={role === 'admin' ? 'Payment & Invoice' : 'Payment'}>
+          <dl><DetailField label="Status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></DetailField><DetailField label={role === 'admin' ? 'Method:' : 'Method'}><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></DetailField><DetailField label={role === 'admin' ? 'Invoice:' : role === 'staff' ? 'Invoice / Ref' : 'Invoice'}>{req.invoice_number}</DetailField><DetailField label={role === 'admin' ? 'Reference:' : 'Reference'}>{req.payment_reference}</DetailField></dl>
+          {receipt && <Link href={receipt} className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">View receipt<ArrowUpRight className="h-4 w-4" /></Link>}
         </DetailPanel>
-        <DetailPanel title="Card design" className="md:col-span-2 lg:col-span-1">
-          <dl><DetailField label="Colour"><span className="inline-flex items-center gap-2"><span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: design.surfaceHex }} />{req.design_name || design.name}</span></DetailField><DetailField label="Occasion">{req.occasion || 'Standard'}</DetailField><DetailField label="Edition">{occasion.editionLabel}</DetailField><DetailField label="Lettering"><span className={font.className}>{req.font_name || font.name}</span></DetailField>{team && <DetailField label="Palette">{design.surfaceHex}</DetailField>}</dl>
+        <DetailPanel title={role === 'admin' ? 'Chosen card style' : role === 'customer' ? 'Card Style' : 'Card design'} className="md:col-span-2 lg:col-span-1">
+          <dl><DetailField label={role === 'admin' ? 'Colour & Design' : role === 'customer' ? 'Card Style' : 'Colour'}><span className="inline-flex items-center gap-2"><span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: design.surfaceHex }} />{req.design_name || design.name}</span></DetailField><DetailField label={role === 'admin' ? 'Occasion Theme' : role === 'staff' ? 'Theme' : 'Occasion'}>{role === 'staff' ? occasion.editionLabel : req.occasion || 'Standard'}{team && <span className="mt-1 block text-xs text-gray-500">{role === 'staff' ? req.occasion || 'Standard' : occasion.editionLabel}</span>}</DetailField>{!team && <DetailField label="Edition">{occasion.editionLabel}</DetailField>}<DetailField label={role === 'admin' ? 'Font Style' : 'Font'}><span className={font.className}>{req.font_name || font.name}{role === 'admin' && <span className="font-normal text-gray-400"> (Aa)</span>}</span></DetailField>{team && <DetailField label={role === 'admin' ? 'Palette Hex' : 'Palette'}>{design.surfaceHex}</DetailField>}</dl>
         </DetailPanel>
       </div>
 
@@ -252,11 +269,11 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
     </article>
     {team && <Dialog open={editing} onOpenChange={open => { if (!busy) setEditing(open) }}>
       <DialogContent className="border-gray-200 bg-white shadow-none [--primary:var(--derma-purple)]">
-        <DialogHeader><DialogTitle>Update gift card request</DialogTitle><DialogDescription>Change the status and add a note visible only to the team.</DialogDescription></DialogHeader>
-        <label className="space-y-2 text-sm font-medium">New status<select className="block h-10 w-full rounded-md border border-gray-200 bg-white px-3 shadow-none" value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
-        <label className="space-y-2 text-sm font-medium">Internal note (optional)<Textarea className="mt-2 shadow-none" value={note} onChange={e => setNote(e.target.value)} rows={4} /></label>
+        <DialogHeader><DialogTitle>Update gift card request</DialogTitle><DialogDescription>Mark as pending, processing, approved, completed or rejected.</DialogDescription></DialogHeader>
+        <label className="space-y-2 text-sm font-medium">New status<select className="block h-10 w-full rounded-md border border-gray-200 bg-white px-3 shadow-none" value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(s => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</select></label>
+        <label className="space-y-2 text-sm font-medium">Internal note (optional)<Textarea placeholder="Notes only visible to staff..." className="mt-2 shadow-none" value={note} onChange={e => setNote(e.target.value)} rows={4} /></label>
         {feedback?.error && <p role="alert" className="text-sm text-red-700">{feedback.text}</p>}
-        <DialogFooter><Button variant="outline" className="shadow-none" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button><Button className="shadow-none" disabled={busy || !status} onClick={() => act('update_status', status, true)}>{busy ? 'Saving…' : 'Save changes'}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" className="shadow-none" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button><Button className="shadow-none" disabled={busy || !status} onClick={() => act('update_status', status, true)}>{busy ? 'Saving…' : 'Update'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>}
   </div>

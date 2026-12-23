@@ -21,12 +21,12 @@ export default function OfflineContent({ artSrc }: { artSrc: string }) {
       }
 
       if (fromEvent && wasOfflineRef.current) {
-        setStatusNote('Connection restored. Returning you to Dermaspace…')
+        setStatusNote('Connection restored — returning you to Dermaspace…')
         reloadTimer = window.setTimeout(() => {
           window.location.href = '/'
         }, 600)
       } else {
-        setStatusNote('Connection detected. Select Try again to continue.')
+        setStatusNote('Connection detected — select Try again to continue.')
       }
     }
 
@@ -46,7 +46,7 @@ export default function OfflineContent({ artSrc }: { artSrc: string }) {
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       window.location.href = '/'
     } else {
-      setStatusNote("Still offline. This page will reconnect automatically once you're back online.")
+      setStatusNote("Still offline — this page will reconnect automatically once you're back online.")
     }
   }
 
