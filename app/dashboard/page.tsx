@@ -493,22 +493,20 @@ export default function DashboardPage() {
             {/* Three-avatar preview stack — uses dedicated "tour" art
                 that is intentionally NOT in the picker grid, so the
                 modal feels like a teaser ("here's a vibe") rather
-                than spoiling three real options. Sized at 80/96/80
-                (was 56/64/56) so the portraits actually read as
-                adult faces — the tighter set looked like emoji.
+                than spoiling three real options. Sized at 64/80/64.
                 Each avatar represents one of the three majority
-                Nigerian groups (Yoruba gele, Hausa hijab, Igbo
-                ichafu) so users see themselves immediately. */}
+                Nigerian groups (Yoruba gele, Igbo isiagu, Hausa
+                hijab), women and a man, so users see themselves immediately. */}
             <div className="flex items-center justify-center mb-5">
-              <div className="flex -space-x-4">
-                <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
+              <div className="flex -space-x-3">
+                <span className="w-16 h-16 rounded-full border-[3px] border-white overflow-hidden">
                   <img src="/avatars/tour-1.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
-                <span className="w-24 h-24 rounded-full border-[3px] border-[#E9D5FF] overflow-hidden relative z-[1]">
-                  <img src="/avatars/tour-2.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
-                </span>
-                <span className="w-20 h-20 rounded-full border-[3px] border-white overflow-hidden">
+                <span className="w-20 h-20 rounded-full border-[3px] border-[#E9D5FF] overflow-hidden relative z-[1]">
                   <img src="/avatars/tour-3.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
+                </span>
+                <span className="w-16 h-16 rounded-full border-[3px] border-white overflow-hidden">
+                  <img src="/avatars/tour-2.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover" />
                 </span>
               </div>
             </div>

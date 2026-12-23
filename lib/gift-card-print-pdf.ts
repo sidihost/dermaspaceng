@@ -4,7 +4,7 @@ import {
   getGiftCardOccasionMeta,
   resolveOccasionMotif,
 } from './gift-card-templates'
-import { GIFT_CARD_ART, GIFT_CARD_WING, giftCardArtBox, loadGiftCardArt, type GiftCardArtId } from './gift-card-art'
+import { GIFT_CARD_ART, GIFT_CARD_ROSETTE, GIFT_CARD_WING, giftCardArtBox, loadGiftCardArt, type GiftCardArtId } from './gift-card-art'
 import { buildGiftCardVerificationUrl } from './gift-card-code-helpers'
 
 export const CR80_SPEC = {
@@ -292,6 +292,26 @@ function drawCardSurface(
   for (let i = 4; i >= 0; i--) {
     doc.setDrawColor(...mix(i === 0 ? 0.6 : 0.24 - i * 0.04))
     doc.lines([[bend, upper * bh, bend, lower * bh, 0, bh]], topX - i * 1.2, bleedY, [1, 1], 'S')
+  }
+  // Engraved lotus behind the photo, over the wing colour
+  doc.setDrawColor(...(accentRgb.map((c, i) => Math.round(c + ([233, 213, 255][i] - c) * GIFT_CARD_ROSETTE.opacity)) as [number, number, number]))
+  const [, , c1x, c1y, c2x, c2y, tipX, tipY, c3x, c3y, c4x, c4y] = (GIFT_CARD_ROSETTE.petal.match(/-?\d+/g) ?? []).map((n) => (Number(n) * tw) / 360)
+  for (let i = 0; i < GIFT_CARD_ROSETTE.count; i++) {
+    const a = (i * 2 * Math.PI) / GIFT_CARD_ROSETTE.count
+    const turn = (x: number, y: number) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
+    const tip = turn(tipX, tipY)
+    const from = (x: number, y: number) => turn(x, y).map((v, k) => v - tip[k])
+    doc.lines(
+      [
+        [...turn(c1x, c1y), ...turn(c2x, c2y), ...tip],
+        [...from(c3x, c3y), ...from(c4x, c4y), ...from(0, 0)],
+      ],
+      trimX + GIFT_CARD_ROSETTE.cx * tw,
+      trimY + GIFT_CARD_ROSETTE.cy * th,
+      [1, 1],
+      'S',
+      true,
+    )
   }
   doc.setDrawColor(...mix(0.4))
   doc.setLineWidth(0.2)

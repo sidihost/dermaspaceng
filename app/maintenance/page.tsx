@@ -11,7 +11,6 @@
 import { RefreshCw } from 'lucide-react'
 import { SystemScene, sceneButton } from '@/components/shared/system-scene'
 import { getMaintenance } from '@/lib/app-settings'
-import { giftCardArtSrc } from '@/lib/gift-card-art'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -36,7 +35,7 @@ export default async function MaintenancePage() {
   return (
     <main>
       <SystemScene
-        artSrc={giftCardArtSrc('self-care')}
+        artSrc="/images/system/maintenance.webp"
         status="Maintenance"
         title="We’ll be right back"
         description={settings.message}

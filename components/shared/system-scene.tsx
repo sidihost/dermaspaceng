@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Mail, Phone } from 'lucide-react'
 import { DERMASPACE_BRANCHES, DERMASPACE_EMAIL } from '@/lib/system-status'
 
-/** Button styles for the deep purple system pages. */
+/** Button styles for the purple system pages. */
 export const sceneButton = {
   primary:
     'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#5A1D6A] transition-colors hover:bg-[#F3E8F7] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white cursor-pointer',
@@ -11,7 +11,7 @@ export const sceneButton = {
 } as const
 
 interface SystemSceneProps {
-  /** Square photographic cut-out. Offline it is an inline data URI. */
+  /** Square cut-out from /images/system. Offline it is an inline data URI. */
   artSrc: string
   status: string
   title: string
@@ -23,45 +23,43 @@ interface SystemSceneProps {
 }
 
 /**
- * Full-page layout for offline, maintenance and error. It shares the gift card
- * stage: flat deep purple, the card's curve, one large photo. No logo.
+ * Full-page layout for offline, maintenance and error: brand purple, one curve,
+ * one small object that says what is happening. No logo.
  * Server-safe, so /maintenance ships no client code for it.
  */
 export function SystemScene({ artSrc, status, title, description, note, actions, children }: SystemSceneProps) {
   return (
-    <div className="relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden bg-[#3D1048] text-white">
+    <div className="relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden bg-[#7B2D8E] text-white">
       <svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full lg:block">
-        <path d="M560 0 H1000 V600 H560 C480 468 480 132 560 0Z" fill="#4A1558" />
-        <path d="M770 0 H1000 V600 H770 C690 468 690 132 770 0Z" fill="#5A1D6A" />
+        <path d="M600 0 H1000 V600 H600 C530 468 530 132 600 0Z" fill="#5A1D6A" />
       </svg>
-      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[46svh] w-full lg:hidden">
-        <path d="M0 0 H100 V84 C70 100 30 100 0 84Z" fill="#4A1558" />
-        <path d="M0 0 H100 V50 C70 66 30 66 0 50Z" fill="#5A1D6A" />
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[240px] w-full lg:hidden">
+        <path d="M0 0 H100 V84 C70 100 30 100 0 84Z" fill="#5A1D6A" />
       </svg>
 
-      <div className="flex h-[40svh] min-h-[220px] shrink-0 items-end justify-center overflow-hidden lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-1/2 lg:items-center lg:overflow-visible">
+      <div className="flex h-[216px] shrink-0 items-center justify-center lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[43%]">
         {/* Plain img: next/image would need the network while offline. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={artSrc}
           alt=""
-          width={880}
-          height={880}
-          className="aspect-square h-[min(38svh,88vw)] w-auto max-w-none select-none object-contain lg:h-[min(76svh,44vw)]"
+          width={520}
+          height={520}
+          className="h-[132px] w-[132px] select-none object-contain lg:h-[260px] lg:w-[260px]"
         />
       </div>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-6 pb-8 pt-10 sm:px-10 lg:px-14 lg:pb-12 lg:pt-14">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-6 pb-8 pt-10 sm:px-10 lg:px-14 lg:py-12">
         <div className="flex flex-1 flex-col justify-center lg:max-w-[46%]">
           <p className="text-sm font-medium text-[#E9D5FF]">{status}</p>
-          <h1 className="mt-3 font-serif text-[40px] font-semibold leading-[1.06] tracking-tight text-balance sm:text-5xl lg:mt-5 lg:text-[68px]">
+          <h1 className="mt-3 font-serif text-[34px] font-semibold leading-[1.1] tracking-tight text-balance lg:text-5xl">
             {title}
           </h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-[#E9D5FF] text-pretty lg:mt-6 lg:text-lg">
+          <p className="mt-4 max-w-md text-base leading-relaxed text-[#E9D5FF] text-pretty">
             {description}
           </p>
           {note}
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-9">{actions}</div>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">{actions}</div>
           {children}
         </div>
 

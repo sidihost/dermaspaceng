@@ -6,7 +6,7 @@ import {
   resolveOccasionMotif,
   type GiftCardOccasionMotif,
 } from './gift-card-templates'
-import { GIFT_CARD_WING, giftCardArtBox, loadGiftCardArt } from './gift-card-art'
+import { renderGiftCardCanvas } from './gift-card-canvas'
 import {
   classifyStatusTone,
   measureLedgerRows,
@@ -806,14 +806,7 @@ async function loadLogoAssets(): Promise<{
   return { dataUrl: logoDataUrl, whiteDataUrl, whiteCanvas, bitmap, aspect }
 }
 
-function pdfFontFamilyForGiftCard(
-  fontName?: string | null,
-): 'times' | 'helvetica' | 'courier' {
-  const lower = (fontName || '').toLowerCase()
-  if (lower.includes('modern') || lower.includes('sans')) return 'helvetica'
-  if (lower.includes('playful') || lower.includes('mono')) return 'courier'
-  return 'times'
-}
+const BRAND_CARD_HEX = '#7B2D8E'
 
 function resolveSiteFonts(): { sansFont: string; serifFont: string } {
   const fallbackSans =
@@ -1181,7 +1174,7 @@ export async function downloadReceiptPdf(
 
   const {
     dataUrl: logoDataUrl,
-    whiteDataUrl: whiteLogoDataUrl,
+    whiteCanvas: whiteLogoCanvas,
     aspect: logoAspect,
   } = await loadLogoAssets()
 
@@ -1300,122 +1293,29 @@ export async function downloadReceiptPdf(
   // 4. Optional Exact Gift Card Specimen Card (CR80 1.586:1 layout matching GiftCardPreview)
   if (data.giftCardVisual) {
     const gc = data.giftCardVisual
-    const gcW = Math.min(260, innerW)
+    const gcW = Math.min(290, innerW)
     const cardVisualH = Math.round(gcW / 1.586)
     const specLineH = 18
     y = ensureSpace(cardVisualH + specLineH + 10, y)
 
     const gcX = centerX - gcW / 2
-    const surfaceRgb = hexToRgb(gc.surfaceHex, brandPurple)
-    const accentRgb = hexToRgb(gc.accentHex, brandPurple)
-    const lightLavender: [number, number, number] = [233, 213, 255]
-    const gcFont = pdfFontFamilyForGiftCard(gc.fontName)
-    const motif = gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId)
-
-    // Base card fill
-    doc.setFillColor(...surfaceRgb)
-    doc.roundedRect(gcX, y, gcW, cardVisualH, 10, 10, 'F')
-
-    // Curved wing and occasion photo, clipped to the rounded card
-    const wingX = gcX + gcW * GIFT_CARD_WING.top
-    const wingBend = (GIFT_CARD_WING.bulge - GIFT_CARD_WING.top) * gcW
-    const wingW = gcX + gcW - wingX
-    const { upper, lower } = GIFT_CARD_WING
-    doc.saveGraphicsState()
-    doc.roundedRect(gcX, y, gcW, cardVisualH, 10, 10, null)
-    doc.clip()
-    doc.discardPath()
-    doc.setFillColor(...accentRgb)
-    doc.lines(
-      [
-        [wingW, 0],
-        [0, cardVisualH],
-        [-wingW, 0],
-        [wingBend, (lower - 1) * cardVisualH, wingBend, (upper - 1) * cardVisualH, 0, -cardVisualH],
-      ],
-      wingX,
-      y,
-      [1, 1],
-      'F',
-      true,
-    )
-    doc.setDrawColor(...lightLavender)
-    doc.setLineWidth(0.5)
-    doc.lines(
-      [[wingBend, upper * cardVisualH, wingBend, lower * cardVisualH, 0, cardVisualH]],
-      wingX,
-      y,
-      [1, 1],
-      'S',
-    )
-    const cardArt = await loadGiftCardArt(motif, 640)
-    if (cardArt) {
-      const box = giftCardArtBox(motif, gcW, cardVisualH)
-      doc.addImage(cardArt.dataUrl, 'PNG', gcX + box.x, y + box.y, box.side, box.side, undefined, 'FAST')
+    const siteFonts = resolveSiteFonts()
+    const cardCanvas = await renderGiftCardCanvas({
+      surfaceHex: gc.surfaceHex || BRAND_CARD_HEX,
+      accentHex: gc.accentHex || BRAND_CARD_HEX,
+      motif: gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId),
+      recipientName: gc.recipientName,
+      senderName: gc.senderName,
+      amountText: gc.amountFormatted,
+      editionLabel: gc.editionLabel,
+      cardFont: canvasFontFamilyForGiftCard(gc.fontName, siteFonts),
+      sansFont: siteFonts.sansFont,
+      whiteLogo: whiteLogoCanvas,
+      logoAspect,
+    })
+    if (cardCanvas) {
+      doc.addImage(cardCanvas.toDataURL('image/png'), 'PNG', gcX, y, gcW, cardVisualH, undefined, 'FAST')
     }
-    doc.restoreGraphicsState()
-
-    // Top row: real white Dermaspace logo (left) + GIFT CARD (right)
-    const safeLeft = gcX + 15
-    const leftZoneMaxW = gcW * 0.44
-    if (whiteLogoDataUrl) {
-      const cardLogoH = 15
-      const cardLogoW = Math.min(cardLogoH * logoAspect, 78)
-      doc.addImage(
-        whiteLogoDataUrl,
-        'PNG',
-        safeLeft,
-        y + 13,
-        cardLogoW,
-        cardLogoH,
-        undefined,
-        'FAST',
-      )
-    } else {
-      doc.setFont('times', 'bold')
-      doc.setFontSize(10.5)
-      doc.setTextColor(255, 255, 255)
-      doc.text('DERMASPACE', safeLeft, y + 23)
-    }
-
-    // Text column: recipient and sender, then amount and edition
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.4)
-    doc.setTextColor(...lightLavender)
-    doc.text('A gift for', safeLeft, y + 57)
-
-    doc.setFont(gcFont, 'bold')
-    doc.setFontSize(gc.recipientName.length > 16 ? 12 : 15)
-    doc.setTextColor(255, 255, 255)
-    const recLines = wrapTextLines(
-      gc.recipientName,
-      (t) => doc.getTextWidth(t),
-      leftZoneMaxW,
-    ).slice(0, 2)
-    recLines.forEach((line, idx) => doc.text(line, safeLeft, y + 73 + idx * 14))
-    if (gc.senderName) {
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(7.4)
-      doc.setTextColor(...lightLavender)
-      const fromText = wrapTextLines(
-        `From ${gc.senderName}`,
-        (t) => doc.getTextWidth(t),
-        leftZoneMaxW,
-      )[0]
-      doc.text(fromText || '', safeLeft, y + 85 + (recLines.length - 1) * 14)
-    }
-
-    doc.setFont(gcFont, 'bold')
-    doc.setFontSize(18)
-    doc.setTextColor(255, 255, 255)
-    const amountW = doc.getTextWidth(gc.amountFormatted)
-    if (amountW > leftZoneMaxW) doc.setFontSize((18 * leftZoneMaxW) / amountW)
-    doc.text(gc.amountFormatted, safeLeft, y + cardVisualH - 29)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
-    doc.setTextColor(...lightLavender)
-    doc.text(`${gc.editionLabel} gift card`, safeLeft, y + cardVisualH - 16)
 
     y += cardVisualH + 13
     doc.setFont('helvetica', 'normal')
@@ -2219,95 +2119,23 @@ export async function downloadReceiptImage(
     const gcCardW = gcCardWMeasure
     const gcCardH = gcCardHMeasure
     const gcX = centerX - gcCardW / 2
-    const gcFont = canvasFontFamilyForGiftCard(gc.fontName, siteFonts)
-    const motif = gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId)
-
-    // Clip card surface cleanly to rounded CR80 corners
-    ctx.save()
-    drawRoundedRectPath(ctx, gcX, y, gcCardW, gcCardH, 14)
-    ctx.clip()
-
-    // Base flat surface
-    ctx.fillStyle = gc.surfaceHex || brandHex
-    ctx.fillRect(gcX, y, gcCardW, gcCardH)
-
-    // Curved wing and occasion photo
-    const wingX = gcX + gcCardW * GIFT_CARD_WING.top
-    const bulgeX = gcX + gcCardW * GIFT_CARD_WING.bulge
-    ctx.beginPath()
-    ctx.moveTo(wingX, y)
-    ctx.bezierCurveTo(
-      bulgeX,
-      y + gcCardH * GIFT_CARD_WING.upper,
-      bulgeX,
-      y + gcCardH * GIFT_CARD_WING.lower,
-      wingX,
-      y + gcCardH,
+    const cardCanvas = await renderGiftCardCanvas(
+      {
+        surfaceHex: gc.surfaceHex || BRAND_CARD_HEX,
+        accentHex: gc.accentHex || BRAND_CARD_HEX,
+        motif: gc.motif ?? resolveOccasionMotif(gc.occasion, gc.designId),
+        recipientName: gc.recipientName,
+        senderName: gc.senderName,
+        amountText: gc.amountFormatted,
+        editionLabel: gc.editionLabel,
+        cardFont: canvasFontFamilyForGiftCard(gc.fontName, siteFonts),
+        sansFont,
+        whiteLogo: whiteLogoCanvas,
+        logoAspect,
+      },
+      gcCardW * scale,
     )
-    ctx.strokeStyle = 'rgba(233,213,255,0.6)'
-    ctx.lineWidth = 1.4
-    ctx.stroke()
-    ctx.lineTo(gcX + gcCardW, y + gcCardH)
-    ctx.lineTo(gcX + gcCardW, y)
-    ctx.closePath()
-    ctx.fillStyle = gc.accentHex || brandHex
-    ctx.fill()
-
-    const cardArt = await loadGiftCardArt(motif, 880)
-    if (cardArt) {
-      const box = giftCardArtBox(motif, gcCardW, gcCardH)
-      ctx.drawImage(cardArt.canvas, gcX + box.x, y + box.y, box.side, box.side)
-    }
-
-    ctx.restore()
-
-    // Outer card hairline
-    drawRoundedRectPath(ctx, gcX, y, gcCardW, gcCardH, 14)
-    ctx.strokeStyle = 'rgba(233,213,255,0.45)'
-    ctx.lineWidth = 1.1
-    ctx.stroke()
-
-    // Top Row: real white Dermaspace logo mark (left) + GIFT CARD (right)
-    const safeLeft = gcX + 20
-    const leftMaxW = gcCardW * 0.44
-    if (whiteLogoCanvas) {
-      const cardLogoH = 20
-      const cardLogoW = Math.min(cardLogoH * logoAspect, 108)
-      ctx.drawImage(whiteLogoCanvas, safeLeft, y + 17, cardLogoW, cardLogoH)
-    } else {
-      ctx.fillStyle = '#FFFFFF'
-      ctx.font = `700 13px ${serifFont}`
-      ctx.fillText('DERMASPACE', safeLeft, y + 31)
-    }
-
-    // Text column: recipient and sender, then amount and edition
-    ctx.fillStyle = '#E9D5FF'
-    ctx.font = `400 10.5px ${sansFont}`
-    ctx.fillText('A gift for', safeLeft, y + 80)
-
-    const nameFont = `700 ${gc.recipientName.length > 16 ? 17 : 21}px ${gcFont}`
-    const recLines = wrapTextLines(gc.recipientName, measureWithFont(nameFont), leftMaxW).slice(0, 2)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.font = nameFont
-    recLines.forEach((line, idx) => {
-      ctx.fillText(line, safeLeft, y + 103 + idx * 20)
-    })
-    if (gc.senderName) {
-      const senderFont = `400 10.5px ${sansFont}`
-      const fromText = wrapTextLines(`From ${gc.senderName}`, measureWithFont(senderFont), leftMaxW)[0]
-      ctx.fillStyle = '#E9D5FF'
-      ctx.font = senderFont
-      ctx.fillText(fromText || '', safeLeft, y + 120 + (recLines.length - 1) * 20)
-    }
-
-    const amountW = measureWithFont(`700 26px ${gcFont}`)(gc.amountFormatted)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.font = `700 ${Math.min(26, (26 * leftMaxW) / amountW)}px ${gcFont}`
-    ctx.fillText(gc.amountFormatted, safeLeft, y + gcCardH - 40)
-
-    ctx.fillStyle = '#E9D5FF'
-    ctx.font = `400 10px ${sansFont}`
-    ctx.fillText(`${gc.editionLabel} gift card`, safeLeft, y + gcCardH - 22)
+    if (cardCanvas) ctx.drawImage(cardCanvas, gcX, y, gcCardW, gcCardH)
 
     y += gcCardH + 16
     ctx.textAlign = 'center'

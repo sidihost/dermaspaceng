@@ -28,14 +28,14 @@ export function GiftCardFlip({ front, back }: { front: ReactNode; back: ReactNod
           type="button"
           onClick={() => setSide(flipped ? 'front' : 'back')}
           aria-label={flipped ? 'Turn card to the front' : 'Turn card to the back'}
-          className="relative block w-full cursor-pointer rounded-2xl text-left outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#3D1048] motion-reduce:transition-none"
+          className="relative block w-full cursor-pointer rounded-2xl text-left outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#5A1D6A] motion-reduce:transition-none"
           style={{ transform: `rotateX(${lean.x}deg) rotateY(${lean.y + (flipped ? 180 : 0)}deg)` }}
         >
           <div className={face} aria-hidden={flipped}>{front}</div>
           <div className={`absolute inset-0 [transform:rotateY(180deg)] ${face}`} aria-hidden={!flipped}>{back}</div>
         </button>
       </div>
-      <div className="mt-5 flex justify-center print:hidden">
+      <div className="mt-4 flex justify-center print:hidden">
         <div role="group" aria-label="Card side" className="inline-flex items-center gap-1 rounded-full border border-[#E9D5FF]/25 p-1">
           {(['front', 'back'] as const).map(s => (
             <button

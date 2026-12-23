@@ -19,7 +19,7 @@ import {
   type GiftCardDesign,
   type GiftCardOccasionMotif,
 } from '@/lib/gift-card-templates'
-import { GIFT_CARD_ART, giftCardArtSrc, type GiftCardArtId } from '@/lib/gift-card-art'
+import { GIFT_CARD_ART, GIFT_CARD_ROSETTE, giftCardArtSrc, giftCardNameSize, type GiftCardArtId } from '@/lib/gift-card-art'
 
 interface GiftCardPreviewProps {
   design: GiftCardDesign
@@ -49,6 +49,15 @@ function CardSurface({ accentHex }: { accentHex: string }) {
             key={i}
             d={`M${208 - i * 5} 0 C${190 - i * 5} 51 ${190 - i * 5} 176 ${208 - i * 5} 227`}
             strokeOpacity={i === 0 ? 0.6 : 0.24 - i * 0.04}
+          />
+        ))}
+      </g>
+      <g stroke="#E9D5FF" strokeOpacity={GIFT_CARD_ROSETTE.opacity} strokeWidth={GIFT_CARD_ROSETTE.strokeWidth}>
+        {Array.from({ length: GIFT_CARD_ROSETTE.count }, (_, i) => (
+          <path
+            key={i}
+            d={GIFT_CARD_ROSETTE.petal}
+            transform={`translate(${GIFT_CARD_ROSETTE.cx * 360} ${GIFT_CARD_ROSETTE.cy * 227}) rotate(${(i * 360) / GIFT_CARD_ROSETTE.count})`}
           />
         ))}
       </g>
@@ -162,9 +171,8 @@ export function GiftCardPreview({
             <div className="min-w-0">
               <p className="text-[2.9cqw] leading-none text-[#E9D5FF]">A gift for</p>
               <p
-                className={`mt-[1.6cqw] line-clamp-2 font-semibold leading-[1.12] [overflow-wrap:anywhere] ${
-                  name.length > 16 ? 'text-[5.2cqw]' : 'text-[6.6cqw]'
-                } ${fontClassName}`}
+                className={`mt-[1.6cqw] line-clamp-2 font-semibold leading-[1.12] [overflow-wrap:anywhere] ${fontClassName}`}
+                style={{ fontSize: `${giftCardNameSize(name)}cqw` }}
               >
                 {name}
               </p>

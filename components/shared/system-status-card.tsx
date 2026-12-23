@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { ArrowUpRight, Home, RefreshCw } from 'lucide-react'
 import { SystemScene, sceneButton } from '@/components/shared/system-scene'
-import { giftCardArtSrc } from '@/lib/gift-card-art'
 import { OFFLINE_QUICK_LINKS, getSystemStatusCopy, type SystemStatusVariant } from '@/lib/system-status'
 
 interface SystemStatusCardProps {
@@ -40,7 +39,7 @@ export function SystemStatusCard({
 
   return (
     <SystemScene
-      artSrc={artSrc ?? giftCardArtSrc(isOffline ? 'lotus' : 'wedding')}
+      artSrc={artSrc ?? `/images/system/${isOffline ? 'offline' : 'maintenance'}.webp`}
       status={isOffline ? (restored ? 'Connected' : 'No connection') : 'Service notice'}
       title={restored ? 'Back online' : copy.heading}
       description={

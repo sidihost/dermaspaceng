@@ -52,7 +52,7 @@ export default function OfflineContent({ artSrc }: { artSrc: string }) {
 
   return (
     // Covers the app chrome: the service worker shows this page on any address.
-    <main className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-[#3D1048]">
+    <main className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-[#7B2D8E]">
       <SystemStatusCard
         variant="offline"
         artSrc={artSrc}

@@ -12,10 +12,10 @@ test('every occasion a customer can pick has a photo in the repo', () => {
   }
 })
 
-test('photos stay clear of the text column', () => {
+test('photos stay clear of the text column and inside the frame', () => {
   for (const id of Object.keys(GIFT_CARD_ART) as GiftCardArtId[]) {
     const { x, side } = giftCardArtBox(id, 100, 63)
-    assert.ok(x > 48, `${id} starts at ${x}`)
-    assert.ok(x + side > 95, `${id} should fill the wing`)
+    assert.ok(x > 54, `${id} starts at ${x}`)
+    assert.ok(x + side < 98, `${id} ends at ${x + side}`)
   }
 })

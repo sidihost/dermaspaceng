@@ -58,6 +58,9 @@ export function UserAvatar({
           width={sizePx}
           height={sizePx}
           sizes={`${sizePx}px`}
+          // Also gives the redrawn portraits a new URL: the old ones are
+          // cached for a year under the same file names.
+          quality={90}
           priority={priority}
           loading={priority ? undefined : 'eager'}
           decoding="async"

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-static'
 
 const art = `data:image/webp;base64,${readFileSync(
-  join(process.cwd(), 'app/offline/lotus.webp'),
+  join(process.cwd(), 'public/images/system/offline.webp'),
 ).toString('base64')}`
 
 export default function OfflinePage() {
