@@ -89,3 +89,13 @@ test('exempts webhook, cron, internal, inbound, regional waitlist, and /api/geo 
   assert.equal(isGeoBlockExemptApiPath('/api/contact'), false)
   assert.equal(isGeoBlockExemptApiPath('/api/auth/signup'), false)
 })
+
+
+test('Cloudflare country wins over Vercel and unknown country falls back', () => {
+  assert.equal(resolveRequestCountry(new Headers({
+    'cf-ipcountry': 'NG', 'x-vercel-ip-country': 'US',
+  })), 'NG')
+  assert.equal(resolveRequestCountry(new Headers({
+    'cf-ipcountry': 'XX', 'x-vercel-ip-country': 'US',
+  })), 'US')
+})

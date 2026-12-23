@@ -122,7 +122,66 @@ Scheduled fan-out (booking reminders, daily digests) is queued onto QStash and p
 
 ## Deploying
 
-Pushes to `main` deploy to production. PRs get preview deploys with their own URL. The migration runner only fires on production builds; previews share the prod database read-mostly. If a PR needs schema changes, merge the migration to `main` first (or open a separate "migrate" PR), then merge the code.
+### Cloudflare Workers (OpenNext)
+
+Use Node 22+ and pnpm. Next 16 is supported by `@opennextjs/cloudflare`.
+Keep `output: 'standalone'`: both OpenNext and the Node build use it.
+
+1. Create a Cloudflare account with Workers, R2 and Images enabled. Run
+   `pnpm exec wrangler login`. The Worker name is `dermaspaceng`.
+2. Create a media bucket in R2. Enable public reads on its custom domain (or
+   an r2.dev URL for testing), and create a bucket-scoped R2 read/write API key.
+   Uploads use the S3 API, so no Worker R2 binding is needed for this bucket.
+3. Copy the environment settings from the current host. See `.env.example`
+   for the complete inventory; never commit real values. Set secrets with
+   `pnpm exec wrangler secret put NAME` (repeat for each name), especially
+   `DATABASE_URL`, `JWT_SECRET` (or `AUTH_PEPPER`), payment/OAuth/AI keys,
+   QStash signing keys and `RESEND_API_KEY`. Keep existing signing secrets
+   and the public domain unchanged to preserve sessions and passkeys.
+   Set these R2 values too:
+   `CLOUDFLARE_R2_ACCOUNT_ID`, `CLOUDFLARE_R2_ACCESS_KEY_ID`,
+   `CLOUDFLARE_R2_SECRET_ACCESS_KEY`, `CLOUDFLARE_R2_BUCKET_NAME`,
+   `CLOUDFLARE_R2_PUBLIC_URL` (public HTTPS bucket domain, not the S3 endpoint).
+4. Set non-secret settings in `vars` in `wrangler.jsonc` or with Wrangler
+   secrets: `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_SITE_URL` to the final
+   HTTPS origin; `EMAIL_PROVIDER=resend` and a verified `RESEND_FROM_EMAIL`
+   are the safest mail setup until SMTP is tested. Also supply all needed
+   `NEXT_PUBLIC_*` values in the build environment: Next inlines these.
+5. Run `pnpm cf:build`. Check size without deploying with
+   `pnpm exec wrangler deploy --dry-run --outdir /tmp/cf-out`.
+   `pnpm preview` builds and boots local Workers; put local secrets in
+   ignored `.dev.vars`. Never use production credentials for routine tests.
+6. Run `pnpm deploy` only when ready to publish. Configure the custom
+   domain/DNS in Cloudflare, then test login, passkeys, payments, email,
+   chat/R2 uploads and QStash callbacks. Preserve OAuth redirect URLs and
+   webhook paths. Old Vercel Blob images are not copied by this change.
+
+Enable Cloudflare's **Add visitor location headers** managed transform for
+city/region headers; country is also read from `cf-ipcountry`. Native
+`request.cf` is read where available; Vercel headers remain supported.
+`IMAGES` enables image optimization. Incremental caching is currently the
+adapter default (no persistent ISR cache); add a separate OpenNext cache
+bucket/binding before relying on persistent ISR.
+
+Workers limits differ from Node/Vercel: the current bundle limit is 64 MiB
+**uncompressed** on Free and Paid (the former 3/10 MB gzip limits were removed).
+Free has only 10 ms CPU per request; Paid defaults to 30 seconds, configurable
+up to 300 seconds. `maxDuration` exports (newsletter send: 300s) do not set
+Workers CPU limits, and waiting on network is not CPU time. Load-test before
+choosing a plan or increasing `limits.cpu_ms`.
+See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+
+`node:net` and client TLS APIs exist with `nodejs_compat`; SMTP submission on
+587 is not the blocked port 25. Actual Nodemailer/ZeptoMail STARTTLS delivery
+still needs an end-to-end test; `EMAIL_PROVIDER=resend` uses the existing
+HTTPS transport instead. Mail code is unchanged.
+
+### Vercel / Node
+
+`pnpm build` and `pnpm start` still work. Vercel analytics render only when
+`VERCEL` is set. Existing Vercel deployment settings are unchanged.
+Run database migrations explicitly with `pnpm migrate` in an approved
+environment; neither Cloudflare nor `pnpm build` runs them automatically.
 
 ## License
 

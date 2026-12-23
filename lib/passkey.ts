@@ -13,14 +13,15 @@ import { v4 as uuidv4 } from 'uuid'
 // Configuration
 const rpName = 'DermaSpace'
 
-function getAppUrl(): string {
+export function getAppUrl(): string {
   const candidates = [
     process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.APP_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : undefined,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
-    process.env.APP_URL,
   ]
   for (const raw of candidates) {
     if (!raw || !raw.trim()) continue
@@ -53,7 +54,7 @@ function getWebAuthnRpConfig(): { rpID: string; expectedOrigins: string[] } {
     origins.add(`https://www.${baseHostname}`)
   }
 
-  for (const extra of [process.env.NEXT_PUBLIC_APP_URL, process.env.APP_URL]) {
+  for (const extra of [process.env.NEXT_PUBLIC_APP_URL, process.env.NEXT_PUBLIC_SITE_URL, process.env.APP_URL]) {
     if (!extra) continue
     try {
       origins.add(new URL(extra.trim()).origin)

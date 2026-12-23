@@ -612,8 +612,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           </NotifyProvider>
         </GeoProvider>
         </AuthProvider>
-        <Analytics />
-        <SpeedInsights />
+        {process.env.VERCEL && <Analytics />}
+        {process.env.VERCEL && <SpeedInsights />}
         {/* Note: GTM (`gtm-bootstrap`) and Umami (`umami-analytics`)
             are loaded ONCE at the top of <body>, immediately after
             <noscript>. A duplicate set used to live here too, which

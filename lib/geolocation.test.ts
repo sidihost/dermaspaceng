@@ -57,3 +57,22 @@ test('extractBestGeoFromHeaders reads Vercel and Cloudflare headers and formats 
     'London, England, United Kingdom',
   )
 })
+
+
+test('Cloudflare geo headers take priority while keeping Vercel fallbacks', () => {
+  const geo = extractBestGeoFromHeaders(new Headers({
+    'cf-ipcountry': 'NG', 'cf-ipcity': 'Ibadan%20North', 'cf-region': 'Oyo',
+    'x-vercel-ip-country': 'US', 'x-vercel-ip-city': 'Boston',
+    'x-vercel-ip-country-region': 'MA',
+  }))
+  assert.deepEqual(geo, {
+    country: 'Nigeria', countryCode: 'NG', city: 'Ibadan North', region: 'Oyo',
+  })
+})
+
+
+test('unknown Cloudflare country does not shadow a valid Vercel country', () => {
+  assert.equal(extractBestGeoFromHeaders(new Headers({
+    'cf-ipcountry': 'XX', 'x-vercel-ip-country': 'NG',
+  })).countryCode, 'NG')
+})

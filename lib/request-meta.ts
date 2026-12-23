@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { getCloudflareGeo } from './request-geo'
 
 // ---------------------------------------------------------------------------
 // lib/request-meta
@@ -25,15 +26,17 @@ export interface RequestGeo {
 
 /** Best-effort client IP from the standard proxy headers. */
 export function getClientIp(req: NextRequest): string | null {
+  const cfIp = req.headers.get('cf-connecting-ip')
+  if (cfIp) return cfIp.trim()
   const fwd = req.headers.get('x-forwarded-for')
   if (fwd) return fwd.split(',')[0]!.trim()
   return req.headers.get('x-real-ip') || null
 }
 
 /**
- * Approximate location from Vercel's edge geo headers. These are present
- * on every Vercel deployment with no extra config; locally they're absent
- * so every field comes back null (which the UI renders as "Unknown").
+ * Approximate location from native Cloudflare metadata or edge geo headers.
+ * Cloudflare city/region headers require the visitor-location managed transform.
+ * Locally absent fields come back null (rendered as "Unknown").
  */
 export function getRequestGeo(req: NextRequest): RequestGeo {
   const dec = (v: string | null) => {
@@ -44,11 +47,12 @@ export function getRequestGeo(req: NextRequest): RequestGeo {
       return v
     }
   }
+  const cf = getCloudflareGeo(req)
   return {
     ip: getClientIp(req),
-    city: dec(req.headers.get('x-vercel-ip-city')),
-    region: dec(req.headers.get('x-vercel-ip-country-region')),
-    country: req.headers.get('x-vercel-ip-country'),
+    city: cf?.city || dec(req.headers.get('cf-ipcity')) || dec(req.headers.get('x-vercel-ip-city')),
+    region: cf?.region || dec(req.headers.get('cf-region')) || dec(req.headers.get('x-vercel-ip-country-region')),
+    country: cf?.country || req.headers.get('cf-ipcountry') || req.headers.get('x-vercel-ip-country'),
   }
 }
 
