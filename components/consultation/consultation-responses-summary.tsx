@@ -54,7 +54,7 @@ export function ConsultationResponsesSummary({
                 Consultation responses
               </h2>
               {replies.length > 0 && (
-                <span className="text-[11px] font-semibold tabular-nums text-[#7B2D8E]">
+                <span className="rounded-full bg-[#7B2D8E]/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#7B2D8E]">
                   {replies.length} {replies.length === 1 ? 'response' : 'responses'}
                 </span>
               )}

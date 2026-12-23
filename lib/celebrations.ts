@@ -145,38 +145,6 @@ export function isNewYearSeasonCalendar(cal: CalendarDate): boolean {
   return (cal.month === 12 && cal.day >= 31) || (cal.month === 1 && cal.day <= 7)
 }
 
-/**
- * The home hero's Christmas slide runs Dec 1 through Dec 30 inclusive
- * (longer than the Dec 1–26 story/popup season), then switches itself off
- * so the standard slides return on Dec 31.
- */
-export function isChristmasHeroSlideCalendar(cal: CalendarDate): boolean {
-  return cal.month === 12 && cal.day >= 1 && cal.day <= 30
-}
-
-export function isChristmasHeroSlideLagos(now: Date = new Date()): boolean {
-  return isChristmasHeroSlideCalendar(getLagosCalendarDate(now))
-}
-
-export type HeroSeasonalSlide = 'christmas' | 'new-year' | null
-
-/**
- * Which seasonal slide the home hero shows (Africa/Lagos dates):
- *   - Christmas: Dec 1–30, only while admin Festive mode is on.
- *   - New Year: Dec 31–Jan 7, regardless of Festive (like the site's other
- *     New Year features).
- * The two windows never overlap.
- */
-export function getHeroSeasonalSlide(input: {
-  festiveEnabled: boolean
-  now?: Date
-}): HeroSeasonalSlide {
-  const now = input.now ?? new Date()
-  if (input.festiveEnabled && isChristmasHeroSlideLagos(now)) return 'christmas'
-  if (isNewYearSeasonLagos(now)) return 'new-year'
-  return null
-}
-
 export function isChristmasSeasonLocal(now: Date = new Date()): boolean {
   return isChristmasSeasonCalendar(getLocalCalendarDate(now))
 }

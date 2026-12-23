@@ -12,10 +12,6 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { getMembershipPlan, formatGlowPoints } from '@/lib/membership-plans'
-import {
-  scallopEdge,
-  tierBandStyle,
-} from '@/components/membership/membership-ornaments'
 
 /*
  * Subscribed-member dashboard card — top of /dashboard for any user
@@ -139,7 +135,7 @@ function BenefitRow({
           <p className="text-[11px] text-gray-500 leading-tight mt-0.5">{sublabel}</p>
         )}
       </div>
-      <span className="text-[13px] lg:order-1 lg:font-bold font-semibold text-gray-900 tabular-nums flex-shrink-0">
+      <span className="text-[13px] lg:order-1 lg:text-lg lg:font-bold lg:leading-tight font-semibold text-gray-900 tabular-nums flex-shrink-0">
         {value}
       </span>
     </div>
@@ -185,22 +181,10 @@ export function MembershipCard({
           on the right. The brand-purple tint on the chip + avatar
           carries the identity without leaning on a gradient.
       --------------------------------------------------------------- */}
-      {/* Patterned tier band — the same crown band as the plan cards
-          on /membership, in this member's tier colour. Decorative. */}
-      <div
-        aria-hidden="true"
-        className="relative h-14"
-        style={tierBandStyle(plan?.accent ?? '#7B2D8E', plan ? !plan.siteWideOnly : false)}
-      >
-        <div
-          className="absolute inset-x-0 bottom-0 h-2"
-          style={scallopEdge('#FFFFFF', 16)}
-        />
-      </div>
-      <div className="border-b border-gray-100 px-4 pb-4 flex items-end gap-3">
-        <div className="min-w-0 flex-1 pt-3">
-          <p className="inline-flex items-center gap-1.5 text-[#7B2D8E] text-[10px] font-bold tracking-[0.16em]">
-            <Crown className="w-3 h-3" aria-hidden="true" />
+      <div className="border-b border-gray-100 p-4 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex items-center gap-1.5 text-[#7B2D8E] text-[11px] font-bold tracking-[0.16em]">
+            <Crown className="w-3.5 h-3.5" aria-hidden="true" />
             {tierLabel}
           </p>
           <h3 className="mt-1.5 text-lg font-bold text-gray-900 leading-tight truncate">
@@ -217,7 +201,7 @@ export function MembershipCard({
             Sized to match the YouTube reference (≈56px on mobile) but
             uses our circular brand-purple fallback instead of a flat
             grey ring. */}
-        <div className="relative self-start -mt-8 w-14 h-14 rounded-full bg-[#7B2D8E] border-4 border-white flex items-center justify-center text-white font-bold text-xl flex-shrink-0 overflow-hidden">
+        <div className="w-14 h-14 rounded-full bg-[#7B2D8E] flex items-center justify-center text-white font-bold text-xl flex-shrink-0 overflow-hidden">
           {avatarUrl ? (
             <Image
               src={avatarUrl}

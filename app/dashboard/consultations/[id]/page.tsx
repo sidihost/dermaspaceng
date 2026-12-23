@@ -77,22 +77,36 @@ const fetcher = (u: string) =>
     return r.json()
   })
 
-// Brand-only status line. Hierarchy via purple intensity (never hue).
+// Brand-only status pills. Hierarchy via purple intensity (never hue):
+//   pending   → soft brand tint (awaiting action)
+//   confirmed → strong brand fill (the "go" state)
+//   completed → mid brand tint (terminal good)
+//   cancelled → dark-purple ghost outline (terminal, distinct without
+//               introducing an off-brand red)
 const STATUS: Record<
   string,
   { cls: string; label: string; Icon: typeof Clock }
 > = {
-  pending: { cls: "text-[#7B2D8E]", label: "Pending review", Icon: Clock },
-  confirmed: { cls: "text-[#7B2D8E]", label: "Confirmed", Icon: CheckCircle2 },
-  completed: { cls: "text-[#7B2D8E]", label: "Completed", Icon: CheckCircle2 },
-  cancelled: { cls: "text-[#5A1D6A]", label: "Cancelled", Icon: XCircle },
-}
-
-const STEPS = ["Requested", "Confirmed", "Completed"]
-const STEP_INDEX: Record<string, number> = {
-  pending: 0,
-  confirmed: 1,
-  completed: 2,
+  pending: {
+    cls: "bg-[#7B2D8E]/10 text-[#7B2D8E] ring-[#7B2D8E]/25",
+    label: "Pending review",
+    Icon: Clock,
+  },
+  confirmed: {
+    cls: "bg-[#7B2D8E] text-white ring-[#7B2D8E]",
+    label: "Confirmed",
+    Icon: CheckCircle2,
+  },
+  completed: {
+    cls: "bg-[#7B2D8E]/[0.15] text-[#7B2D8E] ring-[#7B2D8E]/30",
+    label: "Completed",
+    Icon: CheckCircle2,
+  },
+  cancelled: {
+    cls: "bg-white text-[#5A1D6A] ring-[#5A1D6A]/35 line-through decoration-[#5A1D6A]/50",
+    label: "Cancelled",
+    Icon: XCircle,
+  },
 }
 
 function formatLong(date: string | null, time: string | null): string {
@@ -203,9 +217,9 @@ export default function ConsultationDetailPage() {
                   const cfg = STATUS[c.status] || STATUS.pending
                   return (
                     <span
-                      className={`inline-flex items-center gap-1 py-1 text-[11px] font-semibold uppercase tracking-wider ${cfg.cls}`}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ring-1 ${cfg.cls}`}
                     >
-                      <cfg.Icon className="h-3 w-3" aria-hidden="true" />
+                      <cfg.Icon className="h-3 w-3" />
                       {cfg.label}
                     </span>
                   )
@@ -213,80 +227,21 @@ export default function ConsultationDetailPage() {
               </div>
 
               {/* Appointment block — the single most important fact for
-                  the customer, so it gets the solid brand fill. */}
-              <div
-                className={`mt-4 flex items-center gap-3 rounded-xl px-4 py-3.5 ${
-                  c.status === "cancelled"
-                    ? "border border-dashed border-[#5A1D6A]/35 text-[#5A1D6A]"
-                    : "bg-[#7B2D8E] text-white"
-                }`}
-              >
-                <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-white text-[#7B2D8E]">
-                  <Calendar className="h-4 w-4" aria-hidden="true" />
+                  the customer, given hero weight with the date and time
+                  split into a clear two-part read. */}
+              <div className="mt-4 flex items-center gap-3 rounded-xl border border-[#7B2D8E]/15 bg-[#7B2D8E]/[0.05] px-4 py-3.5">
+                <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-[#7B2D8E] text-white">
+                  <Calendar className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] opacity-75">
-                    {c.status === "cancelled" ? "Cancelled" : c.appointmentDate ? "Appointment" : "Status"}
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7B2D8E]/70">
+                    {c.appointmentDate ? "Appointment" : "Status"}
                   </p>
-                  <p
-                    className={`text-sm font-semibold text-pretty ${
-                      c.status === "cancelled" ? "line-through" : ""
-                    }`}
-                  >
+                  <p className="text-sm font-semibold text-[#7B2D8E] text-pretty">
                     {formatLong(c.appointmentDate, c.appointmentTime)}
                   </p>
-                  {c.location && (
-                    <p className="mt-0.5 flex items-center gap-1 text-xs opacity-80">
-                      <MapPin className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
-                      {LOCATION_LABELS[c.location] ?? c.location}
-                    </p>
-                  )}
                 </div>
               </div>
-
-              {/* Where the request is now. A cancelled request has no
-                  path forward, so it shows no steps. */}
-              {c.status !== "cancelled" && (
-                <ol aria-label="Consultation progress" className="mt-5 flex">
-                  {STEPS.map((step, i) => {
-                    const current = STEP_INDEX[c.status] ?? 0
-                    const reached = i <= current
-                    return (
-                      <li
-                        key={step}
-                        aria-current={i === current ? "step" : undefined}
-                        className="relative flex flex-1 flex-col items-center gap-1.5"
-                      >
-                        {i > 0 && (
-                          <span
-                            aria-hidden="true"
-                            className={`absolute right-1/2 top-3 mr-4 w-[calc(100%-2rem)] border-t-2 ${
-                              reached ? "border-[#7B2D8E]" : "border-dashed border-[#7B2D8E]/30"
-                            }`}
-                          />
-                        )}
-                        <span
-                          aria-hidden="true"
-                          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[11px] font-semibold ${
-                            reached
-                              ? "border-[#7B2D8E] bg-[#7B2D8E] text-white"
-                              : "border-[#7B2D8E]/30 bg-white text-[#7B2D8E]"
-                          }`}
-                        >
-                          {reached ? <Check className="h-3.5 w-3.5" /> : i + 1}
-                        </span>
-                        <span
-                          className={`text-[11px] ${
-                            reached ? "font-semibold text-[#7B2D8E]" : "text-gray-500"
-                          }`}
-                        >
-                          {step}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ol>
-              )}
             </div>
           </div>
 
@@ -309,17 +264,16 @@ export default function ConsultationDetailPage() {
                 </p>
               )}
               {c.concerns.length > 0 && (
-                <ul className="mt-3 grid grid-cols-2 gap-2">
+                <div className="mt-3 flex flex-wrap gap-1.5">
                   {c.concerns.map((concern, i) => (
-                    <li
+                    <span
                       key={i}
-                      className="flex items-center gap-2 rounded-xl border border-[#7B2D8E]/15 bg-[#7B2D8E]/[0.04] px-3 py-2.5 text-[11px] font-medium capitalize text-[#7B2D8E]"
+                      className="rounded-full bg-[#7B2D8E]/10 px-2.5 py-1 text-[11px] font-medium capitalize text-[#7B2D8E]"
                     >
-                      <Check className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
                       {concern}
-                    </li>
+                    </span>
                   ))}
-                </ul>
+                </div>
               )}
             </div>
           )}
@@ -432,30 +386,29 @@ export default function ConsultationDetailPage() {
 
           {/* Contact */}
           <div className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-              <Phone className="h-4 w-4 text-[#7B2D8E]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-gray-900">
               Contact details
             </h2>
-            <ul className="mt-2 divide-y divide-gray-100 text-sm text-gray-700">
-              {[
-                {
-                  Icon: MapPin,
-                  value: c.location ? LOCATION_LABELS[c.location] ?? c.location : null,
-                },
-                { Icon: Mail, value: c.email },
-                { Icon: Phone, value: c.phone },
-              ].map(
-                ({ Icon, value }, i) =>
-                  value && (
-                    <li key={i} className="flex items-center gap-3 py-2.5 last:pb-0">
-                      <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E]">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 break-words">{value}</span>
-                    </li>
-                  ),
+            <div className="mt-3 space-y-2.5 text-sm text-gray-700">
+              {c.location && (
+                <p className="inline-flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-gray-400" />
+                  {LOCATION_LABELS[c.location] ?? c.location}
+                </p>
               )}
-            </ul>
+              {c.email && (
+                <p className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-gray-400" />
+                  {c.email}
+                </p>
+              )}
+              {c.phone && (
+                <p className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-gray-400" />
+                  {c.phone}
+                </p>
+              )}
+            </div>
           </div>
 
           <p className="px-1 text-[11px] text-gray-400">

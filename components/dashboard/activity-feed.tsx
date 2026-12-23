@@ -141,9 +141,9 @@ export default function ActivityFeed() {
 
   const getTypeIcon = (type: string) => {
     const icons: Record<string, { icon: React.ReactNode; color: string }> = {
-      gift_card: { icon: <Gift className="w-5 h-5" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
-      complaint: { icon: <MessageSquare className="w-5 h-5" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
-      consultation: { icon: <Calendar className="w-5 h-5" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
+      gift_card: { icon: <Gift className="w-[18px] h-[18px]" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
+      complaint: { icon: <MessageSquare className="w-[18px] h-[18px]" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
+      consultation: { icon: <Calendar className="w-[18px] h-[18px]" />, color: "text-[#7B2D8E] bg-[#7B2D8E]/10" },
     }
     return icons[type] || icons.complaint
   }
@@ -221,7 +221,7 @@ export default function ActivityFeed() {
             Notifications
             {unreadCount > 0 && (
               <span
-                className="ml-1.5 text-xs font-semibold text-[#7B2D8E] tabular-nums"
+                className="ml-1.5 text-[12px] font-semibold text-[#7B2D8E] tabular-nums"
                 aria-label={`${unreadCount} unread`}
               >
                 {unreadCount}
