@@ -1,34 +1,27 @@
 # Gift card details
 
-This is a working app surface, not a marketing page. The card itself is the
-visual centerpiece; the rest should be calm, scannable, and familiar.
+One page for admin, staff and the buyer. The gift is the hero; the working
+details below it stay calm and quick to scan.
 
 ## Structure
-- Back navigation and role-appropriate verifier.
-- Large existing card artwork, value, sender/recipient and chosen style.
-- Team-only print studio disclosure: all existing export and verification tools.
-- Status, people/message, delivery, payment/receipt; internal team details last.
-- Customers follow the same reading order without internal fields or controls.
+- Stage: recipient's name in the lettering chosen for the card, value, sender,
+  and the card itself. Tap the card or use Front / Back to turn it over.
+- Progress: order placed, payment, approval, sent. Team status controls sit here.
+- Personal message, people, delivery, payment, card design.
+- Team only: assigned person, internal notes, print studio.
 
-## References and direction
-The existing admin consultation details page supplies the neutral canvas,
-hairline divisions and clear operating controls. The dashboard transaction
-receipt supplies the artwork-first payment context and plain receipt link.
-We keep those two in-app anchors rather than importing an outside aesthetic.
-The deliberate difference is progressive disclosure of the technical print
-studio, allowing one large card front to lead instead of two competing sides.
+## Rules
+- Flat colour only: no gradients, no shadows, no sparkle or zap icons.
+- Stage `#3D1048`, `#4A1558`, `#5A1D6A` (existing card and brand purples),
+  text white or `#E9D5FF`. Soft panel `#F3E8F7`. Actions `--derma-purple`.
+- The stage curve is the curve on the card, scaled up.
+- Existing fonts and Lucide icons. No new dependencies.
+- The flip respects reduced motion, and the hidden side is hidden from readers.
 
-## Existing system, held
-- Existing app font and gift card typefaces; no font or icon dependencies.
-- Brand `--derma-purple` (#7B2D8E), white and gray surfaces.
-- 12/14/16/24/36px type scale; 16/20/24/32/40px spacing; 16px outer radius.
-- Hairline separators, no box shadows or added gradients.
-- Existing Lucide icons; no sparkle or zap icons.
-- Shared artwork is unchanged, including its occasion illustration.
-
-## Review
-First screenshots exposed two weak details: the standalone buyer surface
-needed its own outer gutter, and the delivery schedule was showing an
-unnecessary time for a date-only field. Both were corrected and recaptured.
-The preview, production build, tests and role-specific browser checks use
-synthetic local data only.
+## Card back
+- Same colour and wing as the front. The lotus holds the QR where the front
+  holds its occasion medallion. QR stays dark on a white tile so it scans.
+- Sizes use container units, so it keeps its proportions at every width.
+- `renderCardBackAt` in `lib/gift-card-print-pdf.ts` draws the printed back.
+  Change both together.
+- Without a code the back is private. The buyer's page uses this version.

@@ -1210,13 +1210,40 @@ export function GiftCardQrCode({
 
 interface GiftCardBackPreviewProps {
   design: GiftCardDesign
-  verificationCode: string
-  verificationUrl: string
+  /** Leave out to show the private back, with no code or QR on it. */
+  verificationCode?: string | null
+  verificationUrl?: string | null
   senderName?: string | null
   personalMessage?: string | null
   fontClassName?: string
   showBleedGuide?: boolean
   className?: string
+}
+
+/** Flat lotus that holds the QR tile, in the same place as the front medallion. */
+function BackBloomArtwork({ accentHex, medallionHex }: { accentHex: string; medallionHex: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 360 227"
+      fill="none"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+    >
+      <EditorialFrame accentHex={accentHex} />
+      {Array.from({ length: 16 }, (_, i) => (
+        <path
+          key={i}
+          d="M282 113 C264 84, 270 59, 282 48 C294 59, 300 84, 282 113 Z"
+          transform={`rotate(${i * 22.5} 282 113)`}
+          fill={medallionHex}
+          stroke="#E9D5FF"
+          strokeOpacity="0.5"
+          strokeWidth="0.8"
+        />
+      ))}
+    </svg>
+  )
 }
 
 export function GiftCardBackPreview({
@@ -1229,94 +1256,92 @@ export function GiftCardBackPreview({
   showBleedGuide = false,
   className = '',
 }: GiftCardBackPreviewProps) {
-  void design
+  const note =
+    personalMessage?.trim() ||
+    'An invitation to rest, restore, and glow at Dermaspace Esthetic & Wellness Centre.'
+  // Sizes are in container units, so the back keeps its proportions at any width.
+  const noteSize =
+    note.length <= 60
+      ? 'text-[4.4cqw] line-clamp-4'
+      : note.length <= 130
+        ? 'text-[3.3cqw] line-clamp-5'
+        : 'text-[2.5cqw] line-clamp-6'
+  const isPrivate = !verificationCode || !verificationUrl
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`@container relative ${className}`}>
       <div
         data-testid="gift-card-back-preview"
-        data-verification-code={verificationCode}
-        className="relative aspect-[1.586/1] w-full rounded-2xl bg-white overflow-hidden border border-[#7B2D8E]/30 flex flex-col justify-between"
+        data-verification-code={verificationCode || undefined}
+        className="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl border border-[#E9D5FF]/40 text-white"
+        style={{ backgroundColor: design.surfaceHex }}
       >
-        {/* Top Security / Brand Header Band */}
-        <div className="shrink-0 px-3.5 sm:px-5 py-2 sm:py-2.5 bg-[#7B2D8E] border-b-2 border-[#E9D5FF] flex items-center justify-between gap-2">
+        <BackBloomArtwork accentHex={design.accentHex} medallionHex={getDesignMedallionHex(design)} />
+        {showBleedGuide && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-3 rounded-lg border border-dashed border-[#E9D5FF]/80"
+          />
+        )}
+
+        <div className="absolute inset-x-[5.5cqw] top-[5cqw] flex items-center justify-between">
           <Image
             src="/images/dermaspace-header-logo.png"
             alt="Dermaspace"
-            width={102}
-            height={28}
+            width={118}
+            height={32}
             referrerPolicy="no-referrer"
-            style={{ width: 'auto' }}
-            className="h-3.5 sm:h-5 w-auto object-contain brightness-0 invert"
+            className="-ml-[0.9cqw] h-[5.2cqw] w-auto object-contain brightness-0 invert"
           />
-          <div className="text-right leading-tight">
-            <span className="block text-[7px] sm:text-[8px] font-semibold uppercase tracking-[0.18em] text-[#E9D5FF]">
-              Authorized Gift Card
-            </span>
-            <span className="block text-[8.5px] sm:text-[10px] font-mono font-bold text-white tracking-wider">
-              {verificationCode}
-            </span>
+          <span className="text-[2.2cqw] font-semibold uppercase tracking-[0.16em] text-[#E9D5FF]">
+            {isPrivate ? 'Private code' : 'Scan to verify'}
+          </span>
+        </div>
+
+        <div className="absolute bottom-[11.4cqw] left-[5.5cqw] top-[13cqw] flex w-[46cqw] flex-col justify-between">
+          <div className="min-w-0">
+            <p className={`font-medium leading-[1.35] ${noteSize} ${fontClassName}`}>
+              {`\u201C${note}\u201D`}
+            </p>
+            {senderName?.trim() && (
+              <p className="mt-[1.4cqw] truncate text-[2.6cqw] font-semibold text-[#E9D5FF]">
+                {senderName.trim()}
+              </p>
+            )}
+          </div>
+          <div className="min-w-0">
+            {!isPrivate && (
+              <p className="mb-[1.6cqw] whitespace-nowrap text-[3cqw] font-semibold leading-none tracking-[0.04em]">
+                {verificationCode}
+              </p>
+            )}
+            <p className="text-[2.2cqw] leading-[1.45] text-white/85">
+              Present at our VI or Ikoyi reception.
+              <br />
+              Valid on spa treatments. Never expires.
+            </p>
           </div>
         </div>
 
-        {/* Center Safe-Area Body */}
-        <div className="relative flex-1 px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 sm:gap-4 min-h-0 overflow-hidden bg-white">
-          {showBleedGuide && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-2 border border-dashed border-[#7B2D8E]/45 rounded-lg"
-            />
+        {/* Centred on the bloom: 282/360 across, 113/227 down */}
+        <div className="absolute left-[78.33%] top-[49.78%] flex w-[24.5cqw] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[2.4cqw] bg-white p-[1.2cqw]">
+          {isPrivate ? (
+            <div className="flex aspect-square w-full flex-col items-center justify-center gap-[1.6cqw] text-center text-[#7B2D8E]">
+              <Gift className="h-[7cqw] w-[7cqw]" strokeWidth={1.4} aria-hidden="true" />
+              <span className="text-[2.4cqw] font-semibold leading-[1.3]">
+                For the
+                <br />
+                recipient only
+              </span>
+            </div>
+          ) : (
+            <GiftCardQrCode value={verificationUrl!} size={160} />
           )}
-
-          {/* Left Column — Unboxed Editorial Note & Redemption Terms */}
-          <div className="flex-1 min-w-0 flex flex-col justify-center gap-2 sm:gap-2.5 overflow-hidden">
-            <div className="min-w-0 space-y-1">
-              {personalMessage?.trim() && (
-                <p className="text-[6.5px] sm:text-[7.5px] uppercase tracking-[0.18em] font-bold text-[#7B2D8E] leading-none">
-                  Personal Note
-                </p>
-              )}
-              <p
-                className={`text-[9.5px] sm:text-[11px] text-[#1a0d1f] leading-[1.35] line-clamp-3 ${fontClassName}`}
-              >
-                {`\u201C${
-                  personalMessage?.trim() ||
-                  'An invitation to rest, restore, and glow at Dermaspace Esthetic & Wellness Centre.'
-                }\u201D`}
-              </p>
-              {senderName?.trim() && (
-                <p className="text-[8px] sm:text-[9px] font-semibold text-[#7B2D8E] leading-none truncate pt-0.5">
-                  — {senderName.trim()}
-                </p>
-              )}
-            </div>
-
-            <div className="shrink-0 pt-1.5 border-t border-[#7B2D8E]/15 space-y-0.5 text-[7.5px] sm:text-[8.5px] text-gray-600 leading-[1.25]">
-              <p className="font-semibold text-[#1a0d1f] uppercase tracking-[0.14em] text-[6.5px] sm:text-[7.5px] leading-none">
-                How to Redeem
-              </p>
-              <p className="truncate">Present card at VI or Ikoyi reception.</p>
-              <p className="truncate">Valid on spa treatments · Never expires.</p>
-            </div>
-          </div>
-
-          {/* Right Column — Live Scannable QR Security Module */}
-          <div className="w-[30%] max-w-[104px] shrink-0 rounded-xl bg-white border border-[#7B2D8E]/20 p-1.5 sm:p-2 flex flex-col items-center justify-center">
-            <GiftCardQrCode value={verificationUrl} size={112} />
-            <span className="mt-1 text-[6px] sm:text-[7px] font-bold uppercase tracking-[0.08em] text-[#7B2D8E] text-center whitespace-nowrap leading-tight">
-              Scan to Verify
-            </span>
-          </div>
         </div>
 
-        {/* Bottom Branch Footer */}
-        <div className="shrink-0 px-3.5 sm:px-5 py-1 sm:py-1.5 border-t border-[#7B2D8E]/15 bg-[#FAF6FB] flex items-center justify-between gap-2 text-[7px] sm:text-[8.5px] text-gray-600">
-          <span className="truncate font-medium">
-            237B Muri Okunola St, VI · 9 Agbeke Rotinwa Cl, Ikoyi
-          </span>
-          <span className="font-semibold text-[#7B2D8E] shrink-0">
-            dermaspaceng.com
-          </span>
+        <div className="absolute inset-x-[5.5cqw] bottom-[4.4cqw] flex items-center justify-between gap-[2cqw] border-t border-[#E9D5FF]/30 pt-[1.6cqw] text-[1.9cqw] tracking-normal text-white/85">
+          <span className="whitespace-nowrap">237B Muri Okunola St, VI · 9 Agbeke Rotinwa Cl, Ikoyi</span>
+          <span className="shrink-0 font-semibold text-white">dermaspaceng.com</span>
         </div>
       </div>
     </div>

@@ -3,15 +3,16 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUpRight, AlertCircle, CheckCircle2, Loader2, Send, Printer, Gift, Mail, User, Clock, CreditCard } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, AlertCircle, Check, CheckCircle2, ChevronDown, Loader2, Send, Printer, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
-import { GiftCardPreview } from '@/components/gift-cards/gift-card-preview'
+import { GiftCardFlip } from '@/components/gift-cards/gift-card-flip'
+import { GiftCardBackPreview, GiftCardPreview } from '@/components/gift-cards/gift-card-preview'
 import { GiftCardPrintStudio } from '@/components/gift-cards/gift-card-print-studio'
 import { GiftCardVerifyDialog } from '@/components/gift-cards/gift-card-verify-dialog'
 import { findGiftCardDesignById, findGiftCardFontById, getGiftCardOccasionMeta } from '@/lib/gift-card-templates'
-import { formatGiftCardSerial } from '@/lib/gift-card-code-helpers'
+import { buildGiftCardVerificationUrl, formatGiftCardSerial } from '@/lib/gift-card-code-helpers'
 
 interface GiftCardDetail {
   id: number | string
@@ -53,15 +54,53 @@ const fetcher = async (url: string): Promise<{ request: GiftCardDetail }> => {
   return data
 }
 
-function Section({ title, icon: Icon, children }: { title: string; icon: typeof Gift; children: React.ReactNode }) {
-  return <section className="min-w-0 space-y-5 border-t border-gray-200 py-6">
-    <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900"><Icon className="h-4 w-4 text-primary" aria-hidden />{title}</h2>
+function Panel({ title, action, children, className = '' }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return <section className={`min-w-0 rounded-3xl border border-gray-200 bg-white p-5 sm:p-8 ${className}`}>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6"><h2 className="text-lg font-semibold tracking-tight text-gray-900">{title}</h2>{action}</div>
     {children}
   </section>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="min-w-0 space-y-1"><dt className="text-xs text-gray-500">{label}</dt><dd className="break-words text-sm text-gray-900 [overflow-wrap:anywhere]">{children || '—'}</dd></div>
+  return <div className="flex min-w-0 items-baseline justify-between gap-6 border-t border-gray-100 py-3 first:border-t-0 first:pt-0 last:pb-0"><dt className="shrink-0 text-sm text-gray-500">{label}</dt><dd className="min-w-0 text-right text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">{children || '—'}</dd></div>
+}
+
+function Person({ role, name, lines }: { role: string; name: string | null; lines: (string | null)[] }) {
+  const initials = (name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+  return <div className="flex min-w-0 items-start gap-4">
+    <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F3E8F7] text-sm font-semibold text-[#5A1D6A]">{initials || '–'}</span>
+    <div className="min-w-0"><p className="text-sm text-gray-500">{role}</p><p className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{name || '—'}</p>{lines.filter(Boolean).map(line => <p key={line} className="mt-1 text-sm text-gray-600 [overflow-wrap:anywhere]">{line}</p>)}</div>
+  </div>
+}
+
+type Step = { label: string; detail: string; state: 'done' | 'waiting' | 'stopped' }
+
+function giftJourney(req: GiftCardDetail): Step[] {
+  const paid = req.payment_status === 'paid'
+  const approved = req.status === 'approved' || req.status === 'completed'
+  const rejected = req.status === 'rejected'
+  const paymentStopped = ['failed', 'cancelled', 'refunded'].includes(req.payment_status || '')
+  return [
+    { label: 'Order placed', detail: `${date(req.created_at)} WAT`, state: 'done' },
+    { label: 'Payment', detail: paid ? 'Paid' : (req.payment_status || 'Not recorded').replaceAll('_', ' '), state: paid ? 'done' : paymentStopped ? 'stopped' : 'waiting' },
+    { label: 'Approval', detail: req.status === 'pending' ? 'Waiting for review' : req.status, state: approved ? 'done' : rejected ? 'stopped' : 'waiting' },
+    { label: 'Sent to recipient', detail: req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : req.delivery_date ? `Planned for ${deliveryDate(req.delivery_date)}` : 'Not sent yet', state: req.recipient_notified_at ? 'done' : 'waiting' },
+  ]
+}
+
+function Journey({ steps }: { steps: Step[] }) {
+  return <ol aria-label="Gift card progress" className="grid lg:grid-cols-4">
+    {steps.map((step, i) => {
+      const line = step.state === 'done' && steps[i + 1]?.state === 'done' ? 'bg-primary' : 'bg-gray-200'
+      return <li key={step.label} className="relative flex gap-4 pb-7 last:pb-0 lg:block lg:pb-0 lg:pr-6">
+        {i < steps.length - 1 && <><span aria-hidden className={`absolute bottom-0 left-[17px] top-9 w-0.5 lg:hidden ${line}`} /><span aria-hidden className={`absolute left-9 right-0 top-[17px] hidden h-0.5 lg:block ${line}`} /></>}
+        <span aria-hidden className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${step.state === 'done' ? 'bg-primary text-white' : step.state === 'stopped' ? 'bg-red-600 text-white' : 'border-2 border-gray-200 bg-white'}`}>
+          {step.state === 'done' ? <Check className="h-4 w-4" strokeWidth={3} /> : step.state === 'stopped' ? <X className="h-4 w-4" strokeWidth={3} /> : <span className="h-2 w-2 rounded-full bg-gray-300" />}
+        </span>
+        <div className="min-w-0 lg:mt-4"><p className="font-semibold text-gray-900">{step.label}<span className="sr-only">{step.state === 'done' ? ', done' : step.state === 'stopped' ? ', stopped' : ', waiting'}</span></p><p className="mt-0.5 text-sm text-gray-500 first-letter:uppercase">{step.detail}</p></div>
+      </li>
+    })}
+  </ol>
 }
 
 export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | 'staff' | 'customer' }) {
@@ -126,9 +165,10 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
   const font = findGiftCardFontById(req.font)
   const occasion = getGiftCardOccasionMeta(req.occasion)
   const code = team ? req.verification_code || formatGiftCardSerial(req.id) : ''
+  const verifyUrl = code ? buildGiftCardVerificationUrl(typeof window !== 'undefined' ? window.location.origin : 'https://dermaspaceng.com', code) : null
   const receipt = req.payment_reference ? `/dashboard/transactions/${encodeURIComponent(req.payment_reference)}` : null
 
-  return <div className="mx-auto max-w-6xl space-y-6 pb-10 text-gray-900 [--primary:var(--derma-purple)]">
+  return <div className="mx-auto max-w-6xl space-y-4 pb-10 sm:space-y-5 text-gray-900 [--primary:var(--derma-purple)]">
     <nav className="flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Gift card navigation">
       <Link href={base} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary"><ArrowLeft className="h-4 w-4" />{team ? 'Gift cards' : 'Back to dashboard'}</Link>
       {team && <div className="flex flex-wrap items-center gap-3">
@@ -137,62 +177,75 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
       </div>}
     </nav>
 
-    <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-none">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-5 py-5 sm:px-8">
-        <div><p className="mb-1 text-xs text-gray-500">{team ? 'Gift card request' : 'Your gift card'}</p><h1 className="text-2xl font-semibold tracking-tight">A gift for {req.recipient_name}</h1></div>
-        <span className="max-w-full break-all rounded-lg bg-gray-50 px-3 py-2 font-mono text-xs text-gray-500">#{req.id}</span>
+    <article className="space-y-4 sm:space-y-5">
+      <header className="relative overflow-hidden rounded-3xl bg-[#3D1048] text-white">
+        {/* The card's own curve, scaled up to the whole stage */}
+        <svg aria-hidden viewBox="0 0 1000 500" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block">
+          <path d="M470 0 H1000 V500 H470 C400 390 400 110 470 0Z" fill="#4A1558" />
+          <path d="M760 0 H1000 V500 H760 C690 390 690 110 760 0Z" fill="#5A1D6A" />
+        </svg>
+        <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full lg:hidden">
+          <path d="M0 58 C30 46 70 46 100 58 V100 H0Z" fill="#4A1558" />
+          <path d="M0 82 C30 70 70 70 100 82 V100 H0Z" fill="#5A1D6A" />
+        </svg>
+        <div className="relative grid items-center gap-7 px-5 pb-6 pt-7 sm:p-10 lg:grid-cols-[1fr_1.25fr] lg:gap-14 lg:p-14">
+          <div className="min-w-0">
+            <p className="text-sm text-[#E9D5FF] [overflow-wrap:anywhere]">{team ? 'Gift card request' : 'Your gift card'} #{req.id}</p>
+            <h1 className="mt-4 lg:mt-8"><span className="block text-lg text-[#E9D5FF]">A gift for</span>{' '}<span className={`mt-1 block text-[40px] font-semibold leading-[1.08] tracking-tight [overflow-wrap:anywhere] lg:text-[60px] ${font.className}`}>{req.recipient_name}</span></h1>
+            <div className="mt-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 border-t border-[#E9D5FF]/20 pt-5 lg:mt-10 lg:pt-7">
+              <div><p className="text-sm text-[#E9D5FF]">Gift card value</p><p className="mt-1 text-3xl font-semibold leading-9 tracking-tight tabular-nums lg:text-[40px] lg:leading-[50px]">{money(req.amount)}</p></div>
+              <div className="min-w-0"><p className="text-sm text-[#E9D5FF]">From</p><p className="mt-1 text-lg font-medium leading-9 lg:text-xl lg:leading-[50px] [overflow-wrap:anywhere]">{req.sender_name || '—'}</p></div>
+            </div>
+          </div>
+          <GiftCardFlip
+            front={<GiftCardPreview design={design} amountText={money(req.amount)} recipientName={req.recipient_name} senderName={req.sender_name} occasion={req.occasion} fontClassName={font.className} showStack={false} />}
+            back={<GiftCardBackPreview design={design} verificationCode={code || null} verificationUrl={verifyUrl} senderName={req.sender_name} personalMessage={req.personal_message} fontClassName={font.className} />}
+          />
+        </div>
       </header>
 
-      <div className="grid items-center gap-8 bg-gray-50/60 px-5 py-8 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:gap-12 lg:py-10">
-        <div className="mx-auto w-full max-w-xl">
-          <GiftCardPreview design={design} amountText={money(req.amount)} recipientName={req.recipient_name} senderName={req.sender_name} occasion={req.occasion} fontClassName={font.className} showStack={false} />
-        </div>
-        <div className="space-y-5">
-          <div><p className="text-sm text-gray-500">Gift card value</p><p className="mt-1 text-4xl font-semibold tracking-tight text-primary tabular-nums">{money(req.amount)}</p></div>
-          <p className="text-sm leading-relaxed text-gray-600">From <span className="font-medium text-gray-900">{req.sender_name || '—'}</span> to <span className="font-medium text-gray-900">{req.recipient_name}</span></p>
-          <dl className="grid grid-cols-2 gap-4 border-t border-gray-200 pt-4">
-            <Field label="Chosen design"><span className="inline-flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: design.surfaceHex }} />{req.design_name || design.name}</span></Field>
-            <Field label="Occasion">{req.occasion || 'Standard'} · {occasion.editionLabel}</Field>
-            <Field label="Typography"><span className={font.className}>{req.font_name || font.name}</span></Field>
-            <Field label="Palette"><span className="font-mono text-xs">{design.surfaceHex}</span></Field>
-          </dl>
-        </div>
+      <Panel title="Request status" action={team && <Button className="rounded-full shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update request</Button>}>
+        <Journey steps={giftJourney(req)} />
+        {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden">
+          <p className="mb-3 text-sm text-gray-500">Set status</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" disabled={busy || req.status === s} aria-pressed={req.status === s} className={`rounded-full capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
+        </div>}
+        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}{feedback.text}</div>}
+      </Panel>
+
+      <div className={`grid gap-4 sm:gap-5 ${req.personal_message ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+        {req.personal_message && <section className="flex min-w-0 flex-col justify-between gap-8 rounded-3xl bg-[#F3E8F7] p-6 text-[#3D1048] sm:p-10">
+          <div><h2 className="text-sm text-[#5A1D6A]">Personal message</h2><p className={`mt-4 whitespace-pre-wrap leading-[1.4] [overflow-wrap:anywhere] ${req.personal_message.length > 220 ? 'text-lg' : 'text-2xl lg:text-[32px]'} ${font.className}`}>{req.personal_message}</p></div>
+          {req.sender_name && <p className="font-medium">{req.sender_name}</p>}
+        </section>}
+        <Panel title="People">
+          <div className={`grid gap-6 sm:grid-cols-2 ${req.personal_message ? 'lg:grid-cols-1' : ''}`}>
+            <Person role="Recipient" name={req.recipient_name} lines={[req.recipient_email, req.recipient_phone]} />
+            <Person role="Sender" name={req.sender_name} lines={[req.sender_email]} />
+          </div>
+        </Panel>
       </div>
 
-      {team && <details className="group border-t border-gray-200 px-5 py-4 sm:px-8">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-primary"><span className="inline-flex items-center gap-2"><Printer className="h-4 w-4" />Print studio &amp; verification code</span><span className="text-xs group-open:hidden">Open studio +</span><span className="hidden text-xs group-open:inline">Close −</span></summary>
-        <div className="pt-5"><GiftCardPrintStudio id={req.id} verificationCode={code} amount={req.amount} designId={req.design || design.id} designName={req.design_name || design.name} occasion={req.occasion} fontId={req.font || font.id} fontName={req.font_name || font.name} recipientName={req.recipient_name} senderName={req.sender_name} personalMessage={req.personal_message} issuedAt={req.created_at} verifyBasePath={`${base}/verify`} /></div>
+      <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <Panel title="Delivery">
+          <dl><Field label="Method"><span className="capitalize">{req.delivery_method || 'email'}</span></Field><Field label="Scheduled for">{deliveryDate(req.delivery_date)}</Field><Field label="Recipient emailed">{req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : 'Not yet'}</Field></dl>
+          {team && req.recipient_email && <Button variant="outline" className="mt-5 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{req.recipient_notified_at ? 'Resend to recipient' : 'Send to recipient'}</Button>}
+        </Panel>
+        <Panel title="Payment">
+          <dl><Field label="Status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></Field><Field label="Method"><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></Field><Field label="Invoice">{req.invoice_number}</Field><Field label="Reference">{req.payment_reference}</Field></dl>
+          {receipt && <Link href={receipt} className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">View payment receipt<ArrowUpRight className="h-4 w-4" /></Link>}
+        </Panel>
+        <Panel title="Card design" className="md:col-span-2 lg:col-span-1">
+          <dl><Field label="Colour"><span className="inline-flex items-center gap-2"><span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: design.surfaceHex }} />{req.design_name || design.name}</span></Field><Field label="Occasion">{req.occasion || 'Standard'}</Field><Field label="Edition">{occasion.editionLabel}</Field><Field label="Lettering"><span className={font.className}>{req.font_name || font.name}</span></Field>{team && <Field label="Palette">{design.surfaceHex}</Field>}</dl>
+        </Panel>
+      </div>
+
+      {team && (req.notes || req.assigned_first_name) && <Panel title="Team details"><dl><Field label="Assigned to">{[req.assigned_first_name, req.assigned_last_name].filter(Boolean).join(' ')}</Field></dl>{req.notes && <div className="mt-3 border-t border-gray-100 pt-3"><h3 className="text-sm text-gray-500">Internal notes</h3><p className="mt-1 max-w-[70ch] whitespace-pre-wrap text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">{req.notes}</p></div>}</Panel>}
+
+      {team && <details className="group rounded-3xl border border-gray-200 bg-white">
+        <summary className="flex cursor-pointer list-none items-center gap-4 rounded-3xl p-5 focus-visible:outline-2 focus-visible:outline-primary sm:px-8 sm:py-6 [&::-webkit-details-marker]:hidden"><Printer className="h-5 w-5 shrink-0 text-primary" aria-hidden /><span className="min-w-0 flex-1 text-lg font-semibold tracking-tight">Print studio &amp; verification code</span><ChevronDown className="h-5 w-5 shrink-0 text-gray-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden /></summary>
+        <div className="px-3 pb-3 sm:px-8 sm:pb-8"><GiftCardPrintStudio id={req.id} verificationCode={code} amount={req.amount} designId={req.design || design.id} designName={req.design_name || design.name} occasion={req.occasion} fontId={req.font || font.id} fontName={req.font_name || font.name} recipientName={req.recipient_name} senderName={req.sender_name} personalMessage={req.personal_message} issuedAt={req.created_at} verifyBasePath={`${base}/verify`} /></div>
       </details>}
-
-      <div className="px-5 sm:px-8">
-        <Section title="Request status" icon={Clock}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3"><span className="h-2 w-2 rounded-full bg-primary" /><p className="font-medium capitalize text-primary">{req.status}</p><span className="text-xs text-gray-500">Submitted {date(req.created_at)} WAT</span></div>
-            {team && <Button className="shadow-none" onClick={() => { setStatus(req.status); setNote(req.notes || ''); setEditing(true) }}>Update request</Button>}
-          </div>
-          {team && <div className="flex flex-wrap gap-2 print:hidden" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" size="sm" disabled={busy || req.status === s} aria-pressed={req.status === s} className={`capitalize shadow-none ${req.status === s ? 'border-primary bg-primary/5 text-primary' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>}
-          {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${feedback.error ? 'border-red-200 bg-red-50 text-red-700' : 'border-primary/20 bg-primary/5 text-primary'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}{feedback.text}</div>}
-        </Section>
-        <Section title="People & personal message" icon={User}>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <dl className="space-y-3"><Field label="Recipient"><span className="font-medium">{req.recipient_name}</span></Field><Field label="Email">{req.recipient_email}</Field><Field label="Phone">{req.recipient_phone}</Field></dl>
-            <dl className="space-y-3"><Field label="Sender"><span className="font-medium">{req.sender_name}</span></Field><Field label="Email">{req.sender_email}</Field></dl>
-          </div>
-          {req.personal_message && <div className="border-l-2 border-primary/30 bg-gray-50 px-5 py-4"><h3 className="mb-2 text-xs text-gray-500">Personal message</h3><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{req.personal_message}</p></div>}
-        </Section>
-        <div className="grid gap-x-10 lg:grid-cols-2">
-          <Section title="Delivery" icon={Mail}>
-            <p className="flex items-center gap-2 text-sm font-medium text-primary">{req.recipient_notified_at ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-4 w-4" />}{req.recipient_notified_at ? 'Sent to recipient' : 'Not sent to recipient yet'}</p>
-            <dl className="grid grid-cols-2 gap-4"><Field label="Delivery method"><span className="capitalize">{req.delivery_method || 'email'}</span></Field><Field label="Scheduled for">{deliveryDate(req.delivery_date)}</Field><Field label="Recipient emailed">{req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : 'Not yet'}</Field></dl>
-            {team && req.recipient_email && <Button variant="outline" className="gap-2 border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{req.recipient_notified_at ? 'Resend to recipient' : 'Send to recipient'}</Button>}
-          </Section>
-          <Section title="Payment & invoice" icon={CreditCard}>
-            <dl className="grid grid-cols-2 gap-4"><Field label="Payment status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></Field><Field label="Method"><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></Field><Field label="Invoice">{req.invoice_number}</Field><Field label="Reference"><span className="font-mono text-xs">{req.payment_reference}</span></Field></dl>
-            {receipt && <Link href={receipt} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">View payment receipt<ArrowUpRight className="h-4 w-4" /></Link>}
-          </Section>
-        </div>
-        {team && (req.notes || req.assigned_first_name) && <Section title="Team details" icon={User}><dl className="grid gap-4 sm:grid-cols-2"><Field label="Assigned to">{[req.assigned_first_name, req.assigned_last_name].filter(Boolean).join(' ')}</Field><Field label="Internal notes"><span className="whitespace-pre-wrap">{req.notes}</span></Field></dl></Section>}
-      </div>
     </article>
     {team && <Dialog open={editing} onOpenChange={open => { if (!busy) setEditing(open) }}>
       <DialogContent className="border-gray-200 bg-white shadow-none [--primary:var(--derma-purple)]">
