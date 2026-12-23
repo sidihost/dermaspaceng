@@ -9,7 +9,8 @@ const records = [
 function db(strings: TemplateStringsArray, ...values: unknown[]) {
   const query = strings.join('?')
   assert.match(query, /WHERE id::text = \? AND user_id::text = \?/)
-  assert.doesNotMatch(query, /SELECT\s+\*|notes|assigned_to|verification_code/i)
+  assert.doesNotMatch(query, /SELECT\s+\*|notes|assigned_to|verification_code|used_by|used_location/i)
+  assert.match(query, /used_at/)
   return Promise.resolve(records.filter(row => row.id === values[0] && row.user_id === values[1]).map(({ id, amount }) => ({ id, amount })))
 }
 test('buyer can read their card with numeric id and normalized amount', async () => {

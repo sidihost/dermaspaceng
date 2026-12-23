@@ -1,4 +1,6 @@
-import { sendTransactionalEmail } from './email-transport'
+import QRCode from 'qrcode'
+import { sendTransactionalEmail, type EmailAttachment } from './email-transport'
+import { buildGiftCardVerificationUrl } from './gift-card-code-helpers'
 import {
   findGiftCardDesignById,
   getGiftCardOccasionMeta,
@@ -13,6 +15,8 @@ interface EmailOptions {
   subject: string
   html: string
   sender?: EmailSenderCategory
+  /** Inline images referenced from the HTML as cid:… */
+  attachments?: EmailAttachment[]
 }
 
 // Brand color — exported below so individual templates can reference
@@ -453,7 +457,7 @@ export async function sendNewsletterCampaign(input: {
 }
 
 // Send email via configured provider (Zepto Mail by default, with optional Resend or Auto failover)
-async function sendEmail({ to, subject, html, sender = 'general' }: EmailOptions): Promise<boolean> {
+async function sendEmail({ to, subject, html, sender = 'general', attachments }: EmailOptions): Promise<boolean> {
   const safeSubject = String(subject ?? '')
     .replace(/[\r\n\0\u2028\u2029]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -465,6 +469,7 @@ async function sendEmail({ to, subject, html, sender = 'general' }: EmailOptions
     to,
     subject: safeSubject,
     html,
+    ...(attachments?.length ? { attachments } : {}),
   })
 }
 
@@ -4206,7 +4211,39 @@ export interface GiftCardToRecipientEmailData {
   designName?: string | null
   fontName?: string | null
   personalMessage?: string | null
+  /** Order reference. Shown only when there is no code, for the team to look up. */
   giftCardRef?: string | null
+  /** Signed DSGC code reception checks. Only this email carries it. */
+  verificationCode?: string | null
+  /** Image source for the QR (cid:… when sent). No QR without it. */
+  qrImageSrc?: string | null
+}
+
+/** Content id of the QR image attached inline to the recipient email. */
+export const GIFT_CARD_QR_CID = 'gift-card-qr@dermaspaceng'
+
+/** Where the emailed QR leads: the existing reception check for this code. */
+export function giftCardRecipientVerificationUrl(code: string): string {
+  return buildGiftCardVerificationUrl(PUBLIC_ORIGIN, code)
+}
+
+function renderGiftCardCodeBlock(code: string, qrImageSrc?: string | null): string {
+  const safeCode = escapeHtml(code)
+  const qr = qrImageSrc
+    ? `<img src="${escapeHtml(qrImageSrc)}" alt="QR code for ${safeCode}" width="152" height="152" style="display: block; margin: 16px auto 0; width: 152px; height: 152px; border: 0; outline: none; font-size: 12px; color: #666;" />`
+    : ''
+  return `
+    <!-- Gift card code: live text first, so it works with images blocked -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px; background-color: #ffffff; border: 1px solid #ece5f0; border-radius: 12px;">
+      <tr>
+        <td align="center" style="padding: 20px 18px; text-align: center;">
+          <p style="margin: 0; font-size: 12px; font-weight: 700; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 0.8px;">Your gift card code</p>
+          <p style="margin: 10px 0 0; font-family: 'Courier New', Courier, monospace; font-size: 20px; font-weight: 700; letter-spacing: 1px; color: #1a1a1a; word-break: break-all;">${safeCode}</p>
+          ${qr}
+          <p style="margin: 14px 0 0; font-size: 13px; color: #666; line-height: 1.5;">Show this code${qr ? ' or QR code' : ''} at reception. Anyone with it can use your gift card, so keep it to yourself.</p>
+        </td>
+      </tr>
+    </table>`
 }
 
 export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmailData): string {
@@ -4218,7 +4255,10 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
   const safeOccasion = escapeHtml(data.occasion || 'Special Occasion')
   const safeDesignName = escapeHtml(data.designName || design.name)
   const safeFontName = escapeHtml(data.fontName || 'Elegant')
-  const safeRef = data.giftCardRef ? escapeHtml(data.giftCardRef) : ''
+  const code = data.verificationCode?.trim() || ''
+  // Without a code the order reference helps the team find the card; with
+  // one, the code is the only thing to show.
+  const safeRef = !code && data.giftCardRef ? escapeHtml(data.giftCardRef) : ''
   const safeMessage = data.personalMessage ? escapeHtml(data.personalMessage) : ''
   const formattedAmount = formatGiftCardEmailAmount(data.amount)
   // The preheader is escaped as plain text, so it takes the sign itself.
@@ -4246,6 +4286,8 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
 
     ${card}
 
+    ${code ? renderGiftCardCodeBlock(code, data.qrImageSrc) : ''}
+
     ${safeMessage ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 22px; background-color: #faf7fc; border-radius: 12px; border-left: 3px solid ${BRAND_COLOR};">
       <tr>
@@ -4268,7 +4310,7 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
               <td style="padding: 6px 0; font-size: 14px; color: ${BRAND_COLOR}; font-weight: 700;">${formattedAmount}</td>
             </tr>
             ${safeRef ? `<tr>
-              <td style="padding: 6px 0; font-size: 13px; color: #666;">Gift Reference:</td>
+              <td style="padding: 6px 0; font-size: 13px; color: #666;">Order Reference:</td>
               <td style="padding: 6px 0; font-size: 13px; color: #1a1a1a; font-family: monospace; font-weight: 600;">${safeRef}</td>
             </tr>` : ''}
             <tr>
@@ -4290,7 +4332,9 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
 
     <h3 style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: #1a1a1a;">How to Redeem</h3>
     <p style="margin: 0 0 18px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
-      Book your preferred facial, massage, or wellness ritual online or visit us at Victoria Island (237B Muri Okunola St) or Ikoyi (9 Agbeke Rotinwa Cl) and present your gift reference${safeRef ? ` (<strong style="font-family: monospace;">${safeRef}</strong>)` : ''}.
+      Book your preferred facial, massage, or wellness ritual online or visit us at Victoria Island (237B Muri Okunola St) or Ikoyi (9 Agbeke Rotinwa Cl). ${code
+        ? `At reception, show your gift card code (<strong style="font-family: monospace;">${escapeHtml(code)}</strong>)${data.qrImageSrc ? ' or the QR code above' : ''}.`
+        : 'At reception, give your name and this email address and our team will find your gift card.'}
     </p>
 
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
@@ -4315,16 +4359,49 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
   })
 }
 
-export async function sendGiftCardToRecipient(data: GiftCardToRecipientEmailData): Promise<boolean> {
+/**
+ * Everything the recipient email sends: one address, the code as text and,
+ * when it can be drawn, the QR as an inline (cid) attachment. The QR is
+ * never a hosted image, so the code is not reachable by URL.
+ */
+export async function prepareGiftCardToRecipientEmail(
+  data: GiftCardToRecipientEmailData,
+): Promise<{ to: string; subject: string; html: string; attachments: EmailAttachment[] } | null> {
   if (!data.recipientEmail || !data.recipientEmail.includes('@')) {
-    return false
+    return null
   }
-  return sendEmail({
+  const code = data.verificationCode?.trim() || null
+  const attachments: EmailAttachment[] = []
+  if (code) {
+    try {
+      const png = await QRCode.toBuffer(giftCardRecipientVerificationUrl(code), {
+        type: 'png',
+        errorCorrectionLevel: 'M',
+        margin: 2,
+        width: 456,
+        color: { dark: '#1A1A1A', light: '#FFFFFF' },
+      })
+      attachments.push({ filename: 'gift-card-qr.png', content: png, contentType: 'image/png', cid: GIFT_CARD_QR_CID })
+    } catch (err) {
+      console.error('[sendGiftCardToRecipient] QR image skipped:', err instanceof Error ? err.message : 'unknown error')
+    }
+  }
+  return {
     to: data.recipientEmail,
     subject: `${data.senderName || 'Someone special'} sent you a Dermaspace Gift Card`,
-    sender: 'general',
-    html: buildGiftCardToRecipientEmailHtml(data),
-  })
+    html: buildGiftCardToRecipientEmailHtml({
+      ...data,
+      verificationCode: code,
+      qrImageSrc: attachments.length ? `cid:${GIFT_CARD_QR_CID}` : null,
+    }),
+    attachments,
+  }
+}
+
+export async function sendGiftCardToRecipient(data: GiftCardToRecipientEmailData): Promise<boolean> {
+  const email = await prepareGiftCardToRecipientEmail(data)
+  if (!email) return false
+  return sendEmail({ ...email, sender: 'general' })
 }
 
 /**

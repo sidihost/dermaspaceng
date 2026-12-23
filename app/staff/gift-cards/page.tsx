@@ -74,6 +74,7 @@ interface GiftCardRequest {
   invoice_number?: string | null
   recipient_notified_at?: string | null
   verification_code?: string | null
+  used_at?: string | null
   created_at: string
 }
 
@@ -411,6 +412,7 @@ export default function StaffGiftCardsPage() {
                       <p className="text-[10.5px] text-gray-400">
                         {formatDate(r.created_at)}
                         {r.recipient_notified_at ? " · Recipient emailed" : ""}
+                        {r.used_at ? ` · Used ${formatDate(r.used_at)}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 flex-shrink-0">

@@ -19,6 +19,12 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react'
+import {
+  GiftCardUseConfirm,
+  GiftCardUseError,
+  describeGiftCardUse,
+  sendGiftCardUseAction,
+} from '@/components/gift-cards/gift-card-use'
 import { GiftCardPreview } from '@/components/gift-cards/gift-card-preview'
 import { GiftCardScanner } from '@/components/gift-cards/gift-card-scanner'
 import { extractGiftCardCodeFromScan } from '@/lib/gift-card-code-helpers'
@@ -45,6 +51,9 @@ interface VerificationCardPayload {
   paymentStatus: string
   invoiceNumber: string | null
   issuedAt: string
+  usedAt?: string | null
+  usedByName?: string | null
+  usedLocation?: string | null
   validLocations: string[]
 }
 
@@ -55,6 +64,7 @@ interface VerificationResult {
     | 'pending_activation'
     | 'payment_required'
     | 'cancelled'
+    | 'used'
     | 'not_found'
     | 'invalid_code'
     | 'unauthorized'
@@ -90,6 +100,9 @@ export function GiftCardVerifyClient({
   const [scannerOpen, setScannerOpen] = useState(false)
   const [result, setResult] = useState<VerificationResult | null>(null)
   const [recentChecks, setRecentChecks] = useState<RecentCheckItem[]>([])
+  const [confirmingUse, setConfirmingUse] = useState(false)
+  const [markingUse, setMarkingUse] = useState(false)
+  const [useError, setUseError] = useState<string | null>(null)
 
   const isAdmin = userRole === 'admin'
 
@@ -103,6 +116,8 @@ export function GiftCardVerifyClient({
 
     setCodeInput(extracted)
     setLoading(true)
+    setConfirmingUse(false)
+    setUseError(null)
     try {
       const res = await fetch(
         `/api/gift-cards/verify?code=${encodeURIComponent(extracted)}`,
@@ -178,6 +193,25 @@ export function GiftCardVerifyClient({
       const url = new URL(window.location.href)
       url.searchParams.delete('code')
       window.history.replaceState({}, '', url.toString())
+    }
+  }
+
+  const confirmUse = async (locationId: string | null) => {
+    if (!result?.card || markingUse) return
+    setMarkingUse(true)
+    setUseError(null)
+    try {
+      await sendGiftCardUseAction(result.card.id, 'mark_used', locationId)
+      await runVerification(result.card.verificationCode)
+    } catch (e) {
+      // Already used by someone else a moment ago: show the card as it is now.
+      if (e instanceof GiftCardUseError && e.status === 409) {
+        await runVerification(result.card.verificationCode)
+      } else {
+        setUseError(e instanceof Error ? e.message : 'Could not mark this gift card as used.')
+      }
+    } finally {
+      setMarkingUse(false)
     }
   }
 
@@ -377,6 +411,34 @@ export function GiftCardVerifyClient({
             </div>
           </div>
 
+          {/* Reception: mark as used, after a confirm step */}
+          {card && result.state === 'valid' && (
+            <div className="px-5 py-4 border-b border-gray-100">
+              {confirmingUse ? (
+                <GiftCardUseConfirm
+                  amountText={`₦${card.amount.toLocaleString('en-NG')}`}
+                  recipientName={card.recipientName}
+                  busy={markingUse}
+                  error={useError}
+                  onConfirm={(locationId) => void confirmUse(locationId)}
+                  onCancel={() => {
+                    setConfirmingUse(false)
+                    setUseError(null)
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingUse(true)}
+                  className="w-full sm:w-auto h-11 px-5 rounded-xl bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  Mark as used
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Authenticated Card Details */}
           {card && cardDesign && cardFont && (
             <div className="p-5 sm:p-6 grid md:grid-cols-12 gap-6 items-start">
@@ -437,8 +499,10 @@ export function GiftCardVerifyClient({
                     </p>
                     <p className="text-xs text-gray-600 leading-relaxed">
                       {result.state === 'valid'
-                        ? 'Card is verified and paid. Confirm the guest name matches and update the request status in Gift Card Requests after redeeming.'
-                        : 'Do not redeem yet. Confirm payment or activation status in Gift Card Requests or escalate to an administrator.'}
+                        ? 'Card is verified and paid. Confirm the guest name matches, then mark it as used.'
+                        : result.state === 'used'
+                          ? 'Do not redeem. This card has already been used. Escalate to an administrator if this looks wrong.'
+                          : 'Do not redeem yet. Confirm payment or activation status in Gift Card Requests or escalate to an administrator.'}
                     </p>
                   </div>
                 )}
@@ -465,6 +529,14 @@ export function GiftCardVerifyClient({
                 </div>
 
                 <dl className="divide-y divide-gray-100 text-sm">
+                  {card.usedAt && (
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <dt className="text-gray-500">Used</dt>
+                      <dd className="font-semibold text-[#1a0d1f] text-right">
+                        {describeGiftCardUse({ usedAt: card.usedAt, usedByName: card.usedByName, usedLocation: card.usedLocation })}
+                      </dd>
+                    </div>
+                  )}
                   <div className="py-2 flex items-center justify-between gap-3">
                     <dt className="text-gray-500">Recipient</dt>
                     <dd className="font-semibold text-[#1a0d1f] text-right">

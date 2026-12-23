@@ -14,6 +14,7 @@ import { GiftCardPrintStudio } from '@/components/gift-cards/gift-card-print-stu
 import { GiftCardVerifyDialog } from '@/components/gift-cards/gift-card-verify-dialog'
 import { findGiftCardDesignById, findGiftCardFontById, getGiftCardOccasionMeta } from '@/lib/gift-card-templates'
 import { buildGiftCardVerificationUrl, formatGiftCardSerial } from '@/lib/gift-card-code-helpers'
+import { GiftCardUseConfirm, describeGiftCardUse, formatGiftCardUseDate, sendGiftCardUseAction } from '@/components/gift-cards/gift-card-use'
 
 interface GiftCardDetail {
   id: number | string
@@ -42,6 +43,9 @@ interface GiftCardDetail {
   assigned_first_name?: string | null
   assigned_last_name?: string | null
   notes?: string | null
+  used_at?: string | null
+  used_by_name?: string | null
+  used_location?: string | null
 }
 
 const STATUSES = ['pending', 'processing', 'approved', 'rejected', 'completed']
@@ -73,6 +77,7 @@ function giftJourney(req: GiftCardDetail): DetailStep[] {
     { label: 'Payment', detail: paid ? 'Paid' : (req.payment_status || 'Not recorded').replaceAll('_', ' '), state: paid ? 'done' : paymentStopped ? 'stopped' : 'waiting' },
     { label: 'Approval', detail: req.status === 'pending' ? 'Waiting for review' : req.status, state: approved ? 'done' : rejected ? 'stopped' : 'waiting' },
     { label: 'Sent to recipient', detail: req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : req.delivery_date ? `Planned for ${deliveryDate(req.delivery_date)}` : 'Not sent yet', state: req.recipient_notified_at ? 'done' : 'waiting' },
+    { label: 'Used', detail: req.used_at ? `${formatGiftCardUseDate(req.used_at)} WAT` : 'Not used yet', state: req.used_at ? 'done' : 'waiting' },
   ]
 }
 
@@ -87,6 +92,26 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState('')
   const [note, setNote] = useState('')
+  const [useStep, setUseStep] = useState<'idle' | 'mark' | 'undo'>('idle')
+  const [useError, setUseError] = useState<string | null>(null)
+
+  async function changeUse(action: 'mark_used' | 'undo_used', locationId?: string | null) {
+    if (busy) return
+    setBusy(true)
+    setUseError(null)
+    setFeedback(null)
+    try {
+      const result = await sendGiftCardUseAction(req!.id, action, locationId)
+      if (result.request) await mutate({ request: result.request as unknown as GiftCardDetail }, false)
+      setFeedback({ error: false, text: action === 'mark_used' ? 'Gift card marked as used.' : 'Use undone. The gift card is valid again.' })
+      setUseStep('idle')
+    } catch (e) {
+      setUseError(e instanceof Error ? e.message : 'Something went wrong. Please retry.')
+    } finally {
+      await mutate()
+      setBusy(false)
+    }
+  }
 
   async function update(action: string, extra: Record<string, unknown> = {}) {
     const response = await fetch('/api/admin/gift-cards', {
@@ -171,7 +196,22 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
         <DetailSteps label="Gift card progress" steps={giftJourney(req)} />
         {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden">
           <p className="mb-3 text-sm text-gray-500">Set status</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" disabled={busy || req.status === s} aria-pressed={req.status === s} className={`rounded-full capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Update status">{STATUSES.map(s => <Button key={s} variant="outline" disabled={busy || req.status === s || (Boolean(req.used_at) && s !== 'approved' && s !== 'completed')} aria-pressed={req.status === s} className={`rounded-full capitalize shadow-none ${req.status === s ? 'border-[#F3E8F7] bg-[#F3E8F7] text-[#5A1D6A] disabled:opacity-100' : ''}`} onClick={() => act('update_status', s)}>{s}</Button>)}</div>
+        </div>}
+        {team && <div className="mt-7 border-t border-gray-100 pt-5 print:hidden" data-testid="gift-card-use">
+          <p className="mb-3 text-sm text-gray-500">Gift card use</p>
+          {useStep === 'mark' ? <GiftCardUseConfirm amountText={money(req.amount)} recipientName={req.recipient_name} busy={busy} error={useError} onConfirm={locationId => void changeUse('mark_used', locationId)} onCancel={() => { setUseStep('idle'); setUseError(null) }} />
+          : useStep === 'undo' ? <div role="group" aria-label="Confirm undo" className="space-y-4 rounded-2xl border border-[#7B2D8E]/30 bg-white p-4">
+            <div><p className="text-base font-semibold text-gray-900">Undo this use?</p><p className="mt-1 text-sm text-gray-600">The gift card becomes valid again. This is recorded in the activity log.</p></div>
+            {useError && <p role="alert" className="text-sm text-red-700">{useError}</p>}
+            <div className="grid grid-cols-2 gap-2 sm:max-w-sm"><Button variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setUseStep('idle'); setUseError(null) }}>Cancel</Button><Button className="rounded-full shadow-none" disabled={busy} onClick={() => void changeUse('undo_used')}>{busy ? 'Saving…' : 'Yes, undo'}</Button></div>
+          </div>
+          : req.used_at ? <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-gray-900"><span className="mr-2 inline-flex rounded-full bg-[#F3E8F7] px-2.5 py-0.5 text-xs font-semibold text-[#5A1D6A]">Used</span>{describeGiftCardUse({ usedAt: req.used_at, usedByName: req.used_by_name, usedLocation: req.used_location })}</p>
+            {role === 'admin' && <Button variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setFeedback(null); setUseStep('undo') }}>Undo use</Button>}
+          </div>
+          : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button className="h-11 w-full gap-2 rounded-full shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
+          : <p className="text-sm text-gray-600">Can be marked as used once it is paid and approved.</p>}
         </div>}
         {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}{feedback.text}</div>}
       </DetailPanel>
@@ -192,7 +232,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
       <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
         <DetailPanel title="Delivery">
           <dl><DetailField label="Method"><span className="capitalize">{req.delivery_method || 'email'}</span></DetailField><DetailField label="Scheduled for">{deliveryDate(req.delivery_date)}</DetailField><DetailField label="Recipient emailed">{req.recipient_notified_at ? `${date(req.recipient_notified_at)} WAT` : 'Not yet'}</DetailField></dl>
-          {team && req.recipient_email && <Button variant="outline" className="mt-5 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{req.recipient_notified_at ? 'Resend to recipient' : 'Send to recipient'}</Button>}
+          {team && req.recipient_email && !req.used_at && <Button variant="outline" className="mt-5 w-full gap-2 rounded-full border-primary/30 text-primary shadow-none" disabled={busy} onClick={() => act('send_to_recipient')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{req.recipient_notified_at ? 'Resend to recipient' : 'Send to recipient'}</Button>}
         </DetailPanel>
         <DetailPanel title="Payment">
           <dl><DetailField label="Status"><span className="capitalize">{req.payment_status || 'Not recorded'}</span></DetailField><DetailField label="Method"><span className="capitalize">{req.payment_method?.replaceAll('_', ' ') || 'Not recorded'}</span></DetailField><DetailField label="Invoice">{req.invoice_number}</DetailField><DetailField label="Reference">{req.payment_reference}</DetailField></dl>

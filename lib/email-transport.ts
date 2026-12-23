@@ -16,12 +16,22 @@ function cleanEnvValue(value?: string | null): string {
   return value.trim().replace(/^["']|["']$/g, '').trim()
 }
 
+/** An inline image (cid) or file sent with an email. */
+export interface EmailAttachment {
+  filename: string
+  content: Buffer
+  contentType: string
+  /** Content id, referenced from the HTML as cid:<id>. */
+  cid?: string
+}
+
 export interface ResendSendOptions {
   apiKey?: string
   from: string
   to: string
   subject: string
   html: string
+  attachments?: EmailAttachment[]
   maxAttempts?: number
   retryDelayMs?: number
   timeoutMs?: number
@@ -120,6 +130,17 @@ export async function sendViaResend(opts: ResendSendOptions): Promise<boolean> {
           to: recipients,
           subject: opts.subject,
           html: opts.html,
+          // Resend inline images: content_id is referenced as cid:<id>.
+          ...(opts.attachments?.length
+            ? {
+                attachments: opts.attachments.map((a) => ({
+                  filename: a.filename,
+                  content: a.content.toString('base64'),
+                  content_type: a.contentType,
+                  ...(a.cid ? { content_id: a.cid } : {}),
+                })),
+              }
+            : {}),
         }),
         signal: controller.signal,
       })
@@ -160,6 +181,7 @@ export interface TransactionalEmailRequest {
   to: string
   subject: string
   html: string
+  attachments?: EmailAttachment[]
   /** Optional explicit mode override (used by tests or callers). */
   providerMode?: EmailProviderMode
   /** Optional credential overrides (used by tests). */
@@ -173,6 +195,7 @@ export interface TransactionalEmailRequest {
     to: string
     subject: string
     html: string
+    attachments?: EmailAttachment[]
   }) => Promise<boolean>
   sendResend?: (opts: ResendSendOptions) => Promise<boolean>
 }
@@ -227,6 +250,7 @@ export async function sendTransactionalEmail(
         to: req.to,
         subject: req.subject,
         html: req.html,
+        ...(req.attachments?.length ? { attachments: req.attachments } : {}),
       })
       if (ok) return true
     } else if (provider === 'resend') {
@@ -236,6 +260,7 @@ export async function sendTransactionalEmail(
         to: req.to,
         subject: req.subject,
         html: req.html,
+        ...(req.attachments?.length ? { attachments: req.attachments } : {}),
       })
       if (ok) return true
     }

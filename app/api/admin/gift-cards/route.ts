@@ -7,8 +7,17 @@ import {
   ensureGiftCardSchema,
 } from '@/lib/gift-cards'
 import { reconcilePendingGiftCardTransactions } from '@/lib/reconcile-payments'
-import { buildGiftCardVerificationCode } from '@/lib/gift-card-verification'
+import { buildGiftCardVerificationCode, formatGiftCardUsedAt } from '@/lib/gift-card-verification'
 import { invalidateAfterQueueWrite } from '@/lib/stats-cache'
+import { query } from '@/lib/db'
+import { requireSameOrigin } from '@/lib/api-guard'
+import { getLocation } from '@/lib/booking'
+import {
+  giftCardUseRefusal,
+  markGiftCardUsed,
+  readGiftCardUse,
+  undoGiftCardUse,
+} from '@/lib/gift-card-redemption'
 
 export const dynamic = 'force-dynamic'
 
@@ -73,9 +82,11 @@ export async function GET(request: NextRequest) {
       SELECT
         gcr.*,
         u.first_name AS assigned_first_name,
-        u.last_name AS assigned_last_name
+        u.last_name AS assigned_last_name,
+        NULLIF(TRIM(CONCAT(ub.first_name, ' ', ub.last_name)), '') AS used_by_name
       FROM gift_card_requests gcr
       LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(gcr.assigned_to AS TEXT)
+      LEFT JOIN users ub ON CAST(ub.id AS TEXT) = CAST(gcr.used_by AS TEXT)
       WHERE (${status} = '' OR COALESCE(gcr.status, 'pending') = ${status || 'pending'})
       ORDER BY gcr.created_at DESC
       LIMIT ${limit} OFFSET ${offset}
@@ -124,8 +135,23 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Branch name for a booking location id; null when none was picked or it cannot be read. */
+async function resolveUseLocation(value: unknown): Promise<string | null | 'invalid'> {
+  if (value == null || value === '') return null
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(value.trim())) return 'invalid'
+  try {
+    const location = await getLocation(value.trim())
+    return location ? location.name : 'invalid'
+  } catch (err) {
+    console.warn('[admin/gift-cards] location lookup skipped:', err instanceof Error ? err.message : err)
+    return null
+  }
+}
+
 export async function PUT(request: NextRequest) {
   try {
+    const crossSite = requireSameOrigin(request)
+    if (crossSite) return crossSite
     const user = await requireAdminOrStaff()
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
@@ -159,10 +185,12 @@ export async function PUT(request: NextRequest) {
         if (!['pending', 'processing', 'approved', 'rejected', 'completed'].includes(value)) {
           return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
         }
+        // A used card stays approved or completed; undo the use first.
         const updated = (await sql`
           UPDATE gift_card_requests
           SET status = ${value}, updated_at = NOW()
           WHERE id::text = ${normalizedId}
+            AND (used_at IS NULL OR ${value} IN ('approved', 'completed'))
           RETURNING id, delivery_method, recipient_notified_at
         `) as Array<{
           id: number | string
@@ -170,6 +198,13 @@ export async function PUT(request: NextRequest) {
           recipient_notified_at: string | null
         }>
         if (updated.length === 0) {
+          const existing = await readGiftCardUse(query, normalizedId)
+          if (existing?.used_at) {
+            return NextResponse.json(
+              { error: 'This gift card has already been used. Undo the use before changing its status.' },
+              { status: 409 },
+            )
+          }
           return NextResponse.json({ error: 'Gift card request not found' }, { status: 404 })
         }
         await sql`
@@ -211,6 +246,13 @@ export async function PUT(request: NextRequest) {
       }
 
       case 'send_to_recipient': {
+        const current = await readGiftCardUse(query, normalizedId)
+        if (current?.used_at) {
+          return NextResponse.json(
+            { error: 'This gift card has already been used, so it was not sent again.' },
+            { status: 409 },
+          )
+        }
         const delivery = await deliverGiftCardToRecipient(normalizedId, { force: true })
         if (!delivery.record) {
           return NextResponse.json({ error: 'Gift card request not found' }, { status: 404 })
@@ -235,6 +277,40 @@ export async function PUT(request: NextRequest) {
         break
       }
 
+      case 'mark_used': {
+        const location = await resolveUseLocation(value)
+        if (location === 'invalid') {
+          return NextResponse.json({ error: 'Choose a branch from the list.' }, { status: 400 })
+        }
+        const result = await markGiftCardUsed(query, { id: normalizedId, userId: String(user.id), location })
+        if (!result.ok) {
+          const refusal = giftCardUseRefusal(result.reason)
+          return NextResponse.json({ error: refusal.error, use: result.card }, { status: refusal.status })
+        }
+        await sql`
+          INSERT INTO activity_log (staff_id, action_type, entity_type, entity_id, description)
+          VALUES (${user.id}, 'gift_card_marked_used', 'gift_card', ${normalizedId}, ${`Gift card marked as used${location ? ` at ${location}` : ''}`})
+        `.catch(() => {})
+        break
+      }
+
+      case 'undo_used': {
+        if (user.role !== 'admin') {
+          return NextResponse.json({ error: 'Only an admin can undo a use.' }, { status: 403 })
+        }
+        const result = await undoGiftCardUse(query, { id: normalizedId })
+        if (!result.ok) {
+          const refusal = giftCardUseRefusal(result.reason)
+          return NextResponse.json({ error: refusal.error }, { status: refusal.status })
+        }
+        const prev = result.previous
+        await sql`
+          INSERT INTO activity_log (staff_id, action_type, entity_type, entity_id, description)
+          VALUES (${user.id}, 'gift_card_use_undone', 'gift_card', ${normalizedId}, ${`Use undone (was marked used ${prev.used_at ? `${formatGiftCardUsedAt(prev.used_at)} WAT` : ''} by user ${prev.used_by ?? 'unknown'}${prev.used_location ? ` at ${prev.used_location}` : ''})`})
+        `.catch(() => {})
+        break
+      }
+
       default:
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
@@ -245,9 +321,11 @@ export async function PUT(request: NextRequest) {
       SELECT
         gcr.*,
         u.first_name AS assigned_first_name,
-        u.last_name AS assigned_last_name
+        u.last_name AS assigned_last_name,
+        NULLIF(TRIM(CONCAT(ub.first_name, ' ', ub.last_name)), '') AS used_by_name
       FROM gift_card_requests gcr
       LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(gcr.assigned_to AS TEXT)
+      LEFT JOIN users ub ON CAST(ub.id AS TEXT) = CAST(gcr.used_by AS TEXT)
       WHERE gcr.id::text = ${normalizedId}
       LIMIT 1
     `) as Array<Record<string, unknown>>
