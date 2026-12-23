@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import {
+  backfillPaidGiftCardRequests,
   deliverGiftCardToRecipient,
   ensureGiftCardSchema,
 } from '@/lib/gift-cards'
@@ -29,6 +30,17 @@ export async function GET(request: NextRequest) {
   try {
     await requireAdminOrStaff()
     await ensureGiftCardSchema()
+
+    // Restore any paid gift card whose row was never written (best effort,
+    // never blocks the list).
+    try {
+      const restored = await backfillPaidGiftCardRequests()
+      if (restored.created > 0) {
+        console.info('[admin/gift-cards] restored missing paid gift cards:', restored.created)
+      }
+    } catch (err) {
+      console.warn('[admin/gift-cards] backfill skipped:', err instanceof Error ? err.message : err)
+    }
 
     const searchParams = request.nextUrl.searchParams
     const status = (searchParams.get('status') || '').trim()
