@@ -23,13 +23,21 @@ export interface GiftCardUseRow {
   used_location: string | null
 }
 
-export type MarkGiftCardUsedResult =
-  | { ok: true; card: GiftCardUseRow }
-  | { ok: false; reason: 'not_found' | 'already_used' | 'not_redeemable'; card: GiftCardUseRow | null }
+// Plain objects, not discriminated unions: the repo's tsconfig is not strict,
+// so `if (!result.ok)` would not narrow a union.
+export interface MarkGiftCardUsedResult {
+  ok: boolean
+  /** Set when ok is false. */
+  reason: 'not_found' | 'already_used' | 'not_redeemable' | null
+  card: GiftCardUseRow | null
+}
 
-export type UndoGiftCardUseResult =
-  | { ok: true; previous: { used_at: string | Date | null; used_by: string | null; used_location: string | null } }
-  | { ok: false; reason: 'not_found' | 'not_used' }
+export interface UndoGiftCardUseResult {
+  ok: boolean
+  /** Set when ok is false. */
+  reason: 'not_found' | 'not_used' | null
+  previous: { used_at: string | Date | null; used_by: string | null; used_location: string | null } | null
+}
 
 /** Additive and idempotent; run by ensureGiftCardSchema and scripts/550-gift-card-used.sql. */
 export const GIFT_CARD_USE_SCHEMA_STATEMENTS = [
@@ -66,7 +74,7 @@ export async function markGiftCardUsed(
     [input.id, input.userId, input.location?.trim() || null],
   )
   const card = await readGiftCardUse(query, input.id)
-  if (updated.rows[0] && card) return { ok: true, card }
+  if (updated.rows[0] && card) return { ok: true, reason: null, card }
   if (!card) return { ok: false, reason: 'not_found', card: null }
   if (card.used_at) return { ok: false, reason: 'already_used', card }
   return { ok: false, reason: 'not_redeemable', card }
@@ -92,11 +100,12 @@ export async function undoGiftCardUse(query: GiftCardQuery, input: { id: string 
   if (row) {
     return {
       ok: true,
+      reason: null,
       previous: { used_at: row.previous_used_at, used_by: row.previous_used_by, used_location: row.previous_used_location },
     }
   }
   const exists = await query(`SELECT 1 FROM gift_card_requests WHERE id::text = $1::text LIMIT 1`, [input.id])
-  return { ok: false, reason: exists.rows[0] ? 'not_used' : 'not_found' }
+  return { ok: false, reason: exists.rows[0] ? 'not_used' : 'not_found', previous: null }
 }
 
 /** Plain words for each refusal, shown to reception as-is. */

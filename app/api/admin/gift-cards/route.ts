@@ -284,7 +284,7 @@ export async function PUT(request: NextRequest) {
         }
         const result = await markGiftCardUsed(query, { id: normalizedId, userId: String(user.id), location })
         if (!result.ok) {
-          const refusal = giftCardUseRefusal(result.reason)
+          const refusal = giftCardUseRefusal(result.reason ?? 'not_found')
           return NextResponse.json({ error: refusal.error, use: result.card }, { status: refusal.status })
         }
         await sql`
@@ -300,7 +300,7 @@ export async function PUT(request: NextRequest) {
         }
         const result = await undoGiftCardUse(query, { id: normalizedId })
         if (!result.ok) {
-          const refusal = giftCardUseRefusal(result.reason)
+          const refusal = giftCardUseRefusal(result.reason ?? 'not_found')
           return NextResponse.json({ error: refusal.error }, { status: refusal.status })
         }
         const prev = result.previous
