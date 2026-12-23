@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { sql, query } from './db'
 
 // Types
@@ -238,7 +239,7 @@ export async function creditWallet(
     // incrementing the wallet balance.
     const effectiveReference =
       paymentReference ||
-      `CRD_${Date.now()}_${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+      `CRD_${Date.now()}_${crypto.randomBytes(4).toString('hex').toUpperCase()}`
 
     const txResult = await query<Transaction>(
       `INSERT INTO transactions (
@@ -278,7 +279,7 @@ export async function debitWallet(
     const wallet = await getOrCreateWallet(userId)
     const debitReference =
       paymentReference ||
-      `DBT_${Date.now()}_${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+      `DBT_${Date.now()}_${crypto.randomBytes(4).toString('hex').toUpperCase()}`
 
     // Atomic balance guard + deduction + ledger creation in one Postgres
     // statement so concurrent requests can never overdraw the wallet or
@@ -361,7 +362,7 @@ export async function refundToWallet(
     )
 
     // Create refund transaction. `reference` is NOT NULL, so generate one.
-    const refundReference = `RFND_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    const refundReference = `RFND_${Date.now()}_${crypto.randomBytes(4).toString('hex').toUpperCase()}`
     const txResult = await query<Transaction>(
       `INSERT INTO transactions (
         user_id, wallet_id, type, amount, currency, status, 
@@ -937,18 +938,13 @@ export async function getAllAbandonedPayments(
 
 // Helper functions
 function generateRecoveryToken(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-  let token = ''
-  for (let i = 0; i < 32; i++) {
-    token += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return token
+  return crypto.randomBytes(24).toString('hex')
 }
 
 function generateInvoiceNumber(): string {
   const prefix = 'INV'
   const timestamp = Date.now().toString(36).toUpperCase()
-  const random = Math.random().toString(36).substring(2, 6).toUpperCase()
+  const random = crypto.randomBytes(3).toString('hex').toUpperCase()
   return `${prefix}-${timestamp}-${random}`
 }
 

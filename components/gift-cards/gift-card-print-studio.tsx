@@ -31,7 +31,7 @@ import {
 } from '@/lib/gift-card-templates'
 
 export interface GiftCardPrintStudioProps {
-  id: number
+  id: number | string
   verificationCode: string
   amount: number
   designId?: string | null
@@ -44,6 +44,7 @@ export interface GiftCardPrintStudioProps {
   personalMessage?: string | null
   issuedAt?: string | null
   compact?: boolean
+  verifyBasePath?: string
 }
 
 type ViewMode = 'front' | 'back' | 'both'
@@ -62,6 +63,7 @@ export function GiftCardPrintStudio({
   personalMessage,
   issuedAt,
   compact = false,
+  verifyBasePath,
 }: GiftCardPrintStudioProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('both')
   const [showSafeGuide, setShowSafeGuide] = useState(false)
@@ -77,7 +79,8 @@ export function GiftCardPrintStudio({
       ? window.location.origin
       : 'https://dermaspaceng.com'
   const verificationUrl = buildGiftCardVerificationUrl(origin, verificationCode)
-  const verifyPath = `/gift-cards/verify?code=${encodeURIComponent(verificationCode)}`
+  const basePath = verifyBasePath || '/gift-cards/verify'
+  const verifyPath = `${basePath}?code=${encodeURIComponent(verificationCode)}`
   const amountText = `₦${Math.max(0, Math.round(Number(amount) || 0)).toLocaleString('en-NG')}`
 
   const printInput = {

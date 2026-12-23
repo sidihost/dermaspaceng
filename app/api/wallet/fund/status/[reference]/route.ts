@@ -24,7 +24,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { getTransactionByReference } from '@/lib/wallet'
 import { finalizeWalletFunding } from '@/lib/wallet-funding'
-import { finalizeGiftCardPaystackPayment } from '@/lib/gift-cards'
+import {
+  ensureGiftCardRowForTransaction,
+  finalizeGiftCardPaystackPayment,
+} from '@/lib/gift-cards'
 import { verifyPayment, fromKobo } from '@/lib/paystack'
 
 type Status = 'pending' | 'completed' | 'failed' | 'expired'
@@ -55,7 +58,28 @@ export async function GET(
     let status: Status = 'pending'
     let reason: string | null = null
 
+    const rawMeta = tx.metadata as unknown
+    let meta: { type?: string; item_type?: string; channel?: string } = {}
+    if (typeof rawMeta === 'string') {
+      try {
+        meta = JSON.parse(rawMeta) || {}
+      } catch {
+        meta = {}
+      }
+    } else if (rawMeta && typeof rawMeta === 'object') {
+      meta = rawMeta as { type?: string; item_type?: string; channel?: string }
+    }
+    const txType =
+      meta.type ||
+      meta.item_type ||
+      ((tx.description || '').toLowerCase().includes('gift card') ? 'gift_card' : undefined)
+
     if (tx.status === 'completed') {
+      if (txType === 'gift_card') {
+        await ensureGiftCardRowForTransaction(tx).catch((err) => {
+          console.error('[wallet/fund/status] gift card repair failed:', err)
+        })
+      }
       status = 'completed'
     } else if (tx.status === 'failed') {
       status = 'failed'
@@ -64,39 +88,59 @@ export async function GET(
       status = 'expired'
     } else {
       try {
-        const txType = (tx.metadata as { type?: string } | null)?.type
         const v = await verifyPayment(reference)
         if (v?.data?.status === 'success') {
           const amount = fromKobo(v.data.amount)
-          const channelLabel =
-            (tx.metadata as { channel?: string } | null)?.channel ===
-            'bank_transfer'
-              ? 'Bank Transfer'
-              : 'Paystack'
-
-          if (txType === 'gift_card') {
-            const gcResult = await finalizeGiftCardPaystackPayment({
+          const expectedAmount = Number(tx.amount)
+          const currency = String(v.data.currency || '').toUpperCase()
+          if (
+            currency !== 'NGN' ||
+            !Number.isFinite(amount) ||
+            !Number.isFinite(expectedAmount) ||
+            expectedAmount <= 0 ||
+            amount < expectedAmount - 0.01
+          ) {
+            const { finalizePendingTransactionFailureOrCancel } = await import(
+              '@/lib/transaction-failure-notice'
+            )
+            reason = 'Payment currency or amount did not match order total'
+            await finalizePendingTransactionFailureOrCancel({
               transaction: tx,
-              paystackReference: v.data.reference,
-              amount,
+              nextStatus: 'failed',
+              reason,
               customerEmail: v.data.customer?.email,
-              channelLabel,
             })
-            status =
-              gcResult.finalized || gcResult.alreadyProcessed
-                ? 'completed'
-                : 'pending'
-          } else if (txType !== 'membership_subscription') {
-            const result = await finalizeWalletFunding({
-              userId: tx.user_id,
-              amount,
-              paymentReference: reference,
-              paystackReference: v.data.reference,
-              customerEmail: v.data.customer?.email,
-              channelLabel,
-            })
-            status =
-              result.credited || result.alreadyProcessed ? 'completed' : 'pending'
+            status = 'failed'
+          } else {
+            const channelLabel =
+              meta.channel === 'bank_transfer'
+                ? 'Bank Transfer'
+                : 'Paystack'
+
+            if (txType === 'gift_card') {
+              const gcResult = await finalizeGiftCardPaystackPayment({
+                transaction: tx,
+                paystackReference: v.data.reference,
+                amount,
+                customerEmail: v.data.customer?.email,
+                channelLabel,
+              })
+              status =
+                gcResult.finalized || gcResult.alreadyProcessed
+                  ? 'completed'
+                  : 'pending'
+            } else if (txType !== 'membership_subscription') {
+              const result = await finalizeWalletFunding({
+                userId: tx.user_id,
+                amount,
+                paymentReference: reference,
+                paystackReference: v.data.reference,
+                customerEmail: v.data.customer?.email,
+                channelLabel,
+              })
+              status =
+                result.credited || result.alreadyProcessed ? 'completed' : 'pending'
+            }
           }
         } else if (v?.data?.status === 'failed' || v?.data?.status === 'abandoned') {
           const isAbandoned = v.data.status === 'abandoned'

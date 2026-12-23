@@ -61,7 +61,10 @@ export async function GET(req: NextRequest) {
     }
 
     const sigCheck = verifyGiftCardCodeSignature(rawCode)
-    if (!sigCheck.validSyntax || !sigCheck.validSignature || !sigCheck.id) {
+    if (
+      !sigCheck.validSyntax ||
+      (!sigCheck.requiresRecordLookup && (!sigCheck.validSignature || !sigCheck.id))
+    ) {
       return NextResponse.json(
         {
           valid: false,
@@ -90,17 +93,49 @@ export async function GET(req: NextRequest) {
     }
 
     await ensureGiftCardSchema()
-    const result = await query<GiftCardRequestRecord>(
-      `SELECT id, amount, design, design_name, occasion, font, font_name,
-              recipient_name, recipient_email, sender_name,
-              status, payment_status, invoice_number, created_at
-         FROM gift_card_requests
-        WHERE id = $1
-        LIMIT 1`,
-      [sigCheck.id],
-    )
 
-    const record = result.rows[0]
+    let record: GiftCardRequestRecord | undefined
+    if (sigCheck.kind === 'uuid' && sigCheck.serialPrefix) {
+      const candidates = await query<GiftCardRequestRecord>(
+        `SELECT id, amount, design, design_name, occasion, font, font_name,
+                recipient_name, recipient_email, sender_name,
+                status, payment_status, invoice_number, created_at
+           FROM gift_card_requests
+          WHERE REPLACE(UPPER(id::text), '-', '') LIKE $1
+          LIMIT 10`,
+        [`${sigCheck.serialPrefix}%`],
+      )
+      if (candidates.rows.length > 0) {
+        record = candidates.rows.find(
+          (row) => verifyGiftCardCodeSignature(rawCode, undefined, row.id).validSignature,
+        )
+        if (!record) {
+          return NextResponse.json(
+            {
+              valid: false,
+              state: 'invalid_code',
+              code: sigCheck.normalized,
+              headline: 'Unverified Gift Card Code',
+              summary:
+                'This code does not match a valid Dermaspace gift card security signature. Check the code on the back of the card or contact reception.',
+            },
+            { status: 400 },
+          )
+        }
+      }
+    } else {
+      const result = await query<GiftCardRequestRecord>(
+        `SELECT id, amount, design, design_name, occasion, font, font_name,
+                recipient_name, recipient_email, sender_name,
+                status, payment_status, invoice_number, created_at
+           FROM gift_card_requests
+          WHERE id::text = $1::text
+          LIMIT 1`,
+        [String(sigCheck.id)],
+      )
+      record = result.rows[0]
+    }
+
     if (!record) {
       return NextResponse.json(
         {

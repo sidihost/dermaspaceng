@@ -5,7 +5,10 @@ import {
   updateTransactionStatus,
 } from '@/lib/wallet'
 import { finalizeWalletFunding } from '@/lib/wallet-funding'
-import { finalizeGiftCardPaystackPayment } from '@/lib/gift-cards'
+import {
+  ensureGiftCardRowForTransaction,
+  finalizeGiftCardPaystackPayment,
+} from '@/lib/gift-cards'
 import { finalizeMembershipPaystackPayment } from '@/lib/membership-activation'
 import { finalizePendingTransactionFailureOrCancel } from '@/lib/transaction-failure-notice'
 import { confirmBookingPayment, markBookingPaymentFailed, getBookingByReference } from '@/lib/booking'
@@ -58,14 +61,23 @@ export async function POST(request: NextRequest) {
 async function handleChargeSuccess(data: {
   reference: string
   amount: number
+  currency?: string
   customer: { email: string }
   metadata?: { user_id?: number; type?: string; booking_id?: string; booking_reference?: string }
 }) {
   try {
+    const currency = String(data.currency || 'NGN').toUpperCase()
+    if (currency !== 'NGN') {
+      console.error('[paystack-webhook] unexpected currency', currency, 'for reference', data.reference)
+      return
+    }
+
     if (data.metadata?.type === 'booking') {
       const result = await confirmBookingPayment({
         paymentReference: data.reference,
         paymentMethod: 'paystack',
+        paidKobo: Number(data.amount),
+        currency,
       })
       if (!result.bookingId) {
         console.error('[paystack-webhook] booking not found for reference', data.reference)
@@ -82,18 +94,50 @@ async function handleChargeSuccess(data: {
       return
     }
     
-    // Skip if already processed
+    const rawMeta = transaction.metadata as unknown
+    let metadata: { type?: string; item_type?: string; channel?: string } = {}
+    if (typeof rawMeta === 'string') {
+      try {
+        metadata = JSON.parse(rawMeta) || {}
+      } catch {
+        metadata = {}
+      }
+    } else if (rawMeta && typeof rawMeta === 'object') {
+      metadata = rawMeta as { type?: string; item_type?: string; channel?: string }
+    }
+    const txType = metadata.type || metadata.item_type || data.metadata?.type
+
+    // Skip if already processed — still repair any missing gift card row
     if (transaction.status === 'completed') {
+      if (txType === 'gift_card') {
+        await ensureGiftCardRowForTransaction(transaction, {
+          amount: fromKobo(data.amount),
+          customerEmail: data.customer?.email,
+          paystackReference: data.reference,
+        }).catch((err) => {
+          console.error('[paystack-webhook] gift card repair failed:', err)
+        })
+      }
       console.log('Transaction already processed:', data.reference)
       return
     }
     
     const amount = fromKobo(data.amount)
+    const expectedAmount = Number(transaction.amount)
+    if (!Number.isFinite(amount) || !Number.isFinite(expectedAmount) || expectedAmount <= 0 || amount < expectedAmount - 0.01) {
+      console.error('[paystack-webhook] underpayment rejected for', data.reference, { amount, expectedAmount })
+      await finalizePendingTransactionFailureOrCancel({
+        transaction,
+        nextStatus: 'failed',
+        reason: 'Payment amount did not match expected order total',
+        customerEmail: data.customer?.email,
+      })
+      return
+    }
+
     const userId = transaction.user_id
     
-    const metadata = transaction.metadata as { type?: string; channel?: string } | null
-    const txType = metadata?.type || data.metadata?.type
-    const channelLabel = metadata?.channel === 'bank_transfer' ? 'Bank Transfer' : 'Paystack'
+    const channelLabel = metadata.channel === 'bank_transfer' ? 'Bank Transfer' : 'Paystack'
 
     if (txType === 'wallet_funding' || (!txType && transaction.type === 'credit')) {
       const result = await finalizeWalletFunding({

@@ -7,6 +7,8 @@ import {
   resolveSupportId,
   staffDisplayName,
 } from '@/lib/live-chat'
+import { backfillMissingGiftCardRequestsFromTransactions } from '@/lib/gift-cards'
+import { reconcilePendingGiftCardTransactions } from '@/lib/reconcile-payments'
 
 
 // 60-second cache window. Admins reload the dashboard frequently while
@@ -82,12 +84,15 @@ async function computeAdminStats() {
       ) combined
     `
 
+    await reconcilePendingGiftCardTransactions({ limit: 5 }).catch(() => {})
+    await backfillMissingGiftCardRequestsFromTransactions({ limit: 50 }).catch(() => {})
+
     // Get gift card requests stats
     const giftCardsResult = await sql`
       SELECT 
         COUNT(*) as total,
-        COUNT(*) FILTER (WHERE status = 'pending') as pending,
-        SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END) as total_value
+        COUNT(*) FILTER (WHERE status IN ('pending', 'processing')) as pending,
+        SUM(CASE WHEN status IN ('approved', 'completed') OR payment_status = 'paid' THEN amount ELSE 0 END) as total_value
       FROM gift_card_requests
     `
 

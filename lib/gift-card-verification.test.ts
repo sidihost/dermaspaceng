@@ -130,3 +130,27 @@ test('masks recipient email without exposing full address publicly', () => {
   assert.equal(maskEmailForVerification('amaka.okafor@gmail.com'), 'am**********@gmail.com')
   assert.equal(maskEmailForVerification(null), null)
 })
+
+test('generates, extracts, and verifies UUID-based gift card codes without collisions', () => {
+  const uuidA = '2c18414b-15b0-4406-8ad2-76cb23324e40'
+  const uuidB = '2c18414b-9999-4406-8ad2-76cb23324e40'
+
+  const codeA = buildGiftCardVerificationCode(uuidA, TEST_SECRET)
+  const codeB = buildGiftCardVerificationCode(uuidB, TEST_SECRET)
+
+  assert.match(codeA, /^DSGC-U2C18414B-[0-9A-F]{10}$/)
+  assert.notEqual(codeA, codeB)
+
+  assert.equal(extractGiftCardCodeFromScan(`https://dermaspaceng.com/gift-cards/verify?code=${codeA}`), codeA)
+
+  const preCheck = verifyGiftCardCodeSignature(codeA, TEST_SECRET)
+  assert.equal(preCheck.validSyntax, true)
+  assert.equal(preCheck.requiresRecordLookup, true)
+  assert.equal(preCheck.validSignature, false)
+
+  const matched = verifyGiftCardCodeSignature(codeA, TEST_SECRET, uuidA)
+  assert.equal(matched.validSignature, true)
+
+  const crossCard = verifyGiftCardCodeSignature(codeA, TEST_SECRET, uuidB)
+  assert.equal(crossCard.validSignature, false)
+})

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sql } from '@/lib/db'
+import { isDatabaseConfigured, sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import {
+  backfillMissingGiftCardRequestsFromTransactions,
   deliverGiftCardToRecipient,
   ensureGiftCardSchema,
 } from '@/lib/gift-cards'
+import { reconcilePendingGiftCardTransactions } from '@/lib/reconcile-payments'
 import { buildGiftCardVerificationCode } from '@/lib/gift-card-verification'
+import { invalidateAfterQueueWrite } from '@/lib/stats-cache'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +19,7 @@ function authErrorStatus(error: unknown): number {
   return 500
 }
 
-function safeBuildVerificationCode(id: number): string | null {
+function safeBuildVerificationCode(id: number | string): string | null {
   try {
     return buildGiftCardVerificationCode(id)
   } catch (err) {
@@ -25,10 +28,40 @@ function safeBuildVerificationCode(id: number): string | null {
   }
 }
 
+function normalizeGiftCardRequestId(rawId: unknown): string | null {
+  if (typeof rawId === 'number') {
+    return Number.isInteger(rawId) && rawId > 0 ? String(rawId) : null
+  }
+  if (typeof rawId !== 'string') return null
+  const trimmed = rawId.trim()
+  if (/^\d{1,10}$/.test(trimmed)) {
+    return Number(trimmed) > 0 ? String(Number(trimmed)) : null
+  }
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
+    return trimmed
+  }
+  if (/^[a-zA-Z0-9_-]{4,64}$/.test(trimmed)) {
+    return trimmed
+  }
+  return null
+}
+
 export async function GET(request: NextRequest) {
   try {
     await requireAdminOrStaff()
+    if (!isDatabaseConfigured()) {
+      return NextResponse.json(
+        { error: 'Database is not configured. Please check DATABASE_URL.' },
+        { status: 503 },
+      )
+    }
     await ensureGiftCardSchema()
+    await reconcilePendingGiftCardTransactions({ limit: 5 }).catch((err) => {
+      console.warn('[admin/gift-cards] reconcile skipped:', err)
+    })
+    await backfillMissingGiftCardRequestsFromTransactions().catch((err) => {
+      console.warn('[admin/gift-cards] backfill skipped:', err)
+    })
 
     const searchParams = request.nextUrl.searchParams
     const status = (searchParams.get('status') || '').trim()
@@ -65,7 +98,7 @@ export async function GET(request: NextRequest) {
     const enrichedRequests = requests.map((row) => ({
       ...row,
       amount: Number(row.amount ?? 0),
-      verification_code: safeBuildVerificationCode(Number(row.id)),
+      verification_code: safeBuildVerificationCode(row.id as number | string),
     }))
 
     return NextResponse.json({
@@ -94,6 +127,12 @@ export async function GET(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const user = await requireAdminOrStaff()
+    if (!isDatabaseConfigured()) {
+      return NextResponse.json(
+        { error: 'Database is not configured. Please check DATABASE_URL.' },
+        { status: 503 },
+      )
+    }
     await ensureGiftCardSchema()
 
     const { requestId, action, value, notes } = await request.json()
@@ -105,8 +144,8 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    const numericId = Number(requestId)
-    if (!Number.isInteger(numericId) || numericId <= 0) {
+    const normalizedId = normalizeGiftCardRequestId(requestId)
+    if (!normalizedId) {
       return NextResponse.json(
         { error: 'Invalid gift card request ID' },
         { status: 400 },
@@ -123,10 +162,10 @@ export async function PUT(request: NextRequest) {
         const updated = (await sql`
           UPDATE gift_card_requests
           SET status = ${value}, updated_at = NOW()
-          WHERE id = ${numericId}
+          WHERE id::text = ${normalizedId}
           RETURNING id, delivery_method, recipient_notified_at
         `) as Array<{
-          id: number
+          id: number | string
           delivery_method: string | null
           recipient_notified_at: string | null
         }>
@@ -135,7 +174,7 @@ export async function PUT(request: NextRequest) {
         }
         await sql`
           INSERT INTO activity_log (staff_id, action_type, entity_type, entity_id, description)
-          VALUES (${user.id}, 'gift_card_status_changed', 'gift_card', ${String(numericId)}, ${`Status changed to ${value}`})
+          VALUES (${user.id}, 'gift_card_status_changed', 'gift_card', ${normalizedId}, ${`Status changed to ${value}`})
         `.catch(() => {})
 
         if (
@@ -143,7 +182,7 @@ export async function PUT(request: NextRequest) {
           !updated[0].recipient_notified_at &&
           String(updated[0].delivery_method || 'email').toLowerCase() !== 'download'
         ) {
-          const delivery = await deliverGiftCardToRecipient(numericId)
+          const delivery = await deliverGiftCardToRecipient(normalizedId)
           recipientEmailSent = delivery.sent
         }
         break
@@ -153,11 +192,11 @@ export async function PUT(request: NextRequest) {
         await sql`
           UPDATE gift_card_requests
           SET assigned_to = ${value != null ? String(value) : null}, updated_at = NOW()
-          WHERE id = ${numericId}
+          WHERE id::text = ${normalizedId}
         `
         await sql`
           INSERT INTO activity_log (staff_id, action_type, entity_type, entity_id, description)
-          VALUES (${user.id}, 'gift_card_assigned', 'gift_card', ${String(numericId)}, 'Gift card request assigned')
+          VALUES (${user.id}, 'gift_card_assigned', 'gift_card', ${normalizedId}, 'Gift card request assigned')
         `.catch(() => {})
         break
       }
@@ -166,13 +205,13 @@ export async function PUT(request: NextRequest) {
         await sql`
           UPDATE gift_card_requests
           SET notes = ${notes ?? null}, updated_at = NOW()
-          WHERE id = ${numericId}
+          WHERE id::text = ${normalizedId}
         `
         break
       }
 
       case 'send_to_recipient': {
-        const delivery = await deliverGiftCardToRecipient(numericId, { force: true })
+        const delivery = await deliverGiftCardToRecipient(normalizedId, { force: true })
         if (!delivery.record) {
           return NextResponse.json({ error: 'Gift card request not found' }, { status: 404 })
         }
@@ -191,7 +230,7 @@ export async function PUT(request: NextRequest) {
         recipientEmailSent = true
         await sql`
           INSERT INTO activity_log (staff_id, action_type, entity_type, entity_id, description)
-          VALUES (${user.id}, 'gift_card_sent_to_recipient', 'gift_card', ${String(numericId)}, ${`Gift card emailed to ${delivery.record.recipient_email}`})
+          VALUES (${user.id}, 'gift_card_sent_to_recipient', 'gift_card', ${normalizedId}, ${`Gift card emailed to ${delivery.record.recipient_email}`})
         `.catch(() => {})
         break
       }
@@ -200,6 +239,8 @@ export async function PUT(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
 
+    invalidateAfterQueueWrite().catch(() => {})
+
     const refreshed = (await sql`
       SELECT
         gcr.*,
@@ -207,7 +248,7 @@ export async function PUT(request: NextRequest) {
         u.last_name AS assigned_last_name
       FROM gift_card_requests gcr
       LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(gcr.assigned_to AS TEXT)
-      WHERE gcr.id = ${numericId}
+      WHERE gcr.id::text = ${normalizedId}
       LIMIT 1
     `) as Array<Record<string, unknown>>
 
@@ -215,7 +256,7 @@ export async function PUT(request: NextRequest) {
       ? {
           ...refreshed[0],
           amount: Number(refreshed[0].amount ?? 0),
-          verification_code: safeBuildVerificationCode(Number(refreshed[0].id)),
+          verification_code: safeBuildVerificationCode(refreshed[0].id as number | string),
         }
       : null
 

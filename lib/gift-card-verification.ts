@@ -4,6 +4,7 @@ import {
   canRoleVerifyGiftCard,
   extractGiftCardCodeFromScan,
   formatGiftCardSerial,
+  isNumericGiftCardId,
 } from './gift-card-code-helpers'
 import { getSigningSecret } from './server-secrets'
 
@@ -12,10 +13,14 @@ export {
   canRoleVerifyGiftCard,
   extractGiftCardCodeFromScan,
   formatGiftCardSerial,
+  isNumericGiftCardId,
 }
 
 export interface ParsedGiftCardCode {
-  id: number
+  id: number | string
+  kind: 'numeric' | 'uuid'
+  serial: string
+  serialPrefix: string | null
   tag: string
   normalized: string
 }
@@ -23,7 +28,10 @@ export interface ParsedGiftCardCode {
 export interface GiftCardSignatureCheck {
   validSyntax: boolean
   validSignature: boolean
-  id: number | null
+  requiresRecordLookup?: boolean
+  kind?: 'numeric' | 'uuid'
+  serialPrefix?: string | null
+  id: number | string | null
   normalized: string
 }
 
@@ -52,20 +60,22 @@ export function getGiftCardSigningSecret(): string {
 }
 
 export function computeGiftCardHmacTag(
-  id: number,
+  id: number | string,
   secret: string = getGiftCardSigningSecret(),
 ): string {
-  const safeId = Math.max(1, Math.floor(Number(id) || 0))
+  const payloadId = isNumericGiftCardId(id)
+    ? String(Math.max(1, Math.floor(Number(id) || 0)))
+    : String(id || '').trim().toLowerCase()
   return crypto
     .createHmac('sha256', secret)
-    .update(`dermaspace-gc-v1:${safeId}`)
+    .update(`dermaspace-gc-v1:${payloadId}`)
     .digest('hex')
     .slice(0, 10)
     .toUpperCase()
 }
 
 export function buildGiftCardVerificationCode(
-  id: number,
+  id: number | string,
   secret: string = getGiftCardSigningSecret(),
 ): string {
   return `${formatGiftCardSerial(id)}-${computeGiftCardHmacTag(id, secret)}`
@@ -76,23 +86,46 @@ export function parseGiftCardVerificationCode(
 ): ParsedGiftCardCode | null {
   if (!raw || typeof raw !== 'string') return null
   const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '')
-  const match = /^DSGC-(\d{1,10})-([0-9A-F]{10})$/.exec(cleaned)
-  if (!match) return null
 
-  const id = Number(match[1])
-  if (!Number.isSafeInteger(id) || id <= 0) return null
-
-  const tag = match[2]
-  return {
-    id,
-    tag,
-    normalized: `${formatGiftCardSerial(id)}-${tag}`,
+  const numericMatch = /^DSGC-(\d{1,10})-([0-9A-F]{10})$/.exec(cleaned)
+  if (numericMatch) {
+    const id = Number(numericMatch[1])
+    if (!Number.isSafeInteger(id) || id <= 0) return null
+    const serial = formatGiftCardSerial(id)
+    const tag = numericMatch[2]
+    return {
+      id,
+      kind: 'numeric',
+      serial,
+      serialPrefix: null,
+      tag,
+      normalized: `${serial}-${tag}`,
+    }
   }
+
+  const uuidMatch = /^DSGC-(U([0-9A-Z]{6,12}))-([0-9A-F]{10})$/.exec(cleaned)
+  if (uuidMatch) {
+    const serialToken = uuidMatch[1]
+    const serialPrefix = uuidMatch[2]
+    const tag = uuidMatch[3]
+    const serial = `DSGC-${serialToken}`
+    return {
+      id: serialToken,
+      kind: 'uuid',
+      serial,
+      serialPrefix,
+      tag,
+      normalized: `${serial}-${tag}`,
+    }
+  }
+
+  return null
 }
 
 export function verifyGiftCardCodeSignature(
   raw: string | null | undefined,
   secret: string = getGiftCardSigningSecret(),
+  recordId?: number | string,
 ): GiftCardSignatureCheck {
   const parsed = parseGiftCardVerificationCode(raw)
   if (!parsed) {
@@ -104,7 +137,31 @@ export function verifyGiftCardCodeSignature(
     }
   }
 
-  const expectedTag = computeGiftCardHmacTag(parsed.id, secret)
+  if (parsed.kind === 'uuid' && recordId === undefined) {
+    return {
+      validSyntax: true,
+      validSignature: false,
+      requiresRecordLookup: true,
+      kind: 'uuid',
+      serialPrefix: parsed.serialPrefix,
+      id: parsed.id,
+      normalized: parsed.normalized,
+    }
+  }
+
+  const targetId = recordId !== undefined ? recordId : parsed.id
+  if (recordId !== undefined && formatGiftCardSerial(recordId) !== parsed.serial) {
+    return {
+      validSyntax: true,
+      validSignature: false,
+      kind: parsed.kind,
+      serialPrefix: parsed.serialPrefix,
+      id: parsed.id,
+      normalized: parsed.normalized,
+    }
+  }
+
+  const expectedTag = computeGiftCardHmacTag(targetId, secret)
   const expectedBuf = Buffer.from(expectedTag, 'utf8')
   const actualBuf = Buffer.from(parsed.tag, 'utf8')
   const validSignature =
@@ -114,7 +171,9 @@ export function verifyGiftCardCodeSignature(
   return {
     validSyntax: true,
     validSignature,
-    id: parsed.id,
+    kind: parsed.kind,
+    serialPrefix: parsed.serialPrefix,
+    id: recordId !== undefined ? recordId : parsed.id,
     normalized: parsed.normalized,
   }
 }

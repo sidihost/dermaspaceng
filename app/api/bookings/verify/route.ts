@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 
     // First make sure the reference belongs to a booking owned by this user.
     const bookingRows = (await sql`
-      SELECT id, user_id, booking_reference, status, payment_status
+      SELECT id, user_id, booking_reference, status, payment_status, total_price_kobo
       FROM bookings WHERE payment_reference = ${reference} LIMIT 1
     `) as any[]
     const bookingRow = bookingRows[0]
@@ -67,9 +67,21 @@ export async function GET(request: NextRequest) {
     }
 
     if (verify.data.status === 'success') {
+      const currency = String(verify.data.currency || '').toUpperCase()
+      const paidKobo = Number(verify.data.amount)
+      const expectedKobo = Number(bookingRow.total_price_kobo ?? 0)
+      if (currency !== 'NGN' || !Number.isFinite(paidKobo) || expectedKobo <= 0 || paidKobo < expectedKobo) {
+        return NextResponse.json(
+          { status: 'failed', error: 'Paid amount or currency did not match booking total.' },
+          { status: 400 },
+        )
+      }
+
       await confirmBookingPayment({
         paymentReference: reference,
         paymentMethod: 'paystack',
+        paidKobo,
+        currency,
       })
       const booking = await getBookingByReference(bookingRow.booking_reference, user.id)
       return NextResponse.json({

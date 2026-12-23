@@ -51,16 +51,33 @@ export async function POST(request: Request) {
       transactionReference,
     } = data
 
-    const numericAmount = Math.round(Number(amount) || 0)
-    if (numericAmount <= 0 || !recipientName) {
+    const cleanRecipientName = String(recipientName || '').trim()
+    const cleanRecipientEmail = String(recipientEmail || '').trim()
+    const cleanDeliveryMethod = String(deliveryMethod || 'email').trim().toLowerCase()
+    const numericAmount = Number(amount)
+
+    if (
+      !Number.isFinite(numericAmount) ||
+      !Number.isInteger(numericAmount) ||
+      numericAmount < 100 ||
+      numericAmount > 10_000_000 ||
+      !cleanRecipientName
+    ) {
       return NextResponse.json(
-        { error: 'Gift card amount and recipient name are required' },
-        { status: 400 },
+        { error: 'A whole-naira gift card amount (min ₦100) and recipient name are required' },
+        { status: 400, headers: NO_STORE_HEADERS },
+      )
+    }
+
+    if (cleanDeliveryMethod !== 'download' && (!cleanRecipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanRecipientEmail))) {
+      return NextResponse.json(
+        { error: 'A valid recipient email address is required for email delivery' },
+        { status: 400, headers: NO_STORE_HEADERS },
       )
     }
 
     const fullSenderName =
-      senderName ||
+      String(senderName || '').trim() ||
       `${user.first_name || ''} ${user.last_name || ''}`.trim() ||
       'Customer'
 
@@ -68,29 +85,67 @@ export async function POST(request: Request) {
       if (!transactionReference || typeof transactionReference !== 'string') {
         return NextResponse.json(
           { error: 'A verified payment reference is required' },
-          { status: 400 },
+          { status: 400, headers: NO_STORE_HEADERS },
         )
       }
 
-      const tx = await getTransactionByReference(transactionReference)
+      const tx = await getTransactionByReference(transactionReference.trim())
       if (!tx || String(tx.user_id) !== String(user.user_id)) {
         return NextResponse.json(
           { error: 'Payment transaction not found' },
-          { status: 404 },
+          { status: 404, headers: NO_STORE_HEADERS },
         )
       }
 
       if (tx.status !== 'completed') {
         return NextResponse.json(
           { error: 'Payment has not completed yet' },
-          { status: 400 },
+          { status: 400, headers: NO_STORE_HEADERS },
+        )
+      }
+
+      // Prevent cross-feature replay (e.g., replaying wallet_funding credit or booking tx)
+      const rawMeta = tx.metadata as unknown
+      let metaObj: Record<string, unknown> = {}
+      if (typeof rawMeta === 'string') {
+        try {
+          metaObj = (JSON.parse(rawMeta) as Record<string, unknown>) || {}
+        } catch {
+          metaObj = {}
+        }
+      } else if (rawMeta && typeof rawMeta === 'object') {
+        metaObj = rawMeta as Record<string, unknown>
+      }
+      const metaType = String(metaObj.type || metaObj.item_type || '').toLowerCase()
+      const descLower = String(tx.description || '').toLowerCase()
+      const isGiftCardTx =
+        tx.type === 'debit' &&
+        (metaType === 'gift_card' || descLower.includes('gift card'))
+
+      if (!isGiftCardTx) {
+        return NextResponse.json(
+          { error: 'This payment reference is not a gift card purchase' },
+          { status: 400, headers: NO_STORE_HEADERS },
         )
       }
 
       if (Number(tx.amount) < numericAmount) {
         return NextResponse.json(
           { error: 'Payment amount does not match gift card value' },
-          { status: 400 },
+          { status: 400, headers: NO_STORE_HEADERS },
+        )
+      }
+
+      const txRef = tx.payment_reference || (tx as { reference?: string }).reference || transactionReference.trim()
+      const existingOrder = await query<{ id: string | number; user_id: string | null }>(
+        `SELECT id, user_id FROM gift_card_requests WHERE payment_reference = $1 LIMIT 1`,
+        [txRef],
+      ).catch(() => ({ rows: [] as Array<{ id: string | number; user_id: string | null }> }))
+
+      if (existingOrder.rows[0] && String(existingOrder.rows[0].user_id) !== String(user.user_id)) {
+        return NextResponse.json(
+          { error: 'This payment reference is already bound to another order' },
+          { status: 409, headers: NO_STORE_HEADERS },
         )
       }
 
@@ -114,32 +169,35 @@ export async function POST(request: Request) {
         },
         transaction: tx,
         itemDetails: {
-          amount: numericAmount,
+          amount: Math.round(Number(tx.amount)),
           design,
           designName,
           designGradient,
           occasion,
           font,
           fontName,
-          recipientName,
-          recipientEmail,
+          recipientName: cleanRecipientName,
+          recipientEmail: cleanRecipientEmail || undefined,
           recipientPhone,
           senderName: fullSenderName,
           senderEmail: user.user_email,
           personalMessage,
-          deliveryMethod,
+          deliveryMethod: cleanDeliveryMethod,
           deliveryDate,
         },
         invoiceNumber,
       })
 
-      return NextResponse.json({
-        success: true,
-        message: 'Gift card order confirmed',
-        request: saved,
-        transactionReference,
-        invoiceNumber,
-      })
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'Gift card order confirmed',
+          request: saved,
+          transactionReference,
+          invoiceNumber,
+        },
+        { headers: NO_STORE_HEADERS },
+      )
     }
 
     // Unpaid manual request fallback
@@ -153,13 +211,13 @@ export async function POST(request: Request) {
         occasion,
         font,
         fontName,
-        recipientName,
-        recipientEmail,
+        recipientName: cleanRecipientName,
+        recipientEmail: cleanRecipientEmail || undefined,
         recipientPhone,
         senderName: fullSenderName,
         senderEmail: user.user_email,
         personalMessage,
-        deliveryMethod,
+        deliveryMethod: cleanDeliveryMethod,
         deliveryDate,
       },
       status: 'pending',

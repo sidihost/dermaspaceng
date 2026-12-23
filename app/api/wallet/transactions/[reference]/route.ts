@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser, getUserById } from '@/lib/auth'
 import { getTransactionByReference, formatCurrency } from '@/lib/wallet'
 import { query } from '@/lib/db'
-import { ensureGiftCardSchema } from '@/lib/gift-cards'
+import {
+  ensureGiftCardRowForTransaction,
+  ensureGiftCardSchema,
+} from '@/lib/gift-cards'
 import { canAccessReceipt, isTeamMember } from '@/lib/receipt-access'
 
 export const dynamic = 'force-dynamic'
@@ -161,11 +164,49 @@ export async function GET(
         }
       }
       if (!giftCard) {
-        const meta = tx.metadata as {
-          type?: string
-          itemDetails?: Record<string, unknown>
-        } | null
-        if (meta?.type === 'gift_card' && meta.itemDetails) {
+        const rawMeta = tx.metadata as unknown
+        let meta: { type?: string; item_type?: string; itemDetails?: Record<string, unknown> } | null = null
+        if (typeof rawMeta === 'string') {
+          try {
+            meta = JSON.parse(rawMeta) as { type?: string; item_type?: string; itemDetails?: Record<string, unknown> }
+          } catch {
+            meta = null
+          }
+        } else if (rawMeta && typeof rawMeta === 'object') {
+          meta = rawMeta as { type?: string; item_type?: string; itemDetails?: Record<string, unknown> }
+        }
+        const isGiftCardTx =
+          meta?.type === 'gift_card' ||
+          meta?.item_type === 'gift_card' ||
+          (tx.description || '').toLowerCase().includes('gift card')
+
+        if (isGiftCardTx && tx.status === 'completed') {
+          const repaired = await ensureGiftCardRowForTransaction(tx, {
+            invoiceNumber: invoice?.invoice_number ?? null,
+          }).catch(() => null)
+          if (repaired?.request) {
+            giftCard = {
+              id: repaired.request.id,
+              recipient_name: repaired.request.recipient_name,
+              recipient_email: repaired.request.recipient_email,
+              sender_name: repaired.request.sender_name,
+              occasion: repaired.request.occasion,
+              design: repaired.request.design,
+              design_name: repaired.request.design_name,
+              font: repaired.request.font,
+              font_name: repaired.request.font_name,
+              personal_message: repaired.request.personal_message,
+              delivery_method: repaired.request.delivery_method,
+              delivery_date: repaired.request.delivery_date,
+              status: repaired.request.status,
+              payment_status: repaired.request.payment_status,
+              invoice_number: repaired.request.invoice_number,
+              recipient_notified_at: repaired.request.recipient_notified_at ?? null,
+            }
+          }
+        }
+
+        if (!giftCard && isGiftCardTx && meta?.itemDetails) {
           giftCard = {
             recipient_name: String(meta.itemDetails.recipientName || 'Recipient'),
             recipient_email: meta.itemDetails.recipientEmail ? String(meta.itemDetails.recipientEmail) : null,

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import Link from "next/link"
 import { playSound } from "@/lib/notification-sound"
 import { 
   Gift, 
@@ -37,6 +38,11 @@ interface ActivityItem {
   design?: string | null
   design_name?: string | null
   font_name?: string | null
+  payment_reference?: string | null
+  payment_method?: string | null
+  payment_status?: string | null
+  invoice_number?: string | null
+  recipient_notified_at?: string | null
   // Complaint specific
   subject?: string
   message?: string
@@ -134,6 +140,7 @@ export default function ActivityFeed() {
       rejected: { text: "text-gray-400", icon: <XCircle className="w-3 h-3" /> },
       cancelled: { text: "text-gray-400", icon: <XCircle className="w-3 h-3" /> },
       open: { text: "text-[#5A1D6A]", icon: <AlertCircle className="w-3 h-3" /> },
+      processing: { text: "text-[#9B4DB0]", icon: <RefreshCw className="w-3 h-3" /> },
       in_progress: { text: "text-[#9B4DB0]", icon: <RefreshCw className="w-3 h-3" /> },
     }
     return colors[status] || colors.pending
@@ -420,6 +427,35 @@ export default function ActivityFeed() {
                       </span>
                     </div>
                   )}
+                  {selectedItem.payment_status && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-sm text-gray-500 flex-shrink-0">Payment</span>
+                      <span className="text-sm text-gray-900 capitalize text-right min-w-0">
+                        {selectedItem.payment_status}
+                        {selectedItem.payment_method ? ` · ${selectedItem.payment_method.replace(/_/g, " ")}` : ""}
+                      </span>
+                    </div>
+                  )}
+                  {selectedItem.invoice_number && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-sm text-gray-500 flex-shrink-0">Invoice</span>
+                      <span className="text-sm text-gray-900 font-mono text-right min-w-0 break-all">
+                        {selectedItem.invoice_number}
+                      </span>
+                    </div>
+                  )}
+                  {selectedItem.payment_reference && (
+                    <div className="flex justify-between items-center gap-3 pt-1 border-t border-gray-200/70">
+                      <span className="text-sm text-gray-500 flex-shrink-0">Reference</span>
+                      <Link
+                        href={`/dashboard/transactions/${encodeURIComponent(selectedItem.payment_reference)}`}
+                        onClick={() => setSelectedItem(null)}
+                        className="text-sm font-mono text-[#7B2D8E] hover:underline text-right min-w-0 break-all"
+                      >
+                        {selectedItem.payment_reference}
+                      </Link>
+                    </div>
+                  )}
                 </div>
                 )
               })()}
@@ -483,7 +519,7 @@ export default function ActivityFeed() {
                     {["Submitted", "In Review", "Responded"].map((step, idx) => {
                       const isCompleted = (
                         (idx === 0) ||
-                        (idx === 1 && ["in_progress", "approved", "confirmed", "resolved", "completed", "rejected", "cancelled"].includes(selectedItem.status)) ||
+                        (idx === 1 && ["processing", "in_progress", "approved", "confirmed", "resolved", "completed", "rejected", "cancelled"].includes(selectedItem.status)) ||
                         (idx === 2 && ["approved", "confirmed", "resolved", "completed", "rejected", "cancelled"].includes(selectedItem.status))
                       )
                       return (
@@ -504,7 +540,7 @@ export default function ActivityFeed() {
                     <div 
                       className="h-full bg-[#7B2D8E] transition-all"
                       style={{ 
-                        width: ["in_progress"].includes(selectedItem.status) ? "50%" : 
+                        width: ["processing", "in_progress"].includes(selectedItem.status) ? "50%" : 
                                ["approved", "confirmed", "resolved", "completed", "rejected", "cancelled"].includes(selectedItem.status) ? "100%" : "0%" 
                       }}
                     />

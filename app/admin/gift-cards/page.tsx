@@ -15,7 +15,7 @@ import {
 import { GiftCardVerifyDialog } from '@/components/gift-cards/gift-card-verify-dialog'
 
 interface GiftCardRequest {
-  id: number
+  id: number | string
   user_id: string | null
   amount: number
   design: string

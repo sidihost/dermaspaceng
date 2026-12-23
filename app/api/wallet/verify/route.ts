@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyPayment, fromKobo } from '@/lib/paystack'
 import { getTransactionByReference } from '@/lib/wallet'
 import { finalizeWalletFunding } from '@/lib/wallet-funding'
-import { finalizeGiftCardPaystackPayment } from '@/lib/gift-cards'
+import {
+  ensureGiftCardRowForTransaction,
+  finalizeGiftCardPaystackPayment,
+} from '@/lib/gift-cards'
 import { finalizePendingTransactionFailureOrCancel } from '@/lib/transaction-failure-notice'
 import { getBaseUrl } from '@/lib/app-url'
 
@@ -58,20 +61,55 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const txType = (transaction.metadata as { type?: string } | null)?.type
+    const rawMeta = transaction.metadata as unknown
+    let meta: { type?: string; item_type?: string; channel?: string } = {}
+    if (typeof rawMeta === 'string') {
+      try {
+        meta = JSON.parse(rawMeta) || {}
+      } catch {
+        meta = {}
+      }
+    } else if (rawMeta && typeof rawMeta === 'object') {
+      meta = rawMeta as { type?: string; item_type?: string; channel?: string }
+    }
+    const txType = meta.type || meta.item_type
 
-    // Check if already processed
+    // Check if already processed — still repair any missing gift card row
     if (transaction.status === 'completed') {
+      if (txType === 'gift_card') {
+        await ensureGiftCardRowForTransaction(transaction, {
+          amount: fromKobo(data.amount),
+          customerEmail: data.customer?.email,
+          paystackReference: data.reference,
+        }).catch((err) => {
+          console.error('[wallet/verify] gift card repair failed:', err)
+        })
+      }
       return outcomeRedirect(paymentReference, txType, 'success')
     }
 
     if (data.status === 'success') {
       const amount = fromKobo(data.amount)
+      const expectedAmount = Number(transaction.amount)
+      const currency = String(data.currency || '').toUpperCase()
+      if (
+        currency !== 'NGN' ||
+        !Number.isFinite(amount) ||
+        !Number.isFinite(expectedAmount) ||
+        expectedAmount <= 0 ||
+        amount < expectedAmount - 0.01
+      ) {
+        await finalizePendingTransactionFailureOrCancel({
+          transaction,
+          nextStatus: 'failed',
+          reason: 'Payment currency or amount did not match order total',
+          customerEmail: data.customer?.email,
+        })
+        return outcomeRedirect(paymentReference, txType, 'failed')
+      }
+
       const channelLabel =
-        (transaction.metadata as { channel?: string } | null)?.channel ===
-        'bank_transfer'
-          ? 'Bank Transfer'
-          : 'Paystack'
+        meta.channel === 'bank_transfer' ? 'Bank Transfer' : 'Paystack'
 
       if (txType === 'gift_card') {
         await finalizeGiftCardPaystackPayment({
@@ -106,8 +144,7 @@ export async function GET(request: NextRequest) {
       data.status === 'abandoned' ||
       (((data.status as string) === 'ongoing' ||
         (data.status as string) === 'pending') &&
-        (transaction.metadata as { channel?: string } | null)?.channel !==
-          'bank_transfer')
+        meta.channel !== 'bank_transfer')
     ) {
       await finalizePendingTransactionFailureOrCancel({
         transaction,

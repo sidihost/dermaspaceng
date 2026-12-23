@@ -105,6 +105,7 @@ function ContinuePaymentContent() {
             amount: payment.amount,
             paymentType: payment.payment_type,
             description: getPaymentDescription(),
+            itemDetails: payment.item_details,
             recoveryToken: token
           })
         })
@@ -124,6 +125,8 @@ function ContinuePaymentContent() {
           body: JSON.stringify({
             amount: payment.amount,
             paymentType: payment.payment_type,
+            description: getPaymentDescription(),
+            itemDetails: payment.item_details,
             recoveryToken: token,
             callbackUrl: `${window.location.origin}/api/wallet/verify`
           })

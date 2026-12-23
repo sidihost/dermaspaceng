@@ -265,16 +265,16 @@ export async function GET(
       // successful debits = spend. Anything pending/failed ignored.
       safe(() => sql`
         SELECT
-          COUNT(*) FILTER (WHERE status = 'success')::int AS successful,
+          COUNT(*) FILTER (WHERE status = 'completed')::int AS successful,
           COALESCE(SUM(
             CASE
-              WHEN status = 'success' AND type = 'credit' THEN amount
+              WHEN status = 'completed' AND type = 'credit' THEN amount
               ELSE 0
             END
           ), 0)::numeric AS topped_up,
           COALESCE(SUM(
             CASE
-              WHEN status = 'success' AND type = 'debit' THEN amount
+              WHEN status = 'completed' AND type = 'debit' THEN amount
               ELSE 0
             END
           ), 0)::numeric AS spent

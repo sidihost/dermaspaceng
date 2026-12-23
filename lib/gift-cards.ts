@@ -1,4 +1,5 @@
-import { query } from './db'
+import crypto from 'node:crypto'
+import { isDatabaseConfigured, query } from './db'
 import { getUserById } from './auth'
 import {
   createInvoice,
@@ -11,6 +12,7 @@ import {
   sendGiftCardToRecipient,
 } from './email'
 import { sendInvoiceEmail } from './wallet-emails'
+import { invalidateAfterQueueWrite } from './stats-cache'
 
 export interface GiftCardDetailsInput {
   amount: number
@@ -31,7 +33,7 @@ export interface GiftCardDetailsInput {
 }
 
 export interface GiftCardRequestRecord {
-  id: number
+  id: number | string
   user_id: string | null
   amount: number
   design: string | null
@@ -59,13 +61,66 @@ export interface GiftCardRequestRecord {
 }
 
 let schemaReadyPromise: Promise<void> | null = null
+let paymentRefUniqueIndexReady = false
+let idRequiresExplicitUuid = false
+
+function parseTransactionMetadata(raw: unknown): Record<string, unknown> {
+  if (!raw) return {}
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  return typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+}
+
+function parseGiftCardDescription(description?: string | null): {
+  recipientName?: string
+  occasion?: string
+} {
+  if (!description) return {}
+  const parenMatch = description.match(/gift\s+card\s+for\s+(.+?)(?:\s*\(([^)]+)\))?$/i)
+  if (parenMatch) {
+    const rawRecipient = parenMatch[1]?.trim()
+    let recipientName = rawRecipient
+    let occasion = parenMatch[2]?.trim()
+    if (!occasion && rawRecipient && rawRecipient.includes(' - ')) {
+      const parts = rawRecipient.split(/\s+-\s+/)
+      if (parts.length >= 2) {
+        recipientName = parts.slice(0, -1).join(' - ').trim()
+        occasion = parts[parts.length - 1]?.trim()
+      }
+    }
+    return {
+      ...(recipientName ? { recipientName } : {}),
+      ...(occasion ? { occasion } : {}),
+    }
+  }
+  return {}
+}
+
+function isMissingOnConflictIndexError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { code?: string; message?: string }
+  if (e.code === '42P10') return true
+  const msg = String(e.message || '').toLowerCase()
+  return msg.includes('no unique or exclusion constraint matching the on conflict')
+}
+
+function getTransactionRef(tx: Partial<Transaction> & { reference?: string | null }): string | null {
+  const ref = tx.payment_reference || tx.reference || tx.paystack_reference || null
+  return ref ? String(ref).trim() || null : null
+}
 
 /**
  * Ensures `gift_card_requests` and payment-tracking columns exist in
  * live databases where SQL migrations haven't been re-run yet.
  */
 export async function ensureGiftCardSchema(): Promise<void> {
-  if (!process.env.DATABASE_URL) return
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return
   if (schemaReadyPromise) return schemaReadyPromise
 
   schemaReadyPromise = (async () => {
@@ -97,6 +152,16 @@ export async function ensureGiftCardSchema(): Promise<void> {
         )
       `)
       const alterStatements = [
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS design VARCHAR(50)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS design_name VARCHAR(100)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS design_gradient VARCHAR(100)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS occasion VARCHAR(50)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS font VARCHAR(50)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS font_name VARCHAR(100)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS recipient_phone VARCHAR(50)`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS personal_message TEXT`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS delivery_method VARCHAR(50) DEFAULT 'email'`,
+        `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS delivery_date DATE`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'pending'`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS assigned_to TEXT`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS notes TEXT`,
@@ -107,14 +172,52 @@ export async function ensureGiftCardSchema(): Promise<void> {
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS payment_status VARCHAR(50) DEFAULT 'unpaid'`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS invoice_number VARCHAR(100)`,
         `ALTER TABLE gift_card_requests ADD COLUMN IF NOT EXISTS recipient_notified_at TIMESTAMP`,
-        `CREATE UNIQUE INDEX IF NOT EXISTS idx_gift_card_requests_payment_ref ON gift_card_requests(payment_reference) WHERE payment_reference IS NOT NULL`,
+        `ALTER TABLE gift_card_requests ALTER COLUMN recipient_email DROP NOT NULL`,
       ]
+      let allColumnsOk = true
       for (const stmt of alterStatements) {
         try {
           await query(stmt)
         } catch (stmtErr) {
+          if (!stmt.includes('DROP NOT NULL')) {
+            allColumnsOk = false
+          }
           console.warn('[ensureGiftCardSchema] non-fatal schema step skipped:', stmt, stmtErr)
         }
+      }
+
+      try {
+        const idColRes = await query<{ data_type: string; column_default: string | null }>(
+          `SELECT data_type, column_default
+             FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'gift_card_requests'
+              AND column_name = 'id'
+            LIMIT 1`,
+        )
+        const idCol = idColRes.rows[0]
+        if (idCol) {
+          const dt = String(idCol.data_type || '').toLowerCase()
+          const hasDefault = Boolean(idCol.column_default && String(idCol.column_default).trim())
+          idRequiresExplicitUuid =
+            !hasDefault &&
+            (dt.includes('character') || dt === 'text' || dt === 'uuid')
+        }
+      } catch (probeErr) {
+        console.warn('[ensureGiftCardSchema] id column probe skipped:', probeErr)
+      }
+
+      try {
+        await query(
+          `CREATE UNIQUE INDEX IF NOT EXISTS idx_gift_card_requests_payment_ref ON gift_card_requests(payment_reference) WHERE payment_reference IS NOT NULL`,
+        )
+        paymentRefUniqueIndexReady = true
+      } catch (indexErr) {
+        paymentRefUniqueIndexReady = false
+        console.warn('[ensureGiftCardSchema] payment_reference unique index unavailable:', indexErr)
+      }
+      if (!allColumnsOk) {
+        schemaReadyPromise = null
       }
     } catch (err) {
       schemaReadyPromise = null
@@ -145,18 +248,19 @@ export function isImmediateEmailDelivery(
 }
 
 export async function deliverGiftCardToRecipient(
-  requestId: number,
+  requestId: number | string,
   opts: { force?: boolean } = {},
 ): Promise<{ sent: boolean; record: GiftCardRequestRecord | null }> {
   await ensureGiftCardSchema()
+  const requestIdStr = String(requestId)
 
   let row: GiftCardRequestRecord | null = null
   const wasClaimed = !opts.force
 
   if (opts.force) {
     const res = await query<GiftCardRequestRecord>(
-      `SELECT * FROM gift_card_requests WHERE id = $1 LIMIT 1`,
-      [requestId],
+      `SELECT * FROM gift_card_requests WHERE id::text = $1::text LIMIT 1`,
+      [requestIdStr],
     )
     row = res.rows[0] ?? null
   } else {
@@ -164,12 +268,12 @@ export async function deliverGiftCardToRecipient(
       `UPDATE gift_card_requests
           SET recipient_notified_at = NOW(),
               updated_at = NOW()
-        WHERE id = $1
+        WHERE id::text = $1::text
           AND recipient_notified_at IS NULL
           AND recipient_email IS NOT NULL
           AND TRIM(recipient_email) <> ''
         RETURNING *`,
-      [requestId],
+      [requestIdStr],
     )
     row = claim.rows[0] ?? null
   }
@@ -203,9 +307,9 @@ export async function deliverGiftCardToRecipient(
         `UPDATE gift_card_requests
             SET recipient_notified_at = NOW(),
                 updated_at = NOW()
-          WHERE id = $1
+          WHERE id::text = $1::text
           RETURNING *`,
-        [requestId],
+        [requestIdStr],
       )
       row = updated.rows[0] ?? row
     }
@@ -216,8 +320,8 @@ export async function deliverGiftCardToRecipient(
     await query(
       `UPDATE gift_card_requests
           SET recipient_notified_at = NULL
-        WHERE id = $1`,
-      [requestId],
+        WHERE id::text = $1::text`,
+      [requestIdStr],
     ).catch(() => {})
   }
 
@@ -247,98 +351,340 @@ export async function upsertGiftCardRequest(opts: {
 
   const amountInt = Math.max(1, Math.round(Number(details.amount) || 0))
   const cleanDeliveryDate = normalizeDeliveryDate(details.deliveryDate)
+  const safeRecipientName = String(details.recipientName || '').trim() || 'Recipient'
+  const safeRecipientEmail = String(details.recipientEmail || '').trim()
+  const safeSenderName = String(details.senderName || '').trim() || 'Customer'
+  const safeSenderEmail = String(details.senderEmail || '').trim()
+
+  const insertColumns = [
+    ...(idRequiresExplicitUuid ? ['id'] : []),
+    'user_id',
+    'amount',
+    'design',
+    'design_name',
+    'design_gradient',
+    'occasion',
+    'font',
+    'font_name',
+    'recipient_name',
+    'recipient_email',
+    'recipient_phone',
+    'sender_name',
+    'sender_email',
+    'personal_message',
+    'delivery_method',
+    'delivery_date',
+    'status',
+    ...(paymentReference ? ['payment_reference'] : []),
+    'payment_method',
+    'payment_status',
+    'invoice_number',
+  ]
+
+  const baseValues: unknown[] = [
+    ...(idRequiresExplicitUuid ? [crypto.randomUUID()] : []),
+    userId,
+    amountInt,
+    details.design || null,
+    details.designName || null,
+    details.designGradient || null,
+    details.occasion || null,
+    details.font || null,
+    details.fontName || null,
+    safeRecipientName,
+    safeRecipientEmail,
+    details.recipientPhone || null,
+    safeSenderName,
+    safeSenderEmail,
+    details.personalMessage || null,
+    details.deliveryMethod || 'email',
+    cleanDeliveryDate,
+    status,
+    ...(paymentReference ? [paymentReference] : []),
+    paymentMethod,
+    paymentStatus,
+    invoiceNumber,
+  ]
+
+  const placeholders = baseValues.map((_, idx) => `$${idx + 1}`).join(', ')
 
   if (paymentReference) {
-    const inserted = await query<GiftCardRequestRecord>(
-      `INSERT INTO gift_card_requests (
-        user_id, amount, design, design_name, design_gradient, occasion,
-        font, font_name, recipient_name, recipient_email, recipient_phone,
-        sender_name, sender_email, personal_message, delivery_method,
-        delivery_date, status, payment_reference, payment_method,
-        payment_status, invoice_number
-      ) VALUES (
-        $1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $11,
-        $12, $13, $14, $15,
-        $16, $17, $18, $19,
-        $20, $21
-      )
-      ON CONFLICT (payment_reference) WHERE payment_reference IS NOT NULL DO NOTHING
-      RETURNING *`,
-      [
-        userId,
-        amountInt,
-        details.design || null,
-        details.designName || null,
-        details.designGradient || null,
-        details.occasion || null,
-        details.font || null,
-        details.fontName || null,
-        details.recipientName,
-        details.recipientEmail || null,
-        details.recipientPhone || null,
-        details.senderName || null,
-        details.senderEmail || null,
-        details.personalMessage || null,
-        details.deliveryMethod || 'email',
-        cleanDeliveryDate,
-        status,
-        paymentReference,
-        paymentMethod,
-        paymentStatus,
-        invoiceNumber,
-      ],
-    )
+    if (paymentRefUniqueIndexReady) {
+      try {
+        const inserted = await query<GiftCardRequestRecord>(
+          `INSERT INTO gift_card_requests (${insertColumns.join(', ')})
+           VALUES (${placeholders})
+           ON CONFLICT (payment_reference) WHERE payment_reference IS NOT NULL DO NOTHING
+           RETURNING *`,
+          baseValues,
+        )
 
-    if (inserted.rows[0]) {
-      return { request: inserted.rows[0], created: true }
+        if (inserted.rows[0]) {
+          invalidateAfterQueueWrite().catch(() => {})
+          return { request: inserted.rows[0], created: true }
+        }
+
+        const existing = await query<GiftCardRequestRecord>(
+          `SELECT * FROM gift_card_requests WHERE payment_reference = $1 LIMIT 1`,
+          [paymentReference],
+        )
+        return { request: existing.rows[0] ?? null, created: false }
+      } catch (err) {
+        if (!isMissingOnConflictIndexError(err)) {
+          throw err
+        }
+        paymentRefUniqueIndexReady = false
+        console.warn('[upsertGiftCardRequest] falling back without ON CONFLICT index:', err)
+      }
     }
 
     const existing = await query<GiftCardRequestRecord>(
       `SELECT * FROM gift_card_requests WHERE payment_reference = $1 LIMIT 1`,
       [paymentReference],
     )
-    return { request: existing.rows[0] ?? null, created: false }
+    if (existing.rows[0]) {
+      return { request: existing.rows[0], created: false }
+    }
+
+    const inserted = await query<GiftCardRequestRecord>(
+      `INSERT INTO gift_card_requests (${insertColumns.join(', ')})
+       VALUES (${placeholders})
+       RETURNING *`,
+      baseValues,
+    )
+    if (inserted.rows[0]) {
+      invalidateAfterQueueWrite().catch(() => {})
+    }
+    return { request: inserted.rows[0] ?? null, created: Boolean(inserted.rows[0]) }
   }
 
   const inserted = await query<GiftCardRequestRecord>(
-    `INSERT INTO gift_card_requests (
-      user_id, amount, design, design_name, design_gradient, occasion,
-      font, font_name, recipient_name, recipient_email, recipient_phone,
-      sender_name, sender_email, personal_message, delivery_method,
-      delivery_date, status, payment_method, payment_status, invoice_number
-    ) VALUES (
-      $1, $2, $3, $4, $5, $6,
-      $7, $8, $9, $10, $11,
-      $12, $13, $14, $15,
-      $16, $17, $18, $19, $20
-    )
-    RETURNING *`,
-    [
-      userId,
-      amountInt,
-      details.design || null,
-      details.designName || null,
-      details.designGradient || null,
-      details.occasion || null,
-      details.font || null,
-      details.fontName || null,
-      details.recipientName,
-      details.recipientEmail || null,
-      details.recipientPhone || null,
-      details.senderName || null,
-      details.senderEmail || null,
-      details.personalMessage || null,
-      details.deliveryMethod || 'email',
-      cleanDeliveryDate,
-      status,
-      paymentMethod,
-      paymentStatus,
-      invoiceNumber,
-    ],
+    `INSERT INTO gift_card_requests (${insertColumns.join(', ')})
+     VALUES (${placeholders})
+     RETURNING *`,
+    baseValues,
   )
 
+  if (inserted.rows[0]) {
+    invalidateAfterQueueWrite().catch(() => {})
+  }
   return { request: inserted.rows[0] ?? null, created: true }
+}
+
+/**
+ * Ensures a paid gift card `transactions` row has a corresponding row in
+ * `gift_card_requests`. Safe and idempotent to call on retries, admin loads,
+ * and user history loads so previously stranded paid orders recover automatically.
+ */
+export async function ensureGiftCardRowForTransaction(
+  transaction: Transaction & { reference?: string | null },
+  opts: {
+    amount?: number
+    customerEmail?: string
+    paystackReference?: string
+    invoiceNumber?: string | null
+  } = {},
+): Promise<{ request: GiftCardRequestRecord | null; created: boolean }> {
+  await ensureGiftCardSchema()
+
+  const paymentReference = getTransactionRef(transaction) || opts.paystackReference || String(transaction.id)
+  const altRef = transaction.paystack_reference || opts.paystackReference || null
+
+  try {
+    const existing = await query<GiftCardRequestRecord>(
+      `SELECT * FROM gift_card_requests
+        WHERE payment_reference = $1
+           OR ($2::text IS NOT NULL AND payment_reference = $2::text)
+        LIMIT 1`,
+      [paymentReference, altRef],
+    )
+    if (existing.rows[0]) {
+      return { request: existing.rows[0], created: false }
+    }
+  } catch (err) {
+    console.warn('[ensureGiftCardRowForTransaction] lookup failed:', err)
+  }
+
+  const meta = parseTransactionMetadata(transaction.metadata)
+  const nestedDetails =
+    meta.itemDetails && typeof meta.itemDetails === 'object'
+      ? (meta.itemDetails as Record<string, unknown>)
+      : meta
+  const parsedDesc = parseGiftCardDescription(transaction.description)
+
+  let user: Awaited<ReturnType<typeof getUserById>> = null
+  try {
+    user = await getUserById(String(transaction.user_id))
+  } catch {
+    user = null
+  }
+
+  let invoiceNumber = opts.invoiceNumber ?? null
+  if (!invoiceNumber && transaction.id) {
+    try {
+      const invRes = await query<{ invoice_number: string }>(
+        `SELECT invoice_number FROM invoices WHERE transaction_id = $1 LIMIT 1`,
+        [transaction.id],
+      )
+      invoiceNumber = invRes.rows[0]?.invoice_number ?? null
+    } catch {
+      invoiceNumber = null
+    }
+  }
+
+  const finalAmount = Math.max(
+    1,
+    Math.round(Number(opts.amount ?? nestedDetails.amount ?? transaction.amount) || 0),
+  )
+  const fullSenderName =
+    String(nestedDetails.senderName || '').trim() ||
+    (user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '') ||
+    'Customer'
+  const senderEmail =
+    user?.email ||
+    String(nestedDetails.senderEmail || '').trim() ||
+    opts.customerEmail ||
+    ''
+  const recipientName =
+    String(nestedDetails.recipientName || '').trim() ||
+    parsedDesc.recipientName ||
+    'Recipient'
+  const occasion =
+    String(nestedDetails.occasion || '').trim() ||
+    parsedDesc.occasion ||
+    'Gift Card'
+  const designName = String(nestedDetails.designName || nestedDetails.design || 'Custom Design')
+
+  const details: GiftCardDetailsInput = {
+    amount: finalAmount,
+    design: nestedDetails.design ? String(nestedDetails.design) : undefined,
+    designName,
+    designGradient: nestedDetails.designGradient ? String(nestedDetails.designGradient) : undefined,
+    occasion,
+    font: nestedDetails.font ? String(nestedDetails.font) : undefined,
+    fontName: nestedDetails.fontName ? String(nestedDetails.fontName) : undefined,
+    recipientName,
+    recipientEmail: nestedDetails.recipientEmail ? String(nestedDetails.recipientEmail) : undefined,
+    recipientPhone: nestedDetails.recipientPhone ? String(nestedDetails.recipientPhone) : undefined,
+    senderName: fullSenderName,
+    senderEmail: senderEmail || undefined,
+    personalMessage: nestedDetails.personalMessage ? String(nestedDetails.personalMessage) : undefined,
+    deliveryMethod: nestedDetails.deliveryMethod ? String(nestedDetails.deliveryMethod) : 'email',
+    deliveryDate: nestedDetails.deliveryDate ? String(nestedDetails.deliveryDate) : null,
+  }
+
+  return upsertGiftCardRequest({
+    userId: String(transaction.user_id),
+    details,
+    status: 'processing',
+    paymentReference,
+    paymentMethod: transaction.payment_method || 'paystack',
+    paymentStatus: 'paid',
+    invoiceNumber,
+  })
+}
+
+/**
+ * Scans completed gift card transactions that lack a `gift_card_requests` row
+ * and silently backfills them so neither admins nor customers ever miss a paid order.
+ */
+export async function backfillMissingGiftCardRequestsFromTransactions(opts: {
+  userId?: string | number
+  limit?: number
+} = {}): Promise<number> {
+  if (!isDatabaseConfigured(process.env.DATABASE_URL)) return 0
+  await ensureGiftCardSchema()
+
+  const limit = Math.max(1, Math.min(100, opts.limit ?? 50))
+  const hasUserFilter = opts.userId !== undefined && opts.userId !== null && String(opts.userId).trim() !== ''
+
+  const missingSql = hasUserFilter
+    ? `SELECT t.*, t.reference AS payment_reference
+         FROM transactions t
+        WHERE t.status = 'completed'
+          AND t.user_id::text = $1::text
+          AND (
+            COALESCE(t.metadata->>'type', '') = 'gift_card'
+            OR COALESCE(t.metadata->>'item_type', '') = 'gift_card'
+            OR LOWER(COALESCE(t.description, '')) LIKE '%gift card%'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM gift_card_requests gcr
+             WHERE gcr.payment_reference = t.reference
+                OR (t.paystack_reference IS NOT NULL AND gcr.payment_reference = t.paystack_reference)
+          )
+        ORDER BY t.created_at DESC
+        LIMIT $2`
+    : `SELECT t.*, t.reference AS payment_reference
+         FROM transactions t
+        WHERE t.status = 'completed'
+          AND (
+            COALESCE(t.metadata->>'type', '') = 'gift_card'
+            OR COALESCE(t.metadata->>'item_type', '') = 'gift_card'
+            OR LOWER(COALESCE(t.description, '')) LIKE '%gift card%'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM gift_card_requests gcr
+             WHERE gcr.payment_reference = t.reference
+                OR (t.paystack_reference IS NOT NULL AND gcr.payment_reference = t.paystack_reference)
+          )
+        ORDER BY t.created_at DESC
+        LIMIT $1`
+
+  const params = hasUserFilter ? [String(opts.userId), limit] : [limit]
+
+  let rows: Array<Transaction & { reference?: string | null }> = []
+  try {
+    const res = await query<Transaction & { reference?: string | null }>(missingSql, params)
+    rows = res.rows
+  } catch (err) {
+    console.warn('[backfillMissingGiftCardRequests] json query failed, trying description fallback:', err)
+    try {
+      const fallbackSql = hasUserFilter
+        ? `SELECT t.*, t.reference AS payment_reference
+             FROM transactions t
+            WHERE t.status = 'completed'
+              AND t.user_id::text = $1::text
+              AND LOWER(COALESCE(t.description, '')) LIKE '%gift card%'
+              AND NOT EXISTS (
+                SELECT 1 FROM gift_card_requests gcr
+                 WHERE gcr.payment_reference = t.reference
+                    OR (t.paystack_reference IS NOT NULL AND gcr.payment_reference = t.paystack_reference)
+              )
+            ORDER BY t.created_at DESC
+            LIMIT $2`
+        : `SELECT t.*, t.reference AS payment_reference
+             FROM transactions t
+            WHERE t.status = 'completed'
+              AND LOWER(COALESCE(t.description, '')) LIKE '%gift card%'
+              AND NOT EXISTS (
+                SELECT 1 FROM gift_card_requests gcr
+                 WHERE gcr.payment_reference = t.reference
+                    OR (t.paystack_reference IS NOT NULL AND gcr.payment_reference = t.paystack_reference)
+              )
+            ORDER BY t.created_at DESC
+            LIMIT $1`
+      const fallbackRes = await query<Transaction & { reference?: string | null }>(fallbackSql, params)
+      rows = fallbackRes.rows
+    } catch (fallbackErr) {
+      console.warn('[backfillMissingGiftCardRequests] fallback failed:', fallbackErr)
+      return 0
+    }
+  }
+
+  let recovered = 0
+  for (const tx of rows) {
+    try {
+      const result = await ensureGiftCardRowForTransaction(tx)
+      if (result.created) recovered++
+    } catch (err) {
+      console.error('[backfillMissingGiftCardRequests] failed for tx', tx.id, err)
+    }
+  }
+  if (recovered > 0) {
+    invalidateAfterQueueWrite().catch(() => {})
+  }
+  return recovered
 }
 
 /**
@@ -380,10 +726,22 @@ export async function finalizeGiftCardPaystackPayment({
   )
 
   if (claim.rows.length === 0) {
+    let repairedRequest: GiftCardRequestRecord | null = null
+    try {
+      const repaired = await ensureGiftCardRowForTransaction(transaction, {
+        amount,
+        customerEmail,
+        paystackReference,
+      })
+      repairedRequest = repaired.request
+    } catch (repairErr) {
+      console.error('[finalizeGiftCardPaystackPayment] repair on alreadyProcessed failed:', repairErr)
+    }
     return {
       finalized: false,
       alreadyProcessed: true,
       transaction,
+      giftCardRequest: repairedRequest,
     }
   }
 
@@ -392,10 +750,11 @@ export async function finalizeGiftCardPaystackPayment({
     claimedTx.payment_reference || paystackReference || String(claimedTx.id)
   const finalAmount = Math.round(Number(amount ?? claimedTx.amount) || 0)
 
-  const meta = (claimedTx.metadata || {}) as {
-    itemDetails?: Record<string, unknown>
-  }
-  const rawDetails = meta.itemDetails || {}
+  const meta = parseTransactionMetadata(claimedTx.metadata)
+  const rawDetails =
+    meta.itemDetails && typeof meta.itemDetails === 'object'
+      ? (meta.itemDetails as Record<string, unknown>)
+      : meta
 
   const user = await getUserById(String(claimedTx.user_id))
   const fullSenderName =

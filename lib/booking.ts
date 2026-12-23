@@ -636,6 +636,8 @@ export async function createPendingBooking(
 export async function confirmBookingPayment(args: {
   paymentReference: string
   paymentMethod: 'wallet' | 'paystack'
+  paidKobo?: number
+  currency?: string
 }): Promise<{ confirmed: boolean; bookingId: string | null }> {
   const rows = (await sql`
     SELECT id, status, payment_status, voucher_id, voucher_code,
@@ -650,6 +652,18 @@ export async function confirmBookingPayment(args: {
 
   if (row.payment_status === 'paid' && row.status === 'confirmed') {
     return { confirmed: false, bookingId: row.id }
+  }
+
+  if (args.currency && args.currency.toUpperCase() !== 'NGN') {
+    console.error('[confirmBookingPayment] unexpected currency:', args.currency, 'for', args.paymentReference)
+    return { confirmed: false, bookingId: row.id }
+  }
+  if (typeof args.paidKobo === 'number') {
+    const expectedKobo = Number(row.total_price_kobo ?? 0)
+    if (!Number.isFinite(args.paidKobo) || expectedKobo <= 0 || args.paidKobo < expectedKobo) {
+      console.error('[confirmBookingPayment] underpayment rejected for', args.paymentReference, { paidKobo: args.paidKobo, expectedKobo })
+      return { confirmed: false, bookingId: row.id }
+    }
   }
 
   // Atomic claim. The booking webhook AND the /verify redirect (and

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { initializePayment, generateReference, toKobo } from '@/lib/paystack'
+import { getPaystackSecretKey, initializePayment, generateReference, toKobo } from '@/lib/paystack'
 import {
   createPendingTransaction,
   createAbandonedPayment,
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!process.env.PAYSTACK_SECRET_KEY) {
+    if (!getPaystackSecretKey()) {
       return NextResponse.json(
         {
           error:

@@ -24,6 +24,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import {
+  getPaystackSecretKey,
   initializeBankTransfer,
   generateReference,
   toKobo,
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!process.env.PAYSTACK_SECRET_KEY) {
+    if (!getPaystackSecretKey()) {
       return NextResponse.json(
         { error: 'Payments are not configured yet. Please contact support.' },
         { status: 503 },

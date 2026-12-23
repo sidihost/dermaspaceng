@@ -87,7 +87,7 @@ export async function GET() {
     ] = await Promise.all([
       safeCount(sql`
         SELECT COUNT(*) as count FROM gift_card_requests
-         WHERE status = 'pending'
+         WHERE status IN ('pending', 'processing')
       `),
       safeCount(sql`
         SELECT COUNT(*) as count FROM contact_messages
@@ -125,7 +125,7 @@ export async function GET() {
                status,
                created_at
           FROM gift_card_requests
-         WHERE status = 'pending'
+         WHERE status IN ('pending', 'processing')
          ORDER BY created_at DESC
          LIMIT 3
       `) as RecentItem[]
@@ -207,7 +207,7 @@ export async function GET() {
           FROM transactions t
           LEFT JOIN users u ON u.id = t.user_id
          WHERE t.status = 'completed'
-           AND t.type = 'credit'
+           AND (t.type = 'credit' OR COALESCE(t.payment_method, '') <> 'wallet')
          ORDER BY t.created_at DESC
          LIMIT 10
       `) as any[]
@@ -276,7 +276,7 @@ export async function GET() {
         SELECT COALESCE(SUM(amount), 0)::float AS total
           FROM transactions
          WHERE status = 'completed'
-           AND type = 'credit'
+           AND (type = 'credit' OR COALESCE(payment_method, '') <> 'wallet')
            AND created_at >= CURRENT_DATE
       `) as any[]
       todayRevenue = Number(r[0]?.total ?? 0)

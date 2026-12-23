@@ -5,6 +5,8 @@ import {
   getTransactionStats,
   formatCurrency 
 } from '@/lib/wallet'
+import { backfillMissingGiftCardRequestsFromTransactions } from '@/lib/gift-cards'
+import { reconcilePendingGiftCardTransactions } from '@/lib/reconcile-payments'
 
 // GET /api/admin/transactions - Get all transactions (staff & admin)
 export async function GET(request: NextRequest) {
@@ -18,6 +20,9 @@ export async function GET(request: NextRequest) {
     if (user.role !== 'admin' && user.role !== 'staff') {
       return NextResponse.json({ error: 'Staff or admin access required' }, { status: 403 })
     }
+
+    await reconcilePendingGiftCardTransactions({ limit: 5 }).catch(() => {})
+    await backfillMissingGiftCardRequestsFromTransactions({ limit: 20 }).catch(() => {})
     
     const searchParams = request.nextUrl.searchParams
     const limit = parseInt(searchParams.get('limit') || '50', 10)

@@ -19,8 +19,9 @@ import {
   getPendingFailureNoticeTransactions,
   retryPendingFailureNotice,
 } from './transaction-failure-notice'
+import { query, isDatabaseConfigured } from './db'
 import { classifyPaystackStatusForReconcile } from './payment-reconcile-policy'
-import { verifyPayment, fromKobo } from './paystack'
+import { getPaystackSecretKey, verifyPayment, fromKobo } from './paystack'
 
 export interface ReconcileResult {
   checked: number
@@ -33,8 +34,23 @@ export interface ReconcileResult {
   noticesRecovered?: number
 }
 
+function parseMeta(tx: Transaction): { type?: string; item_type?: string; channel?: string } {
+  const raw = tx.metadata as unknown
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch {
+      return {}
+    }
+  }
+  return raw && typeof raw === 'object'
+    ? (raw as { type?: string; item_type?: string; channel?: string })
+    : {}
+}
+
 function channelFor(tx: Transaction): string | undefined {
-  return (tx.metadata as { channel?: string } | null)?.channel
+  return parseMeta(tx).channel
 }
 
 function channelLabelFor(tx: Transaction): string {
@@ -55,7 +71,11 @@ export async function reconcileOnePending(
   tx: Transaction,
   opts?: { isDirectCallback?: boolean },
 ): Promise<'credited' | 'failed' | 'cancelled' | 'pending' | 'error'> {
-  const txType = (tx.metadata as { type?: string } | null)?.type
+  const meta = parseMeta(tx)
+  const txType =
+    meta.type ||
+    meta.item_type ||
+    ((tx.description || '').toLowerCase().includes('gift card') ? 'gift_card' : undefined)
 
   const ref =
     tx.paystack_reference ||
@@ -78,6 +98,24 @@ export async function reconcileOnePending(
 
     if (decision.action === 'credit') {
       const amount = fromKobo(data.amount)
+      const expectedAmount = Number(tx.amount)
+      const currency = String(data.currency || '').toUpperCase()
+      if (
+        currency !== 'NGN' ||
+        !Number.isFinite(amount) ||
+        !Number.isFinite(expectedAmount) ||
+        expectedAmount <= 0 ||
+        amount < expectedAmount - 0.01
+      ) {
+        await finalizePendingTransactionFailureOrCancel({
+          transaction: tx,
+          nextStatus: 'failed',
+          reason: 'Payment currency or amount did not match order total',
+          customerEmail: data.customer?.email,
+        })
+        return 'failed'
+      }
+
       if (txType === 'membership_subscription') {
         const msResult = await finalizeMembershipPaystackPayment({
           transaction: tx,
@@ -295,4 +333,68 @@ export async function reconcileUserReference(
   else result.errors++
 
   return result
+}
+
+/**
+ * Quickly verifies any recent pending Paystack/bank-transfer gift card
+ * transactions so paid gift cards appear in customer history and admin
+ * queues even if the browser closed before callback or a webhook was missed.
+ */
+export async function reconcilePendingGiftCardTransactions(opts: {
+  userId?: string | number
+  limit?: number
+} = {}): Promise<number> {
+  if (!isDatabaseConfigured() || !getPaystackSecretKey()) return 0
+
+  const limit = Math.max(1, Math.min(20, opts.limit ?? 5))
+  const hasUserFilter =
+    opts.userId !== undefined &&
+    opts.userId !== null &&
+    String(opts.userId).trim() !== ''
+
+  try {
+    const sqlText = hasUserFilter
+      ? `SELECT *, reference AS payment_reference
+           FROM transactions
+          WHERE status = 'pending'
+            AND payment_method IN ('paystack', 'bank_transfer')
+            AND user_id::text = $1::text
+            AND created_at <= NOW() - INTERVAL '15 seconds'
+            AND created_at >= NOW() - INTERVAL '14 days'
+            AND (
+              COALESCE(metadata->>'type', '') = 'gift_card'
+              OR COALESCE(metadata->>'item_type', '') = 'gift_card'
+              OR LOWER(COALESCE(description, '')) LIKE '%gift card%'
+            )
+          ORDER BY created_at DESC
+          LIMIT $2`
+      : `SELECT *, reference AS payment_reference
+           FROM transactions
+          WHERE status = 'pending'
+            AND payment_method IN ('paystack', 'bank_transfer')
+            AND created_at <= NOW() - INTERVAL '15 seconds'
+            AND created_at >= NOW() - INTERVAL '14 days'
+            AND (
+              COALESCE(metadata->>'type', '') = 'gift_card'
+              OR COALESCE(metadata->>'item_type', '') = 'gift_card'
+              OR LOWER(COALESCE(description, '')) LIKE '%gift card%'
+            )
+          ORDER BY created_at DESC
+          LIMIT $1`
+
+    const res = await query<Transaction>(
+      sqlText,
+      hasUserFilter ? [String(opts.userId), limit] : [limit],
+    )
+
+    let settled = 0
+    for (const tx of res.rows) {
+      const outcome = await reconcileOnePending(tx, { isDirectCallback: false })
+      if (outcome === 'credited') settled++
+    }
+    return settled
+  } catch (err) {
+    console.warn('[reconcilePendingGiftCardTransactions] skipped:', err)
+    return 0
+  }
 }

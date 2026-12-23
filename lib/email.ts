@@ -1368,19 +1368,27 @@ export async function sendGiftCardRequestToAdmin(data: {
   paymentReference?: string
 }): Promise<boolean> {
   // Safely handle values that could be undefined
-  const displayDesignName = data.designName || data.design || 'Not specified'
-  const displayFontName = data.fontName || data.font || 'Not specified'
-  const displayRecipientEmail = data.recipientEmail || 'Not provided'
-  const displaySenderName = data.senderName || 'Not provided'
-  const displaySenderEmail = data.senderEmail || 'Not provided'
-  const displayOccasion = data.occasion || 'Not specified'
-  const displayDeliveryMethod = data.deliveryMethod || 'Email'
+  const displayDesignName = escapeHtml(data.designName || data.design || 'Not specified')
+  const displayFontName = escapeHtml(data.fontName || data.font || 'Not specified')
+  const displayRecipientName = escapeHtml(data.recipientName || 'Not provided')
+  const displayRecipientCardName = escapeHtml(data.recipientName || 'Recipient')
+  const displayRecipientEmail = escapeHtml(data.recipientEmail || 'Not provided')
+  const displayRecipientPhone = data.recipientPhone ? escapeHtml(data.recipientPhone) : ''
+  const rawSenderName = data.senderName || 'Not provided'
+  const displaySenderName = escapeHtml(rawSenderName)
+  const displaySenderEmail = escapeHtml(data.senderEmail || 'Not provided')
+  const displayOccasion = escapeHtml(data.occasion || 'Not specified')
+  const displayDeliveryMethod = escapeHtml(data.deliveryMethod || 'Email')
+  const displayDeliveryDate = data.deliveryDate ? escapeHtml(data.deliveryDate) : ''
+  const displayPersonalMessage = data.personalMessage ? escapeHtml(data.personalMessage) : ''
+  const displayPaymentMethod = escapeHtml(data.paymentMethod || 'Online')
+  const displayPaymentReference = data.paymentReference ? escapeHtml(data.paymentReference) : ''
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">${data.isPaid ? 'New Paid Gift Card Order' : 'New Gift Card Request'}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       ${data.isPaid
-        ? `A gift card order has been paid (${data.paymentMethod || 'Online'}${data.paymentReference ? ` · Ref: ${data.paymentReference}` : ''}). Please review the details below and prepare delivery.`
+        ? `A gift card order has been paid (${displayPaymentMethod}${displayPaymentReference ? ` · Ref: ${displayPaymentReference}` : ''}). Please review the details below and prepare delivery.`
         : 'A new gift card request has been submitted. Please review the details below and process the order.'}
     </p>
     
@@ -1399,7 +1407,7 @@ export async function sendGiftCardRequestToAdmin(data: {
               </td>
             </tr>
           </table>
-          <p style="margin: 20px 0 8px; color: rgba(255,255,255,0.8); font-size: 12px;">For: <strong style="color: #ffffff;">${data.recipientName || 'Recipient'}</strong></p>
+          <p style="margin: 20px 0 8px; color: rgba(255,255,255,0.8); font-size: 12px;">For: <strong style="color: #ffffff;">${displayRecipientCardName}</strong></p>
           <p style="margin: 0 0 8px; color: rgba(255,255,255,0.7); font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Amount</p>
           <p style="margin: 0 0 16px; color: #ffffff; font-size: 36px; font-weight: 700;">N${data.amount.toLocaleString()}</p>
           <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
@@ -1442,9 +1450,9 @@ export async function sendGiftCardRequestToAdmin(data: {
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Delivery Method:</td>
               <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${displayDeliveryMethod}</td>
             </tr>
-            ${data.deliveryDate ? `<tr>
+            ${displayDeliveryDate ? `<tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Delivery Date:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${data.deliveryDate}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${displayDeliveryDate}</td>
             </tr>` : ''}
           </table>
         </td>
@@ -1458,15 +1466,15 @@ export async function sendGiftCardRequestToAdmin(data: {
           <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Name:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${data.recipientName || 'Not provided'}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${displayRecipientName}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Email:</td>
               <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${displayRecipientEmail}</td>
             </tr>
-            ${data.recipientPhone ? `<tr>
+            ${displayRecipientPhone ? `<tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Phone:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${data.recipientPhone}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${displayRecipientPhone}</td>
             </tr>` : ''}
           </table>
         </td>
@@ -1491,12 +1499,12 @@ export async function sendGiftCardRequestToAdmin(data: {
       </tr>
     </table>
     
-    ${data.personalMessage ? `
+    ${displayPersonalMessage ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px; background-color: #f9fafb; border-radius: 12px; border: 1px solid #e5e7eb;">
       <tr>
         <td style="padding: 20px;">
           <h3 style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #374151;">Personal Message</h3>
-          <p style="margin: 0; font-size: 14px; color: #4b5563; font-style: italic;">"${data.personalMessage}"</p>
+          <p style="margin: 0; font-size: 14px; color: #4b5563; font-style: italic;">"${displayPersonalMessage}"</p>
         </td>
       </tr>
     </table>
@@ -1504,14 +1512,14 @@ export async function sendGiftCardRequestToAdmin(data: {
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       ${data.isPaid
-        ? `Payment has already been verified (${data.paymentMethod || 'Online'}${data.paymentReference ? ` · Ref: ${data.paymentReference}` : ''}). Please create and deliver the gift card.`
+        ? `Payment has already been verified (${displayPaymentMethod}${displayPaymentReference ? ` · Ref: ${displayPaymentReference}` : ''}). Please create and deliver the gift card.`
         : `Please process this request and send payment instructions to the sender at ${displaySenderEmail}.`}
     </p>
   `
   
   return sendEmail({
     to: 'admin@dermaspaceng.com',
-    subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${displaySenderName}`,
+    subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${rawSenderName}`,
     sender: 'team',
     html: getEmailTemplate(content, { sender: 'team' }),
   })
@@ -1527,10 +1535,10 @@ export async function sendGiftCardConfirmation(data: {
   designName?: string
 }): Promise<boolean> {
   // Safely handle undefined values
-  const displayUserName = data.userName || 'Valued Customer'
-  const displayRecipientName = data.recipientName || 'Recipient'
-  const displayOccasion = data.occasion || 'Special Occasion'
-  const displayDesignName = data.designName || 'Custom Design'
+  const displayUserName = escapeHtml(data.userName || 'Valued Customer')
+  const displayRecipientName = escapeHtml(data.recipientName || 'Recipient')
+  const displayOccasion = escapeHtml(data.occasion || 'Special Occasion')
+  const displayDesignName = escapeHtml(data.designName || 'Custom Design')
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Gift Card Request Received!</h2>
@@ -1661,10 +1669,12 @@ export async function sendGiftCardPaymentReceipt(data: {
   transactionRef: string
   paymentDate: string
 }): Promise<boolean> {
-  const displayUserName = data.userName || 'Valued Customer'
-  const displayRecipientName = data.recipientName || 'Recipient'
-  const displayOccasion = data.occasion || 'Special Occasion'
-  const displayDesignName = data.designName || 'Custom Design'
+  const displayUserName = escapeHtml(data.userName || 'Valued Customer')
+  const displayRecipientName = escapeHtml(data.recipientName || 'Recipient')
+  const displayOccasion = escapeHtml(data.occasion || 'Special Occasion')
+  const displayDesignName = escapeHtml(data.designName || 'Custom Design')
+  const displayTransactionRef = escapeHtml(data.transactionRef || '')
+  const displayPaymentDate = escapeHtml(data.paymentDate || '')
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Confirmed!</h2>
@@ -1708,11 +1718,11 @@ export async function sendGiftCardPaymentReceipt(data: {
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Transaction Ref:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a; font-family: monospace;">${data.transactionRef}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a; font-family: monospace;">${displayTransactionRef}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Payment Date:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${data.paymentDate}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #1a1a1a;">${displayPaymentDate}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Card Design:</td>
@@ -1754,8 +1764,8 @@ export async function sendGiftCardPaymentCancelled(data: {
   amount: number
   recipientName: string
 }): Promise<boolean> {
-  const displayUserName = data.userName || 'Valued Customer'
-  const displayRecipientName = data.recipientName || 'Recipient'
+  const displayUserName = escapeHtml(data.userName || 'Valued Customer')
+  const displayRecipientName = escapeHtml(data.recipientName || 'Recipient')
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Cancelled</h2>

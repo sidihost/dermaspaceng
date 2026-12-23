@@ -20,10 +20,14 @@ export async function GET(
     await requireAdminOrStaff()
     await ensureGiftCardSchema()
     const { id } = await params
-    if (!/^\d+$/.test(id)) {
+    const trimmedId = (id || '').trim()
+    const isValidId =
+      /^\d{1,10}$/.test(trimmedId) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId) ||
+      /^[a-zA-Z0-9_-]{4,64}$/.test(trimmedId)
+    if (!isValidId) {
       return NextResponse.json({ error: 'Invalid gift card ID' }, { status: 400 })
     }
-    const numericId = Number(id)
     const rows = (await sql`
       SELECT
         gcr.*,
@@ -31,7 +35,7 @@ export async function GET(
         u.last_name AS assigned_last_name
       FROM gift_card_requests gcr
       LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(gcr.assigned_to AS TEXT)
-      WHERE gcr.id = ${numericId}
+      WHERE gcr.id::text = ${trimmedId}
       LIMIT 1
     `) as Array<Record<string, unknown>>
     if (rows.length === 0) {
@@ -39,7 +43,7 @@ export async function GET(
     }
     let verificationCode: string | null = null
     try {
-      verificationCode = buildGiftCardVerificationCode(numericId)
+      verificationCode = buildGiftCardVerificationCode(rows[0].id as number | string)
     } catch (err) {
       console.warn('[admin/gift-cards/id] verification_code skipped:', err instanceof Error ? err.message : err)
     }

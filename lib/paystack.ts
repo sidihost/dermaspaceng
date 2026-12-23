@@ -2,7 +2,12 @@
 import crypto from 'node:crypto'
 import { timingSafeEqualStrings } from './server-secrets'
 
-const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY
+export function getPaystackSecretKey(): string {
+  const raw = process.env.PAYSTACK_SECRET_KEY
+  if (typeof raw !== 'string') return ''
+  return raw.trim().replace(/^["']|["']$/g, '').trim()
+}
+
 const PAYSTACK_PUBLIC_KEY = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY
 const PAYSTACK_BASE_URL = 'https://api.paystack.co'
 
@@ -97,7 +102,8 @@ export async function initializePayment({
   callbackUrl: string
   metadata?: Record<string, unknown>
 }): Promise<PaystackInitializeResponse | null> {
-  if (!PAYSTACK_SECRET_KEY) {
+  const secretKey = getPaystackSecretKey()
+  if (!secretKey) {
     console.error('PAYSTACK_SECRET_KEY not configured')
     return null
   }
@@ -106,7 +112,7 @@ export async function initializePayment({
     const response = await fetch(`${PAYSTACK_BASE_URL}/transaction/initialize`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+        Authorization: `Bearer ${secretKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -187,7 +193,8 @@ export async function initializeBankTransfer({
   metadata?: Record<string, unknown>
   expiresInMinutes?: number
 }): Promise<BankTransferChargeResult | null> {
-  if (!PAYSTACK_SECRET_KEY) {
+  const secretKey = getPaystackSecretKey()
+  if (!secretKey) {
     console.error('PAYSTACK_SECRET_KEY not configured')
     return null
   }
@@ -198,7 +205,7 @@ export async function initializeBankTransfer({
     const response = await fetch(`${PAYSTACK_BASE_URL}/charge`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+        Authorization: `Bearer ${secretKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -246,16 +253,17 @@ export async function initializeBankTransfer({
 
 // Verify a transaction
 export async function verifyPayment(reference: string): Promise<PaystackVerifyResponse | null> {
-  if (!PAYSTACK_SECRET_KEY) {
+  const secretKey = getPaystackSecretKey()
+  if (!secretKey) {
     console.error('PAYSTACK_SECRET_KEY not configured')
     return null
   }
 
   try {
-    const response = await fetch(`${PAYSTACK_BASE_URL}/transaction/verify/${reference}`, {
+    const response = await fetch(`${PAYSTACK_BASE_URL}/transaction/verify/${encodeURIComponent(reference)}`, {
       method: 'GET',
       headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+        Authorization: `Bearer ${secretKey}`,
         'Content-Type': 'application/json',
       },
     })
@@ -271,7 +279,7 @@ export async function verifyPayment(reference: string): Promise<PaystackVerifyRe
 // Generate unique reference
 export function generateReference(prefix: string = 'DS'): string {
   const timestamp = Date.now().toString(36)
-  const randomPart = Math.random().toString(36).substring(2, 8)
+  const randomPart = crypto.randomBytes(4).toString('hex')
   return `${prefix}_${timestamp}_${randomPart}`.toUpperCase()
 }
 
@@ -295,10 +303,11 @@ export function verifyWebhookSignature(
   payload: string,
   signature: string
 ): boolean {
-  if (!PAYSTACK_SECRET_KEY || !signature) return false
+  const secretKey = getPaystackSecretKey()
+  if (!secretKey || !signature) return false
 
   const hash = crypto
-    .createHmac('sha512', PAYSTACK_SECRET_KEY)
+    .createHmac('sha512', secretKey)
     .update(payload)
     .digest('hex')
 

@@ -122,7 +122,7 @@ export function sanitizeGiftCardPrintFilename(
 }
 
 export interface GiftCardPrintInput {
-  id: number
+  id: number | string
   verificationCode: string
   verificationBaseUrl?: string
   amount: number

@@ -26,6 +26,7 @@
  * and target user id so we always know who reset whom.
  */
 
+import crypto from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdmin, hashPassword } from '@/lib/auth'
@@ -39,7 +40,7 @@ function generateTempPassword(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
   let out = ''
   for (let i = 0; i < 12; i++) {
-    out += alphabet[Math.floor(Math.random() * alphabet.length)]
+    out += alphabet[crypto.randomInt(0, alphabet.length)]
   }
   return out
 }

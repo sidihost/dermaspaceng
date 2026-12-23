@@ -29,7 +29,7 @@ import {
 import { buildGiftCardAuthHref } from '@/lib/gift-card-auth-helpers'
 
 interface VerificationCardPayload {
-  id: number
+  id: number | string
   serial: string
   verificationCode: string
   amount: number

@@ -307,7 +307,9 @@ export default function GiftCardsClient() {
 
       setCompletedReceiptRef(txRef)
       setCompletedInvoiceNumber(data.invoiceNumber || paymentResult?.invoiceNumber || null)
-      setCompletedPaymentMethod('Wallet')
+      setCompletedPaymentMethod(
+        paymentResult?.paymentMethod === 'paystack' ? 'Card / Paystack' : 'Wallet',
+      )
       setCompletedDetails({
         amount: finalAmount,
         recipientName,

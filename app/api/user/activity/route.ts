@@ -2,6 +2,11 @@ import { NextResponse } from "next/server"
 import { sql, query } from "@/lib/db"
 import { getCurrentUser } from "@/lib/auth"
 import { ensureNotificationsSchema, resolveReadColumn } from "@/lib/notifications-column"
+import {
+  backfillMissingGiftCardRequestsFromTransactions,
+  ensureGiftCardSchema,
+} from "@/lib/gift-cards"
+import { reconcilePendingGiftCardTransactions } from "@/lib/reconcile-payments"
 
 export async function GET() {
   try {
@@ -9,6 +14,16 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
     }
+
+    await ensureGiftCardSchema().catch((err) => {
+      console.warn("[user/activity] ensureGiftCardSchema skipped:", err)
+    })
+    await reconcilePendingGiftCardTransactions({ userId: user.id, limit: 5 }).catch((err) => {
+      console.warn("[user/activity] gift card reconcile skipped:", err)
+    })
+    await backfillMissingGiftCardRequestsFromTransactions({ userId: user.id }).catch((err) => {
+      console.warn("[user/activity] gift card backfill skipped:", err)
+    })
 
     // Detect whether sender_display_name has been added (migration 043)
     // so we can surface it to the customer when present, and silently
@@ -43,6 +58,11 @@ export async function GET() {
         gcr.design_name,
         gcr.font_name,
         gcr.status,
+        gcr.payment_reference,
+        gcr.payment_method,
+        gcr.payment_status,
+        gcr.invoice_number,
+        gcr.recipient_notified_at,
         gcr.created_at,
         COALESCE(
           json_agg(
@@ -58,10 +78,11 @@ export async function GET() {
       FROM gift_card_requests gcr
       LEFT JOIN admin_replies ar ON ar.request_type = 'gift_card' AND ar.request_id = gcr.id::text
       LEFT JOIN users u ON u.id::text = ar.staff_id::text
-      WHERE gcr.user_id = $1
+      WHERE gcr.user_id::text = $1::text
+         OR (gcr.user_id IS NULL AND LOWER(COALESCE(gcr.sender_email, '')) = LOWER($2))
       GROUP BY gcr.id
       ORDER BY gcr.created_at DESC
-      LIMIT 10
+      LIMIT 20
     `
     const complaintsSql = `
       SELECT
@@ -123,8 +144,41 @@ export async function GET() {
       LIMIT 10
     `
 
+    const safeGiftCardQuery = async () => {
+      try {
+        return await query(giftCardSql, [String(user.id), user.email || ''])
+      } catch (err) {
+        console.warn("[user/activity] giftCardSql with replies failed, using direct query:", err)
+        return await query(
+          `SELECT
+            gcr.id,
+            'gift_card' as type,
+            gcr.amount,
+            gcr.recipient_name,
+            gcr.occasion,
+            gcr.design,
+            gcr.design_name,
+            gcr.font_name,
+            gcr.status,
+            gcr.payment_reference,
+            gcr.payment_method,
+            gcr.payment_status,
+            gcr.invoice_number,
+            gcr.recipient_notified_at,
+            gcr.created_at,
+            '[]'::json as replies
+          FROM gift_card_requests gcr
+          WHERE gcr.user_id::text = $1::text
+             OR (gcr.user_id IS NULL AND LOWER(COALESCE(gcr.sender_email, '')) = LOWER($2))
+          ORDER BY gcr.created_at DESC
+          LIMIT 20`,
+          [String(user.id), user.email || ''],
+        )
+      }
+    }
+
     const [giftCardRes, complaintsRes, consultationsRes] = await Promise.all([
-      query(giftCardSql, [user.id]),
+      safeGiftCardQuery(),
       query(complaintsSql, [user.id]),
       query(consultationsSql, [user.id, user.email || '']),
     ])
