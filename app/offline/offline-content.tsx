@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SystemStatusCard } from '@/components/shared/system-status-card'
 
-export default function OfflineContent() {
+export default function OfflineContent({ artSrc }: { artSrc: string }) {
   const [isOnline, setIsOnline] = useState(false)
   const [statusNote, setStatusNote] = useState<string>('Waiting for internet connection…')
   const wasOfflineRef = useRef(false)
@@ -21,12 +21,12 @@ export default function OfflineContent() {
       }
 
       if (fromEvent && wasOfflineRef.current) {
-        setStatusNote('Connection restored — returning you to Dermaspace…')
+        setStatusNote('Connection restored. Returning you to Dermaspace…')
         reloadTimer = window.setTimeout(() => {
           window.location.href = '/'
         }, 600)
       } else {
-        setStatusNote('Connection detected — select Try again to continue.')
+        setStatusNote('Connection detected. Select Try again to continue.')
       }
     }
 
@@ -46,14 +46,16 @@ export default function OfflineContent() {
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       window.location.href = '/'
     } else {
-      setStatusNote("Still offline — this page will reconnect automatically once you're back online.")
+      setStatusNote("Still offline. This page will reconnect automatically once you're back online.")
     }
   }
 
   return (
-    <main>
+    // Covers the app chrome: the service worker shows this page on any address.
+    <main className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-[#3D1048]">
       <SystemStatusCard
         variant="offline"
+        artSrc={artSrc}
         onRetry={handleRetry}
         statusNote={statusNote}
         connectionRestored={isOnline}

@@ -18,10 +18,15 @@ details below it stay calm and quick to scan.
 - Existing fonts and Lucide icons. No new dependencies.
 - The flip respects reduced motion, and the hidden side is hidden from readers.
 
+## Card front
+- One flat colour, one curved wing, one realistic photo per occasion, set text.
+- Photos are transparent square WebPs in `public/images/gift-cards`. Their
+  position lives in `lib/gift-card-art.ts` and nowhere else.
+- The screen card, `lib/gift-card-print-pdf.ts` and `lib/receipt-pdf.ts` all draw
+  this card. Change them together. Without a photo they draw a plain card.
+
 ## Card back
-- Same colour and wing as the front. The lotus holds the QR where the front
-  holds its occasion medallion. QR stays dark on a white tile so it scans.
-- Sizes use container units, so it keeps its proportions at every width.
-- `renderCardBackAt` in `lib/gift-card-print-pdf.ts` draws the printed back.
-  Change both together.
+- Same surface as the front. The lotus photo holds the QR on a white tile,
+  ringed in the card colour, so it scans.
+- Sizes use container units, so both sides keep their proportions at any width.
 - Without a code the back is private. The buyer's page uses this version.

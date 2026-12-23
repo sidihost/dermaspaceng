@@ -44,7 +44,7 @@ export function getSystemStatusCopy(variant: SystemStatusVariant): SystemStatusC
       documentTitle: "You're offline · Dermaspace",
       heading: "You're offline",
       description:
-        "Your connection dropped. Pages you've already visited still work offline.",
+        "Your connection dropped. We'll take you back in as soon as it returns.",
       retryLabel: 'Try again',
       homeLabel: 'Back to Home',
     }

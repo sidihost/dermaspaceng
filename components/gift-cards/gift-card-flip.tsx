@@ -6,18 +6,30 @@ import { FlipHorizontal2 } from 'lucide-react'
 /** One gift card with two real sides. Tap the card or use the control to turn it. */
 export function GiftCardFlip({ front, back }: { front: ReactNode; back: ReactNode }) {
   const [side, setSide] = useState<'front' | 'back'>('front')
+  const [lean, setLean] = useState({ x: 0, y: 0 })
   const flipped = side === 'back'
   const face = '[backface-visibility:hidden] [-webkit-backface-visibility:hidden]'
 
   return (
     <div>
-      <div className="[perspective:1600px]">
+      <div
+        className="[perspective:1600px]"
+        onPointerMove={(e) => {
+          if (e.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+          const box = e.currentTarget.getBoundingClientRect()
+          setLean({
+            x: (0.5 - (e.clientY - box.top) / box.height) * 8,
+            y: ((e.clientX - box.left) / box.width - 0.5) * 10,
+          })
+        }}
+        onPointerLeave={() => setLean({ x: 0, y: 0 })}
+      >
         <button
           type="button"
           onClick={() => setSide(flipped ? 'front' : 'back')}
           aria-label={flipped ? 'Turn card to the front' : 'Turn card to the back'}
-          className="relative block w-full cursor-pointer rounded-2xl text-left outline-none transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#3D1048] motion-reduce:transition-none"
-          style={{ transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+          className="relative block w-full cursor-pointer rounded-2xl text-left outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#3D1048] motion-reduce:transition-none"
+          style={{ transform: `rotateX(${lean.x}deg) rotateY(${lean.y + (flipped ? 180 : 0)}deg)` }}
         >
           <div className={face} aria-hidden={flipped}>{front}</div>
           <div className={`absolute inset-0 [transform:rotateY(180deg)] ${face}`} aria-hidden={!flipped}>{back}</div>

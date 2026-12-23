@@ -1,7 +1,7 @@
-// Curated set of pickable character avatars.
+// Curated set of pickable portrait avatars.
 //
-// Each entry ships as a 3D Pixar-style character portrait rendered to
-// a pastel backdrop and stored under /public/avatars/<slug>.jpg. The
+// Each entry ships as a realistic adult studio portrait on a flat
+// pastel backdrop (640 px JPG, face centred for circle crops), stored under /public/avatars/<slug>.jpg. The
 // picker UI reads this array directly, so adding a new avatar is a
 // matter of dropping the JPG in /public/avatars/ and appending a row
 // here.
@@ -23,8 +23,8 @@ export interface SpaAvatar {
 }
 
 export const SPA_AVATARS: SpaAvatar[] = [
-  // Men — every entry is a Nigerian adult rendered in the same 3D
-  // Pixar-style as the cultural set further down. The first batch
+  // Men — every entry is a Nigerian adult photographed in the same
+  // studio style as the cultural set further down. The first batch
   // used to ship as a generic global pool (Kai / Jordan / Mateo / Ren
   // etc) which felt out of place next to the gele- and fila-wearing
   // cultural avatars below — the product wanted ALL portraits to
