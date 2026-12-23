@@ -174,7 +174,13 @@ export function GiftCardPreview({
                 className={`mt-[1.6cqw] line-clamp-2 font-semibold leading-[1.12] [overflow-wrap:anywhere] ${fontClassName}`}
                 style={{ fontSize: `${giftCardNameSize(name)}cqw` }}
               >
-                {name}
+                {/* Whole words per line, as the receipt draws them: no break at a hyphen */}
+                {name.split(/\s+/).map((word, i) => (
+                  <span key={i}>
+                    {i > 0 && ' '}
+                    <span className="inline-block max-w-full">{word}</span>
+                  </span>
+                ))}
               </p>
               <p className="mt-[1.6cqw] truncate text-[2.9cqw] leading-[1.3] text-[#E9D5FF]">
                 From <span className="font-semibold text-white">{senderName?.trim() || 'Your Name'}</span>
