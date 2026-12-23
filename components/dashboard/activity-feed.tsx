@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { playSound } from "@/lib/notification-sound"
 import { 
   Gift, 
@@ -64,6 +65,7 @@ interface Notification {
 }
 
 export default function ActivityFeed() {
+  const router = useRouter()
   const [activity, setActivity] = useState<{
     giftCardRequests: ActivityItem[]
     complaints: ActivityItem[]
@@ -260,7 +262,7 @@ export default function ActivityFeed() {
                   return (
                     <button
                       key={`${item.type}-${item.id}`}
-                      onClick={() => setSelectedItem(item)}
+                      onClick={() => item.type === "gift_card" ? router.push(`/dashboard/gift-cards/${encodeURIComponent(item.id)}`) : setSelectedItem(item)}
                       className="w-full flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-gray-50 transition-colors text-left"
                     >
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${typeConfig.color}`}>
