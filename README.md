@@ -49,6 +49,8 @@ pnpm dev                          # http://localhost:3000
 
 The dev server uses Turbopack and supports HMR. `pnpm dev` will start without most third-party keys — features that need them (push, email, AI) will fail soft and log a warning instead of crashing the page.
 
+Run the automated tests with `pnpm test`.
+
 ### Required env vars
 
 The app touches a lot of services. The bare minimum to boot the homepage and most read-only pages:
