@@ -91,6 +91,11 @@ async function handleChargeSuccess(data: {
     
     if (!transaction) {
       console.error('Transaction not found for reference:', data.reference)
+      // Membership checkout initializes Paystack before inserting its pending row.
+      // Retry only this recognizable race; other products may share the account.
+      if (data.metadata?.type === 'membership_subscription' && data.reference.startsWith('MS_')) {
+        throw new Error('Membership transaction not yet available')
+      }
       return
     }
     
@@ -110,13 +115,12 @@ async function handleChargeSuccess(data: {
     // Skip if already processed — still repair any missing gift card row
     if (transaction.status === 'completed') {
       if (txType === 'gift_card') {
-        await ensureGiftCardRowForTransaction(transaction, {
+        const repaired = await ensureGiftCardRowForTransaction(transaction, {
           amount: fromKobo(data.amount),
           customerEmail: data.customer?.email,
           paystackReference: data.reference,
-        }).catch((err) => {
-          console.error('[paystack-webhook] gift card repair failed:', err)
         })
+        if (!repaired.request) throw new Error('Gift card row repair failed')
       }
       console.log('Transaction already processed:', data.reference)
       return
@@ -148,6 +152,9 @@ async function handleChargeSuccess(data: {
         customerEmail: data.customer?.email,
         channelLabel,
       })
+      if (!result.credited && !result.alreadyProcessed) {
+        throw new Error(result.error || 'Wallet credit failed')
+      }
       if (result.alreadyProcessed) {
         console.log('[paystack-webhook] already processed', data.reference)
       }
@@ -159,6 +166,16 @@ async function handleChargeSuccess(data: {
         customerEmail: data.customer?.email,
         channelLabel,
       })
+      // The finalizer can swallow a gift card row-write failure after claiming
+      // the transaction. Repair only the durable row, never replay its emails.
+      if (!gcResult.giftCardRequest) {
+        const repaired = await ensureGiftCardRowForTransaction(transaction, {
+          amount,
+          customerEmail: data.customer?.email,
+          paystackReference: data.reference,
+        })
+        if (!repaired.request) throw new Error('Gift card row repair failed')
+      }
       if (gcResult.alreadyProcessed) {
         console.log('[paystack-webhook] gift card already processed', data.reference)
       }
@@ -169,14 +186,20 @@ async function handleChargeSuccess(data: {
         amountPaid: amount,
         customerEmail: data.customer?.email,
       })
+      if (!msResult.activated && !msResult.alreadyProcessed &&
+          msResult.error !== 'plan_not_found' && msResult.error !== 'amount_mismatch') {
+        throw new Error(msResult.error || 'Membership activation failed')
+      }
       if (msResult.alreadyProcessed) {
         console.log('[paystack-webhook] membership already processed', data.reference)
       }
     } else {
-      await updateTransactionStatus(transaction.id, 'completed')
+      const updated = await updateTransactionStatus(transaction.id, 'completed')
+      if (!updated) throw new Error('Transaction status update failed')
     }
   } catch (error) {
     console.error('Handle charge success error:', error)
+    throw error
   }
 }
 
@@ -199,7 +222,7 @@ async function handleChargeFailed(data: {
         reason,
         source: 'webhook',
       })
-      if (result.bookingId) {
+      if (result.updated && result.bookingId) {
         try {
           const booking = data.metadata?.booking_reference
             ? await getBookingByReference(data.metadata.booking_reference)
@@ -210,7 +233,7 @@ async function handleChargeFailed(data: {
         } catch (err) {
           console.error('[paystack-webhook] notify booking failure', err)
         }
-      } else {
+      } else if (!result.bookingId) {
         console.error('[paystack-webhook] booking not found for failed charge', data.reference)
       }
       return
@@ -220,6 +243,11 @@ async function handleChargeFailed(data: {
     
     if (!transaction) {
       console.error('Transaction not found for reference:', data.reference)
+      // Membership checkout initializes Paystack before inserting its pending row.
+      // Retry only this recognizable race; other products may share the account.
+      if (data.metadata?.type === 'membership_subscription' && data.reference.startsWith('MS_')) {
+        throw new Error('Membership transaction not yet available')
+      }
       return
     }
     
@@ -258,5 +286,6 @@ async function handleChargeFailed(data: {
     }
   } catch (error) {
     console.error('Handle charge failed error:', error)
+    throw error
   }
 }
