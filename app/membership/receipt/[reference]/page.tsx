@@ -37,7 +37,7 @@ export const metadata: Metadata = {
  */
 
 type TxRow = {
-  id: number
+  id: string | number
   user_id: string | number
   amount: string | number
   status: string
@@ -90,10 +90,10 @@ export default async function MembershipReceiptPage({
   // hands us back the same string, but defensive against future
   // refactors).
   const { rows: txRows } = await query<TxRow>(`
-    SELECT id, user_id, amount, status, payment_reference, paystack_reference,
+    SELECT id, user_id, amount, status, reference AS payment_reference, paystack_reference,
            description, metadata, created_at
     FROM transactions
-    WHERE payment_reference = $1
+    WHERE reference = $1
        OR paystack_reference = $1
     ORDER BY created_at DESC
     LIMIT 1
@@ -133,7 +133,7 @@ export default async function MembershipReceiptPage({
   // failure between credit + invoice — the receipt still renders,
   // just without an invoice number.
   const { rows: invoiceRows } = await query<InvoiceRow>(`
-    SELECT invoice_number, amount, created_at
+    SELECT invoice_number, total AS amount, created_at
     FROM invoices
     WHERE transaction_id = $1
     ORDER BY created_at DESC
