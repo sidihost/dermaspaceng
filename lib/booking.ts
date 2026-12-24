@@ -1094,10 +1094,9 @@ export async function markBookingPaymentFailed(args: {
   const row = rows[0]
   if (!row) return { updated: false, bookingId: null }
 
-  // Don't overwrite a successful payment — webhooks can arrive out of order.
-  if (row.payment_status === 'paid') return { updated: false, bookingId: row.id }
-
-  await sql`
+  // Claim the failure atomically. Duplicate/concurrent deliveries must not
+  // increment attempts or notify twice, nor overwrite a concurrent success.
+  const claimed = (await sql`
     UPDATE bookings
     SET payment_status = 'failed',
         payment_failure_reason = ${args.reason.slice(0, 500)},
@@ -1105,8 +1104,11 @@ export async function markBookingPaymentFailed(args: {
         failed_attempts = COALESCE(failed_attempts, 0) + 1,
         updated_at = NOW()
     WHERE id = ${row.id}
-  `
-  return { updated: true, bookingId: row.id }
+      AND payment_status NOT IN ('paid', 'failed')
+      AND (${args.paymentReference ?? null}::text IS NULL OR payment_reference = ${args.paymentReference ?? null})
+    RETURNING id
+  `) as { id: string }[]
+  return { updated: claimed.length > 0, bookingId: row.id }
 }
 
 /**
