@@ -35,7 +35,7 @@ async function runJob(): Promise<RunResult> {
       u.first_name
     FROM abandoned_payments ap
     JOIN users u ON ap.user_id = u.id
-    WHERE ap.status = 'pending'
+    WHERE ap.recovered = false
       AND ap.expires_at > NOW()
       AND ap.created_at < NOW() - INTERVAL '30 minutes'
       AND (
@@ -90,7 +90,7 @@ async function runJob(): Promise<RunResult> {
   await sql`
     DELETE FROM abandoned_payments
     WHERE expires_at < NOW() - INTERVAL '7 days'
-      AND status NOT IN ('recovered', 'completed')
+      AND recovered = false
   `
 
   return { candidates: abandonedPayments.length, sent, failed }

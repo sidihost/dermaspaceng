@@ -1,15 +1,14 @@
 import crypto from 'node:crypto'
+import { recoverPayment } from '@/lib/payment-recovery'
+import { checkWalletPaymentBudget, completeWalletPayment } from '@/lib/wallet-payment-effects'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { 
   getWalletBalance, 
   debitWallet, 
-  createInvoice,
-  getOrCreateWalletSettings,
-  getUserMonthlySpending,
   formatCurrency
 } from '@/lib/wallet'
-import { sendPaymentConfirmation, sendInvoiceEmail, sendBudgetAlert } from '@/lib/wallet-emails'
+import { sendBudgetAlert } from '@/lib/wallet-emails'
 import { recordWalletPaidGiftCard } from '@/lib/gift-cards'
 
 // POST /api/wallet/pay - Pay for service/booking/gift card using wallet
@@ -21,7 +20,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     
-    const { amount, description, itemType, paymentType, itemDetails } = await request.json()
+    const body = await request.json()
+    if (Object.prototype.hasOwnProperty.call(body, 'recoveryToken')) {
+      return recoverPayment(request, { token: body.recoveryToken, paymentMethod: 'wallet' })
+    }
+    const { amount, description, itemType, paymentType, itemDetails } = body
     const resolvedType = itemType || paymentType || 'service'
     const numericAmount = Number(amount)
 
@@ -85,40 +88,19 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    // Check budget settings
-    const settings = await getOrCreateWalletSettings(user.id)
-    if (settings.monthly_budget) {
-      const monthlySpending = await getUserMonthlySpending(user.id)
-      const newTotal = monthlySpending + numericAmount
-      
-      if (newTotal > settings.monthly_budget) {
-        return NextResponse.json(
-          { 
-            error: 'This payment would exceed your monthly budget',
-            budget: settings.monthly_budget,
-            currentSpending: monthlySpending,
-            paymentAmount: numericAmount,
-          },
-          { status: 400 }
-        )
-      }
-      
-      const threshold = settings.monthly_budget * (settings.budget_alert_threshold / 100)
-      if (newTotal >= threshold && settings.email_notifications) {
-        try {
-          await sendBudgetAlert({
-            email: user.email,
-            firstName: user.first_name,
-            budget: settings.monthly_budget,
-            spent: newTotal,
-            percentage: Math.round((newTotal / settings.monthly_budget) * 100),
-          })
-        } catch (err) {
-          console.error('[wallet/pay] budget alert email failed:', err)
-        }
+    // Check budget settings before any debit.
+    const budget = await checkWalletPaymentBudget(user.id, numericAmount)
+    if (budget.error) {
+      return NextResponse.json(budget.error, { status: 400 })
+    }
+    if (budget.alert) {
+      try {
+        await sendBudgetAlert({ email: user.email, firstName: user.first_name, ...budget.alert })
+      } catch (err) {
+        console.error('[wallet/pay] budget alert email failed:', err)
       }
     }
-    
+
     // Debit wallet atomically with full metadata
     const result = await debitWallet(
       user.id,
@@ -139,57 +121,16 @@ export async function POST(request: NextRequest) {
     }
     
     const newBalance = Math.max(0, balance - numericAmount)
-    const invoiceItems =
-      Array.isArray(itemDetails?.items) && itemDetails.items.length > 0
-        ? itemDetails.items
-        : [{ description: description || resolvedType, amount: numericAmount, quantity: 1 }]
+    const invoice = await completeWalletPayment({
+      user,
+      transaction: result.transaction,
+      amount: numericAmount,
+      description,
+      itemType: resolvedType,
+      itemDetails,
+      newBalance,
+    })
 
-    // Create invoice (best effort — never fail after money was debited)
-    let invoice = null
-    try {
-      invoice = await createInvoice(
-        user.id,
-        result.transaction.id,
-        numericAmount,
-        invoiceItems,
-        {
-          name: `${user.first_name} ${user.last_name}`.trim(),
-          email: user.email,
-          payment_method: 'Wallet',
-          payment_reference: result.transaction.payment_reference || '',
-          item_type: resolvedType,
-        }
-      )
-    } catch (err) {
-      console.error('[wallet/pay] invoice creation failed:', err)
-    }
-    
-    // Send confirmation & invoice emails (best effort)
-    try {
-      await sendPaymentConfirmation({
-        email: user.email,
-        firstName: user.first_name,
-        amount: numericAmount,
-        description: description || `Payment for ${resolvedType}`,
-        newBalance,
-        reference: result.transaction.payment_reference || '',
-      })
-      
-      if (invoice) {
-        await sendInvoiceEmail({
-          email: user.email,
-          firstName: user.first_name,
-          invoiceNumber: invoice.invoice_number,
-          amount: numericAmount,
-          items: invoiceItems,
-          paymentMethod: 'Wallet',
-          paymentReference: result.transaction.payment_reference || '',
-        })
-      }
-    } catch (err) {
-      console.error('[wallet/pay] email failed:', err)
-    }
-    
     // Persist wallet-paid gift cards server-side immediately so the order
     // is never lost if the browser closes or navigates away before the
     // follow-up client confirmation call runs (idempotent by payment_reference).

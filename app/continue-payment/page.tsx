@@ -53,6 +53,7 @@ function ContinuePaymentContent() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [paymentNotice, setPaymentNotice] = useState<{ message: string; pending?: boolean; transactionId?: string } | null>(null)
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'paystack'>('paystack')
 
   useEffect(() => {
@@ -68,6 +69,10 @@ function ContinuePaymentContent() {
         const data = await res.json()
 
         if (!res.ok) {
+          if (data.status === 'completed') {
+            setPaymentNotice({ message: 'This payment has already been completed. Do not pay again. Check your transaction history for the payment details.' })
+            return
+          }
           setError(data.error || 'Failed to load payment details')
           return
         }
@@ -112,10 +117,16 @@ function ContinuePaymentContent() {
 
         const data = await res.json()
         
-        if (res.ok) {
+        if (res.ok && data.success === true && !data.fulfillmentPending) {
           router.push(`/payment-success?type=${payment.payment_type}`)
+        } else if (data.paid === true) {
+          setPaymentNotice({
+            message: data.message || 'Payment was received. Do not pay again. Check your transaction history for details.',
+            pending: data.fulfillmentPending === true,
+            transactionId: data.transactionId ? String(data.transactionId) : undefined,
+          })
         } else {
-          setError(data.error || 'Payment failed')
+          setError(data.error || data.message || 'Payment could not be confirmed. Check your transaction history before paying again.')
         }
       } else {
         // Pay with Paystack
@@ -141,7 +152,9 @@ function ContinuePaymentContent() {
         }
       }
     } catch {
-      setError('An error occurred. Please try again.')
+      setError(paymentMethod === 'wallet'
+        ? 'Payment could not be confirmed. Check your transaction history before making another payment.'
+        : 'An error occurred. Please try again.')
     } finally {
       setIsProcessing(false)
     }
@@ -188,7 +201,7 @@ function ContinuePaymentContent() {
   }
 
   const isExpired = payment && new Date(payment.expires_at) < new Date()
-  const canPayWithWallet = wallet && wallet.balance >= (payment?.amount || 0)
+  const canPayWithWallet = payment?.payment_type !== 'wallet_funding' && wallet && wallet.balance >= (payment?.amount || 0)
 
   if (isLoading) {
     return (
@@ -201,19 +214,27 @@ function ContinuePaymentContent() {
     )
   }
 
-  if (error) {
+  if (error || paymentNotice) {
     return (
       <main className="min-h-screen bg-gray-50">
         <Header />
         <div className="py-12 px-4">
           <div className="max-w-md mx-auto text-center">
-            <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="h-8 w-8 text-red-600" />
+            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
+              {paymentNotice ? <CheckCircle className="h-8 w-8 text-[#7B2D8E]" /> : <AlertCircle className="h-8 w-8 text-red-600" />}
             </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-2">Unable to Continue</h1>
-            <p className="text-gray-600 mb-6">{error}</p>
-            <Link href="/dashboard">
-              <Button>Go to Dashboard</Button>
+            <h1 className="text-xl font-bold text-gray-900 mb-2">{paymentNotice ? 'Payment received' : 'Unable to Continue'}</h1>
+            <p className="text-gray-600 mb-6" role="status">{paymentNotice?.message || error}</p>
+            {paymentNotice?.transactionId && (
+              <p className="text-sm text-gray-500 mb-6">Transaction ID: {paymentNotice.transactionId}</p>
+            )}
+            {paymentNotice?.pending && (
+              <Button onClick={handleContinuePayment} disabled={isProcessing} className="mb-4">
+                {isProcessing ? 'Checking...' : 'Check gift card status'}
+              </Button>
+            )}
+            <Link href={paymentNotice ? '/dashboard/transactions' : '/dashboard'}>
+              <Button>{paymentNotice ? 'View transactions' : 'Go to Dashboard'}</Button>
             </Link>
           </div>
         </div>
@@ -347,8 +368,8 @@ function ContinuePaymentContent() {
             <h3 className="font-semibold text-gray-900 mb-4">Select Payment Method</h3>
             
             <div className="space-y-3">
-              {/* Wallet Option */}
-              <button
+              {/* Wallet top-ups require an external payment, never a wallet debit. */}
+              {payment?.payment_type !== 'wallet_funding' && <button
                 onClick={() => setPaymentMethod('wallet')}
                 disabled={!canPayWithWallet}
                 className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all ${
@@ -376,7 +397,7 @@ function ContinuePaymentContent() {
                 {paymentMethod === 'wallet' && canPayWithWallet && (
                   <CheckCircle className="h-5 w-5 text-[#7B2D8E]" />
                 )}
-              </button>
+              </button>}
 
               {/* Paystack Option */}
               <button
