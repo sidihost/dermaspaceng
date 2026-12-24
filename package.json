@@ -14,7 +14,6 @@
     "@ai-sdk/mistral": "^3.0.30",
     "@ai-sdk/openai-compatible": "^2.0.41",
     "@aws-sdk/client-s3": "^3.1044.0",
-    "@fingerprint/react": "^3.3.0",
     "@google/genai": "^3.6.1",
     "@hcaptcha/react-hcaptcha": "^2.0.2",
     "@hookform/resolvers": "^3.9.1",

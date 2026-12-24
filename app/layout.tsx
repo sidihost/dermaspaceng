@@ -19,7 +19,6 @@ import { PushSubscribePromptGate } from '@/components/shared/push-subscribe-prom
 import { PageViewTracker } from '@/components/shared/page-view-tracker'
 import { CookieBanner } from '@/components/shared/cookie-banner'
 import { AuthProvider } from '@/components/auth/auth-provider'
-import { FingerprintClientProvider } from '@/components/providers/fingerprint-client-provider'
 import { getServerInitialAuth } from '@/lib/server-auth-bootstrap'
 import { Suspense } from 'react'
 import './globals.css'
@@ -538,10 +537,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           />
         </noscript>
         {/* End Google Tag Manager (noscript) */}
-        {/* Fingerprint JS agent starts once here, so every client
-            component can read visitor data through `useVisitorData`
-            without loading the agent again. */}
-        <FingerprintClientProvider>
         <AuthProvider initialAuth={initialAuth}>
           <GeoProvider>
           {/* NotifyProvider wraps everything so any component in the
@@ -621,7 +616,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           </NotifyProvider>
         </GeoProvider>
         </AuthProvider>
-        </FingerprintClientProvider>
         {/* Note: GTM (`gtm-bootstrap`) and Umami (`umami-analytics`)
             are loaded ONCE at the top of <body>, immediately after
             <noscript>. A duplicate set used to live here too, which
