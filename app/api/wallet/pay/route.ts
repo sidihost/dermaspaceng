@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { recoverPayment } from '@/lib/payment-recovery'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { 
@@ -21,7 +22,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     
-    const { amount, description, itemType, paymentType, itemDetails } = await request.json()
+    const body = await request.json()
+    if (Object.prototype.hasOwnProperty.call(body, 'recoveryToken')) {
+      return recoverPayment(request, { token: body.recoveryToken, paymentMethod: 'wallet' })
+    }
+    const { amount, description, itemType, paymentType, itemDetails } = body
     const resolvedType = itemType || paymentType || 'service'
     const numericAmount = Number(amount)
 
