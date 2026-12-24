@@ -29,6 +29,7 @@ function harness(opts: { recordFails?: boolean; repairFails?: boolean; recordNul
       throw new Error(`Unexpected SQL: ${text}`)
     } },
     '@/lib/auth': { getCurrentUser: async () => state.user },
+    '@/lib/wallet-payment-effects': { checkWalletPaymentBudget: async () => ({}), completeWalletPayment: async () => null },
     '@/lib/paystack': {},
     '@/lib/app-url': { getBaseUrl: () => 'https://example.invalid' },
     '@/lib/wallet': { processWalletPayment: async () => debit() },

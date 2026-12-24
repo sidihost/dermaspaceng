@@ -10,6 +10,7 @@ import {
 import { getBaseUrl } from '@/lib/app-url'
 import { createPendingTransaction, type Transaction } from '@/lib/wallet'
 import { recoverWalletPayment } from '@/lib/wallet-recovery'
+import { checkWalletPaymentBudget, completeWalletPayment } from '@/lib/wallet-payment-effects'
 import { ensureGiftCardRowForTransaction, recordWalletPaidGiftCard } from '@/lib/gift-cards'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store, max-age=0' }
@@ -165,6 +166,11 @@ export async function recoverPayment(
         )
       }
 
+      const budget = await checkWalletPaymentBudget(payment.user_id, numericAmount)
+      if (budget.error) {
+        return NextResponse.json(budget.error, { status: 400, headers: NO_STORE_HEADERS })
+      }
+
       let transaction: Transaction | null
       try {
         transaction = await recoverWalletPayment(token, payment.user_id)
@@ -176,6 +182,22 @@ export async function recoverPayment(
         )
       }
       if (transaction) {
+        const invoice = await completeWalletPayment({
+          user: {
+            id: payment.user_id,
+            email: String(payment.email),
+            first_name: String(payment.first_name || ''),
+            last_name: String(payment.last_name || ''),
+          },
+          transaction,
+          amount: numericAmount,
+          description: typeof itemDetails.description === 'string' ? itemDetails.description : undefined,
+          itemType: paymentType,
+          itemDetails,
+          newBalance: Math.max(0, Number(wallets[0].balance) - numericAmount),
+          budgetAlert: budget.alert,
+          logPrefix: 'payment/recover',
+        })
         if (paymentType === 'gift_card') {
           try {
             const fullSenderName =
@@ -190,6 +212,7 @@ export async function recoverPayment(
                 last_name: payment.last_name ? String(payment.last_name) : undefined,
               },
               transaction,
+              invoiceNumber: invoice?.invoice_number ?? null,
               itemDetails: {
                 amount: numericAmount,
                 design: itemDetails.design ? String(itemDetails.design) : undefined,
