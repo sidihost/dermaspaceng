@@ -6,7 +6,7 @@ import FingerprintVerification from '@/components/fingerprint/fingerprint-verifi
 
 export const metadata: Metadata = {
   title: 'Fingerprint Integration Check',
-  description: 'Live check that the Fingerprint JS agent loads and identifies visitors through metr.dermaspaceng.com.',
+  description: 'Live check that the Fingerprint JS agent loads and identifies visitors through the configured custom subdomain.',
   robots: {
     index: false,
     follow: false,

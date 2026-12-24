@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { FingerprintProvider } from '@fingerprint/react'
 
 import { FINGERPRINT_CONFIG } from '@/lib/fingerprint'
@@ -13,8 +13,8 @@ import { FINGERPRINT_CONFIG } from '@/lib/fingerprint'
  * starting the agent themselves. This is a client component because the
  * SDK touches `window` while starting.
  *
- * Without a public key the app still renders; only identification is
- * unavailable.
+ * Without complete configuration the app still renders; only
+ * identification is unavailable.
  */
 export function FingerprintClientProvider({ children }: { children: ReactNode }) {
   if (!FINGERPRINT_CONFIG) return <>{children}</>
@@ -22,7 +22,7 @@ export function FingerprintClientProvider({ children }: { children: ReactNode })
   return (
     <FingerprintProvider
       apiKey={FINGERPRINT_CONFIG.apiKey}
-      region={FINGERPRINT_CONFIG.region}
+      region={FINGERPRINT_CONFIG.region as ComponentProps<typeof FingerprintProvider>['region']}
       endpoints={FINGERPRINT_CONFIG.endpoints}
     >
       {children}
