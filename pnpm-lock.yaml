@@ -20,6 +20,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1044.0
         version: 3.1044.0
+      '@fingerprint/react':
+        specifier: ^3.3.0
+        version: 3.3.0(react@19.2.4)
       '@google/genai':
         specifier: ^3.6.1
         version: 3.12.0
@@ -607,6 +610,14 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fingerprint/agent@4.2.0':
+    resolution: {integrity: sha512-ZLB9Tj+SnBu+6uoO74BQop8FeGoj/vPzb3OFJkcKY4y9rKLMxR/2SvtgG6VwXfGHbzLvIUD2aPiJyYn0T5gE1Q==}
+
+  '@fingerprint/react@3.3.0':
+    resolution: {integrity: sha512-UuRecndGTwGqIr+jHAM76mCv0XtEobr5c3wNMxfvT2h/UHB8myDEYXzAR1keXELBfZWU3WwQai5zUSJqpKJwJw==}
+    peerDependencies:
+      react: '>=18 <20'
 
   '@floating-ui/core@1.7.4':
     resolution: {integrity: sha512-C3HlIdsBxszvm5McXlB8PeOEWfBhcGBTZGkGlWc2U0KFY5IwG5OQEuQ8rq52DZmcHDlPLd+YFBK+cZcytwIFWg==}
@@ -4036,6 +4047,13 @@ snapshots:
   '@exodus/bytes@1.15.0(@noble/hashes@2.0.1)':
     optionalDependencies:
       '@noble/hashes': 2.0.1
+
+  '@fingerprint/agent@4.2.0': {}
+
+  '@fingerprint/react@3.3.0(react@19.2.4)':
+    dependencies:
+      '@fingerprint/agent': 4.2.0
+      react: 19.2.4
 
   '@floating-ui/core@1.7.4':
     dependencies:
