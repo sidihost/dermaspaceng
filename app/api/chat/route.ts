@@ -34,6 +34,7 @@ import { getAvailableSlots, listLocations } from '@/lib/booking'
 import { getMergedCatalog } from '@/lib/services-catalog-db'
 import { isFeatureEnabled } from '@/lib/feature-flags'
 import { MEMBERSHIP_PLANS, formatNgn, formatGlowPoints } from '@/lib/membership-plans'
+import { getChatMemberships } from '@/lib/chat-memberships'
 import {
   WEBSITE_FACTS,
   formatServicesCatalogForAI,
@@ -438,15 +439,7 @@ const tools = {
           price: formatNgn(p.priceNaira),
           popular: Boolean(p.popular),
         })),
-        memberships: MEMBERSHIP_PLANS.map((m) => ({
-          name: `${m.name} Membership`,
-          price: `${formatNgn(m.price)}/year`,
-          validity: `${m.validityMonths} months`,
-          glowPointsOnSignup: formatGlowPoints(m.glowPointsOnSignup),
-          tagline: m.tagline,
-          siteWideOnly: m.siteWideOnly,
-          benefits: m.benefits,
-        })),
+        memberships: getChatMemberships(),
         packagesLink: '/packages',
         membershipLink: '/membership',
       }

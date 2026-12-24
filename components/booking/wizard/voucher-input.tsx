@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react'
+import type { ValidateResult } from '@/lib/vouchers'
 import {
   Ticket,
   CheckCircle2,
@@ -105,11 +106,9 @@ export function VoucherInput({ subtotalKobo, applied, onApplied }: Props) {
             subtotal: subtotalKobo / 100,
           }),
         })
-        const json = (await res.json()) as
-          | { valid: true; voucher: any; discount: number }
-          | { valid: false; reason: string }
+        const json: ValidateResult = await res.json()
         if (id !== probeId.current) return
-        if (!json.valid) {
+        if (json.valid === false) {
           onApplied(null)
           setError(json.reason)
           return
@@ -149,11 +148,9 @@ export function VoucherInput({ subtotalKobo, applied, onApplied }: Props) {
           subtotal: subtotalKobo / 100,
         }),
       })
-      const json = (await res.json()) as
-        | { valid: true; voucher: any; discount: number }
-        | { valid: false; reason: string }
+      const json: ValidateResult = await res.json()
       if (id !== probeId.current) return
-      if (!json.valid) {
+      if (json.valid === false) {
         onApplied(null)
         setError(json.reason || 'Invalid voucher code')
         return
