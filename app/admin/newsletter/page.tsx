@@ -664,7 +664,7 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
       eyebrow: '',
       headline: '',
       bodyHtml:
-        `<p><img src="${SITE_ORIGIN}/images/christmas-photo-flyer.jpg" alt="Merry Christmas from Dermaspace — a season to slow down." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
+        `<p><img src="${SITE_ORIGIN}/images/christmas-photo-flyer.jpg" alt="Merry Christmas from Dermaspace. Give them a day of real rest." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
         `<h2 style="margin:24px 0 16px;font-size:28px;line-height:1.25;color:#1c1e21;">With warm wishes, from all of us</h2>` +
         `<p>Hi there,</p>` +
         `<p>From everyone at Dermaspace, Merry Christmas. Thank you for letting us be part of your self-care journey this year.</p>` +
@@ -1343,7 +1343,7 @@ function CampaignPreview({
         {!/<img\b/i.test(bodyHtml) && (
           // Match the campaign renderer: keep an admin's own photo if present.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src="/images/newsletter-photo-flyer.jpg" alt="The Dermaspace newsletter — a little care, a lasting feeling." width="576" className="block w-full h-auto mb-7" />
+          <img src="/images/newsletter-photo-flyer.jpg" alt="The Dermaspace newsletter. Your glow, one tap away." width="576" className="block w-full h-auto mb-7" />
         )}
         {headline && (
           <h3 className="text-[18px] font-semibold text-gray-900 leading-tight mb-2.5">

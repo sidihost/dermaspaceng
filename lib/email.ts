@@ -373,16 +373,17 @@ function footerIcon(kind: 'mail' | 'phone' | 'globe'): string {
 export { BRAND_COLOR }
 
 /**
- * Photography is local to the marketing messages, never the shared shell.
+ * Flyers (site screen plus gift card) belong to the marketing messages,
+ * never the shared shell.
  * Essential copy and actions are repeated as live text below each flyer.
  * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
  * required by Gmail or Outlook. Existing admin-authored images take priority.
  */
 function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas'): string {
   const alt = {
-    newsletter: 'The Dermaspace newsletter — a little care, a lasting feeling.',
-    welcome: 'Welcome to Dermaspace — your skin, your pace, your space.',
-    christmas: 'Merry Christmas from Dermaspace — a season to slow down.',
+    newsletter: 'The Dermaspace newsletter. Your glow, one tap away.',
+    welcome: 'Welcome to Dermaspace. Good skin starts here.',
+    christmas: 'Merry Christmas from Dermaspace. Give them a day of real rest.',
   }[kind]
   return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${kind}-photo-flyer.jpg" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
 }
