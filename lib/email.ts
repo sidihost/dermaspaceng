@@ -373,6 +373,21 @@ function footerIcon(kind: 'mail' | 'phone' | 'globe'): string {
 export { BRAND_COLOR }
 
 /**
+ * Photography is local to the marketing messages, never the shared shell.
+ * Essential copy and actions are repeated as live text below each flyer.
+ * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
+ * required by Gmail or Outlook. Existing admin-authored images take priority.
+ */
+function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas'): string {
+  const alt = {
+    newsletter: 'The Dermaspace newsletter — a little care, a lasting feeling.',
+    welcome: 'Welcome to Dermaspace — your skin, your pace, your space.',
+    christmas: 'Merry Christmas from Dermaspace — a season to slow down.',
+  }[kind]
+  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${kind}-photo-flyer.jpg" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
+}
+
+/**
  * Send a single piece of a newsletter campaign.
  *
  * Used by both the "Send to test address" and "Send to full list"
@@ -391,21 +406,6 @@ export { BRAND_COLOR }
  * we trust it the same way the rest of the templates trust their
  * `content` arg.
  */
-/**
- * Photography is local to the marketing messages, never the shared shell.
- * Essential copy and actions are repeated as live text below each flyer.
- * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
- * required by Gmail or Outlook. Existing admin-authored images take priority.
- */
-function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas'): string {
-  const alt = {
-    newsletter: 'The Dermaspace newsletter — a little care, a lasting feeling.',
-    welcome: 'Welcome to Dermaspace — your skin, your pace, your space.',
-    christmas: 'Christmas at Dermaspace — a season to slow down.',
-  }[kind]
-  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${kind}-photo-flyer.jpg" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
-}
-
 export function renderNewsletterCampaignEmail(input: {
   to: string
   subject: string

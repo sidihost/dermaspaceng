@@ -664,8 +664,8 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
       eyebrow: '',
       headline: '',
       bodyHtml:
-        `<p><img src="${SITE_ORIGIN}/images/christmas-photo-flyer.jpg" alt="Christmas at Dermaspace — a season to slow down." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
-        `<h2 style="margin:24px 0 16px;font-size:28px;line-height:1.25;color:#1c1e21;">A season to slow down</h2>` +
+        `<p><img src="${SITE_ORIGIN}/images/christmas-photo-flyer.jpg" alt="Merry Christmas from Dermaspace — a season to slow down." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
+        `<h2 style="margin:24px 0 16px;font-size:28px;line-height:1.25;color:#1c1e21;">With warm wishes, from all of us</h2>` +
         `<p>Hi there,</p>` +
         `<p>From everyone at Dermaspace, Merry Christmas. Thank you for letting us be part of your self-care journey this year.</p>` +
         `<p>We hope this season brings you a little stillness, a little warmth, and time to feel cared for.</p>` +
