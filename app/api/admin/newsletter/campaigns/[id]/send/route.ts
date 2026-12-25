@@ -20,10 +20,6 @@ import { sendNewsletterCampaign } from '@/lib/email'
  * delivered rows automatically.
  */
 
-const PUBLIC_ORIGIN =
-  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-  'https://www.dermaspaceng.com'
-
 // Be conservative — anything bigger than this on a single request
 // risks SMTP throttling and Vercel's serverless function timeout.
 // At launch our list is well under 500 so this is effectively
@@ -152,10 +148,10 @@ export async function POST(
       const email = recipient.email
       const subId = recipient.subscriberId
 
-      // Per-recipient unsubscribe link — token-less for now (we'll
-      // add a signed token when the public unsubscribe page lands).
-      // Encoded so addresses with `+aliases` survive the URL.
-      const unsubscribeUrl = `${PUBLIC_ORIGIN}/unsubscribe?email=${encodeURIComponent(email)}`
+      // The public /unsubscribe page doesn't exist yet, so opt-outs go to
+      // the support inbox with the recipient's address filled in. An admin
+      // then removes them.
+      const unsubscribeUrl = `mailto:info@dermaspaceng.com?subject=Unsubscribe&body=${encodeURIComponent(`Please unsubscribe ${email} from Dermaspace emails.`)}`
 
       // Reserve the log row first so a crash mid-loop doesn't leave
       // us with no record. ON CONFLICT keeps re-runs idempotent.
