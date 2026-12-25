@@ -22,8 +22,7 @@ import {
  *  - Tap the blob (or the name) to hear a short preview.
  *  - Tap dots for direct jump.
  *  - Start button at the bottom confirms and hands off to the
- *    Live session (Vapi-powered if configured, Web Speech +
- *    ElevenLabs fallback otherwise).
+ *    Live session (Fish Audio speech, with browser speech fallback).
  */
 
 type Props = {
