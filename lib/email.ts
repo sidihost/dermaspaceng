@@ -2257,7 +2257,7 @@ export async function sendStatusUpdateNotification(data: {
     resolved:    { bg: '#F3E6F7', text: '#7B2D8E' },
     rejected:    { bg: '#fef2f2', text: '#991b1b' },
     cancelled:   { bg: '#fef2f2', text: '#991b1b' },
-    in_progress: { bg: '#fef3c7', text: '#92400e' },
+    in_progress: { bg: '#f3e8f7', text: '#7B2D8E' },
     processing:  { bg: '#fef3c7', text: '#92400e' },
   }
   
