@@ -20,7 +20,10 @@ function escapeHtml(value: string): string {
 }
 
 /** Pure rendering: policy content is plain text, never trusted template HTML. */
-export function renderPolicyUpdateEmail(input: PolicyUpdateEmailInput): string {
+export function renderPolicyUpdateEmail(
+  input: PolicyUpdateEmailInput,
+  options: { previewOrigin?: string } = {},
+): string {
   const origin = resolveEmailOrigin()
   const url = (slug: string) =>
     escapeHtml(`${origin}/${slug}?version=${encodeURIComponent(input.version)}`)
@@ -48,15 +51,19 @@ export function renderPolicyUpdateEmail(input: PolicyUpdateEmailInput): string {
     <p style="margin:0 0 12px;font-size:15px;line-height:1.6;"><a href="${url('terms')}" style="color:#7B2D8E;text-decoration:underline;">Terms of Service</a></p>
     <p style="margin:0 0 12px;font-size:15px;line-height:1.6;"><a href="${url('privacy')}" style="color:#7B2D8E;text-decoration:underline;">Privacy Policy</a></p>
     <p style="margin:0 0 24px;font-size:15px;line-height:1.6;"><a href="${url('derma-ai-terms')}" style="color:#7B2D8E;text-decoration:underline;">Derma AI Terms</a></p>
-    <p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#595959;overflow-wrap:anywhere;">Policy version: ${escapeHtml(input.version)}</p>
     <p style="margin:0;font-size:13px;line-height:1.6;color:#595959;">This is a service notice about your Dermaspace account, not a marketing email. You are receiving it regardless of your marketing preferences.</p>`
 
-  return getEmailTemplate(content, {
+  const html = getEmailTemplate(content, {
     banner: 'policy',
     emailTitle: 'Dermaspace policy update',
     preheader: `Our policies take effect on ${effectiveDate}. ${input.requireAcceptance ? 'Please review and accept.' : 'No action required.'}`,
     sender: 'general',
   })
+  // Preview the artwork from THIS deployment, not whatever happens to be
+  // live on the canonical domain. Sent mail always keeps canonical URLs.
+  return options.previewOrigin
+    ? html.replaceAll(`src="${origin}/`, `src="${escapeHtml(options.previewOrigin)}/`)
+    : html
 }
 
 export async function sendPolicyUpdateEmail(

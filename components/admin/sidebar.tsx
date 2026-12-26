@@ -361,6 +361,12 @@ function NavCountBadge({
 
 export default function AdminSidebar({ userRole, userName, userAvatar, userGender = null, permissions }: SidebarProps) {
   const pathname = usePathname()
+  useEffect(() => {
+    if (!pathname?.startsWith('/admin/policies')) return
+    // Policies lives below the main menu in the platform group. Keep its
+    // active row visible rather than leaving an unrelated hovered row in view.
+    document.querySelector('nav a[href="/admin/policies"]')?.scrollIntoView({ block: 'nearest' })
+  }, [pathname])
   // Filter the canonical nav list by the per-admin permission map.
   // Done at the top of the component so every render path (including
   // the collapsed rail and the mobile drawer) sees the same trimmed
@@ -833,6 +839,7 @@ export default function AdminSidebar({ userRole, userName, userAvatar, userGende
                       <Link
                         key={item.href}
                         href={item.href}
+                        aria-current={isActive ? 'page' : undefined}
                         className={cn(
                           'flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors group relative',
                           isActive

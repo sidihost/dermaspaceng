@@ -8,6 +8,7 @@ export interface CurrentLegalState {
   effectiveDate: string
   summary: string
   requireAcceptance: boolean
+  acceptanceDocuments?: { slug: string; title: string; excerpt: string }[]
 }
 
 /** Same legal pack as before policy publishing was installed. */

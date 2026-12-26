@@ -16,7 +16,7 @@ Only an active super admin can open **Admin → Policies** and perform any actio
 2. Write the “What changed?” service-notice summary, choose the effective date and whether everyone must accept again.
 3. Save. Review the safe policy-page preview and the email preview. Send a draft test to your own signed-in admin email.
 4. Review the exact email-recipient count, check the confirmation and publish.
-5. Keep the editor open while email batches drain. If interrupted, reopen the published version and choose **Resume pending delivery**. Every active account's in-app notice is created atomically at publication, not delayed by email sending.
+5. Keep the editor open while email batches drain. If interrupted, reopen the published version and choose **Continue sending**. Every active account's in-app notice is created atomically at publication, not delayed by email sending.
 
 Publication makes the wording public immediately. The effective date is a displayed legal date, **not a scheduling control**. A notify-only publication leaves the most recent required acceptance version intact. A required publication re-prompts members without signing them out. Old published versions and the original baseline remain readable via immutable version links. Published text cannot be edited/deleted; changes require a new draft.
 

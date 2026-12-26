@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
       return response({ html: renderPolicyUpdateEmail({
         firstName: user.first_name, version: 'preview', effectiveDate: input.effectiveDate,
         summary: input.summary, requireAcceptance: input.requireAcceptance,
-      }) })
+      }, { previewOrigin: request.headers.get('origin')! }) })
     }
     if (typeof data.id !== 'string' || !/^[a-f0-9-]{36}$/.test(data.id)) return response({ error: 'Choose a saved draft or version.' }, 400)
     const policy = await getPolicyById(data.id)

@@ -18,6 +18,10 @@ const state = {
   requireAcceptance: false,
   acceptanceEffectiveDate: '2027-01-01',
   acceptanceSummary: 'Required changes <script>alert(1)</script>',
+  acceptanceDocuments: [{
+    slug: 'derma-ai-terms', title: 'Published Derma AI Terms',
+    excerpt: 'The actual introduction from this published document.',
+  }],
 }
 const policy = {
   id: 'policy-id', version: required, revision: 1, status: 'published',
@@ -127,6 +131,29 @@ test('published renderer uses effective date, title and section order from store
   assert.equal(rendered.props.title, policy.documents[0].title)
   assert.equal(rendered.props.effectiveDate, formatLegalVersion('2027-01-01'))
   assert.deepEqual(rendered.props.sections.map((s: any) => s.title), policy.documents[0].sections.map(s => s.heading))
+})
+
+test('Neon DATE decoding never turns a January 2027 publication into year 2001', async () => {
+  for (const effective_date of ['2027-01-15', new Date('2027-01-15T00:00:00Z')]) {
+    const row = {
+      id: 'fixture', version: 'policy-fixture', revision: 1, status: 'published',
+      documents: INITIAL_POLICY_DOCUMENTS, summary: 'A real update',
+      effective_date, require_acceptance: true,
+      created_at: '2026-12-26T12:00:00Z', published_at: '2026-12-26T13:00:00Z', publication_number: 1,
+    }
+    const queries: string[] = []
+    const store = load('lib/policy-store.ts', {
+      crypto: { randomUUID: () => 'fixture' },
+      './db': { query: async (text: string) => { queries.push(text); return { rows: [row] } } },
+      './legal': { CURRENT_LEGAL_VERSION },
+    })
+    assert.equal((await store.getPublishedPolicy()).effectiveDate, '2027-01-15')
+    const current = await store.getCurrentLegalState()
+    assert.equal(current.effectiveDate, '2027-01-15')
+    assert.equal(current.acceptanceEffectiveDate, '2027-01-15')
+    assert.ok(current.acceptanceDocuments[0].excerpt.length > 20)
+    assert.ok(queries.every(q => q.includes('effective_date::text')))
+  }
 })
 
 test('current legal API is uncached and keeps latest vs acceptance metadata distinct', async () => {
@@ -241,6 +268,8 @@ test('modal displays actual required summary/date and immutable document links',
   assert.ok(html.includes('Required changes &lt;script&gt;'))
   assert.ok(!html.includes('Notification only'))
   assert.ok(html.includes(formatLegalVersion(state.acceptanceEffectiveDate)))
+  assert.ok(html.includes('What changed'))
+  assert.ok(html.includes('The actual introduction from this published document.'))
   assert.ok(!html.includes('We never sell your data. Period.'))
   assert.ok(html.includes('Read the full document for this published version'))
   for (const card of LEGAL_CARDS) assert.ok(html.includes(`${card.href}?version=${required}`))

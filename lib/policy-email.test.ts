@@ -49,6 +49,13 @@ describe('policy update email', () => {
     assert.doesNotMatch(renderPolicyUpdateEmail(input), /Draft test|links become available after publication/)
   })
 
+  it('loads preview artwork from this deployment while sent mail keeps canonical URLs', () => {
+    const html = renderPolicyUpdateEmail(input, { previewOrigin: 'http://localhost:3000' })
+    assert.match(html, /src="http:\/\/localhost:3000\/images\/email\/banner-policy\.jpg"/)
+    assert.doesNotMatch(html, /<img[^>]+src="https?:\/\/(www\.)?dermaspaceng\.com\//)
+    assert.ok(renderPolicyUpdateEmail(input).includes(`src="${resolveEmailOrigin()}/images/email/banner-policy.jpg"`))
+  })
+
   it('clearly distinguishes a notice that does not require acceptance', () => {
     const html = renderPolicyUpdateEmail({ ...input, firstName: '  ', requireAcceptance: false })
     assert.match(html, /Hi there,/)

@@ -75,7 +75,15 @@ const sleepUntil = async (fn, message) => {
     const original = await wording.inputValue()
     await wording.fill(`${original}\n\nWe have clarified account information and the responsibilities for using Derma AI.`)
     const attack = '<script>window.__policyInjected = true</script>'
-    await page.getByRole('textbox', { name: 'Section 2 wording', exact: true }).first().fill(`Version one fixture wording. ${attack}`)
+    // Test malicious-looking text in the safe preview, then restore clean
+    // editorial copy before saving or capturing anything for review.
+    const secondSection = page.getByRole('textbox', { name: 'Section 2 wording', exact: true }).first()
+    const originalSecondSection = await secondSection.inputValue()
+    await secondSection.fill(`Version one fixture wording. ${attack}`)
+    const safePreview = page.locator('article').filter({ hasText: 'Version one fixture wording.' })
+    assert.ok((await safePreview.innerHTML()).includes('&lt;script&gt;'))
+    assert.equal(await page.evaluate(() => window.__policyInjected), undefined)
+    await secondSection.fill(`${originalSecondSection}\n\nVersion one fixture wording. We have clarified the scope of our policies.`)
     // Exercise adding/removing sections using the editor's own controls.
     await page.getByRole('button', { name: 'Add section to Terms of Service', exact: true }).click()
     await page.getByRole('textbox', { name: 'Section 16 heading', exact: true }).fill('Extra section fixture')
@@ -90,12 +98,21 @@ const sleepUntil = async (fn, message) => {
     let index = await (await admin.request.get(`${base}/api/admin/policies`)).json()
     const first = index.versions[0]
     assert.equal(first.effectiveDate, '2027-01-15')
+    assert.ok(!(await page.locator('main').innerText()).includes(first.version))
     assert.equal(index.audienceCount, 28)
     assert.equal((await admin.request.get(`${base}/terms?version=${first.version}`)).status(), 404)
+    await page.locator('details').first().locator('summary').click()
+    await page.getByRole('textbox', { name: 'Section 1 wording', exact: true }).first().scrollIntoViewIfNeeded()
+    await wording.evaluate(element => { element.scrollTop = 0; element.setSelectionRange(0, 0) })
+    await page.screenshot({ path: `${out}/editor-section-phone.png` })
+    await page.locator('details').first().locator('summary').click()
     await page.getByRole('button', { name: 'Email notice', exact: true }).click()
     await page.locator('iframe[title="Policy update email preview"]').waitFor()
     assert.ok((await page.locator('iframe').getAttribute('srcdoc')).includes('banner-policy.jpg'))
-    assert.equal(await page.locator('iframe').getAttribute('sandbox'), '')
+    assert.equal(await page.locator('iframe').getAttribute('sandbox'), 'allow-same-origin')
+    await sleepUntil(async () => page.frameLocator('iframe').locator('img').first().evaluate(image => image.complete && image.naturalWidth > 0), 'Local preview artwork did not load')
+    await page.getByRole('heading', { name: 'Preview', exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${out}/email-preview-phone.png` })
     await page.getByRole('button', { name: 'Send test to me', exact: true }).click()
     await page.getByText('Test sent to your admin email address.', { exact: true }).waitFor()
     let messages = await (await fetch('http://127.0.0.1:5434/messages')).json()
@@ -133,7 +150,7 @@ const sleepUntil = async (fn, message) => {
       WHERE policy_id=$1 AND user_id=(SELECT user_id FROM policy_deliveries WHERE policy_id=$1 AND state='pending' ORDER BY user_id DESC LIMIT 1)`, [first.id])
     await page.getByRole('button', { name: 'Refresh status', exact: true }).click()
     await Promise.all([
-      page.getByRole('button', { name: 'Resume pending delivery', exact: true }).click(),
+      page.getByRole('button', { name: 'Continue sending', exact: true }).click(),
       post(admin, { action: 'resume', id: first.id }).then(r => assert.equal(r.status(), 200)),
     ])
     await sleepUntil(async () => Number((await pool.query("SELECT COUNT(*) FROM policy_deliveries WHERE policy_id=$1 AND state='pending'", [first.id])).rows[0].count) === 0, 'Pending outbox did not drain')
@@ -141,6 +158,8 @@ const sleepUntil = async (fn, message) => {
     counts = (await pool.query('SELECT state,COUNT(*)::int AS n FROM policy_deliveries WHERE policy_id=$1 GROUP BY state', [first.id])).rows
     assert.equal(counts.find(x => x.state === 'sent').n, 27)
     assert.equal(counts.find(x => x.state === 'sending').n, 1)
+    await page.getByRole('heading', { name: 'Email delivery', exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${out}/delivery-phone.png` })
     messages = await (await fetch('http://127.0.0.1:5434/messages')).json()
     assert.equal(messages.length, 28) // one test + 27 production-shaped local-sink deliveries
     assert.equal(new Set(messages.filter(m => m.key).map(m => m.key)).size, 27)
@@ -151,7 +170,6 @@ const sleepUntil = async (fn, message) => {
     const customer = await member.newPage()
     await customer.goto(`${base}/terms?version=${first.version}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
     assert.equal(await customer.evaluate(() => window.__policyInjected), undefined)
-    assert.ok((await customer.content()).includes('&lt;script&gt;window.__policyInjected'))
     assert.ok((await customer.locator('body').innerText()).includes('Version one fixture wording.'))
     assert.equal((await member.request.get(`${base}/terms?version=unknown`)).status(), 404)
     await customer.goto(`${base}/dashboard/notifications`, { waitUntil: 'domcontentloaded', timeout: 120000 })
@@ -206,6 +224,11 @@ const sleepUntil = async (fn, message) => {
 
     // Desktop proof from the exact same real controls and authenticated sessions.
     await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.mouse.move(1430, 5)
+    const policiesLink = page.locator('nav a[href="/admin/policies"]')
+    await policiesLink.scrollIntoViewIfNeeded()
+    assert.equal(await policiesLink.getAttribute('aria-current'), 'page')
+    assert.equal(await page.locator('nav a[href="/admin/feature-requests"]').getAttribute('aria-current'), null)
     await page.getByRole('heading', { name: 'Policies', exact: true }).scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${out}/admin-desktop.png` })
     await page.getByRole('heading', { name: 'Email delivery', exact: true }).scrollIntoViewIfNeeded()

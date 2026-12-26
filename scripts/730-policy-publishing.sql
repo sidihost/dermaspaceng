@@ -120,7 +120,7 @@ BEGIN
   INSERT INTO user_notifications (id, user_id, title, message, type,
     action_url, audience, priority)
     SELECT gen_random_uuid(), u.id, 'Our policies, updated',
-      draft.summary || E'\nEffective ' || draft.effective_date::TEXT || '. ' ||
+      draft.summary || E'\nEffective ' || to_char(draft.effective_date, 'FMDD Mon YYYY') || '. ' ||
         CASE WHEN draft.require_acceptance THEN 'Please review and accept the updated policies.'
           ELSE 'Please review what changed. No action is required.' END,
       'announcement', '/terms?version=' || draft.version, 'customer', 'high'

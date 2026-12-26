@@ -14,6 +14,7 @@ export type PolicyVersion = {
   requireAcceptance: boolean
   createdAt: string
   publishedAt: string | null
+  publicationNumber?: number
   delivery?: PolicyDeliveryCounts
 }
 export type PolicyDraftInput = {

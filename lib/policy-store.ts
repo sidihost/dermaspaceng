@@ -7,10 +7,13 @@ type Row = {
   id: string; version: string; revision: number; status: 'draft' | 'published'
   documents: PolicyVersion['documents']; summary: string; effective_date: string | Date
   require_acceptance: boolean; created_at: string; published_at: string | null
+  publication_number?: string | number | null
 }
 /** Neon/pg decodes DATE as Date in Node; adapters may return ISO strings. */
 function dateOnly(value: string | Date): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10)
+  // Do not use instanceof: database clients/tests can return Dates from a
+  // different JS realm, which would otherwise become the year-less "Fri Jan 15".
+  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10)
 }
 function unpack(row: Row): PolicyVersion {
   return {
@@ -20,6 +23,7 @@ function unpack(row: Row): PolicyVersion {
     requireAcceptance: row.require_acceptance,
     createdAt: new Date(row.created_at).toISOString(),
     publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
+    publicationNumber: row.publication_number == null ? undefined : Number(row.publication_number),
   }
 }
 function missingTable(error: unknown): boolean {
@@ -67,6 +71,13 @@ export async function getCurrentLegalState() {
       effectiveDate: latest.effectiveDate, summary: latest.summary, requireAcceptance: latest.requireAcceptance,
       acceptanceEffectiveDate: required ? dateOnly(required.effective_date) : CURRENT_LEGAL_VERSION,
       acceptanceSummary: required?.summary ?? '',
+      acceptanceDocuments: required?.documents.map(document => {
+        const body = document.sections[0]?.body ?? ''
+        return {
+          slug: document.slug, title: document.title,
+          excerpt: body.length > 420 ? `${body.slice(0, 420).replace(/\s+\S*$/, '')}…` : body,
+        }
+      }) ?? [],
     }
   } catch (error) {
     if (missingTable(error)) return baseline

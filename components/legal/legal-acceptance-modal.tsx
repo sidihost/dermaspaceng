@@ -104,12 +104,15 @@ export function LegalAcceptanceModal({
   // Legacy highlights summarize the original pack only. Never present them as
   // promises about newly edited documents; the admin's actual change summary
   // and immutable full-text links are the source of truth for publications.
-  const cards = legalState.acceptanceSummary ? LEGAL_CARDS.map((card) => ({
-    ...card,
-    title: card.cta.replace(/^Read the full /, ''),
-    intro: 'Read the full document for this published version before accepting the policy pack.',
-    highlights: [] as string[],
-  })) : LEGAL_CARDS
+  const cards = legalState.acceptanceSummary ? LEGAL_CARDS.map((card) => {
+    const document = legalState.acceptanceDocuments?.find(item => `/${item.slug}` === card.href)
+    return {
+      ...card,
+      title: document?.title ?? card.cta.replace(/^Read the full /, ''),
+      intro: document?.excerpt || 'Read the full document for this published version before accepting the policy pack.',
+      highlights: [] as string[],
+    }
+  }) : LEGAL_CARDS
   const [index, setIndex] = useState(0)
   const [seenLast, setSeenLast] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -255,8 +258,11 @@ export function LegalAcceptanceModal({
       </div>
 
       {legalState.acceptanceSummary && (
-        <div className="px-5 pb-3 text-[13px] leading-relaxed text-gray-700 whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
-          {legalState.acceptanceSummary}
+        <div className="px-5 pt-4 pb-4 sm:px-6">
+          <p className="mb-2 text-[13px] font-semibold text-gray-900">What changed</p>
+          <p className="text-[13px] leading-relaxed text-gray-700 whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
+            {legalState.acceptanceSummary}
+          </p>
         </div>
       )}
 

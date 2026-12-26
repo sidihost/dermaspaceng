@@ -6,6 +6,7 @@ import { BookOpen, Check, Loader2, Mail, Plus, Save, Send, Trash2 } from 'lucide
 import { useAuth } from '@/hooks/use-auth'
 import { Switch } from '@/components/ui/switch'
 import type { PolicyDocument, PolicyVersion } from '@/lib/policy-types'
+import { formatPolicyDate, policyVersionLabels, policyDeliveryHints } from '@/lib/policy-display'
 
 type PolicyIndex = {
   available: boolean
@@ -33,14 +34,19 @@ async function request<T>(action?: string, payload?: object): Promise<T> {
 function DeliveryCounts({ delivery }: { delivery?: Delivery }) {
   if (!delivery) return <p className="text-sm text-muted-foreground">No delivery report yet.</p>
   return (
+    <div className="space-y-4">
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
       {(['pending', 'sending', 'sent', 'failed', 'skipped'] as const).map((key) => (
         <div key={key}>
-          <dt className="text-sm capitalize text-muted-foreground">{key}</dt>
+          <dt className="text-sm text-muted-foreground">{{ pending: 'Waiting to send', sending: 'Not confirmed', sent: 'Sent', failed: 'Needs review', skipped: 'Not emailed' }[key]}</dt>
           <dd className="mt-1 text-lg font-semibold tabular-nums">{delivery[key].toLocaleString()}</dd>
         </div>
       ))}
     </dl>
+    <ul className="space-y-2 text-sm leading-6 text-muted-foreground">
+      {policyDeliveryHints(delivery).map(hint => <li key={hint}>{hint}</li>)}
+    </ul>
+    </div>
   )
 }
 
@@ -88,6 +94,7 @@ export default function PoliciesPage() {
   const currentDocuments = [...data.versions]
     .filter((version) => version.status === 'published')
     .sort((a, b) => (b.publishedAt ?? b.createdAt).localeCompare(a.publishedAt ?? a.createdAt))[0]?.documents ?? data.initialDocuments
+  const versionLabels = policyVersionLabels(data.versions)
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
@@ -115,21 +122,21 @@ export default function PoliciesPage() {
             {data.versions.map((version) => (
               <li key={version.id}>
                 <button disabled={busy} onClick={() => select(version)} aria-current={selection?.id === version.id ? 'true' : undefined} className={`w-full rounded-lg p-3 text-left text-sm hover:bg-muted ${selection?.id === version.id ? 'bg-[#7B2D8E]/10' : ''}`}>
-                  <span className="flex justify-between gap-3 font-medium"><span className="capitalize">{version.status}</span><span className="text-muted-foreground">r{version.revision}</span></span>
-                  <span className="mt-1 block text-muted-foreground">Effective {version.effectiveDate}</span>
-                  <span className="mt-1 block break-all text-xs text-muted-foreground">{version.version}</span>
+                  <span className="block font-medium">{versionLabels[version.id] ?? 'Draft'}</span>
+                  <span className="mt-1 block text-muted-foreground">{version.publishedAt ? `Published ${formatPolicyDate(version.publishedAt)}` : `Created ${formatPolicyDate(version.createdAt)}`}</span>
+                  <span className="mt-1 block text-muted-foreground">Effective {formatPolicyDate(version.effectiveDate)}</span>
                 </button>
               </li>
             ))}
           </ul>
         </aside>
-        <PolicyEditor key={editorKey} initial={selection} initialDocuments={currentDocuments} available={data.available} audienceCount={data.audienceCount} email={user.email} onDirty={setDirty} onBusy={setBusy} refresh={() => mutate()} latestVersion={selection ? data.versions.find((v) => v.id === selection.id) : undefined} />
+        <PolicyEditor key={editorKey} initial={selection} initialDocuments={currentDocuments} available={data.available} audienceCount={data.audienceCount} email={user.email} onDirty={setDirty} onBusy={setBusy} refresh={() => mutate()} latestVersion={selection ? data.versions.find((v) => v.id === selection.id) : undefined} versionLabels={versionLabels} />
       </div>
     </div>
   )
 }
 
-function PolicyEditor({ initial, initialDocuments, available, audienceCount, email, onDirty, onBusy, refresh, latestVersion }: {
+function PolicyEditor({ initial, initialDocuments, available, audienceCount, email, onDirty, onBusy, refresh, latestVersion, versionLabels }: {
   initial: PolicyVersion | null
   initialDocuments: PolicyDocument[]
   available: boolean
@@ -139,6 +146,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
   onBusy: (busy: boolean) => void
   refresh: () => Promise<unknown>
   latestVersion?: PolicyVersion
+  versionLabels: Record<string, string>
 }) {
   const [saved, setSaved] = useState(initial)
   const [documents, setDocuments] = useState<PolicyDocument[]>(() => structuredClone(initial?.documents ?? initialDocuments))
@@ -205,8 +213,8 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
     <div className="min-w-0 space-y-8">
       <section className="space-y-5">
         <div className="space-y-1 border-b border-border pb-4">
-          <h2 className="text-lg font-semibold">{readOnly ? 'Published policy version' : 'Policy draft'}</h2>
-          <p className="break-all text-sm text-muted-foreground">{saved ? `${saved.version} · revision ${saved.revision}` : 'Prefilled with the current full legal wording. Nothing is sent until you publish.'}</p>
+          <h2 className="text-lg font-semibold">{readOnly ? (versionLabels[saved.id] ?? 'Published policy version') : 'Policy draft'}</h2>
+          <p className="text-sm text-muted-foreground">{saved ? (saved.publishedAt ? `Published ${formatPolicyDate(saved.publishedAt)}` : `Draft created ${formatPolicyDate(saved.createdAt)}`) : 'Prefilled with the current full legal wording. Nothing is sent until you publish.'}</p>
           {readOnly && <p className="text-sm text-muted-foreground">To make changes, choose New draft. This archived wording cannot be edited.</p>}
         </div>
         <fieldset disabled={disabled || readOnly} className="min-w-0 space-y-6">
@@ -250,7 +258,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
               </div>
             </details>
           ))}
-          <p className="text-sm text-muted-foreground">Policy wording is plain text. HTML is displayed as text, not executed.</p>
+          <p className="text-sm text-muted-foreground">Plain text only.</p>
           <label className="block space-y-2 text-sm font-medium">
             <span>What changed?</span>
             <textarea className={`${field} resize-y leading-6`} rows={4} placeholder="Summarise the changes for the service notice." value={summary} onChange={(event) => { changed(); setSummary(event.target.value) }} />
@@ -287,7 +295,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
         </div>
         {preview === 'page' ? (
           <div className="max-h-[560px] space-y-8 overflow-auto bg-muted/30 p-4 sm:p-6">
-            <p className="text-sm text-muted-foreground">Effective {effectiveDate || '—'} · {requireAcceptance ? 'Acceptance required' : 'Notice only'}</p>
+            <p className="text-sm text-muted-foreground">Effective {formatPolicyDate(effectiveDate)} · {requireAcceptance ? 'Acceptance required' : 'Notice only'}</p>
             {documents.map((document) => (
               <article key={document.slug} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
                 <h3 className="text-xl font-semibold">{document.title}</h3>
@@ -300,7 +308,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
               </article>
             ))}
           </div>
-        ) : html ? <iframe title="Policy update email preview" sandbox="" srcDoc={html} className="h-[640px] w-full min-w-0 border-0 bg-white" /> : <p className="text-sm text-muted-foreground">Choose Email notice to generate the preview. Complete the draft details first.</p>}
+        ) : html ? <iframe title="Policy update email preview" sandbox="allow-same-origin" srcDoc={html} className="h-[640px] w-full min-w-0 border-0 bg-white" /> : <p className="text-sm text-muted-foreground">Choose Email notice to generate the preview. Complete the draft details first.</p>}
         {!readOnly && (
           <div className="space-y-2">
             <button className={`${secondary} w-full sm:w-auto`} disabled={disabled || !saved || dirty} onClick={() => void run('test', async () => {
@@ -317,14 +325,13 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
           <h2 className="text-lg font-semibold">Email delivery</h2>
           <DeliveryCounts delivery={delivery} />
           <button className={secondary} disabled={disabled} onClick={() => void run('refresh', async () => { await refresh(); setNotice('Delivery status refreshed.') })}>Refresh status</button>
-          {delivery && (delivery.failed > 0 || delivery.sending > 0) && <p className="text-sm leading-6 text-muted-foreground">Review transport failures and any sending records before taking further action. Sending records may already have been delivered. Resume processes pending notices only; it does not retry failed or sending records.</p>}
           {delivery && delivery.pending > 0 && <button className={`${primary} w-full sm:ml-2 sm:w-auto`} disabled={disabled} onClick={() => void run('resume', async () => {
             const result = await request<{ delivery: Delivery }>('resume', { id: saved!.id })
             setSaved((current) => current ? { ...current, delivery: result.delivery } : current)
             await drainPending(saved!.id, result.delivery)
-            setNotice('Pending delivery resumed. Refresh the status to see progress.')
+            setNotice('Email sending resumed. See the latest status below.')
             await refresh()
-          })}>{busy === 'resume' ? 'Resuming…' : 'Resume pending delivery'}</button>}
+          })}>{busy === 'resume' ? 'Sending…' : 'Continue sending'}</button>}
         </section>
       ) : (
         <section className="space-y-4 border-t border-border pt-6">
@@ -336,7 +343,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
           ) : (
             <div className="space-y-4 border-l-4 border-[#7B2D8E] bg-[#7B2D8E]/5 p-4">
               <h3 className="font-semibold">Confirm publication to {confirmation.toLocaleString()} users</h3>
-              <p className="text-sm leading-6">Effective {effectiveDate}. {requireAcceptance ? 'Users must accept this version.' : 'No acceptance is required.'} This action publishes the saved draft and starts email delivery.</p>
+              <p className="text-sm leading-6">Effective {formatPolicyDate(effectiveDate)}. {requireAcceptance ? 'Users must accept this version.' : 'No acceptance is required.'} This action publishes the saved draft and starts email delivery.</p>
               <label className="flex cursor-pointer items-start gap-3 text-sm leading-6">
                 <input type="checkbox" checked={confirmed} disabled={disabled} onChange={(event) => setConfirmed(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#7B2D8E]" />
                 <span>I have reviewed the policies and email, and confirm sending this service notice to {confirmation.toLocaleString()} users.</span>
