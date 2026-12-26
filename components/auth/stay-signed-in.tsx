@@ -2,12 +2,10 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Mandala } from '@/components/pattern/mandala'
-import { Butterfly } from '@/components/pattern/butterfly'
-import { AccentTitle, AuthButton, AuthSides, DERMASPACE_LOGO } from '@/components/auth/auth-pattern'
+import { AccentTitle, AuthButton, AuthPhoto, AuthSidePhoto, DERMASPACE_LOGO } from '@/components/auth/auth-shell'
 
-/** Long enough to see the butterfly react, short enough not to feel slow. */
-const EXIT_MS = 520
+/** Long enough to see the answer land, short enough not to feel slow. */
+const EXIT_MS = 420
 
 export function StaySignedIn({ target, account, days }: { target: string; account: string; days: number }) {
   const [answer, setAnswer] = useState<'yes' | 'no' | null>(null)
@@ -38,7 +36,8 @@ export function StaySignedIn({ target, account, days }: { target: string; accoun
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-white">
-      <AuthSides />
+      <AuthSidePhoto name="reception" />
+      <div className="lg:mr-[50%]">
       <main
         className="ds-stay relative mx-auto flex min-h-screen w-full max-w-sm flex-col items-center px-5 pb-8 pt-7 text-center lg:justify-center lg:pt-8"
         data-answer={answer ?? undefined}
@@ -52,13 +51,13 @@ export function StaySignedIn({ target, account, days }: { target: string; accoun
         </h1>
         {account && <p className="mt-2 max-w-full truncate text-[15px] text-gray-600">{account}</p>}
 
-        <Mandala variant="halo" className="my-6 w-[248px]">
-          <div className="ds-land w-[52%]">
-            <Butterfly mood={answer ? 'busy' : 'idle'} />
-          </div>
-        </Mandala>
+        <AuthPhoto
+          name="armchairs"
+          focus="object-[5%_50%]"
+          className="ds-arch mb-6 mt-6 h-[212px] w-[188px] rounded-[94px_94px_20px_20px] lg:hidden"
+        />
 
-        <p className="text-pretty text-[15px] leading-relaxed text-gray-600">
+        <p className="text-pretty text-[15px] leading-relaxed text-gray-600 lg:mt-6">
           Skip having to sign in every time. Yes keeps you signed in on this device for {days} days.
         </p>
 
@@ -109,6 +108,7 @@ export function StaySignedIn({ target, account, days }: { target: string; accoun
           </Link>
         </nav>
       </main>
+      </div>
     </div>
   )
 }

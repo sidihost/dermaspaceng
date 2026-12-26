@@ -41,9 +41,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { PatternBanner } from "@/components/admin/pattern-banner"
-import { LoginClock } from "@/components/admin/login-clock"
-import { SplitText } from "@/components/pattern/split-text"
+import { PageBanner } from "@/components/admin/page-banner"
+import { LoginHours } from "@/components/admin/login-hours"
+import { SplitText } from "@/components/motion/split-text"
 import { dayLabel, type LoginHour } from "@/lib/login-clock"
 import { cn } from "@/lib/utils"
 import type {
@@ -173,11 +173,11 @@ function ActivityLogContent() {
 
   return (
     <div className="space-y-5">
-      <PatternBanner
+      <PageBanner
         className="rounded-2xl"
-        icon={<TabIcon className="h-10 w-10 sm:h-12 sm:w-12" strokeWidth={2.25} />}
+        icon={<TabIcon className="h-6 w-6" strokeWidth={2.25} />}
       >
-        <div className="py-5 pl-5 pr-[46%] sm:py-7 sm:pl-7">
+        <div className="py-5 pl-5 pr-24 sm:py-7 sm:pl-7 sm:pr-28">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             <SplitText>Activity Log</SplitText>
           </h1>
@@ -185,7 +185,7 @@ function ActivityLogContent() {
             Monitor team actions, sign-in security, and every user sign-up journey.
           </p>
         </div>
-      </PatternBanner>
+      </PageBanner>
 
         <div
           className="grid grid-cols-3 rounded-xl border border-gray-200 bg-white p-1 sm:inline-grid"
@@ -343,7 +343,7 @@ function ActionsPanel({ initialRole = "all" }: { initialRole?: string }) {
         </button>
       </div>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 lg:flex-row">
             <div className="relative flex-1">
@@ -429,7 +429,7 @@ function ActionsPanel({ initialRole = "all" }: { initialRole?: string }) {
         </CardContent>
       </Card>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardHeader className="border-b border-border/50">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Activity className="h-5 w-5 text-[#7B2D8E]" />
@@ -605,9 +605,9 @@ function LoginsPanel() {
 
   return (
     <div className="space-y-4">
-      <LoginClock hours={stats.hours ?? []} stats={stats} />
+      <LoginHours hours={stats.hours ?? []} stats={stats} />
 
-      <Card className="border-border/50 py-0">
+      <Card className="shadow-none border-border/50 py-0">
         <CardContent className="p-3 sm:p-4">
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <form
@@ -731,13 +731,13 @@ function LoginsPanel() {
                       href={`/admin/activity/${l.id}`}
                       className="group relative flex items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#FAF6FB]"
                     >
-                      {/* petal marker on a stem that joins the day together */}
+                      {/* event marker on a line that joins the day together */}
                       <span className="absolute bottom-0 left-[35px] top-0 w-0.5 bg-[#EBDCF2]" aria-hidden="true" />
                       <span
                         className={cn(
-                          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[50%_8px_50%_8px] ring-4 ring-white transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-110 group-hover:ring-[#FAF6FB]",
+                          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-4 ring-white transition-transform duration-300 group-hover:scale-110 group-hover:ring-[#FAF6FB]",
                           failed
-                            ? "bg-[#F0B44C] text-[#4A1458]"
+                            ? "bg-[#C2255C] text-white"
                             : l.eventType === "signin"
                               ? "bg-[#7B2D8E] text-white"
                               : l.eventType === "logout"
@@ -756,7 +756,7 @@ function LoginsPanel() {
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          <span className={cn("font-semibold", failed ? "text-[#8A5A00]" : "text-[#7B2D8E]")}>
+                          <span className={cn("font-semibold", failed ? "text-[#C2255C]" : "text-[#7B2D8E]")}>
                             {formatLabel(l.eventType)}
                           </span>
                           {l.userRole && <span className="capitalize">{` · ${l.userRole}`}</span>}
@@ -922,7 +922,7 @@ function SignupsPanel() {
         />
       </div>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
@@ -992,7 +992,7 @@ function SignupsPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardHeader className="border-b border-border/50">
           <CardTitle className="flex items-center gap-2 text-lg">
             <UserPlus className="h-5 w-5 text-[#7B2D8E]" />

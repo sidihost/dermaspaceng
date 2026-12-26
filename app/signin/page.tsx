@@ -9,8 +9,14 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import PageLoader from '@/components/shared/page-loader'
 import Header from '@/components/layout/header'
 import { XAuthButton } from '@/components/auth/x-auth-button'
-import { AccentTitle, AuthBand, AuthButton, AuthPanel } from '@/components/auth/auth-pattern'
-import type { ButterflyMood } from '@/components/pattern/butterfly'
+import {
+  AccentTitle,
+  AuthBand,
+  AuthButton,
+  AuthPanel,
+  SIGN_IN_PHOTOS,
+  useRotatingPhoto,
+} from '@/components/auth/auth-shell'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { clearCachedUser, commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
@@ -44,7 +50,7 @@ function SignInForm() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [showNoPasskeyModal, setShowNoPasskeyModal] = useState(false)
-  const [passwordFocused, setPasswordFocused] = useState(false)
+  const photo = useRotatingPhoto(SIGN_IN_PHOTOS)
 
   const [formData, setFormData] = useState({
     email: '',
@@ -386,11 +392,6 @@ function SignInForm() {
     email: effectiveSuspendedEmail,
   })
 
-  // The butterfly folds its wings while a password is typed, and opens them
-  // again if the person chooses to show it.
-  const mood: ButterflyMood =
-    isLoading || passkeyLoading ? 'busy' : passwordFocused && !showPassword ? 'shy' : 'idle'
-
   return (
     <>
     {/* Marketing header — desktop only on auth pages. Mobile keeps
@@ -404,7 +405,7 @@ function SignInForm() {
         for thumbs). Desktop: a two-column layout — form on the left,
         brand panel on the right — sitting under the marketing header. */}
     <main className="min-h-screen lg:min-h-[calc(100vh-68px)] bg-white lg:grid lg:grid-cols-2">
-      <AuthBand mood={mood} />
+      <AuthBand photo={photo} />
       <section className="flex flex-col items-center bg-white px-4 pt-5 pb-16 sm:pt-10 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
       <div className="w-full max-w-sm">
         {/* Flat bordered card shell on sm+; borderless native flow on mobile. */}
@@ -556,8 +557,6 @@ function SignInForm() {
                   required
                   value={formData.password}
                   onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                  onFocus={() => setPasswordFocused(true)}
-                  onBlur={() => setPasswordFocused(false)}
                   autoComplete="current-password"
                   className="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
                   placeholder="Enter your password"
@@ -630,7 +629,15 @@ function SignInForm() {
       </div>
       </section>
 
-      <AuthPanel mood={mood} />
+      <AuthPanel photo={photo}>
+        <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
+          <AccentTitle plain="Skincare," accentText="sorted." onDark />
+        </h2>
+        <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
+          Personalised treatments, expert dermatologists, and a regimen that fits your life — all in one
+          place.
+        </p>
+      </AuthPanel>
     </main>
     </>
   )

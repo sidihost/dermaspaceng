@@ -48,8 +48,8 @@ import {
 import { cn } from '@/lib/utils'
 import { SessionTimelineChart } from '@/components/charts/session-timeline-chart'
 import type { UserSessionTimelinePayload } from '@/lib/activity-session-timeline'
-import { PatternBanner } from '@/components/admin/pattern-banner'
-import { SplitText } from '@/components/pattern/split-text'
+import { PageBanner } from '@/components/admin/page-banner'
+import { SplitText } from '@/components/motion/split-text'
 
 interface EventDetail {
   id: number
@@ -88,7 +88,7 @@ interface DetailResponse {
 
 const EVENT_COLORS: Record<string, string> = {
   signin: 'bg-[#7B2D8E] text-white',
-  signin_failed: 'bg-[#F0B44C] text-[#4A1458]',
+  signin_failed: 'bg-[#C2255C] text-white',
   logout: 'bg-[#EBDCF2] text-[#7B2D8E]',
 }
 
@@ -454,14 +454,12 @@ export default function LoginEventDetailPage() {
 
       {/* ─────────────── Editorial Architectural Hero Card ─────────────── */}
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        <PatternBanner
-          variant={isFailure ? 'bloom' : 'garland'}
-          icon={<HeroIcon className="h-7 w-7 sm:h-12 sm:w-12" strokeWidth={2.25} />}
+        <PageBanner
+          icon={<HeroIcon className="h-6 w-6" strokeWidth={2.25} />}
           className="px-5 py-6 sm:px-7 sm:py-7"
-          ringClassName="right-[-62px] top-[-34px] mt-0 w-[190px]"
         >
           <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-4 pr-[96px] sm:pr-[320px]">
+            <div className="flex flex-col gap-4 pr-16 sm:pr-24">
               <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
                 <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-2xl bg-[#5A1D6A] border border-white/25 flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
                   {event.userAvatarUrl ? (
@@ -509,7 +507,7 @@ export default function LoginEventDetailPage() {
                 </div>
               </div>
 
-              <div className="w-fit shrink-0 border-l-2 border-[#F0B44C] pl-3">
+              <div className="w-fit shrink-0 border-l-2 border-white/40 pl-3">
                 <p className="text-sm font-semibold text-white tabular-nums">
                   {formatRelative(event.createdAt)}
                 </p>
@@ -547,7 +545,7 @@ export default function LoginEventDetailPage() {
               />
             </div>
           </div>
-        </PatternBanner>
+        </PageBanner>
 
         {/* Lower Identity & Copyable Identifiers Strip */}
         {(event.userEmail || event.userId) && (
@@ -666,7 +664,7 @@ export default function LoginEventDetailPage() {
                     />
                     {ipInsight.failed > 0 && (
                       <div
-                        className="h-full bg-[#F0B44C]"
+                        className="h-full bg-[#C2255C]"
                         style={{ width: `${100 - ipCleanPct}%` }}
                       />
                     )}

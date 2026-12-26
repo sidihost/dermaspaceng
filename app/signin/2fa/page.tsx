@@ -7,8 +7,8 @@ import { Loader2, ArrowLeft, HelpCircle } from 'lucide-react'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { commitAuthenticatedUser } from '@/lib/auth-cache'
-import { AuthButton, AuthSides, CodeFlower } from '@/components/auth/auth-pattern'
-import { SplitText } from '@/components/pattern/split-text'
+import { AuthButton, AuthSidePhoto, CodeRing } from '@/components/auth/auth-shell'
+import { SplitText } from '@/components/motion/split-text'
 
 /**
  * Two-Factor Authentication screen.
@@ -200,8 +200,8 @@ function TwoFactorForm() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-white flex flex-col">
-      <AuthSides />
-      <header className="relative flex items-center justify-between px-5 py-4 md:px-8 md:py-5">
+      <AuthSidePhoto name="reception" />
+      <header className="relative flex lg:mr-[50%] items-center justify-between px-5 py-4 md:px-8 md:py-5">
         <Link
           href={backToSignInHref}
           aria-label="Back to sign in"
@@ -227,7 +227,7 @@ function TwoFactorForm() {
         </Link>
       </header>
 
-      <main className="relative flex-1 flex items-start justify-center px-5 pb-10 pt-2 md:pt-10">
+      <main className="relative flex-1 flex items-start lg:mr-[50%] justify-center px-5 pb-10 pt-2 md:pt-10">
         <div className="w-full max-w-sm">
           {sessionExpired ? (
             <div className="text-center">
@@ -250,7 +250,7 @@ function TwoFactorForm() {
             </div>
           ) : (
             <>
-              <CodeFlower
+              <CodeRing
                 key={useBackupMode ? 'backup' : 'app'}
                 filled={code.length}
                 total={useBackupMode ? 8 : 6}
@@ -314,7 +314,7 @@ function TwoFactorForm() {
                         onPaste={handlePaste}
                         onFocus={(e) => e.target.select()}
                         aria-label={`Digit ${i + 1}`}
-                        className={`w-full aspect-square text-center text-2xl font-semibold text-gray-900 bg-white border border-b-4 rounded-xl outline-none transition-all
+                        className={`w-full aspect-square text-center text-2xl font-semibold text-gray-900 bg-white border rounded-xl outline-none transition-all
                           ${
                             error
                               ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'

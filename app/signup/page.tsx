@@ -12,9 +12,25 @@ import PasswordStrengthMeter from '@/components/shared/password-strength-meter'
 import Header from '@/components/layout/header'
 import { XAuthButton } from '@/components/auth/x-auth-button'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import {
+  AccentTitle,
+  AuthBand,
+  AuthButton,
+  AuthButtonDisc,
+  AuthPanel,
+  AuthSidePhoto,
+  type AuthPhotoName,
+} from '@/components/auth/auth-shell'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
-import { commitAuthenticatedUser } from '@/lib/auth-cache'
+import { commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
 import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
+
+/** One room of the spa per step. */
+const STEP_PHOTOS: Record<1 | 2 | 3, AuthPhotoName> = {
+  1: 'reception',
+  2: 'armchairs',
+  3: 'treatmentRoom',
+}
 
 const SIGNUP_ATTEMPT_STORAGE_KEY = 'dermaspace_signup_attempt_id'
 
@@ -171,6 +187,9 @@ function SignUpForm() {
 
   useEffect(() => {
     let cancelled = false
+    // No account cookie means nobody is signed in here: show the form at once
+    // and let the check finish in the background.
+    if (!getCookieAuthUid()) setIsCheckingAuth(false)
     const checkAuth = async () => {
       try {
         const res = await fetch('/api/auth/me', {
@@ -267,7 +286,7 @@ function SignUpForm() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-3 px-6 py-4 bg-white rounded-2xl shadow-lg border border-[#7B2D8E]/20 mb-4">
+          <div className="flex items-center gap-3 px-6 py-4 bg-white rounded-2xl border border-[#7B2D8E]/20 mb-4">
             <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center">
               <Check className="w-5 h-5 text-[#7B2D8E]" />
             </div>
@@ -554,8 +573,10 @@ function SignUpForm() {
   if (success) {
     if (emailVerified) {
       return (
-        <div className="min-h-screen bg-white flex items-center justify-center p-4">
-          <div className="max-w-md w-full text-center">
+        <div className="relative min-h-screen bg-white">
+          <AuthSidePhoto name="armchairs" />
+          <div className="flex min-h-screen items-center justify-center p-4 lg:mr-[50%]">
+          <div className="max-w-sm w-full text-center">
             <Link href="/" className="inline-block mb-6" aria-label="Dermaspace home">
               <img
                 src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
@@ -563,28 +584,31 @@ function SignUpForm() {
                 className="h-9 w-auto mx-auto"
               />
             </Link>
-            <div className="w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
+            <div className="ds-pop w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
               <Check className="w-8 h-8 text-[#7B2D8E]" strokeWidth={2.5} />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-3">Email verified</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mb-3"><AccentTitle plain="Email" accentText="verified" /></h1>
             <p className="text-gray-600 mb-8">
               <strong>{formData.email}</strong> has been confirmed. Your account is ready.
             </p>
             <a
               href={verifiedTarget}
-              className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors flex items-center justify-center gap-2"
+              className="ds-btn text-sm font-semibold"
             >
               Continue to dashboard
-              <ArrowRight className="w-4 h-4" />
+              <AuthButtonDisc />
             </a>
+          </div>
           </div>
         </div>
       )
     }
 
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-4">
-        <div className="max-w-md w-full">
+      <div className="relative min-h-screen bg-white">
+        <AuthSidePhoto name="treatmentRoom" />
+        <div className="flex min-h-screen items-center justify-center p-4 lg:mr-[50%]">
+        <div className="max-w-sm w-full">
           <div className="text-center">
             <Link href="/" className="inline-block mb-6" aria-label="Dermaspace home">
               <img
@@ -593,10 +617,10 @@ function SignUpForm() {
                 className="h-9 w-auto mx-auto"
               />
             </Link>
-            <div className="w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
+            <div className="ds-pop w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
               <Mail className="w-8 h-8 text-[#7B2D8E]" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-3">Enter your code</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mb-3"><AccentTitle plain="Enter your" accentText="code" /></h1>
             <p className="text-gray-600 mb-8">
               We sent a 6-digit code to <strong>{formData.email}</strong>.
               Enter it below to verify and finish signing in.
@@ -647,23 +671,14 @@ function SignUpForm() {
               </p>
             )}
 
-            <button
+            <AuthButton
               type="submit"
               disabled={otpVerifying || otp.length !== 6}
-              className="mt-6 w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              busy={otpVerifying}
+              className="mt-6"
             >
-              {otpVerifying ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Verifying…
-                </>
-              ) : (
-                <>
-                  Verify and continue
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+              {otpVerifying ? 'Verifying…' : 'Verify and continue'}
+            </AuthButton>
           </form>
 
           <div className="mt-6 text-center text-sm text-gray-600">
@@ -704,6 +719,7 @@ function SignUpForm() {
             </button>
           </p>
         </div>
+        </div>
       </div>
     )
   }
@@ -719,23 +735,10 @@ function SignUpForm() {
     {/* Mirrors /signin exactly — clean mobile, two-column desktop
         with a step-aware brand panel on the right. */}
     <main className="min-h-screen lg:min-h-[calc(100vh-68px)] bg-white lg:grid lg:grid-cols-2">
-      <section className="flex flex-col items-center sm:bg-gradient-to-b sm:from-[#F7F1F9] sm:via-white sm:to-white lg:bg-white lg:bg-none px-4 pt-8 pb-16 sm:pt-16 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
+      <AuthBand photo={STEP_PHOTOS[step]} />
+      <section className="flex flex-col items-center overflow-x-clip bg-white px-4 pt-6 pb-16 sm:pt-10 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
       <div className="w-full max-w-sm">
-        {/* Inline logo — only on mobile/tablet. Desktop already has
-            the full marketing header above. */}
-        <Link
-          href="/"
-          className="flex justify-center mb-5 sm:mb-6 lg:hidden"
-          aria-label="Dermaspace home"
-        >
-          <img
-            src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-            alt="Dermaspace"
-            className="h-8 w-auto"
-          />
-        </Link>
-
-        <div className="sm:bg-white sm:border sm:border-gray-200/80 sm:rounded-2xl sm:p-8 sm:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(123,45,142,0.15)]">
+        <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8">
         {/* Step progress — quiet dots that signal there's a short
             journey without feeling like a big multi-step checkout.
             The active dot stretches; completed steps fill solid;
@@ -766,7 +769,7 @@ function SignUpForm() {
           {step === 1 && (
             <>
               <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-                Create your account
+                <AccentTitle plain="Create your" accentText="account" />
               </h1>
               <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
                 A few details and you&apos;re in. We&apos;ll sort the rest.
@@ -776,7 +779,7 @@ function SignUpForm() {
           {step === 2 && (
             <>
               <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-                One quick thing
+                <AccentTitle plain="One quick" accentText="thing" />
               </h1>
               <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
                 Pick what fits so we can personalize your experience.
@@ -786,7 +789,7 @@ function SignUpForm() {
           {step === 3 && (
             <>
               <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-                Terms &amp; Conditions
+                <AccentTitle plain="Terms &" accentText="Conditions" />
               </h1>
               <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
                 A quick look at the ground rules, then tap Sign up to
@@ -822,7 +825,7 @@ function SignUpForm() {
                 { beacon: true },
               )
             }}
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
+            className="ds-btn-plain text-sm font-medium text-gray-700"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path
@@ -856,6 +859,7 @@ function SignUpForm() {
             }}
           >
             <XAuthButton
+              className="ds-btn-plain text-sm font-medium text-gray-700"
               mode="signup"
               redirectTo={explicitRedirect || undefined}
               onError={(msg) => {
@@ -886,7 +890,7 @@ function SignUpForm() {
                 { beacon: true },
               )
             }}
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
+            className="ds-btn-plain text-sm font-medium text-gray-700"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
               <path fill="#F25022" d="M1 1h10v10H1z" />
@@ -910,12 +914,12 @@ function SignUpForm() {
         )}
 
         {step === 1 && (
-        <form onSubmit={handleContinue} className="space-y-4">
+        <form onSubmit={handleContinue} className="ds-rise space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1.5">First Name</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <div className="group relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                   <input
                     type="text"
                     required
@@ -928,8 +932,8 @@ function SignUpForm() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1.5">Last Name</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <div className="group relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                   <input
                     type="text"
                     required
@@ -944,8 +948,8 @@ function SignUpForm() {
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1.5">Email</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <div className="group relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                 <input
                   type="email"
                   required
@@ -977,7 +981,7 @@ function SignUpForm() {
                         className="fixed inset-0 z-10" 
                         onClick={() => setShowCountryDropdown(false)}
                       />
-                      <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-200 rounded-xl shadow-xl z-20 max-h-64 overflow-y-auto">
+                      <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-200 rounded-xl z-20 max-h-64 overflow-y-auto">
                         {COUNTRY_CODES.map((country) => (
                           <button
                             key={country.code}
@@ -1033,8 +1037,8 @@ function SignUpForm() {
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1.5">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <div className="group relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -1046,6 +1050,7 @@ function SignUpForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1070,8 +1075,8 @@ function SignUpForm() {
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1.5">Confirm Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <div className="group relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -1083,13 +1088,7 @@ function SignUpForm() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors flex items-center justify-center gap-2"
-            >
-              Continue
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <AuthButton type="submit">Continue</AuthButton>
           </form>
         )}
 
@@ -1124,7 +1123,7 @@ function SignUpForm() {
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }
           }}
-          className="space-y-5"
+          className="ds-step space-y-5"
         >
           <div className="grid grid-cols-2 gap-2.5">
             {(
@@ -1142,7 +1141,7 @@ function SignUpForm() {
                   aria-pressed={selected}
                   className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
                     selected
-                      ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 text-[#7B2D8E] shadow-[0_0_0_3px_rgba(123,45,142,0.08)]'
+                      ? 'border-[#7B2D8E] bg-[#7B2D8E]/5 text-[#7B2D8E] ring-[3px] ring-[#7B2D8E]/10'
                       : 'border-gray-200 bg-white text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/[0.02]'
                   }`}
                 >
@@ -1187,19 +1186,14 @@ function SignUpForm() {
                 setError('')
                 setStep(1)
               }}
-              className="px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
+              className="ds-btn-plain !w-auto !gap-1.5 text-sm font-medium text-gray-700"
             >
               <ArrowLeft className="w-4 h-4" />
               Back
             </button>
-            <button
-              type="submit"
-              disabled={!formData.gender}
-              className="flex-1 py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
-            >
+            <AuthButton type="submit" disabled={!formData.gender} className="flex-1">
               Continue
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            </AuthButton>
           </div>
         </form>
         )}
@@ -1212,7 +1206,7 @@ function SignUpForm() {
             acceptance (the signup API stamps CURRENT_LEGAL_VERSION
             onto the new user row) and fires the submit. */}
         {step === 3 && (
-          <div className="space-y-5">
+          <div className="ds-step space-y-5">
             {/* Marketing preference cards */}
             <button
               type="button"
@@ -1303,7 +1297,7 @@ function SignUpForm() {
               onError={() => setCaptchaToken('')}
             />
 
-            <button
+            <AuthButton
               type="button"
               onClick={(e) => {
                 setLegalAccepted(true)
@@ -1312,10 +1306,11 @@ function SignUpForm() {
                 })
               }}
               disabled={isLoading || !captchaToken}
-              className="w-full py-3.5 bg-[#7B2D8E] text-white text-base font-bold rounded-full hover:bg-[#5A1D6A] transition-colors disabled:opacity-50"
+              busy={isLoading}
+              className="!text-base !font-bold"
             >
               {isLoading ? 'Creating your account…' : 'Sign up'}
-            </button>
+            </AuthButton>
 
             <button
               type="button"
@@ -1328,7 +1323,7 @@ function SignUpForm() {
                 setError('')
                 setStep(2)
               }}
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5"
+              className="ds-btn-plain !gap-1.5 text-sm font-medium text-gray-700"
             >
               <ArrowLeft className="w-4 h-4" />
               Back
@@ -1354,61 +1349,15 @@ function SignUpForm() {
       </div>
       </section>
 
-      {/* Desktop-only brand panel — step-aware. Each signup step
-          swaps in a different editorial image + headline so the
-          right column feels like an animated companion to the form
-          on the left, not just a static decoration. The whole panel
-          is hidden below `lg:` so the existing mobile flow is
-          untouched. Animation is pure CSS via the `key` prop on the
-          inner div so React remounts and the fade-in keyframe
-          replays on every step change. */}
-      <aside className="hidden lg:flex relative overflow-hidden">
-        {/* Layered background — a brand-purple wash on top of the
-            step's hero image. Image and overlay re-key on `step`
-            so the cross-fade transition fires when the user
-            advances. */}
-        <div
-          key={`bg-${step}`}
-          className="absolute inset-0 bg-cover bg-center auth-panel-fade"
-          style={{
-            backgroundImage:
-              step === 1
-                ? "url('/images/hero-1.jpg')"
-                : step === 2
-                  ? "url('/images/hero-3.jpg')"
-                  : "url('/images/hero-4.jpg')",
-          }}
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 bg-gradient-to-br from-[#7B2D8E]/85 via-[#5A1D6A]/80 to-[#3F1349]/95"
-          aria-hidden="true"
-        />
-
-        {/* Floating brand orbs — soft animated decoration so the
-            panel never feels static. CSS `animate-float-slow` is
-            defined inline below in globals.css. */}
-        <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/10 blur-3xl auth-panel-float" aria-hidden="true" />
-        <div className="pointer-events-none absolute bottom-12 left-12 h-48 w-48 rounded-full bg-white/8 blur-3xl auth-panel-float-delayed" aria-hidden="true" />
-
-        <div className="relative z-10 flex flex-1 flex-col justify-between p-12 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="h-2 w-2 rounded-full bg-white" />
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
-              Dermaspace
-            </span>
-          </div>
-
-          {/* Step copy — re-keyed on `step` so each headline fades
-              in from below, mirroring the way Linear / Vercel
-              animate auth-flow side panels. */}
-          <div key={`copy-${step}`} className="max-w-md auth-panel-fade-up">
+      {/* Step-aware panel: each step has its own room and headline. */}
+      <AuthPanel photo={STEP_PHOTOS[step]}>
+          <div key={step}>
             {step === 1 && (
               <>
                 <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-                  Welcome to a glow that lasts.
+                  <AccentTitle plain="Welcome to a glow" accentText="that lasts." onDark />
                 </h2>
-                <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
+                <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
                   Create your account to unlock personalised treatments,
                   expert dermatologists, and a regimen that fits your
                   life.
@@ -1418,9 +1367,9 @@ function SignUpForm() {
             {step === 2 && (
               <>
                 <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-                  Tell us about you.
+                  <AccentTitle plain="Tell us" accentText="about you." onDark />
                 </h2>
-                <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
+                <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
                   A few quick details so our therapists can tailor your
                   visits — from skin type to the treatments you love.
                 </p>
@@ -1429,9 +1378,9 @@ function SignUpForm() {
             {step === 3 && (
               <>
                 <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-                  Almost there.
+                  <AccentTitle plain="Almost" accentText="there." onDark />
                 </h2>
-                <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
+                <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
                   A quick look at our terms, then tap Sign up — we&apos;ll
                   email you a code to confirm your account and you&apos;re
                   in.
@@ -1439,41 +1388,7 @@ function SignUpForm() {
               </>
             )}
           </div>
-
-          <div>
-            {/* Step progress pills — visual sibling to the form's
-                stepper on the left. Stays in sync with `step`. */}
-            <div className="mb-5 flex items-center gap-1.5">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  className={`h-1.5 rounded-full transition-all duration-500 ${
-                    s === step
-                      ? 'w-10 bg-white'
-                      : s < step
-                        ? 'w-6 bg-white/70'
-                        : 'w-6 bg-white/25'
-                  }`}
-                />
-              ))}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
-                <p className="text-2xl font-bold leading-none">12k+</p>
-                <p className="mt-1.5 text-xs text-white/70">Treatments</p>
-              </div>
-              <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
-                <p className="text-2xl font-bold leading-none">4.9</p>
-                <p className="mt-1.5 text-xs text-white/70">Avg rating</p>
-              </div>
-              <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
-                <p className="text-2xl font-bold leading-none">24/7</p>
-                <p className="mt-1.5 text-xs text-white/70">Derma AI</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
+      </AuthPanel>
     </main>
     </>
   )
