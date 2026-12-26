@@ -23,13 +23,17 @@ export function applyAuthUidCookie(
   response: NextResponse,
   userId: string,
   request?: CookieRequestHint,
-  maxAgeSeconds: number = THIRTY_DAYS_SEC,
+  /** `null` makes it a browser-session cookie. */
+  maxAgeSeconds: number | null = THIRTY_DAYS_SEC,
 ): void {
   if (!userId) return
   response.cookies.set(
     AUTH_UID_COOKIE,
     userId,
-    getClientReadableCookieOptions({ maxAge: maxAgeSeconds }, request),
+    getClientReadableCookieOptions(
+      maxAgeSeconds === null ? {} : { maxAge: maxAgeSeconds },
+      request,
+    ),
   )
 }
 

@@ -44,11 +44,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  Lock,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SessionTimelineChart } from '@/components/charts/session-timeline-chart'
 import type { UserSessionTimelinePayload } from '@/lib/activity-session-timeline'
+import { PatternBanner } from '@/components/admin/pattern-banner'
+import { SplitText } from '@/components/pattern/split-text'
 
 interface EventDetail {
   id: number
@@ -86,15 +87,9 @@ interface DetailResponse {
 }
 
 const EVENT_COLORS: Record<string, string> = {
-  signin: 'bg-[#7B2D8E] text-white border-[#7B2D8E]',
-  signin_failed: 'bg-white text-[#5A1D6A] border-[#5A1D6A]/35',
-  signup: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25',
-  logout: 'bg-gray-50 text-gray-600 border-gray-200',
-  password_change: 'bg-[#7B2D8E]/[0.08] text-[#7B2D8E] border-[#7B2D8E]/20',
-  password_reset_requested: 'bg-[#7B2D8E]/[0.08] text-[#7B2D8E] border-[#7B2D8E]/20',
-  role_change: 'bg-[#7B2D8E]/[0.15] text-[#7B2D8E] border-[#7B2D8E]/30',
-  '2fa_enabled': 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25',
-  '2fa_disabled': 'bg-white text-[#5A1D6A] border-[#5A1D6A]/35',
+  signin: 'bg-[#7B2D8E] text-white',
+  signin_failed: 'bg-[#F0B44C] text-[#4A1458]',
+  logout: 'bg-[#EBDCF2] text-[#7B2D8E]',
 }
 
 const EVENT_ICONS: Record<string, React.ReactNode> = {
@@ -107,6 +102,18 @@ const EVENT_ICONS: Record<string, React.ReactNode> = {
   role_change: <ShieldCheck className="h-3.5 w-3.5" />,
   '2fa_enabled': <ShieldCheck className="h-3.5 w-3.5" />,
   '2fa_disabled': <ShieldAlert className="h-3.5 w-3.5" />,
+}
+
+const HERO_ICONS: Record<string, typeof LogIn> = {
+  signin: LogIn,
+  signin_failed: ShieldAlert,
+  signup: UserPlus,
+  logout: LogOut,
+  password_change: KeyRound,
+  password_reset_requested: KeyRound,
+  role_change: ShieldCheck,
+  '2fa_enabled': ShieldCheck,
+  '2fa_disabled': ShieldAlert,
 }
 
 function formatLabel(s: string): string {
@@ -290,6 +297,7 @@ export default function LoginEventDetailPage() {
     ([k]) => !['newDevice', 'method', 'identifier'].includes(k),
   )
 
+  const HeroIcon = HERO_ICONS[event.eventType] || Activity
   const isFailure = event.eventType === 'signin_failed' || event.eventType === '2fa_disabled'
   const assessment = (() => {
     if (!integrity.chainLinkIntact) {
@@ -446,38 +454,14 @@ export default function LoginEventDetailPage() {
 
       {/* ─────────────── Editorial Architectural Hero Card ─────────────── */}
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        <div className="relative overflow-hidden bg-[#7B2D8E] px-5 py-6 sm:px-7 sm:py-7 text-white">
-          {/* Bespoke flat geometric ledger linework (zero gradients, zero shadows) */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 380 220"
-            fill="none"
-            className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-95 hidden sm:block select-none"
-          >
-            <circle cx="310" cy="86" r="118" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-            <circle cx="310" cy="86" r="82" stroke="rgba(255,255,255,0.11)" strokeWidth="1" />
-            <circle cx="310" cy="86" r="46" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-            <line x1="192" y1="86" x2="380" y2="86" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-            <line x1="310" y1="0" x2="310" y2="204" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-            <circle cx="228" cy="86" r="3" fill="#E9D5FF" fillOpacity="0.45" />
-            <circle cx="264" cy="86" r="3" fill="#FFFFFF" fillOpacity="0.6" />
-            <circle cx="310" cy="40" r="3" fill="#E9D5FF" fillOpacity="0.5" />
-            <circle cx="310" cy="132" r="3" fill="#E9D5FF" fillOpacity="0.45" />
-            <rect
-              x="298"
-              y="74"
-              width="24"
-              height="24"
-              rx="6"
-              fill="#5A1D6A"
-              stroke="rgba(255,255,255,0.28)"
-              strokeWidth="1"
-            />
-            <circle cx="310" cy="86" r="4" fill="#FFFFFF" fillOpacity="0.85" />
-          </svg>
-
-          <div className="relative flex flex-col gap-5">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <PatternBanner
+          variant={isFailure ? 'bloom' : 'garland'}
+          icon={<HeroIcon className="h-7 w-7 sm:h-12 sm:w-12" strokeWidth={2.25} />}
+          className="px-5 py-6 sm:px-7 sm:py-7"
+          ringClassName="right-[-62px] top-[-34px] mt-0 w-[190px]"
+        >
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-4 pr-[96px] sm:pr-[320px]">
               <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
                 <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-2xl bg-[#5A1D6A] border border-white/25 flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
                   {event.userAvatarUrl ? (
@@ -494,13 +478,8 @@ export default function LoginEventDetailPage() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#F5ECF8]">
-                    <Lock className="w-3 h-3 flex-shrink-0" />
-                    <span>Security Activity · #{event.id}</span>
-                  </p>
-
-                  <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-white tracking-tight leading-snug break-words">
-                    {event.userName}
+                  <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight leading-snug break-words">
+                    <SplitText key={event.id}>{event.userName}</SplitText>
                   </h1>
 
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/85">
@@ -530,11 +509,8 @@ export default function LoginEventDetailPage() {
                 </div>
               </div>
 
-              <div className="sm:text-right shrink-0 rounded-xl bg-[#5A1D6A] border border-white/15 px-3.5 py-2.5 w-fit">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E9D5FF]">
-                  Recorded
-                </p>
-                <p className="mt-0.5 text-sm font-semibold text-white tabular-nums">
+              <div className="w-fit shrink-0 border-l-2 border-[#F0B44C] pl-3">
+                <p className="text-sm font-semibold text-white tabular-nums">
                   {formatRelative(event.createdAt)}
                 </p>
                 <p className="text-[11px] text-white/80 tabular-nums">
@@ -544,7 +520,7 @@ export default function LoginEventDetailPage() {
             </div>
 
             {/* 4-Column Architectural Telemetry Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-white/15 rounded-xl bg-[#5A1D6A] border border-white/20 overflow-hidden">
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-white/15 rounded-xl bg-[#4A1458] overflow-hidden">
               <HeroStat
                 icon={<device.Icon className="h-3.5 w-3.5" />}
                 label="Platform"
@@ -571,7 +547,7 @@ export default function LoginEventDetailPage() {
               />
             </div>
           </div>
-        </div>
+        </PatternBanner>
 
         {/* Lower Identity & Copyable Identifiers Strip */}
         {(event.userEmail || event.userId) && (
@@ -690,7 +666,7 @@ export default function LoginEventDetailPage() {
                     />
                     {ipInsight.failed > 0 && (
                       <div
-                        className="h-full bg-[#5A1D6A]/45"
+                        className="h-full bg-[#F0B44C]"
                         style={{ width: `${100 - ipCleanPct}%` }}
                       />
                     )}
@@ -786,7 +762,7 @@ export default function LoginEventDetailPage() {
               <ul className="divide-y divide-gray-100">
                 {timeline.map((t) => {
                   const tTone =
-                    EVENT_COLORS[t.eventType] || 'bg-gray-100 text-gray-600 border-gray-200'
+                    EVENT_COLORS[t.eventType] || 'bg-[#4A1458] text-white'
                   const tIcon = EVENT_ICONS[t.eventType] || <Activity className="h-3.5 w-3.5" />
                   const isCurrent = t.id === event.id
                   const tDevice = deviceFromUA(t.userAgent)
@@ -799,16 +775,21 @@ export default function LoginEventDetailPage() {
                         href={`/admin/activity/${t.id}`}
                         aria-current={isCurrent ? 'page' : undefined}
                         className={cn(
-                          'flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6 transition-colors',
+                          'group relative flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6 transition-colors',
                           isCurrent
                             ? 'bg-[#FAF6FB]'
                             : 'hover:bg-gray-50/80',
                         )}
                       >
-                        <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          className="absolute bottom-0 left-[35px] top-0 w-0.5 bg-[#EBDCF2] sm:left-[39px]"
+                          aria-hidden="true"
+                        />
+                        <div className="relative flex items-start gap-3 min-w-0">
                           <span
                             className={cn(
-                              'flex h-8 w-8 items-center justify-center rounded-xl border flex-shrink-0 mt-0.5',
+                              'flex h-8 w-8 items-center justify-center rounded-[50%_7px_50%_7px] flex-shrink-0 mt-0.5 ring-4 transition-transform duration-300 group-hover:scale-110',
+                              isCurrent ? 'ring-[#FAF6FB]' : 'ring-white',
                               tTone,
                             )}
                           >

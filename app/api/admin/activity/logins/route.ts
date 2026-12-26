@@ -98,6 +98,19 @@ export async function GET(request: NextRequest) {
       FROM auth_audit_chain
     `) as any[]
 
+    // The same 24 hours, hour by hour, for the clock above the list.
+    const hours = (await sql`
+      SELECT
+        DATE_TRUNC('hour', created_at) AS at,
+        COUNT(*) FILTER (WHERE event_type = 'signin')::int AS signins,
+        COUNT(*) FILTER (WHERE event_type = 'signin_failed')::int AS failed
+      FROM auth_audit_chain
+      WHERE created_at > NOW() - INTERVAL '24 hours'
+        AND event_type IN ('signin', 'signin_failed')
+      GROUP BY 1
+      ORDER BY 1
+    `) as any[]
+
     return NextResponse.json({
       success: true,
       logins: rows.map((r) => ({
@@ -127,6 +140,11 @@ export async function GET(request: NextRequest) {
         failed24h: Number(stats[0]?.failed_24h ?? 0),
         signups7d: Number(stats[0]?.signups_7d ?? 0),
         unique24h: Number(stats[0]?.unique_24h ?? 0),
+        hours: hours.map((h) => ({
+          at: new Date(h.at).toISOString(),
+          signins: Number(h.signins),
+          failed: Number(h.failed),
+        })),
       },
     })
   } catch (error) {

@@ -14,6 +14,7 @@ import {
   resolvePostAuthRedirect,
   shouldRequireProfileCompletion,
 } from '@/lib/auth-onboarding'
+import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocation'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
 import { notifyAdmins } from '@/lib/notifications'
@@ -398,12 +399,14 @@ export async function GET(request: NextRequest) {
       email: userEmail,
     })
 
-    const targetPath = resolvePostAuthRedirect(serverState?.redirectTo, {
-      role: userRole,
-      profileComplete,
-      hasSocialAuth: true,
-      email: userEmail,
-    })
+    const targetPath = withStaySignedInPrompt(
+      resolvePostAuthRedirect(serverState?.redirectTo, {
+        role: userRole,
+        profileComplete,
+        hasSocialAuth: true,
+        email: userEmail,
+      }),
+    )
     const absoluteTarget = `${appUrl}${targetPath}`
 
     // Issue a short-lived, single-use handoff code so the iframe opener

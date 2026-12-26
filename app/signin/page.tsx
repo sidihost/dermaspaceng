@@ -9,8 +9,11 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import PageLoader from '@/components/shared/page-loader'
 import Header from '@/components/layout/header'
 import { XAuthButton } from '@/components/auth/x-auth-button'
+import { AccentTitle, AuthBand, AuthButton, AuthPanel } from '@/components/auth/auth-pattern'
+import type { ButterflyMood } from '@/components/pattern/butterfly'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
-import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
+import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
+import { clearCachedUser, commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
 import { buildAppealHref, normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
 
 const SIGNIN_BOUNCE_KEY = 'ds.signinAutoRedirect'
@@ -41,6 +44,7 @@ function SignInForm() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [showNoPasskeyModal, setShowNoPasskeyModal] = useState(false)
+  const [passwordFocused, setPasswordFocused] = useState(false)
 
   const [formData, setFormData] = useState({
     email: '',
@@ -97,6 +101,9 @@ function SignInForm() {
 
   useEffect(() => {
     let cancelled = false
+    // No account cookie means nobody is signed in here: show the form at once
+    // and let the check finish in the background.
+    if (!getCookieAuthUid()) setIsCheckingAuth(false)
     const checkAuth = async () => {
       try {
         const res = await fetch('/api/auth/me', {
@@ -253,7 +260,9 @@ function SignInForm() {
       navigating = true
       // Use window.location.replace for a full page navigation so SSR RootLayout
       // re-hydrates with the newly set session cookies and Back doesn't revisit /signin.
-      window.location.replace(resolvePostAuthRedirect(explicitRedirect || null, data.user))
+      window.location.replace(
+        withStaySignedInPrompt(resolvePostAuthRedirect(explicitRedirect || null, data.user)),
+      )
     } catch {
       setError('Something went wrong. Please try again.')
       // Reset captcha on error
@@ -337,7 +346,9 @@ function SignInForm() {
       commitAuthenticatedUser(verifyData.user)
       navigating = true
       window.location.replace(
-        resolvePostAuthRedirect(explicitRedirect || null, verifyData.user),
+        withStaySignedInPrompt(
+          resolvePostAuthRedirect(explicitRedirect || null, verifyData.user),
+        ),
       )
     } catch (err) {
       // Convert technical WebAuthn errors to user-friendly messages
@@ -375,6 +386,11 @@ function SignInForm() {
     email: effectiveSuspendedEmail,
   })
 
+  // The butterfly folds its wings while a password is typed, and opens them
+  // again if the person chooses to show it.
+  const mood: ButterflyMood =
+    isLoading || passkeyLoading ? 'busy' : passwordFocused && !showPassword ? 'shy' : 'idle'
+
   return (
     <>
     {/* Marketing header — desktop only on auth pages. Mobile keeps
@@ -388,27 +404,15 @@ function SignInForm() {
         for thumbs). Desktop: a two-column layout — form on the left,
         brand panel on the right — sitting under the marketing header. */}
     <main className="min-h-screen lg:min-h-[calc(100vh-68px)] bg-white lg:grid lg:grid-cols-2">
-      <section className="flex flex-col items-center bg-white px-4 pt-8 pb-16 sm:pt-16 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
+      <AuthBand mood={mood} />
+      <section className="flex flex-col items-center bg-white px-4 pt-5 pb-16 sm:pt-10 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
       <div className="w-full max-w-sm">
-        {/* Inline logo — only on mobile/tablet. Desktop already has
-            the full marketing header above, so a second logo in the
-            card is redundant. */}
-        <Link
-          href="/"
-          className="flex justify-center mb-5 sm:mb-6 lg:hidden"
-          aria-label="Dermaspace home"
-        >
-          <img
-            src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-            alt="Dermaspace"
-            className="h-8 w-auto"
-          />
-        </Link>
-
         {/* Flat bordered card shell on sm+; borderless native flow on mobile. */}
         <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8">
         <div className="text-center mb-6">
-          <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">Sign in</h1>
+          <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
+            <AccentTitle plain="Sign" accentText="in" />
+          </h1>
           <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
             Good to see you again. Pick how you&apos;d like to continue.
           </p>
@@ -432,14 +436,14 @@ function SignInForm() {
             for returning users, so we lead with them. Email/password sits
             below under an "or with email" divider as the fallback. This
             matches the ordering most users (and modern auth UX) expect. */}
-        <div className="space-y-3">
+        <div className="ds-rise space-y-3">
           <a
             href={
               explicitRedirect
                 ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
                 : '/api/auth/google'
             }
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
+            className="ds-btn-plain text-sm font-medium text-gray-700"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path
@@ -466,6 +470,7 @@ function SignInForm() {
               /api/auth/x → /api/auth/x/callback → /api/auth/x/handoff. */}
           <XAuthButton
             mode="signin"
+            className="ds-btn-plain text-sm font-medium text-gray-700"
             redirectTo={explicitRedirect || undefined}
             onError={setError}
             onSuspended={({ appealToken: tok, email: mail }) => {
@@ -484,7 +489,7 @@ function SignInForm() {
                 ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
                 : '/api/auth/microsoft'
             }
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3"
+            className="ds-btn-plain text-sm font-medium text-gray-700"
           >
             <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
               <path fill="#F25022" d="M1 1h10v10H1z" />
@@ -499,7 +504,7 @@ function SignInForm() {
             type="button"
             onClick={handlePasskeySignIn}
             disabled={passkeyLoading}
-            className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="ds-btn-plain text-sm font-medium text-gray-700"
           >
             {passkeyLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -522,13 +527,15 @@ function SignInForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1.5">Email or Username</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <div className="group relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                 <input
                   type="text"
                   required
                   value={formData.email}
                   onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                  autoComplete="username"
+                  autoCapitalize="none"
                   className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
                   placeholder="you@email.com or username"
                 />
@@ -542,19 +549,23 @@ function SignInForm() {
                   Forgot password?
                 </Link>
               </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <div className="group relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={formData.password}
                   onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
+                  autoComplete="current-password"
                   className="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
                   placeholder="Enter your password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -569,13 +580,9 @@ function SignInForm() {
               onError={() => setCaptchaToken('')}
             />
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50"
-            >
+            <AuthButton type="submit" disabled={isLoading} busy={isLoading}>
               {isLoading ? 'Signing in…' : 'Sign in'}
-            </button>
+            </AuthButton>
           </form>
 
           {/* No Passkey Modal */}
@@ -593,12 +600,9 @@ function SignInForm() {
                 </div>
 
                 <div className="space-y-3">
-                  <button
-                    onClick={() => setShowNoPasskeyModal(false)}
-                    className="w-full py-3 bg-[#7B2D8E] text-white text-sm font-medium rounded-xl hover:bg-[#5A1D6A] transition-colors"
-                  >
+                  <AuthButton type="button" onClick={() => setShowNoPasskeyModal(false)}>
                     Sign in with Password
-                  </button>
+                  </AuthButton>
                   <p className="text-xs text-gray-500 text-center">
                     After signing in, go to Settings to set up a passkey
                   </p>
@@ -626,60 +630,7 @@ function SignInForm() {
       </div>
       </section>
 
-      {/* Desktop-only brand panel — gives the auth page real estate
-          weight on wide screens without competing with the form.
-          Uses an editorial spa image with a brand-purple wash and a
-          short tagline + trust pills. Kept hidden below lg: so the
-          mobile/tablet experience is unchanged. */}
-      <aside className="hidden lg:flex relative overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center auth-panel-fade"
-          style={{ backgroundImage: "url('/images/hero-2.jpg')" }}
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 bg-[#7B2D8E]/88"
-          aria-hidden="true"
-        />
-        {/* Floating brand orbs — soft animated decoration so the
-            panel never feels static. */}
-        <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/10 blur-3xl auth-panel-float" aria-hidden="true" />
-        <div className="pointer-events-none absolute bottom-12 left-12 h-48 w-48 rounded-full bg-white/8 blur-3xl auth-panel-float-delayed" aria-hidden="true" />
-
-        <div className="relative z-10 flex flex-1 flex-col justify-between p-12 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="h-2 w-2 rounded-full bg-white" />
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
-              Dermaspace
-            </span>
-          </div>
-
-          <div className="max-w-md auth-panel-fade-up">
-            <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-              Skincare, sorted.
-            </h2>
-            <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
-              Personalised treatments, expert dermatologists, and a
-              regimen that fits your life — all in one place.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
-              <p className="text-2xl font-bold leading-none">12k+</p>
-              <p className="mt-1.5 text-xs text-white/70">Treatments</p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
-              <p className="text-2xl font-bold leading-none">4.9</p>
-              <p className="mt-1.5 text-xs text-white/70">Avg rating</p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
-              <p className="text-2xl font-bold leading-none">24/7</p>
-              <p className="mt-1.5 text-xs text-white/70">Derma AI</p>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <AuthPanel mood={mood} />
     </main>
     </>
   )
