@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Volume2, VolumeX } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { useBookingTools } from '@/components/booking/booking-tools'
 
 const MUSIC_URLS = [
   'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3',
@@ -10,6 +12,7 @@ const MUSIC_URLS = [
 ]
 
 export default function AmbientMusic() {
+  const bookingTools = useBookingTools()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   // `usePathname()` can return `null` in edge cases (pre-hydration,
@@ -83,13 +86,16 @@ export default function AmbientMusic() {
 
   if (!shouldPlayMusic) return null
 
-  return (
+  const button = (
     <button
+      type="button"
       onClick={toggleMusic}
-      className="fixed bottom-24 md:bottom-6 right-4 z-40 group"
+      className={bookingTools ? 'grid size-11 place-items-center' : 'fixed bottom-24 md:bottom-6 right-4 z-40 group'}
       aria-label={isPlaying ? 'Pause music' : 'Play music'}
     >
-      <div className={`
+      {bookingTools ? (
+        isPlaying ? <Volume2 aria-hidden="true" size={20} /> : <VolumeX aria-hidden="true" size={20} />
+      ) : <div className={`
         flex items-center gap-2 px-3 py-2 rounded-full border transition-all duration-300
         ${isPlaying 
           ? 'bg-[#7B2D8E] border-[#7B2D8E] text-white' 
@@ -120,7 +126,8 @@ export default function AmbientMusic() {
         ) : (
           <VolumeX className="w-4 h-4" />
         )}
-      </div>
+      </div>}
     </button>
   )
+  return bookingTools ? createPortal(button, bookingTools) : button
 }

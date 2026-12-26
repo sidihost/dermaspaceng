@@ -5,6 +5,8 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButterflyLogo } from './butterfly-logo'
+import { createPortal } from 'react-dom'
+import { useBookingTools } from '@/components/booking/booking-tools'
 import type { DermaLiveChatStatusDetail } from './derma-inline-live-chat'
 import { isLocalAssetUrl } from '@/lib/avatar-utils'
 
@@ -154,6 +156,7 @@ const BLOCKED_PREFIXES = [
  * launcher out from under the user.
  */
 export default function DermaAIMount() {
+  const bookingTools = useBookingTools()
   const pathname = usePathname() || ''
   const blocked = BLOCKED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(prefix + '/'),
@@ -322,7 +325,19 @@ export default function DermaAIMount() {
           boundary so it stays visible even if the chat tree below
           fails to mount. Mirrors the historical purple butterfly
           chip the brand has shipped since day one. */}
-      <button
+      {bookingTools ? createPortal(
+        <button
+          type="button"
+          onClick={openPanel}
+          aria-expanded={isOpen}
+          className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
+        >
+          <ButterflyLogo className="size-5" />
+          {isLiveRepActive ? 'Live support' : 'Derma AI'}
+          {!!liveStatus?.unreadCount && <span>({liveStatus.unreadCount})</span>}
+        </button>,
+        bookingTools,
+      ) : <button
         ref={buttonRef}
         type="button"
         aria-label={
@@ -473,7 +488,7 @@ export default function DermaAIMount() {
             {(liveStatus?.unreadCount ?? 0) > 99 ? '99+' : liveStatus?.unreadCount}
           </span>
         )}
-      </button>
+      </button>}
 
       {/* The heavy chat tree.
           - `hideLauncher` stops DermaAI from rendering its own

@@ -2,115 +2,105 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
-import { ArrowRight, Calendar, Clock, Gift, Phone, RefreshCw } from 'lucide-react'
-import SectionHeader from '@/components/shared/section-header'
-import { AppointmentTicket } from '@/components/booking/appointment-ticket'
-import {
-  DrawnTick,
-  PauseButton,
-  Tap,
-  TickDisc,
-  delay,
-  motion,
-} from '@/components/previews/preview-parts'
-import {
-  PREVIEW_SLOTS,
-  PREVIEW_TIME,
-  naira,
-  nextOpenDays,
-  type PreviewDay,
-} from '@/components/previews/preview-data'
+import { ArrowRight, Clock3, MessageCircle, Phone } from 'lucide-react'
+import { DrawnTick, LogoButterfly, PauseButton, TickDisc, motion } from '@/components/previews/preview-parts'
+import { PREVIEW_TIME, endTime, naira, nextOpenDays, type PreviewDay } from '@/components/previews/preview-data'
 import { useLiveTreatments } from '@/components/previews/use-live-treatments'
 import { useTimeline } from '@/components/previews/use-timeline'
 
-const FEATURES = [
-  { icon: Calendar, title: 'Book at 2am if you want', desc: 'No more waiting for the shop to open' },
-  { icon: Clock, title: 'See real availability', desc: 'Only times that are open right now' },
-  { icon: Gift, title: 'Send a gift voucher', desc: 'Straight to their phone, no wrapping paper' },
-  { icon: RefreshCw, title: 'Change your mind? Fine', desc: 'Reschedule or cancel with two taps' },
-]
-
-/* ------------------------------------------------------------------
- * The preview follows the real booking page: branch, treatment, time,
- * review. Each beat below is one moment of it.
- * ------------------------------------------------------------------ */
-const BEATS = [
-  { stage: 0, ms: 1300 }, // 0 branches
-  { stage: 0, ms: 1200 }, // 1 branch picked
-  { stage: 1, ms: 1300 }, // 2 treatments
-  { stage: 1, ms: 1300 }, // 3 treatment picked
-  { stage: 2, ms: 1000 }, // 4 days
-  { stage: 2, ms: 900 }, //  5 day picked
-  { stage: 2, ms: 1300 }, // 6 time picked
-  { stage: 3, ms: 2600 }, // 7 review
-  { stage: 3, ms: 5000 }, // 8 booked
-]
-const DURATIONS = BEATS.map((b) => b.ms)
-const STAGES = [
-  { label: 'Branch', first: 0, settled: 1, photo: '/images/spaces-hd/ikoyi-lounge-area.jpg', at: '50% 45%' },
-  { label: 'Treatment', first: 2, settled: 3, photo: '/images/spaces-hd/ikoyi-treatment-room.jpg', at: '50% 100%' },
-  { label: 'Time', first: 4, settled: 6, photo: '/images/spaces-hd/ikoyi-entrance.jpg', at: '50% 70%' },
-  { label: 'Review', first: 7, settled: 8, photo: '/images/spaces-hd/ikoyi-reception.jpg', at: '50% 40%' },
-]
-const stageMs = (i: number) =>
-  BEATS.filter((b) => b.stage === i).reduce((sum, b) => sum + b.ms, 0)
+// The homepage is an example, not a second booking form. Keep the real
+// booking link available throughout, even before the first tick.
+const DURATIONS = [850, 1450, 1650, 3900]
 
 export default function BookingSection() {
+  const ref = useRef<HTMLElement>(null)
+  const [visit, setVisit] = useState<PreviewDay>()
+  const { facial } = useLiveTreatments()
+  const timeline = useTimeline(ref, DURATIONS, () => timeline.jump(0))
+  const step = timeline.reduced ? DURATIONS.length - 1 : timeline.step
+
+  useEffect(() => {
+    setVisit(nextOpenDays(new Date())[1])
+  }, [])
+
   return (
-    <section id="booking-section" className="overflow-hidden bg-[#FAF6FC] py-12 md:py-20">
-      <div className="mx-auto max-w-7xl px-4">
-        <SectionHeader
-          title="Booking, but"
-          highlight={'on\u00a0your\u00a0phone'}
-          description="Online booking is now in beta. Pick a treatment, see real slots, pay, and be done, all without picking up the phone."
-        />
+    <section
+      id="booking-section"
+      ref={ref}
+      aria-labelledby="booking-heading"
+      className="scroll-mt-24 bg-[#FAF6FC] px-4 py-5 md:py-14"
+    >
+      <div className="mx-auto grid max-w-lg overflow-hidden rounded-3xl bg-white md:max-w-5xl md:grid-cols-2 md:grid-rows-[1fr_auto]">
+        <div className="@container relative isolate flex min-h-32 items-center overflow-hidden bg-[#4A1458] px-5 py-4 sm:min-h-40 sm:px-6 md:min-h-52 md:items-start md:pt-10 lg:items-center lg:pt-4">
+          <h2
+            id="booking-heading"
+            className="relative z-10 text-[clamp(1.375rem,9cqw,2.5rem)] font-bold leading-[1.08] tracking-tight text-white"
+          >
+            Book your
+            <span className="mt-0.5 block font-serif text-[1.14em] italic text-[#EBDCF2]">spa day.</span>
+          </h2>
+          <CalendarArt visit={visit} complete={step === 3} running={timeline.running} />
+        </div>
 
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-          <BookingPreview />
+        <div className="min-w-0 self-center px-4 pb-3 pt-1 sm:px-8 md:col-start-2 md:row-span-2 md:py-6">
+          <div className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-[var(--derma-purple-dark)]">
+            Booking preview
+            <PauseButton
+              paused={timeline.paused}
+              onToggle={timeline.togglePaused}
+              className="-mr-2 text-[var(--derma-purple)] hover:bg-[#F7F1FA]"
+            />
+          </div>
+          <p className="sr-only">
+            Choose a branch, treatment and time. Review your appointment before paying.
+          </p>
+          <ol aria-hidden="true" className="divide-y divide-[#F1E8F5]">
+            <Choice
+              picked={step >= 1}
+              prompt="Choose a branch"
+              value="Ikoyi"
+              detail="Dolphin Extension Estate"
+              image="/images/spaces-hd/ikoyi-lounge-area.jpg"
+            />
+            <Choice
+              picked={step >= 2}
+              prompt="Choose a treatment"
+              value={facial.name}
+              detail={`${facial.minutes} min · ${naira(facial.naira)}`}
+              image="/images/spaces-hd/ikoyi-treatment-room.jpg"
+            />
+            <Choice
+              picked={step >= 3 && !!visit}
+              prompt="Pick a time"
+              value={`${PREVIEW_TIME} to ${endTime(PREVIEW_TIME, facial.minutes)}`}
+              detail={visit ? `${visit.short} ${visit.day} ${visit.month} · Lagos time` : ''}
+            />
+          </ol>
+        </div>
 
-          <div>
-            <ul className="mx-auto max-w-xl lg:max-w-none">
-              {FEATURES.map((f, i) => (
-                <li
-                  key={f.title}
-                  className={`flex items-center gap-4 py-3.5 ${i ? 'border-t border-[#EBDCF2]' : ''}`}
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EBDCF2] text-[#7B2D8E]">
-                    <f.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-gray-900 md:text-base">{f.title}</h3>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 md:text-sm">{f.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mx-auto mt-6 grid max-w-xl grid-cols-2 gap-3 lg:max-w-none">
-              <a
-                href="/booking"
-                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#6B2278]"
-              >
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-                Book Online
-              </a>
-              <a
-                href="tel:+2349061836625"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#C79BDB] bg-white px-3 py-3 text-sm font-semibold text-[#7B2D8E] transition-colors hover:bg-[#F7F1FA]"
-              >
-                <Phone className="h-4 w-4" aria-hidden="true" />
-                Call to Book
-              </a>
-              <a
-                href="https://wa.me/+2349013134945"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#C79BDB] bg-white px-3 py-3 text-sm font-semibold text-[#7B2D8E] transition-colors hover:bg-[#F7F1FA]"
-              >
-                WhatsApp Us
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
-            </div>
+        <div className="px-4 pb-1.5 sm:px-8 md:pb-2 md:pt-5">
+          <a
+            href="/booking"
+            className="group flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--derma-purple)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--derma-purple-dark)] focus-visible:outline-offset-2"
+          >
+            Book an appointment
+            <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
+          </a>
+          <div className="flex items-center justify-center gap-4 text-xs font-semibold text-[var(--derma-purple)] sm:text-sm">
+            <a href="tel:+2349061836625" className="inline-flex min-h-11 items-center gap-1.5 hover:underline">
+              <Phone className="size-4" aria-hidden="true" />
+              Call us
+            </a>
+            <span aria-hidden="true" className="h-4 w-px bg-[#EBDCF2]" />
+            <a
+              href="https://wa.me/2349013134945"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+              WhatsApp
+            </a>
           </div>
         </div>
       </div>
@@ -118,309 +108,70 @@ export default function BookingSection() {
   )
 }
 
-/* --------------------------- The preview --------------------------- */
-
-function BookingPreview() {
-  const ref = useRef<HTMLDivElement | null>(null)
-  const [days, setDays] = useState<PreviewDay[] | null>(null)
-  useEffect(() => setDays(nextOpenDays(new Date())), [])
-  const treatments = useLiveTreatments()
-
-  const timeline = useTimeline(ref, DURATIONS, () => timeline.jump(0))
-  const { step: beat, running, reduced, jump } = timeline
-  // With reduced motion, open on the finished booking.
-  useEffect(() => {
-    if (reduced) jump(BEATS.length - 1)
-  }, [reduced, jump])
-
-  const stage = BEATS[beat].stage
-  const facial = treatments.facial
-  const booked = beat === 8
-  // The button "presses" on the last beat of each stage.
-  const ready = beat === STAGES[stage].settled || stage === 3
-
+function Choice({ picked, prompt, value, detail, image }: {
+  picked: boolean
+  prompt: string
+  value: string
+  detail: string
+  image?: string
+}) {
   return (
-    <div
-      ref={ref}
-      className="relative mx-auto w-full max-w-xl overflow-hidden rounded-[28px] bg-[#EBDCF2] p-3 sm:p-6 lg:mx-0 lg:max-w-none lg:px-24 lg:pb-8"
-    >
-      {/* Real rooms at Dermaspace Ikoyi */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[176px] sm:h-[270px] lg:h-[330px]">
-        {STAGES.map((x, i) => (
-          <Image
-            key={x.photo}
-            src={x.photo}
-            alt=""
-            fill
-            sizes="(max-width: 1024px) 100vw, 720px"
-            style={{ objectPosition: x.at }}
-            className={`object-cover transition-opacity duration-1000 motion-reduce:transition-none ${
-              i === stage ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ))}
+    <li className="flex items-center gap-3 py-2 sm:py-3">
+      <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#EBDCF2] text-[var(--derma-purple)] sm:size-14">
+        {image ? (
+          <Image src={image} alt="" width={128} height={128} className="size-full object-cover object-[50%_80%]" />
+        ) : <Clock3 className="size-6" />}
       </div>
+      {/* Both labels size this row even when the catalog name wraps. */}
+      <div className="grid min-w-0 flex-1 items-center text-sm leading-snug [overflow-wrap:anywhere] sm:text-base">
+        <span className={`col-start-1 row-start-1 text-gray-600 ${picked ? 'invisible' : ''}`}>{prompt}</span>
+        <span className={`col-start-1 row-start-1 ${picked ? motion.rise : 'invisible'}`}>
+          <span className="block font-semibold tabular-nums text-gray-900">{value}</span>
+          <span className="mt-0.5 block text-xs text-gray-600 sm:text-sm">{detail}</span>
+        </span>
+      </div>
+      {picked ? <TickDisc wait={120} /> : <span className="size-5 shrink-0 rounded-full border-2 border-[#D9B8E6]" />}
+    </li>
+  )
+}
 
-      <div className="relative mt-[136px] overflow-hidden rounded-[20px] bg-white sm:mt-52 lg:mt-64">
-        <div className="flex min-h-14 items-center gap-2 pl-4 pr-1.5">
-          <span className="flex-1 text-[15px] font-semibold text-gray-900">
-            {booked ? 'See you soon' : 'Book an appointment'}
-          </span>
-          <PauseButton
-            paused={timeline.paused}
-            onToggle={timeline.togglePaused}
-            className="text-[#7B2D8E] hover:bg-[#F7F1FA]"
-          />
-        </div>
-        <div aria-hidden="true" className="flex gap-1 px-4">
-          {STAGES.map((x, i) => (
-            <span key={x.label} className="h-1 flex-1 overflow-hidden rounded-full bg-[#EBDCF2]">
-              {i <= stage && (
-                <span
-                  key={i === stage ? 'now' : 'done'}
-                  className={`block h-full bg-[#7B2D8E] ${i === stage ? motion.progressX : ''}`}
-                  style={{
-                    animationDuration: `${stageMs(i)}ms`,
-                    animationPlayState: running ? 'running' : 'paused',
-                  }}
-                />
-              )}
-            </span>
+/** A paper calendar in the same purples as the sign-in illustrations. */
+function CalendarArt({ visit, complete, running }: { visit?: PreviewDay; complete: boolean; running: boolean }) {
+  return (
+    <div aria-hidden="true" className="absolute bottom-0 right-0 aspect-[180/132] w-[49%] max-w-44 sm:max-w-52 md:max-w-none">
+      <svg viewBox="0 0 180 132" preserveAspectRatio="xMaxYMax meet" className="absolute size-full overflow-visible" fill="none">
+        <circle cx="124" cy="100" r="97" fill="#7B2D8E" />
+        <circle cx="123" cy="101" r="85" stroke="#A968BE" />
+        <g fill="#A968BE">
+          <path d="M142 112Q131 66 165 30Q174 79 142 112M151 117Q158 81 196 75Q183 113 151 117" />
+          <path d="M57 146Q23 126 20 82Q62 100 57 146M51 141Q8 147 -4 112Q34 111 51 141" />
+        </g>
+        <path stroke="#4A1458" strokeWidth="1.6" d="M27 95L57 145M9 119L51 142M160 53L141 113M182 87L147 119" />
+        <g transform="rotate(10 96 70)">
+          <rect x="57" y="32" width="81" height="86" rx="12" fill="#26082F" />
+          <rect x="54" y="28" width="81" height="86" rx="12" fill="#C79BDB" />
+          <rect x="54" y="23" width="81" height="86" rx="12" fill="#FFF" />
+          <path fill="#EBDCF2" d="M54 35Q54 23 66 23H123Q135 23 135 35V45H54Z" />
+          {[72, 94, 116].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="33" r="5.5" fill="#4A1458" />
+              <path stroke="#C79BDB" strokeWidth="6" strokeLinecap="round" d={`M${x} 17V33`} />
+            </g>
           ))}
-        </div>
-
-        <p className="sr-only">
-          Preview of online booking: choose a branch, a treatment and a time, then review and pay.
-        </p>
-        <div aria-hidden="true">
-          <div key={stage} className="h-[334px] overflow-hidden px-4 pt-4">
-            {stage === 0 && <BranchStage picked={beat >= 1} />}
-            {stage === 1 && (
-              <TreatmentStage
-                rows={[treatments.massage, facial, treatments.pedicure]}
-                pickedId={beat >= 3 ? facial.id : null}
-              />
-            )}
-            {stage === 2 && days && <TimeStage days={days} dayPicked={beat >= 5} timePicked={beat >= 6} />}
-            {stage === 3 && days && (
-              <AppointmentTicket
-                dateISO={days[1].iso}
-                time={PREVIEW_TIME}
-                minutes={facial.minutes}
-                branch="Ikoyi"
-                address="Lagos"
-                lines={[
-                  {
-                    key: facial.id,
-                    name: facial.name,
-                    detail: `${facial.minutes} min`,
-                    price: naira(facial.naira),
-                  },
-                ]}
-                total={
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-sm font-semibold text-[#4A1458]">Total</span>
-                    <span className="text-xl font-bold leading-none tabular-nums text-[#4A1458]">
-                      {naira(facial.naira)}
-                    </span>
-                  </div>
-                }
-              />
-            )}
-          </div>
-
-          <div className="p-4 pt-3">
-            <div
-              key={`${stage}-${ready}-${booked}`}
-              className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
-                booked
-                  ? `${motion.rise} bg-[#4A1458] text-white`
-                  : ready
-                    ? `${stage < 3 ? motion.press : ''} bg-[#7B2D8E] text-white`
-                    : 'bg-[#EBDCF2] text-[#7B2D8E]'
-              }`}
-              style={{ animationDelay: booked ? '0ms' : '650ms' }}
-            >
-              {booked ? (
-                <>
-                  <DrawnTick className="h-5 w-5" wait={200} />
-                  Booked and paid
-                </>
-              ) : stage === 3 ? (
-                'Pay & confirm'
-              ) : (
-                <>
-                  Continue
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="relative mt-3 flex gap-1">
-        {STAGES.map((x, i) => (
-          <button
-            key={x.label}
-            type="button"
-            aria-pressed={i === stage}
-            onClick={() => jump(reduced ? x.settled : x.first)}
-            className={`flex min-h-11 flex-auto items-center justify-center rounded-xl px-2 text-xs font-semibold transition-colors sm:text-[13px] ${
-              i === stage ? 'bg-[#7B2D8E] text-white' : 'text-[#4A1458] hover:bg-white/60'
-            }`}
-          >
-            {x.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const rowClass = (on: boolean) =>
-  `relative flex items-center gap-3 overflow-hidden rounded-2xl border p-2.5 transition-colors duration-300 ${
-    on ? 'border-[#7B2D8E] bg-[#F7F1FA]' : 'border-[#EBDCF2] bg-white'
-  }`
-
-const Ring = ({ on }: { on: boolean }) =>
-  on ? <TickDisc /> : <span className="h-5 w-5 shrink-0 rounded-full border-[1.5px] border-[#C79BDB]" />
-
-function BranchStage({ picked }: { picked: boolean }) {
-  const branches = [
-    {
-      name: 'Victoria Island',
-      address: '237B Muri Okunola Street',
-      photo: '/images/spaces-hd/vi-reception-area.jpg',
-    },
-    {
-      name: 'Ikoyi',
-      address: 'Dolphin Extension Estate',
-      photo: '/images/spaces-hd/ikoyi-reception.jpg',
-    },
-  ]
-  return (
-    <>
-      <p className={`${motion.rise} text-lg font-semibold text-gray-900`}>Choose your branch</p>
-      <div className="mt-3 space-y-2.5">
-        {branches.map((b, i) => {
-          const on = picked && i === 1
-          return (
-            <div key={b.name} className={motion.rise} style={delay(100 + i * 110)}>
-              <div className={rowClass(on)}>
-                <Image
-                  src={b.photo}
-                  alt=""
-                  width={192}
-                  height={192}
-                  className="h-[92px] w-[92px] shrink-0 rounded-xl object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold text-gray-900">{b.name}</p>
-                  <p className="mt-0.5 text-[13px] leading-snug text-gray-600">{b.address}</p>
-                </div>
-                <Ring on={on} />
-                {on && <Tap x="60%" />}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </>
-  )
-}
-
-function TreatmentStage({
-  rows,
-  pickedId,
-}: {
-  rows: { id: string; name: string; minutes: number; naira: number }[]
-  pickedId: string | null
-}) {
-  return (
-    <>
-      <p className={`${motion.rise} text-lg font-semibold text-gray-900`}>Choose your treatment</p>
-      <div className="mt-3 space-y-2.5">
-        {rows.map((t, i) => {
-          const on = pickedId === t.id
-          return (
-            <div key={t.id} className={motion.rise} style={delay(100 + i * 110)}>
-              <div className={`${rowClass(on)} min-h-[74px] !px-4`}>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold leading-snug text-gray-900">{t.name}</p>
-                  <p className="mt-0.5 text-[13px] text-gray-600">
-                    {t.minutes} min
-                    <span className="ml-3 font-semibold tabular-nums text-[#7B2D8E]">{naira(t.naira)}</span>
-                  </p>
-                </div>
-                <Ring on={on} />
-                {on && <Tap x="45%" />}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </>
-  )
-}
-
-function TimeStage({
-  days,
-  dayPicked,
-  timePicked,
-}: {
-  days: PreviewDay[]
-  dayPicked: boolean
-  timePicked: boolean
-}) {
-  return (
-    <>
-      <p className={`${motion.rise} text-lg font-semibold text-gray-900`}>Pick a day and time</p>
-      <div className="mt-3 grid grid-cols-5 gap-1.5">
-        {days.map((d, i) => {
-          const on = dayPicked && i === 1
-          return (
-            <div key={d.iso} className={motion.rise} style={delay(80 + i * 60)}>
-              <div
-                className={`relative overflow-hidden rounded-xl py-2.5 text-center transition-colors duration-300 ${
-                  on ? 'bg-[#7B2D8E] text-white' : 'bg-[#F7F1FA] text-[#4A1458]'
-                }`}
-              >
-                <p className={`text-xs ${on ? 'text-[#EBDCF2]' : 'text-[#6B5572]'}`}>{d.short}</p>
-                <p className="mt-0.5 text-lg font-semibold leading-none tabular-nums">{d.day}</p>
-                {on && <Tap />}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      {dayPicked && (
-        <>
-          <p className={`${motion.rise} mt-5 text-[13px] font-medium text-[#6B5572]`}>
-            Open on {days[1].long}
-          </p>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {PREVIEW_SLOTS.map((slot, i) => {
-              const on = timePicked && slot === PREVIEW_TIME
-              return (
-                <div key={slot} className={motion.rise} style={delay(60 + i * 45)}>
-                  <div
-                    className={`relative flex h-12 items-center justify-center gap-1.5 overflow-hidden rounded-xl border text-sm font-semibold tabular-nums transition-colors duration-300 ${
-                      on
-                        ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
-                        : 'border-[#EBDCF2] bg-white text-gray-900'
-                    }`}
-                  >
-                    {on && <DrawnTick className="h-3.5 w-3.5" />}
-                    {slot}
-                    {on && <Tap />}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </>
+          {visit && (
+            <g textAnchor="middle" fill="#4A1458" fontWeight="700">
+              <text x="95" y="81" fontSize="38">{visit.day}</text>
+              <text x="95" y="99" fontSize="15">{visit.month}</text>
+            </g>
+          )}
+        </g>
+      </svg>
+      <LogoButterfly className={`absolute left-[5%] top-[16%] w-[17%] text-[#D9B8E6] ${running ? motion.flutter : ''}`} />
+      {complete && (
+        <span className={`${motion.pop} absolute bottom-[9%] right-[16%] grid aspect-square w-[23%] place-items-center rounded-full bg-[#4A1458] text-white`}>
+          <DrawnTick className="size-3/5" wait={180} />
+        </span>
       )}
-    </>
+    </div>
   )
 }

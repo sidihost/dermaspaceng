@@ -47,6 +47,8 @@ import {
 } from '@/components/membership/membership-ornaments'
 
 import { WizardProgress } from '@/components/booking/wizard/progress'
+import { bookingToolsRef } from '@/components/booking/booking-tools'
+import { contactIsReady } from '@/components/booking/wizard/review-details'
 import { LocationStep } from '@/components/booking/wizard/location-step'
 import { ServicesStep } from '@/components/booking/wizard/services-step'
 import { DateTimeStep } from '@/components/booking/wizard/datetime-step'
@@ -485,11 +487,7 @@ export default function BookingClient() {
       case 'datetime':
         return Boolean(date && time)
       case 'review':
-        return Boolean(
-          customerName.trim() &&
-            /\S+@\S+\.\S+/.test(customerEmail) &&
-            customerPhone.trim().length >= 7,
-        )
+        return contactIsReady(customerName, customerEmail, customerPhone)
       default:
         return false
     }
@@ -756,7 +754,7 @@ export default function BookingClient() {
             reason — depth comes from the border, not a drop. */}
         <div
           ref={cardRef}
-          className="scroll-mt-3 rounded-2xl border border-gray-100 bg-white p-3 sm:rounded-3xl sm:p-5"
+          className="scroll-mt-20 rounded-2xl border border-gray-100 bg-white p-3 sm:rounded-3xl sm:p-5 lg:scroll-mt-28"
         >
           <WizardProgress
             steps={STEPS as unknown as { key: string; label: string }[]}
@@ -812,6 +810,7 @@ export default function BookingClient() {
                 <ServicesStep
                   locationId={locationId}
                   selected={services}
+                  onContinue={goNext}
                   onChange={(next) => {
                     setServices(next)
                     // Service duration affects which slots are bookable
@@ -875,18 +874,19 @@ export default function BookingClient() {
               type="button"
               onClick={goBack}
               disabled={stepIndex === 0 || submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
             </button>
             <span className="ml-auto" />
-            {step !== 'review' ? (
+            {/* With services selected, Continue travels with the running total. */}
+            {step === 'services' && canAdvance ? null : step !== 'review' ? (
               <button
                 type="button"
                 onClick={goNext}
                 disabled={!canAdvance}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
               >
                 Continue
                 <ArrowRight className="h-4 w-4" />
@@ -896,7 +896,7 @@ export default function BookingClient() {
                 type="button"
                 onClick={onSubmit}
                 disabled={!canAdvance || submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -909,14 +909,12 @@ export default function BookingClient() {
           </div>
         </div>
 
-        <p className="mt-2.5 text-center text-[11px] text-gray-500">
-          Need help?{' '}
-          <Link href="/contact" className="font-semibold text-[#7B2D8E] hover:underline">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm font-semibold text-[#7B2D8E]">
+          <Link href="/contact" className="inline-flex min-h-11 items-center hover:underline">
             Contact us
           </Link>
-          {' • '}
-          Your payment is secured by Paystack.
-        </p>
+          <div ref={bookingToolsRef} className="contents" />
+        </div>
       </section>
 
       <Footer />

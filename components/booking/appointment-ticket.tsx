@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react'
-import Image from 'next/image'
 import { MapPin } from 'lucide-react'
-import { TickDisc, delay, motion } from '@/components/previews/preview-parts'
-import { endTime } from '@/components/previews/preview-data'
 
 export interface TicketLine {
   key: string
@@ -12,10 +9,17 @@ export interface TicketLine {
   price: string
 }
 
+const endTime = (start: string, minutes: number) => {
+  const [h, m] = start.split(':').map(Number)
+  const total = h * 60 + m + minutes
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(Math.floor(total / 60) % 24)}:${pad(total % 60)}`
+}
+
 /**
- * The appointment as a ticket: when, where, what and the total. Used on the
- * booking page's review step and at the end of the homepage preview, so the
- * preview shows the summary people really get.
+ * The appointment as a small ticket: when and where in one block, one line
+ * per treatment, then the money under the tear line. No photo, so the whole
+ * review stays close to one phone screen.
  */
 export function AppointmentTicket({
   dateISO,
@@ -23,7 +27,6 @@ export function AppointmentTicket({
   minutes,
   branch,
   address,
-  photo,
   lines,
   total,
   className = '',
@@ -33,7 +36,6 @@ export function AppointmentTicket({
   minutes: number
   branch: string
   address?: string
-  photo?: string | null
   lines: TicketLine[]
   /** The money part under the tear line. */
   total: ReactNode
@@ -45,31 +47,10 @@ export function AppointmentTicket({
 
   return (
     <div className={`overflow-hidden rounded-2xl border border-[#E4D3EC] bg-white ${className}`}>
-      {photo ? (
-        <div className={`${motion.fade} relative h-32 bg-[#EBDCF2] sm:h-44`}>
-          {photo.startsWith('/') ? (
-            <Image
-              src={photo}
-              alt={`Dermaspace ${branch}`}
-              fill
-              sizes="(max-width: 768px) 100vw, 720px"
-              className="object-cover object-[50%_42%] sm:object-[50%_24%]"
-            />
-          ) : (
-            // Branch photos added in admin can live on any host.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={photo}
-              alt={`Dermaspace ${branch}`}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          )}
-        </div>
-      ) : null}
-
-      <div className="flex items-center gap-3 px-4 pb-3 pt-4">
+      <div className="flex items-center gap-3 px-3.5 py-3">
         <div
-          className={`${motion.pop} w-14 shrink-0 overflow-hidden rounded-xl bg-[#7B2D8E] text-center text-white`}
+          aria-hidden="true"
+          className="w-[52px] shrink-0 self-start overflow-hidden rounded-xl bg-[#7B2D8E] text-center text-white"
         >
           <p className="bg-[#4A1458] py-1 text-[11px] font-semibold leading-none">
             {part({ weekday: 'short' })}
@@ -79,46 +60,38 @@ export function AppointmentTicket({
             {part({ month: 'short' })}
           </p>
         </div>
-        <div className={`${motion.rise} min-w-0 flex-1`} style={delay(100)}>
-          <p className="whitespace-nowrap text-[17px] font-bold leading-tight tabular-nums text-gray-900 sm:text-lg">
+        <div className="min-w-0 flex-1">
+          <p className="text-[17px] font-bold leading-tight tabular-nums text-gray-900">
             {time} to {endTime(time, minutes)}
           </p>
-          <p className="mt-0.5 text-[13px] text-gray-600">
-            {part({ weekday: 'long', day: 'numeric', month: 'short' }).replace(',', '')}
+          <p className="sr-only">
+            {part({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
+          <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold leading-snug text-gray-900">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#7B2D8E]" aria-hidden="true" />
+            {branch}
+          </p>
+          {address ? (
+            <p className="text-[12px] leading-snug tracking-tight text-gray-600">{address}</p>
+          ) : null}
         </div>
-        <TickDisc wait={350} />
       </div>
 
-      <div
-        className={`${motion.rise} mx-4 flex items-center gap-3 border-t border-[#F1E8F5] py-3`}
-        style={delay(300)}
-      >
-        <span className="flex w-14 shrink-0 justify-center text-[#7B2D8E]">
-          <MapPin className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-gray-900">{branch}</p>
-          {address ? <p className="text-[12px] leading-snug text-gray-600">{address}</p> : null}
-        </div>
-        <TickDisc wait={650} />
-      </div>
-
-      <ul className="mx-4 border-t border-[#F1E8F5] py-1">
-        {lines.map((line, i) => (
-          <li
-            key={line.key}
-            className={`${motion.rise} flex items-start justify-between gap-3 py-2`}
-            style={delay(600 + i * 120)}
-          >
+      <ul className="mx-3.5 border-t border-[#F1E8F5] py-1.5">
+        {lines.map((line) => (
+          <li key={line.key} className="flex items-start justify-between gap-2 py-1.5">
             <div className="min-w-0">
-              <p className="text-sm font-semibold leading-snug text-gray-900">{line.name}</p>
-              {line.option ? (
-                <p className="mt-0.5 text-[12px] font-medium text-[#7B2D8E]">{line.option}</p>
-              ) : null}
-              <p className="mt-0.5 text-[12px] text-gray-600">{line.detail}</p>
+              <p className="text-sm font-semibold leading-snug tracking-tight text-gray-900">{line.name}</p>
+              <p className="text-[12px] leading-snug text-gray-600">
+                {line.option ? (
+                  <span className="font-medium text-[#7B2D8E]">{line.option}, </span>
+                ) : null}
+                {line.detail}
+              </p>
             </div>
-            <span className="shrink-0 text-sm font-semibold tabular-nums text-gray-900">{line.price}</span>
+            <span className="shrink-0 text-sm font-semibold leading-snug tabular-nums text-gray-900">
+              {line.price}
+            </span>
           </li>
         ))}
       </ul>
@@ -137,7 +110,7 @@ export function AppointmentTicket({
           aria-hidden="true"
           className="absolute -right-2.5 -top-2.5 h-5 w-5 rounded-full border border-[#E4D3EC] bg-white"
         />
-        <div className="px-4 pb-3.5 pt-4">{total}</div>
+        <div className="px-3.5 py-3">{total}</div>
       </div>
     </div>
   )
