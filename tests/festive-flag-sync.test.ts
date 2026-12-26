@@ -6,7 +6,11 @@ import {
   setFeatureEnabled,
   setFeatureVisibility,
 } from '../lib/feature-flags'
-import { getDefaultGiftCardDesign } from '../lib/gift-card-templates'
+import {
+  CHRISTMAS_OCCASION,
+  getDefaultGiftCardDesign,
+  getDefaultGiftCardOccasion,
+} from '../lib/gift-card-templates'
 
 test('isFestiveFlagKey recognizes both canonical festive and legacy christmas_animation keys', () => {
   assert.equal(isFestiveFlagKey('festive'), true)
@@ -14,7 +18,7 @@ test('isFestiveFlagKey recognizes both canonical festive and legacy christmas_an
   assert.equal(isFestiveFlagKey('gift_cards'), false)
 })
 
-test('turning festive feature flag off disables all Christmas state and reverts homepage gift card preview to Royal Purple', async () => {
+test('toggling festive flags switches the default gift card occasion while keeping Royal Purple', async () => {
   await setFeatureVisibility('festive', 'off', null)
   const state = await getFestiveState()
   assert.equal(state.enabled, false)
@@ -24,12 +28,21 @@ test('turning festive feature flag off disables all Christmas state and reverts 
     'royal',
   )
 
+  assert.equal(
+    getDefaultGiftCardOccasion({ festiveEnabled: state.enabled, userRemovedChristmas: false }),
+    'Birthday',
+  )
+
   await setFeatureEnabled('christmas_animation', true, null)
   const restored = await getFestiveState()
   assert.equal(restored.enabled, true)
   assert.equal(restored.visibility, 'on')
   assert.equal(
     getDefaultGiftCardDesign({ festiveEnabled: restored.enabled }).id,
-    'christmas',
+    'royal',
+  )
+  assert.equal(
+    getDefaultGiftCardOccasion({ festiveEnabled: restored.enabled, userRemovedChristmas: false }),
+    CHRISTMAS_OCCASION,
   )
 })
