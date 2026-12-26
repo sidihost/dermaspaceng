@@ -664,7 +664,7 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
       eyebrow: '',
       headline: '',
       bodyHtml:
-        `<p><img src="${SITE_ORIGIN}/images/christmas-photo-flyer.jpg" alt="Merry Christmas from Dermaspace. Give them a day of real rest." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
+        `<p><img src="${SITE_ORIGIN}/images/christmas-gift-flyer.jpg" alt="Unwrap a little calm. Merry Christmas from Dermaspace." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
         `<h2 style="margin:24px 0 16px;font-size:28px;line-height:1.25;color:#1c1e21;">With warm wishes, from all of us</h2>` +
         `<p>Hi there,</p>` +
         `<p>From everyone at Dermaspace, Merry Christmas. Thank you for letting us be part of your self-care journey this year.</p>` +
@@ -673,6 +673,28 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
         `<p>Looking for a thoughtful gift? Explore our <a href="${SITE_ORIGIN}/gift-cards">Dermaspace gift cards</a>.</p>` +
         `<p>With care,<br />The Dermaspace family</p>`,
       ctaLabel: 'Book a moment for yourself',
+      ctaUrl: `${SITE_ORIGIN}/booking`,
+    },
+  },
+  {
+    id: 'new-year',
+    name: 'New Year 2027',
+    blurb: 'A photo greeting, ready to edit. No offer or discount.',
+    icon: Gift,
+    fill: {
+      subject: 'Happy New Year from all of us at Dermaspace',
+      preheader: 'New year. New glow. A fresh start, at your own pace.',
+      eyebrow: '',
+      headline: '',
+      bodyHtml:
+        `<p><img src="${SITE_ORIGIN}/images/new-year-2027-flyer.jpg" alt="New year. New glow. Happy New Year from Dermaspace." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
+        `<h2 style="margin:24px 0 16px;font-size:28px;line-height:1.25;color:#1c1e21;">Here’s to a gentle start</h2>` +
+        `<p>Hi there,</p>` +
+        `<p>From everyone at Dermaspace, Happy New Year. Thank you for spending part of 2026 with us.</p>` +
+        `<p>We hope 2027 brings you good health, good skin, and more time for yourself.</p>` +
+        `<p>Whenever you’re ready, we’d love to welcome you at Victoria Island or Ikoyi.</p>` +
+        `<p>With care,<br />The Dermaspace family</p>`,
+      ctaLabel: 'Book your first visit of 2027',
       ctaUrl: `${SITE_ORIGIN}/booking`,
     },
   },

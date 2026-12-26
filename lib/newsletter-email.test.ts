@@ -5,6 +5,8 @@ import {
   renderNewsletterCampaignEmail,
   renderNewsletterWelcomeEmail,
   renderChristmasEmail,
+  renderNewYearEmail,
+  newYearGreetingYear,
 } from './email'
 
 const campaign = {
@@ -55,14 +57,18 @@ test('campaign escapes user-controlled text fields', () => {
   assert.match(html, /Book &lt;now&gt;/)
 })
 
-test('welcome and Christmas retain useful live copy and links with images blocked', () => {
+test('welcome, Christmas and New Year retain useful live copy and links with images blocked', () => {
   const welcome = renderNewsletterWelcomeEmail()
   const christmas = renderChristmasEmail({
     firstName: 'Ada <&>', year: 2026,
     storyUrl: 'https://dermaspaceng.com/christmas?token=fixture&source=email',
   })
-  for (const [html, asset] of [[welcome, 'welcome'], [christmas, 'christmas']]) {
-    assert.match(html, new RegExp(asset + '-photo-flyer\\.jpg'))
+  const newYear = renderNewYearEmail({
+    firstName: 'Ada <&>', year: 2027,
+    wrapUrl: 'https://dermaspaceng.com/new-year?token=fixture&source=email',
+  })
+  for (const [html, asset] of [[welcome, 'welcome-photo'], [christmas, 'christmas-gift'], [newYear, 'new-year-2027']]) {
+    assert.match(html, new RegExp(asset + '-flyer\\.jpg'))
     assert.match(html, /alt="[^"]+"/)
     const blocked = html.replace(/<img\b[^>]*>/gi, '')
     assert.match(blocked, /<h1 /)
@@ -78,16 +84,31 @@ test('welcome and Christmas retain useful live copy and links with images blocke
   assert.match(christmas, /Season&rsquo;s greetings &middot; 2026/)
   assert.match(christmas, /token=fixture&amp;source=email/)
   assert.match(christmas, /\/gift-cards"/)
+  assert.match(newYear, /Happy New Year, Ada &lt;&amp;&gt;\./)
+  assert.match(newYear, /token=fixture&amp;source=email/)
 })
 
-test('flyer assets exist and Christmas starter remains an editable, unsent body', () => {
-  for (const kind of ['newsletter', 'welcome', 'christmas']) {
-    assert.ok(existsSync('public/images/' + kind + '-photo-flyer.jpg'))
+test('flyer assets exist and festive starters remain editable, unsent bodies', () => {
+  for (const file of ['newsletter-photo-flyer', 'welcome-photo-flyer', 'christmas-gift-flyer', 'new-year-2027-flyer']) {
+    assert.ok(existsSync('public/images/' + file + '.jpg'))
   }
   const page = readFileSync('app/admin/newsletter/page.tsx', 'utf8')
   const starter = page.slice(page.indexOf("id: 'christmas'"), page.indexOf("id: 'monthly'"))
-  assert.match(starter, /christmas-photo-flyer\.jpg/)
+  assert.match(starter, /christmas-gift-flyer\.jpg/)
+  assert.match(starter, /new-year-2027-flyer\.jpg/)
   assert.match(starter, /ctaLabel: 'Book a moment for yourself'/)
-  assert.ok(!/discount|₦|\d+%\s*off|sendNewsletter|fetch\(/i.test(starter.replace('No offer or discount.', '')))
+  assert.ok(!/discount|₦|\d+%\s*off|sendNewsletter|fetch\(/i.test(starter.replaceAll('No offer or discount.', '')))
   assert.match(page, /setForm\(prev => \(\{ \.\.\.prev, \.\.\.tpl.fill, audience: prev.audience \}\)\)/)
+})
+
+test('a New Year greeting sent on New Year\'s Eve is for the coming year, in Lagos time', () => {
+  assert.equal(newYearGreetingYear(new Date('2026-12-31T12:00:00Z')), 2027)
+  assert.equal(newYearGreetingYear(new Date('2026-12-31T23:30:00Z')), 2027)
+  assert.equal(newYearGreetingYear(new Date('2027-01-01T08:00:00Z')), 2027)
+})
+
+test('the 2027 flyer never appears in another year\'s greeting', () => {
+  const html = renderNewYearEmail({ firstName: 'Ada', year: 2028, wrapUrl: 'https://dermaspaceng.com/new-year' })
+  assert.ok(!html.includes('new-year-2027-flyer'))
+  assert.match(html, /Hello 2028/)
 })

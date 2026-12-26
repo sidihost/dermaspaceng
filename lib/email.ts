@@ -373,19 +373,19 @@ function footerIcon(kind: 'mail' | 'phone' | 'globe'): string {
 export { BRAND_COLOR }
 
 /**
- * Flyers (site screen plus gift card) belong to the marketing messages,
- * never the shared shell.
+ * Flyers belong to the marketing messages, never the shared shell.
  * Essential copy and actions are repeated as live text below each flyer.
  * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
  * required by Gmail or Outlook. Existing admin-authored images take priority.
  */
-function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas'): string {
-  const alt = {
-    newsletter: 'The Dermaspace newsletter. Your glow, one tap away.',
-    welcome: 'Welcome to Dermaspace. Good skin starts here.',
-    christmas: 'Merry Christmas from Dermaspace. Give them a day of real rest.',
+function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas' | 'new-year-2027'): string {
+  const { file, alt } = {
+    newsletter: { file: 'newsletter-photo-flyer.jpg', alt: 'The Dermaspace newsletter. Your glow, one tap away.' },
+    welcome: { file: 'welcome-photo-flyer.jpg', alt: 'Welcome to Dermaspace. Good skin starts here.' },
+    christmas: { file: 'christmas-gift-flyer.jpg', alt: 'Unwrap a little calm. Merry Christmas from Dermaspace.' },
+    'new-year-2027': { file: 'new-year-2027-flyer.jpg', alt: 'New year. New glow. Happy New Year from Dermaspace.' },
   }[kind]
-  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${kind}-photo-flyer.jpg" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
+  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${file}" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
 }
 
 /**
@@ -3025,36 +3025,31 @@ export function renderChristmasEmail(data: {
   })
 }
 
-export async function sendNewYearEmail(data: {
-  email: string
+/**
+ * The year a New Year greeting is for, in Lagos time. A greeting sent in
+ * December (New Year's Eve) is for the year about to start.
+ */
+export function newYearGreetingYear(now: Date = new Date()): number {
+  const lagos = new Date(now.getTime() + 60 * 60 * 1000)
+  return lagos.getUTCFullYear() + (lagos.getUTCMonth() === 11 ? 1 : 0)
+}
+
+/** Pure renderer: safe to preview without tokens, a database, or delivery. */
+export function renderNewYearEmail(data: {
   firstName: string
-  year?: number
-  userId?: string
-  token?: string
-}): Promise<boolean> {
+  year: number
+  wrapUrl: string
+}): string {
   const name = data.firstName?.trim() || 'there'
   const safeName = escapeHtml(name)
-  const targetYear = data.year ?? new Date().getFullYear()
+  const targetYear = data.year
   const recapYear = targetYear - 1
   const bookingUrl = `${PUBLIC_ORIGIN}/booking`
-  let resolvedToken = data.token
-  if (!resolvedToken && data.userId) {
-    try {
-      const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
-      resolvedToken = mintCelebrationToken({
-        userId: data.userId,
-        occasion: 'new-year',
-      })
-    } catch {
-      resolvedToken = undefined
-    }
-  }
-  const wrapUrl = resolvedToken
-    ? `${PUBLIC_ORIGIN}/new-year?token=${encodeURIComponent(resolvedToken)}`
-    : `${PUBLIC_ORIGIN}/new-year`
-
-  const content = `
-    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
+  // The flyer artwork says 2027, so other years keep the plain banner.
+  const greeting = targetYear === 2027
+    ? `${renderNewsletterFlyer('new-year-2027')}
+    <h1 style="margin:0 0 20px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">Happy New Year, ${safeName}.</h1>`
+    : `<div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
       <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
         Hello ${targetYear}
       </p>
@@ -3064,7 +3059,10 @@ export async function sendNewYearEmail(data: {
       <p style="margin: 0; font-size: 15px; color: rgba(255,255,255,0.9); line-height: 1.5;">
         Here is to your softest, healthiest skin in ${targetYear}.
       </p>
-    </div>
+    </div>`
+
+  const content = `
+    ${greeting}
 
     <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
       Hi ${safeName},
@@ -3084,7 +3082,7 @@ export async function sendNewYearEmail(data: {
       <table role="presentation" cellspacing="0" cellpadding="0">
         <tr>
           <td style="padding-right: 10px;">
-            <a href="${wrapUrl}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
+            <a href="${escapeHtml(data.wrapUrl)}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
               Open ${targetYear} Wrap
             </a>
           </td>
@@ -3103,13 +3101,41 @@ export async function sendNewYearEmail(data: {
     </p>
   `
 
+  return getEmailTemplate(content, {
+    preheader: `Happy New Year ${targetYear}, ${name}! Open your ${recapYear} Year in Review at Dermaspace.`,
+    eyebrow: `Happy New Year ${targetYear}`,
+  })
+}
+
+export async function sendNewYearEmail(data: {
+  email: string
+  firstName: string
+  year?: number
+  userId?: string
+  token?: string
+}): Promise<boolean> {
+  const name = data.firstName?.trim() || 'there'
+  const targetYear = data.year ?? newYearGreetingYear()
+  let resolvedToken = data.token
+  if (!resolvedToken && data.userId) {
+    try {
+      const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
+      resolvedToken = mintCelebrationToken({
+        userId: data.userId,
+        occasion: 'new-year',
+      })
+    } catch {
+      resolvedToken = undefined
+    }
+  }
+  const wrapUrl = resolvedToken
+    ? `${PUBLIC_ORIGIN}/new-year?token=${encodeURIComponent(resolvedToken)}`
+    : `${PUBLIC_ORIGIN}/new-year`
+
   return sendEmail({
     to: data.email,
     subject: `Happy New Year ${targetYear}, ${name}! Your Dermaspace Wrap awaits`,
-    html: getEmailTemplate(content, {
-      preheader: `Happy New Year ${targetYear}, ${name}! Open your ${recapYear} Year in Review at Dermaspace.`,
-      eyebrow: `Happy New Year ${targetYear}`,
-    }),
+    html: renderNewYearEmail({ firstName: name, year: targetYear, wrapUrl }),
   })
 }
 
