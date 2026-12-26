@@ -178,6 +178,10 @@
   padding: 0 20px;
   pointer-events: none;
 }
+/* In the small arch only one butterfly fits without landing on her face. */
+.ds-art[data-layout='arch'] .ds-art-butterfly:not([data-n='2']) {
+  display: none;
+}
 /* Every piece hangs from a zero-size point, so a new scene only has to move the points. */
 .ds-art-spot,
 .ds-art-stand {
