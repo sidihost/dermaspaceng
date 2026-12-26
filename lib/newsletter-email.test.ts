@@ -35,7 +35,7 @@ test('campaign respects existing admin images and optional fields', () => {
   for (const image of ['<img src="https://example.invalid/photo.jpg" alt="Custom art">', '<IMG src="https://example.invalid/photo.jpg">']) {
     const html = renderNewsletterCampaignEmail({
       ...campaign, bodyHtml: image + campaign.bodyHtml,
-      headline: null, preheader: null, eyebrow: null, ctaLabel: null, ctaUrl: null,
+      headline: null, preheader: null, ctaLabel: null, ctaUrl: null,
     })
     assert.ok(html.includes(image + campaign.bodyHtml))
     assert.ok(!html.includes('/images/email/banner-'))
@@ -47,11 +47,10 @@ test('campaign respects existing admin images and optional fields', () => {
 
 test('campaign escapes user-controlled text fields', () => {
   const html = renderNewsletterCampaignEmail({
-    ...campaign, headline: '<script>headline</script>', eyebrow: '<b>label</b>',
+    ...campaign, headline: '<script>headline</script>',
     preheader: '<img src=x>', ctaLabel: 'Book <now>',
   })
   assert.match(html, /&lt;script&gt;headline&lt;\/script&gt;/)
-  assert.match(html, /&lt;b&gt;label&lt;\/b&gt;/)
   assert.match(html, /&lt;img src=x&gt;/)
   assert.match(html, /Book &lt;now&gt;/)
 })

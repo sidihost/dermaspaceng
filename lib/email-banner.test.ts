@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { addDetailIcons, DERMASPACE_SOCIALS, DETAIL_ICONS, EMAIL_BANNERS, emailBannerPath, renderEmailBannerRow, type EmailBanner } from './email-banner'
+import { addDetailIcons, renderEmailButton, DERMASPACE_SOCIALS, DETAIL_ICONS, EMAIL_BANNERS, emailBannerPath, renderEmailBannerRow, type EmailBanner } from './email-banner'
 import { getEmailTemplate } from './email'
 
 const ORIGIN = 'https://www.dermaspaceng.com'
@@ -12,6 +12,15 @@ test('every banner has its picture and readable alt text', () => {
     const row = renderEmailBannerRow(banner, ORIGIN)
     assert.ok(row.includes(`alt="${EMAIL_BANNERS[banner]}"`))
     assert.match(row, /bgcolor="#7B2D8E"/)
+  }
+})
+
+test('banners stay slim: 1280x320, shown at 640x160', () => {
+  for (const banner of Object.keys(EMAIL_BANNERS) as EmailBanner[]) {
+    const jpg = readFileSync('public' + emailBannerPath(banner))
+    let at = 2
+    while (jpg[at + 1] < 0xc0 || jpg[at + 1] > 0xc2) at += 2 + jpg.readUInt16BE(at + 2)
+    assert.deepEqual([jpg.readUInt16BE(at + 7), jpg.readUInt16BE(at + 5)], [1280, 320], banner)
   }
 })
 
@@ -51,4 +60,14 @@ test('detail icons mark known labels only and keep the text', () => {
 test('all detail icon files exist, and no template draws with inline SVG', () => {
   for (const [label, icon] of DETAIL_ICONS) assert.ok(existsSync(`public/images/email/icon-${icon}.png`), label)
   for (const file of ['lib/email.ts', 'lib/wallet-emails.ts']) assert.doesNotMatch(readFileSync(file, 'utf8'), /<svg/i)
+})
+
+test('every email button is the shared one and there are no badge pills', () => {
+  const src = readFileSync('lib/email.ts', 'utf8') + readFileSync('lib/wallet-emails.ts', 'utf8')
+  assert.doesNotMatch(src, /<a href="[^"]*" style="[^"]*background-color/)
+  assert.doesNotMatch(src, /eyebrow:|border-radius: ?(?:999|20)px;[^"]*font-size: ?[1-9]/)
+  const button = renderEmailButton('https://example.com', 'Go', ORIGIN)
+  assert.match(button, /btn-arrow\.png/)
+  assert.ok(existsSync('public/images/email/btn-arrow.png'))
+  assert.doesNotMatch(renderEmailButton('https://example.com', 'Go', ORIGIN, { secondary: true }), /btn-arrow/)
 })

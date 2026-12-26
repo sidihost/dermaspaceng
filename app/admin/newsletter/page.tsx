@@ -15,7 +15,7 @@
  *      (toggle status, hard-delete) and headline counts.
  *   2. CAMPAIGNS  — list of past + draft campaigns with a slide-over
  *      composer that mirrors the brand email template (subject,
- *      preheader, eyebrow, headline, body, optional CTA).
+ *      preheader, headline, body, optional CTA).
  *      Composer offers Save Draft / Send Test / Send to All.
  */
 
@@ -81,7 +81,6 @@ interface CampaignSummary {
   id: string
   subject: string
   preheader: string | null
-  eyebrow: string | null
   headline: string | null
   status: 'draft' | 'sending' | 'sent' | 'failed'
   audience: 'subscribers' | 'customers'
@@ -613,7 +612,6 @@ interface ComposerProps {
 const EMPTY_FORM = {
   subject: '',
   preheader: '',
-  eyebrow: '',
   headline: '',
   bodyHtml: '',
   ctaLabel: '',
@@ -644,7 +642,6 @@ type NewsletterTemplate = {
   fill: {
     subject: string
     preheader: string
-    eyebrow: string
     headline: string
     bodyHtml: string
     ctaLabel: string
@@ -661,7 +658,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'Merry Christmas from all of us at Dermaspace',
       preheader: 'A season to slow down. A moment of care, just for you.',
-      eyebrow: '',
       headline: '',
       bodyHtml:
         `<p><img src="${SITE_ORIGIN}/images/christmas-gift-flyer.jpg" alt="Unwrap a little calm. Merry Christmas from Dermaspace." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
@@ -684,7 +680,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'Happy New Year from all of us at Dermaspace',
       preheader: 'New year. New glow. A fresh start, at your own pace.',
-      eyebrow: '',
       headline: '',
       bodyHtml:
         `<p><img src="${SITE_ORIGIN}/images/new-year-2027-flyer.jpg" alt="New year. New glow. Happy New Year from Dermaspace." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
@@ -706,7 +701,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'Your Dermaspace update is here',
       preheader: 'A little glow-up news from the team this month.',
-      eyebrow: 'Monthly update',
       headline: 'This month at Dermaspace',
       bodyHtml:
         `<p>Hi there,</p>` +
@@ -729,7 +723,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'A members-only offer, just for you',
       preheader: 'An exclusive treat to make your next visit even sweeter.',
-      eyebrow: 'Member offer',
       headline: 'An exclusive offer, just for you',
       bodyHtml:
         `<p>Hi there,</p>` +
@@ -748,7 +741,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'Introducing our newest treatment',
       preheader: 'Something new has just arrived at Dermaspace.',
-      eyebrow: 'New service',
       headline: 'Something new has arrived',
       bodyHtml:
         `<p>Hi there,</p>` +
@@ -767,7 +759,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'Season’s greetings from Dermaspace',
       preheader: 'Wishing you a calm, radiant season ahead.',
-      eyebrow: 'Seasonal greeting',
       headline: 'Wishing you a radiant season',
       bodyHtml:
         `<p>Hi there,</p>` +
@@ -786,7 +777,6 @@ const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
     fill: {
       subject: 'We’ve missed you at Dermaspace',
       preheader: 'It’s been a while — your next glow-up is waiting.',
-      eyebrow: 'We miss you',
       headline: 'It’s been a while',
       bodyHtml:
         `<p>Hi there,</p>` +
@@ -854,7 +844,6 @@ function CampaignComposer({ campaignId, onClose, notify }: ComposerProps) {
         setForm({
           subject: c.subject || '',
           preheader: c.preheader || '',
-          eyebrow: c.eyebrow || '',
           headline: c.headline || '',
           bodyHtml: c.bodyHtml || '',
           ctaLabel: c.ctaLabel || '',
@@ -1159,30 +1148,17 @@ function CampaignComposer({ campaignId, onClose, notify }: ComposerProps) {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField label="Eyebrow chip" hint="Uppercase pill above the body · optional">
-                <input
-                  type="text"
-                  maxLength={60}
-                  value={form.eyebrow}
-                  disabled={isReadOnly || undefined}
-                  onChange={e => update('eyebrow', e.target.value)}
-                  placeholder="Member offer"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E] focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
-                />
-              </FormField>
-              <FormField label="Headline" hint="Large heading shown at the top of the email · optional">
-                <input
-                  type="text"
-                  maxLength={200}
-                  value={form.headline}
-                  disabled={isReadOnly || undefined}
-                  onChange={e => update('headline', e.target.value)}
-                  placeholder="Welcome to a calmer skincare ritual"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E] focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
-                />
-              </FormField>
-            </div>
+            <FormField label="Headline" hint="Large heading shown at the top of the email · optional">
+              <input
+                type="text"
+                maxLength={200}
+                value={form.headline}
+                disabled={isReadOnly || undefined}
+                onChange={e => update('headline', e.target.value)}
+                placeholder="Welcome to a calmer skincare ritual"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E] focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
+              />
+            </FormField>
 
             <FormField
               label="Body"
@@ -1224,7 +1200,6 @@ function CampaignComposer({ campaignId, onClose, notify }: ComposerProps) {
             {/* Live preview */}
             <FormField label="Preview" hint="Approximate rendering inside the brand template">
               <CampaignPreview
-                eyebrow={form.eyebrow}
                 headline={form.headline}
                 bodyHtml={form.bodyHtml}
                 ctaLabel={form.ctaLabel}
@@ -1323,13 +1298,11 @@ function CampaignComposer({ campaignId, onClose, notify }: ComposerProps) {
 // ---------------------------------------------------------------------------
 
 function CampaignPreview({
-  eyebrow,
   headline,
   bodyHtml,
   ctaLabel,
   ctaUrl,
 }: {
-  eyebrow: string
   headline: string
   bodyHtml: string
   ctaLabel: string
@@ -1357,11 +1330,6 @@ function CampaignPreview({
         />
       </div>
       <div className="px-4 py-4">
-        {eyebrow && (
-          <span className="inline-block text-[10px] font-bold uppercase tracking-[0.14em] px-2 py-1 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] mb-3">
-            {eyebrow}
-          </span>
-        )}
         {!/<img\b/i.test(bodyHtml) && (
           // Match the campaign renderer: keep an admin's own photo if present.
           // eslint-disable-next-line @next/next/no-img-element

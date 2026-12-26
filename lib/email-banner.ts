@@ -1,8 +1,8 @@
 /**
  * Pattern banners, icons and social links shared by every Dermaspace email.
  *
- * Each banner is a 1280x512 JPEG shown at 640x256: brand purple, a patchwork drawn
- * from the logo butterfly, a custom icon and a real photo of the spa or the team.
+ * Each banner is a 1280x320 JPEG shown at 640x160: brand purple, rings of pattern
+ * drawn from the logo butterfly, and one custom icon. Slim, so the news is on screen.
  * Titles name the topic only ("Your visit"), never an outcome, because one banner
  * covers confirmations, reminders and cancellations. The specific news is always
  * live text underneath. When a client blocks images the purple cell and the white
@@ -23,6 +23,7 @@ export const EMAIL_BANNERS = {
   birthday: 'Happy birthday',
   newsletter: 'Dermaspace news',
   'thank-you': 'Thank you for visiting',
+  policy: 'Our policies, updated',
 } as const
 
 export type EmailBanner = keyof typeof EMAIL_BANNERS
@@ -59,6 +60,32 @@ export function renderEmailFeatureRow(
           <p style="margin: 0; font-size: 14px; color: #4a4a4a; line-height: 1.55;">${input.body}</p>
         </td>
       </tr>`
+}
+
+/**
+ * The one email button: full width on phones, 320px on desktop, a plum lower edge so
+ * it reads as pressable without a shadow, and a gold arrow. `label` is trusted template
+ * HTML, `href` must already be safe for an attribute.
+ */
+export function renderEmailButton(
+  href: string,
+  label: string,
+  origin: string,
+  opts: { secondary?: boolean; margin?: string } = {},
+): string {
+  const edge = opts.secondary ? 'border: 2px solid #7B2D8E;' : 'border-bottom: 4px solid #4A1458;'
+  const fill = opts.secondary ? '#ffffff' : BANNER_COLOR
+  const ink = opts.secondary ? BANNER_COLOR : '#ffffff'
+  const arrow = opts.secondary
+    ? ''
+    : `<img src="${origin}/images/email/btn-arrow.png" alt="" width="24" height="24" style="display: inline-block; width: 24px; height: 24px; border: 0; vertical-align: middle; margin-left: 10px;" />`
+  return `<table role="presentation" class="ds-btn" width="320" cellspacing="0" cellpadding="0" style="width: 320px; max-width: 100%; margin: ${opts.margin ?? '0 0 24px'}; border-collapse: separate;">
+      <tr>
+        <td align="center" bgcolor="${fill}" style="background-color: ${fill}; ${edge} border-radius: 14px;">
+          <a href="${href}" target="_blank" rel="noopener" style="display: block; padding: ${opts.secondary ? '13px 16px' : '14px 16px'}; font-size: 16px; line-height: 24px; font-weight: 700; color: ${ink}; text-decoration: none;"><span style="vertical-align: middle;">${label}</span>${arrow}</a>
+        </td>
+      </tr>
+    </table>`
 }
 
 /** Accounts confirmed live or already linked from the site footer. Keep the flyers in step. */

@@ -13,6 +13,7 @@ interface EmailOptions {
 
 import { resolveEmailOrigin } from './email-url'
 import { getEmailTemplate } from './email'
+import { renderEmailButton } from './email-banner'
 
 const PUBLIC_ORIGIN = resolveEmailOrigin()
 
@@ -76,15 +77,7 @@ export async function sendWalletFundingConfirmation(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            View Wallet
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'View Wallet', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       Thank you for choosing Dermaspace!
@@ -266,15 +259,7 @@ export async function sendPaymentFailedEmail(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Try Again
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'Try Again', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       If you continue to experience issues, please contact our support team.
@@ -326,15 +311,7 @@ export async function sendAbandonedPaymentReminder(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${data.recoveryUrl}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Continue Where You Left Off
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(data.recoveryUrl, 'Continue Where You Left Off', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       This link will expire in 7 days. If you have any questions, feel free to reach out to us.
@@ -391,15 +368,7 @@ export async function sendBudgetAlert(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/settings" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Manage Budget Settings
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/settings`, 'Manage Budget Settings', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       You can adjust your budget settings anytime from your wallet dashboard.
@@ -436,15 +405,7 @@ export async function sendLowBalanceAlert(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Top Up Wallet
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'Top Up Wallet', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       Your alert threshold is set to ${formatCurrency(data.threshold)}. You can change this in your wallet settings.
@@ -486,15 +447,7 @@ export async function sendWalletWelcomeEmail(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td>
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
-            Fund Your Wallet
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'Fund Your Wallet', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.5;">
       Thanks,<br>
@@ -644,15 +597,7 @@ export async function sendMembershipConfirmation(data: {
     </table>
 
     <!-- Single brand-purple CTA — keeps the email focused. -->
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 999px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard" style="display: inline-block; padding: 12px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Go to dashboard
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard`, 'Go to dashboard', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #888; line-height: 1.6;">
       You can review your receipt anytime at

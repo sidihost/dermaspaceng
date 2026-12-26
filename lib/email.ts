@@ -40,6 +40,7 @@ const FOOTER_COLOR = '#4A1458'
 import { resolveEmailOrigin } from './email-url'
 import {
   addDetailIcons,
+  renderEmailButton,
   renderEmailBannerRow,
   renderEmailFeatureRow,
   renderEmailPatternRow,
@@ -86,7 +87,6 @@ interface EmailTemplateOptions {
   /** Tiny uppercase chip rendered above the hero ("APPOINTMENT
    *  CONFIRMED", "WELCOME ABOARD", etc.) — sets context the moment
    *  the email opens. */
-  eyebrow?: string
   /** Photo banner under the logo. Defaults from `sender`; pass null when
    *  the content opens with its own flyer or picture. */
   banner?: EmailBanner | null
@@ -112,8 +112,7 @@ interface EmailTemplateOptions {
  *      hairline divider underneath. The logo file already contains
  *      the Dermaspace mark visually — adding a separate "Dermaspace"
  *      text next to it created the doubled-up brand we used to ship.
- *   3. Photo banner (see `email-banner.ts`), then an optional
- *      eyebrow chip for the specific status.
+ *   3. Photo banner (see `email-banner.ts`).
  *   4. Content block (passed in by the caller, rendered as-is).
  *   5. Footer with a contact icon row, address block, and legal.
  *      Footer chrome is unified across every transactional email
@@ -137,7 +136,6 @@ export function getEmailTemplate(
 ) {
   const {
     preheader,
-    eyebrow,
     emailTitle,
     sender,
     banner = SENDER_BANNERS[sender ?? 'general'] ?? null,
@@ -150,21 +148,6 @@ export function getEmailTemplate(
   // real sentence.
   const preheaderHtml = preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#ffffff;opacity:0;">${escapeHtml(preheader)}${'&nbsp;&zwnj;'.repeat(80)}</div>`
-    : ''
-
-  // Eyebrow chip — small, uppercase, purple-on-purple-wash. Sits
-  // centred above the hero (or above the content when there's no
-  // hero). Renders only when the caller asks for one.
-  const eyebrowHtml = eyebrow
-    ? `
-      <tr>
-        <td align="center" style="padding: 28px 24px 0;">
-          <span style="display:inline-block;padding:6px 12px;background-color:${BRAND_COLOR}1A;color:${BRAND_COLOR};font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;border-radius:999px;">
-            ${escapeHtml(eyebrow)}
-          </span>
-        </td>
-      </tr>
-    `
     : ''
 
   const bannerHtml = banner ? renderEmailBannerRow(banner, PUBLIC_ORIGIN) : ''
@@ -220,6 +203,7 @@ export function getEmailTemplate(
       .ds-header  { padding: 16px 16px !important; }
       .ds-footer  { padding: 18px 16px !important; }
       .ds-footer-cell { display: block !important; width: 100% !important; padding: 0 0 8px !important; }
+      .ds-btn { width: 100% !important; }
       .ds-h1 { font-size: 18px !important; line-height: 1.3 !important; }
       .ds-body { font-size: 15px !important; line-height: 1.6 !important; }
       ${GIFT_CARD_EMAIL_PHONE_CSS}
@@ -270,17 +254,14 @@ export function getEmailTemplate(
           </tr>
 
           ${bannerHtml}
-          ${eyebrowHtml}
 
           <!-- Content -->
           <tr>
             <!--
-              Content cell. Top padding shrinks to 8px when there's
-              an eyebrow chip above (the chip already provides the
-              breathing room); otherwise we use the full 28px so the
+              Content cell. 28px on top so the
               headline doesn't hug the header divider.
             -->
-            <td class="ds-content" style="padding: ${eyebrow ? '8px 32px 28px' : '28px 32px'};">
+            <td class="ds-content" style="padding: 28px 32px;">
               ${addDetailIcons(content, PUBLIC_ORIGIN)}
             </td>
           </tr>
@@ -371,12 +352,12 @@ function renderFestiveFlyer(kind: 'christmas' | 'new-year-2027'): string {
  * admin actions — they pass the same shape, only the `to` address
  * and the unsubscribe URL change. We keep the body assembly here
  * (rather than in the route handler) so the campaign always
- * inherits the unified Dermaspace email shell — header, eyebrow,
+ * inherits the unified Dermaspace email shell — header,
  * footer, etc. The route only owns the *content*.
  *
  * Inputs are deliberately permissive (`null` allowed for every
  * optional field) because the admin form lets editors leave the
- * eyebrow / headline / CTA blank for plain-text-style updates.
+ * headline / CTA blank for plain-text-style updates.
  *
  * `bodyHtml` is the WYSIWYG payload from the campaign editor and is
  * rendered verbatim — the editor sanitizes its own output, and
@@ -387,7 +368,6 @@ export function renderNewsletterCampaignEmail(input: {
   to: string
   subject: string
   preheader?: string | null
-  eyebrow?: string | null
   headline?: string | null
   bodyHtml: string
   ctaLabel?: string | null
@@ -405,15 +385,7 @@ export function renderNewsletterCampaignEmail(input: {
   const ctaHtml =
     input.ctaLabel && input.ctaUrl
       ? `
-        <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 8px;">
-          <tr>
-            <td bgcolor="${BRAND_COLOR}" style="border-radius:10px;background-color:${BRAND_COLOR};mso-padding-alt:12px 22px;">
-              <a href="${escapeHtml(input.ctaUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;background-color:${BRAND_COLOR};">
-                ${escapeHtml(input.ctaLabel)}
-              </a>
-            </td>
-          </tr>
-        </table>
+        ${renderEmailButton(escapeHtml(input.ctaUrl), escapeHtml(input.ctaLabel), PUBLIC_ORIGIN)}
       `
       : ''
 
@@ -441,7 +413,6 @@ export function renderNewsletterCampaignEmail(input: {
   const html = getEmailTemplate(content, {
     banner: hasOwnImage ? null : 'newsletter',
     preheader: input.preheader || undefined,
-    eyebrow: input.eyebrow || undefined,
   })
 
   return html
@@ -489,15 +460,7 @@ export async function sendVerificationEmail(email: string, firstName: string, to
       We got your request to create an account. Click the button below to verify your email:
     </p>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;" width="100%">
-      <tr>
-        <td>
-          <a href="${verifyUrl}" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
-            Verify Email
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(verifyUrl, 'Verify Email', PUBLIC_ORIGIN)}
     
     <p style="margin: 0 0 8px; font-size: 14px; color: #65676b; line-height: 1.5;">
       This link will expire in 24 hours.
@@ -520,7 +483,6 @@ export async function sendVerificationEmail(email: string, firstName: string, to
     html: getEmailTemplate(content, {
       banner: 'verify',
       preheader: `Confirm your email to finish creating your Dermaspace account. Link expires in 24 hours.`,
-      eyebrow: 'Verify your email',
       sender: 'security',
     }),
   })
@@ -570,16 +532,7 @@ export async function sendSignupOtpEmail(
     <!-- Button to the standalone verification page with the email
          prefilled, so recipients who don't still have the signup tab open
          (admin resends, returning users) have somewhere to enter the code. -->
-    <table role="presentation" cellspacing="0" cellpadding="0" width="100%" style="margin: 0 0 24px;">
-      <tr>
-        <td align="center">
-          <a href="${PUBLIC_ORIGIN}/verify-email?email=${encodeURIComponent(email)}"
-             style="display: inline-block; padding: 13px 30px; background-color: ${BRAND_COLOR}; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none; border-radius: 10px;">
-            Enter my code
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/verify-email?email=${encodeURIComponent(email)}`, 'Enter my code', PUBLIC_ORIGIN)}
 
     <p style="margin: 0 0 8px; font-size: 14px; color: #65676b; line-height: 1.5;">
       This code will expire in 10 minutes.
@@ -603,7 +556,6 @@ export async function sendSignupOtpEmail(
     html: getEmailTemplate(content, {
       banner: 'verify',
       preheader: `Your Dermaspace verification code is ${code}. It expires in 10 minutes.`,
-      eyebrow: 'Complete your verification',
       sender: 'security',
     }),
   })
@@ -633,7 +585,6 @@ export async function sendOnboardingReminderEmail(data: {
   // while showing their own wording. Defaults keep the reminder unchanged.
   overrides?: {
     headline?: string
-    eyebrow?: string
     body?: string
     ctaLabel?: string
     subject?: string
@@ -670,16 +621,7 @@ export async function sendOnboardingReminderEmail(data: {
       ${body}
     </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" width="100%" style="margin: 0 0 28px;">
-      <tr>
-        <td align="center">
-          <a href="${ctaUrl}"
-             style="display: inline-block; padding: 14px 32px; background-color: ${BRAND_COLOR}; color: #ffffff; font-size: 16px; font-weight: 600; text-decoration: none; border-radius: 10px;">
-            ${ctaLabel}
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(ctaUrl, ctaLabel, PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 14px; color: #65676b; line-height: 1.5;">
       If you didn&apos;t sign up for Dermaspace, you can safely ignore this email.
@@ -701,7 +643,6 @@ export async function sendOnboardingReminderEmail(data: {
       preheader: data.overrides?.preheader ?? (isVerify
         ? 'You started signing up but never confirmed your email. Pick up where you left off.'
         : 'You started setting up your profile but never finished. It only takes a minute.'),
-      eyebrow: data.overrides?.eyebrow ?? (isVerify ? 'Verify your email' : 'Finish onboarding'),
     }),
   })
 }
@@ -721,7 +662,7 @@ export async function sendConsultationConfirmation(data: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="text-align: center;">
-          <a href="${data.dashboardUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 10px;">View in Dashboard</a>
+          ${renderEmailButton(data.dashboardUrl, 'View in Dashboard', PUBLIC_ORIGIN, { margin: '0' })}
           <p style="margin: 12px 0 0; font-size: 12px; color: #888;">Your consultation and personalised AI skin analysis are saved in your dashboard.</p>
         </td>
       </tr>
@@ -732,7 +673,7 @@ export async function sendConsultationConfirmation(data: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td style="text-align: center;">
-          <a href="${data.trackUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 10px;">Track your consultation</a>
+          ${renderEmailButton(data.trackUrl, 'Track your consultation', PUBLIC_ORIGIN, { margin: '0' })}
           <p style="margin: 12px 0 0; font-size: 12px; color: #888;">Your personalised AI skin analysis is ready on this private link.</p>
         </td>
       </tr>
@@ -816,20 +757,12 @@ export async function sendConsultationStatusEmail(data: {
       'Your consultation has been cancelled. Whenever you are ready, you can book another slot in a couple of taps.',
     pending: 'Your consultation request has been moved back to pending review.',
   }
-  const badgeBg = data.status === 'cancelled' ? '#fee2e2' : '#f3e8f7'
-  const badgeColor = data.status === 'cancelled' ? '#991b1b' : '#7B2D8E'
 
   const resolvedCtaLabel = data.ctaLabel || (data.ctaUrl ? 'View Consultation' : null)
   const ctaHtml =
     data.ctaUrl && resolvedCtaLabel
       ? `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="text-align: center;">
-          <a href="${data.ctaUrl}" style="display: inline-block; padding: 12px 28px; background-color: #7B2D8E; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 10px;">${escapeHtml(resolvedCtaLabel)}</a>
-        </td>
-      </tr>
-    </table>`
+    ${renderEmailButton(data.ctaUrl, escapeHtml(resolvedCtaLabel), PUBLIC_ORIGIN)}`
       : ''
 
   const detailsRows = [
@@ -847,9 +780,6 @@ export async function sendConsultationStatusEmail(data: {
     .join('')
 
   const content = `
-    <div style="margin: 0 0 14px;">
-      <span style="display: inline-block; padding: 4px 12px; border-radius: 999px; background-color: ${badgeBg}; color: ${badgeColor}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">${escapeHtml(data.status)}</span>
-    </div>
     <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #1a1a1a;">${headingMap[data.status] || 'Consultation Update'}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${escapeHtml(data.firstName || 'there')},<br><br>
@@ -967,15 +897,7 @@ export async function sendPasskeyAddedEmail(data: {
       </tr>
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="border-radius: 10px; background-color: ${BRAND_COLOR};">
-          <a href="${securityUrl}" target="_blank" rel="noopener" style="display: inline-block; padding: 12px 22px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 10px; background-color: ${BRAND_COLOR};">
-            Review security settings
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(securityUrl, 'Review security settings', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #888;">
       If you added this passkey, no action is needed. If you don&apos;t recognise it, please remove it from your security settings and change your password right away.
@@ -1048,7 +970,6 @@ export async function sendBookingConfirmation(data: {
     sender: 'bookings',
     html: getEmailTemplate(content, {
       preheader: `Your ${data.service} on ${data.date} at ${data.time} is locked in. We can't wait to see you.`,
-      eyebrow: 'Appointment confirmed',
       sender: 'bookings',
     }),
   })
@@ -1130,13 +1051,7 @@ export async function sendBookingPaymentFailedEmail(data: {
       </tr>
     </table>
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td align="center">
-          <a href="${data.recoveryUrl}" style="display:inline-block; padding: 14px 32px; background-color: #7B2D8E; color: #ffffff; text-decoration: none; border-radius: 999px; font-size: 15px; font-weight: 700;">Finish my booking \u2192</a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(data.recoveryUrl, 'Finish my booking', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 12px; color: #888; text-align: center; line-height: 1.6;">
       This recovery link is unique to you and expires in 7 days.<br>
@@ -1190,13 +1105,7 @@ export async function sendBookingRebookReminderEmail(data: {
       </tr>
     </table>
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td align="center">
-          <a href="${data.rebookUrl}" style="display:inline-block; padding: 14px 32px; background-color: #7B2D8E; color: #ffffff; text-decoration: none; border-radius: 999px; font-size: 15px; font-weight: 700;">Rebook now \u2192</a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(data.rebookUrl, 'Rebook now', PUBLIC_ORIGIN)}
   `
   return sendEmail({
     to: data.to,
@@ -1326,13 +1235,7 @@ export async function sendVoucherExpiryReminder(data: {
       </tr>
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 999px;">
-          <a href="${PUBLIC_ORIGIN}/booking" style="display: inline-block; padding: 12px 28px; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px;">Book now</a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/booking`, 'Book now', PUBLIC_ORIGIN)}
   `
   return sendEmail({
     to: data.email,
@@ -1589,7 +1492,6 @@ export function buildGiftCardConfirmationEmailHtml(data: GiftCardConfirmationEma
   return getEmailTemplate(content, {
     banner: 'gift-card',
     preheader: `Your gift card request is in. We'll email payment instructions shortly.`,
-    eyebrow: 'Gift card request',
     sender: 'bookings',
   })
 }
@@ -1791,15 +1693,7 @@ export async function sendGiftCardPaymentCancelled(data: {
       If you experienced any issues during payment, please try again or contact us for assistance.
     </p>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="https://dermaspaceng.com/gift-cards" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Try Again
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton('https://dermaspaceng.com/gift-cards', 'Try Again', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       Need help? Contact us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
@@ -1911,7 +1805,7 @@ export async function sendPaymentCancelledEmail(data: {
         </td>
         <td style="vertical-align: top; text-align: right;">
           <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
-          <div style="display: inline-block; background-color: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 4px;">Cancelled</div>
+          <div style="color: #b91c1c; font-size: 16px; font-weight: 700; margin-top: 4px;">Cancelled</div>
         </td>
       </tr>
     </table>
@@ -1941,15 +1835,7 @@ export async function sendPaymentCancelledEmail(data: {
     ${reasonHtml}
 
     <!-- CTA -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 28px;">
-      <tr>
-        <td align="center">
-          <a href="${ctaHref}" style="display: inline-block; background-color: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 13px 28px; border-radius: 10px;">
-            ${ctaLabel}
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(ctaHref, ctaLabel, PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 12px; color: #787a82; line-height: 1.6; text-align: center;">
       You can <a href="${txUrl}" style="color: ${BRAND_COLOR}; font-weight: 600;">view this transaction</a> anytime. If you need help, email us at <a href="mailto:info@dermaspaceng.com" style="color: ${BRAND_COLOR}; font-weight: 600;">info@dermaspaceng.com</a>.
@@ -1963,7 +1849,6 @@ export async function sendPaymentCancelledEmail(data: {
     html: getEmailTemplate(content, {
       banner: 'payment',
       preheader: `Your ${introLabel} of ${formattedAmount} was cancelled before completion. No funds were charged.`,
-      eyebrow: 'Payment cancelled',
       sender: 'bookings',
     }),
   })
@@ -1984,11 +1869,7 @@ export function renderNewsletterWelcomeEmail(): string {
       ${renderEmailFeatureRow({ tile: 'flowers', title: 'Time for you', body: 'Beauty and wellness inspiration, at your pace.', last: true }, PUBLIC_ORIGIN)}
     </table>
     <p style="margin:0 0 24px;font-size:16px;color:#4a4a4a;line-height:1.7;">When you&rsquo;re ready, we&rsquo;d love to welcome you at Victoria Island or Ikoyi.</p>
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px;"><tr>
-      <td bgcolor="${BRAND_COLOR}" style="background-color:${BRAND_COLOR};border-radius:8px;mso-padding-alt:14px 28px;">
-        <a href="${PUBLIC_ORIGIN}/booking" style="display:inline-block;padding:14px 28px;background-color:${BRAND_COLOR};color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">Book an appointment</a>
-      </td>
-    </tr></table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/booking`, 'Book an appointment', PUBLIC_ORIGIN)}
     <p style="margin:0;font-size:15px;color:#4a4a4a;line-height:1.7;">With care,<br /><strong style="color:${BRAND_COLOR};">The Dermaspace team</strong></p>
   `
   return getEmailTemplate(content, {
@@ -2034,15 +1915,7 @@ export async function sendStaffInvitation(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${acceptUrl}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Accept Invitation
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(acceptUrl, 'Accept Invitation', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.
@@ -2095,18 +1968,15 @@ export async function sendReplyNotification(data: {
     ticket: 'Support Ticket',
   }
   
-  // Status pill, used in the meta row at the bottom of the reply
+  // Status word, used in the meta row at the bottom of the reply
   // card. Kept the same color logic — only the styling/placement
   // changed (it now sits inline with the ticket reference rather
   // than floating at the top of a busy box).
   const statusBadge = data.newStatus ? `
-    <span style="display: inline-block; padding: 3px 10px; background-color: ${
-      data.newStatus === 'approved' || data.newStatus === 'confirmed' ? '#dcfce7' :
-      data.newStatus === 'rejected' || data.newStatus === 'cancelled' ? '#fef2f2' : '#fef3c7'
-    }; color: ${
+    <span style="color: ${
       data.newStatus === 'approved' || data.newStatus === 'confirmed' ? '#166534' :
       data.newStatus === 'rejected' || data.newStatus === 'cancelled' ? '#991b1b' : '#92400e'
-    }; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: capitalize; letter-spacing: 0.2px;">
+    }; font-size: 13px; font-weight: 700; text-transform: capitalize;">
       ${data.newStatus.replace(/_/g, ' ')}
     </span>
   ` : ''
@@ -2225,26 +2095,11 @@ export async function sendReplyNotification(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${
-            data.ctaUrl
-              ? data.ctaUrl
-              : `${PUBLIC_ORIGIN}${
-                  data.requestType === 'ticket' && data.ticketId
-                    ? `/dashboard/support/${data.ticketId}`
-                    : '/dashboard'
-                }`
-          }" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            ${escapeHtml(
-              data.ctaLabel ||
-                (data.requestType === 'ticket' ? 'View Ticket' : 'View in Dashboard'),
-            )}
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(
+      data.ctaUrl || `${PUBLIC_ORIGIN}${data.requestType === 'ticket' && data.ticketId ? `/dashboard/support/${data.ticketId}` : '/dashboard'}`,
+      escapeHtml(data.ctaLabel || (data.requestType === 'ticket' ? 'View Ticket' : 'View in Dashboard')),
+      PUBLIC_ORIGIN,
+    )}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       ${escapeHtml(
@@ -2271,7 +2126,6 @@ export async function sendReplyNotification(data: {
             preheader: data.ticketId
               ? `${data.responderName} replied on ticket ${data.ticketId}.`
               : `${data.responderName} replied to your support ticket.`,
-            eyebrow: 'New reply',
             sender: 'support',
           }
         : { sender: 'support' },
@@ -2317,15 +2171,7 @@ export async function sendCustomerReplyAlert(data: {
       </tr>
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/admin/complaints/${data.adminLinkId}?source=ticket" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Open ticket in admin
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/admin/complaints/${data.adminLinkId}?source=ticket`, 'Open ticket in admin', PUBLIC_ORIGIN)}
   `
 
   return sendEmail({
@@ -2375,15 +2221,7 @@ export async function sendConsultationCustomerReplyAlert(data: {
       </tr>
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/admin/consultations/${encodeURIComponent(data.consultationId)}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Open consultation in admin
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/admin/consultations/${encodeURIComponent(data.consultationId)}`, 'Open consultation in admin', PUBLIC_ORIGIN)}
   `
 
   return sendEmail({
@@ -2441,11 +2279,11 @@ export async function sendStatusUpdateNotification(data: {
             <strong>${data.requestTitle}</strong>
           </p>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="display: inline-block; padding: 4px 12px; background-color: #f3f4f6; color: #6b7280; border-radius: 20px; font-size: 12px; text-transform: capitalize; text-decoration: line-through;">
+            <span style="color: #6b7280; font-size: 15px; text-transform: capitalize; text-decoration: line-through;">
               ${data.oldStatus.replace(/_/g, ' ')}
             </span>
             <span style="font-size: 16px; color: #9ca3af;">→</span>
-            <span style="display: inline-block; padding: 6px 14px; background-color: ${newStatusColor.bg}; color: ${newStatusColor.text}; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: capitalize;">
+            <span style="color: ${newStatusColor.text}; font-size: 15px; font-weight: 700; text-transform: capitalize;">
               ${data.newStatus.replace(/_/g, ' ')}
             </span>
           </div>
@@ -2453,15 +2291,7 @@ export async function sendStatusUpdateNotification(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            View Details
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard`, 'View Details', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       If you have any questions, please don't hesitate to contact us.
@@ -2518,15 +2348,7 @@ export async function sendAdminNewRequestNotification(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/admin/${data.requestType === 'gift_card' ? 'gift-cards' : data.requestType === 'complaint' ? 'complaints' : data.requestType + 's'}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            View in Admin Dashboard
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/admin/${data.requestType === 'gift_card' ? 'gift-cards' : data.requestType === 'complaint' ? 'complaints' : data.requestType + 's'}`, 'View in Admin Dashboard', PUBLIC_ORIGIN)}
   `
   
   return sendEmail({
@@ -2547,15 +2369,7 @@ export async function sendPasswordResetEmail(email: string, firstName: string, t
       Hi ${firstName},<br><br>
       We received a request to reset your password for your Dermaspace account. Click the button below to create a new password.
     </p>
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${resetUrl}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Reset Password
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(resetUrl, 'Reset Password', PUBLIC_ORIGIN)}
     <p style="margin: 0 0 16px; font-size: 13px; color: #888;">
       This link will expire in 1 hour. If you didn't request a password reset, you can safely ignore this email.
     </p>
@@ -2598,9 +2412,7 @@ export async function sendSecurityReminderEmail(data: {
                 <p style="margin: 0 0 12px; font-size: 13px; color: #666; line-height: 1.5;">
                   Passkeys are the most secure way to sign in. They use your device's biometrics (fingerprint or face) - no password needed!
                 </p>
-                <a href="${passkeyUrl}" style="display: inline-block; padding: 8px 16px; background-color: #7B2D8E; color: #ffffff; font-size: 12px; font-weight: 600; text-decoration: none; border-radius: 6px;">
-                  Set Up Passkey
-                </a>
+                ${renderEmailButton(passkeyUrl, 'Set Up Passkey', PUBLIC_ORIGIN, { margin: '0' })}
               </td>
             </tr>
           </table>
@@ -2621,9 +2433,7 @@ export async function sendSecurityReminderEmail(data: {
                 <p style="margin: 0 0 12px; font-size: 13px; color: #666; line-height: 1.5;">
                   Add an extra layer of security with 2FA. Even if someone knows your password, they won't be able to access your account.
                 </p>
-                <a href="${twoFAUrl}" style="display: inline-block; padding: 8px 16px; background-color: #7B2D8E; color: #ffffff; font-size: 12px; font-weight: 600; text-decoration: none; border-radius: 6px;">
-                  Enable 2FA
-                </a>
+                ${renderEmailButton(twoFAUrl, 'Enable 2FA', PUBLIC_ORIGIN, { margin: '0' })}
               </td>
             </tr>
           </table>
@@ -2698,15 +2508,7 @@ export async function sendSecurityReminderEmail(data: {
       ${tips.join('')}
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${settingsUrl}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Go to Security Settings
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(settingsUrl, 'Go to Security Settings', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       If you have any questions about account security, please don't hesitate to contact our support team.
@@ -2768,15 +2570,7 @@ export async function sendTicketConfirmation(data: {
   You can view and track the status of your ticket:
   </p>
   
-  <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-  <tr>
-  <td>
-  <a href="${ticketUrl}" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: #7B2D8E; border-radius: 6px;">
-  View Ticket
-          </a>
-        </td>
-      </tr>
-    </table>
+  ${renderEmailButton(ticketUrl, 'View Ticket', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 14px; color: #65676b; line-height: 1.5;">
       Our typical response time is within 24-48 hours. For urgent matters, please call us directly at 09013134945 / 09061836625.
@@ -2794,7 +2588,6 @@ export async function sendTicketConfirmation(data: {
     sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `We've logged ticket ${data.ticketId}. Our team will get back to you within 24-48 hours.`,
-      eyebrow: 'Ticket received',
       sender: 'support',
     }),
   })
@@ -2859,20 +2652,8 @@ export async function sendBirthdayEmail(data: {
         Come celebrate with us this month. Book any treatment and our team will
         have a little surprise waiting for you &mdash; or revisit your Glow Year recap anytime.
       </p>
-      <table role="presentation" cellspacing="0" cellpadding="0">
-        <tr>
-          <td style="padding-right: 10px;">
-            <a href="${bookingUrl}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
-              Book your birthday visit
-            </a>
-          </td>
-          <td>
-            <a href="${recapUrl}" style="display: inline-block; padding: 11px 20px; font-size: 15px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; border: 1px solid ${BRAND_COLOR}; border-radius: 6px;">
-              View your Glow Year
-            </a>
-          </td>
-        </tr>
-      </table>
+      ${renderEmailButton(bookingUrl, 'Book your birthday visit', PUBLIC_ORIGIN, { margin: '0 0 12px' })}
+      ${renderEmailButton(recapUrl, 'View your Glow Year', PUBLIC_ORIGIN, { secondary: true, margin: '0' })}
     </div>
 
     <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
@@ -2939,11 +2720,7 @@ export function renderChristmasEmail(data: {
       <tr><td style="padding:24px;">
         <h2 style="margin:0 0 12px;font-size:18px;color:${BRAND_COLOR};font-weight:600;">Your Christmas Glow keepsake</h2>
         <p style="margin:0 0 20px;font-size:15px;color:#4a4a4a;line-height:1.7;">A holiday story to return to whenever you need a quiet moment.</p>
-        <table role="presentation" cellspacing="0" cellpadding="0"><tr>
-          <td bgcolor="${BRAND_COLOR}" style="background-color:${BRAND_COLOR};border-radius:8px;mso-padding-alt:14px 22px;">
-            <a href="${escapeHtml(data.storyUrl)}" style="display:inline-block;padding:14px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;background-color:${BRAND_COLOR};border-radius:8px;">Open your holiday story</a>
-          </td>
-        </tr></table>
+        ${renderEmailButton(escapeHtml(data.storyUrl), 'Open your holiday story', PUBLIC_ORIGIN)}
       </td></tr>
     </table>
     <p style="margin:0 0 12px;font-size:15px;color:#4a4a4a;line-height:1.7;">Make time for yourself: <a href="${PUBLIC_ORIGIN}/booking" style="color:${BRAND_COLOR};font-weight:600;">book a holiday visit</a>.</p>
@@ -3009,20 +2786,8 @@ export function renderNewYearEmail(data: {
       <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
         Open your ${targetYear} New Year Wrap or book your first restorative treatment of the year.
       </p>
-      <table role="presentation" cellspacing="0" cellpadding="0">
-        <tr>
-          <td style="padding-right: 10px;">
-            <a href="${escapeHtml(data.wrapUrl)}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
-              Open ${targetYear} Wrap
-            </a>
-          </td>
-          <td>
-            <a href="${bookingUrl}" style="display: inline-block; padding: 11px 20px; font-size: 15px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; border: 1px solid ${BRAND_COLOR}; border-radius: 6px;">
-              Book your ${targetYear} visit
-            </a>
-          </td>
-        </tr>
-      </table>
+      ${renderEmailButton(escapeHtml(data.wrapUrl), `Open ${targetYear} Wrap`, PUBLIC_ORIGIN, { margin: '0 0 12px' })}
+      ${renderEmailButton(bookingUrl, `Book your ${targetYear} visit`, PUBLIC_ORIGIN, { secondary: true, margin: '0' })}
     </div>
 
     <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
@@ -3033,7 +2798,6 @@ export function renderNewYearEmail(data: {
 
   return getEmailTemplate(content, {
     preheader: `Happy New Year ${targetYear}, ${name}! Open your ${recapYear} Year in Review at Dermaspace.`,
-    eyebrow: `Happy New Year ${targetYear}`,
   })
 }
 
@@ -3101,13 +2865,7 @@ export async function sendWelcomeEmail(data: {
       ${renderEmailFeatureRow({ tile: 'chat', title: 'Talk to a real person', body: 'Reach a Dermaspace representative through live chat.', last: true }, PUBLIC_ORIGIN)}
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 12px;">
-      <tr>
-        <td bgcolor="${BRAND_COLOR}" style="background-color: ${BRAND_COLOR}; border-radius: 6px;">
-          <a href="${bookingUrl}" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">Book your first appointment</a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(bookingUrl, 'Book your first appointment', PUBLIC_ORIGIN)}
     <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6;"><a href="${dashboardUrl}" style="color: ${BRAND_COLOR}; font-weight: 600;">Open your dashboard</a></p>
 
     <p style="margin: 0 0 8px; font-size: 14px; color: #65676b; line-height: 1.6;">
@@ -3158,7 +2916,7 @@ export async function sendLiveChatTranscript(data: {
         return `
           <tr>
             <td style="padding: 6px 0; text-align: center;">
-              <span style="display: inline-block; font-size: 11px; color: #65676b; background: #f0f2f5; padding: 4px 10px; border-radius: 999px;">
+              <span style="font-size: 12px; color: #65676b;">
                 ${escapeHtml(m.body)}
               </span>
             </td>
@@ -3194,15 +2952,7 @@ export async function sendLiveChatTranscript(data: {
 
   const resumeBlock = data.resumeUrl
     ? `
-      <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-        <tr>
-          <td style="background-color: ${BRAND_COLOR}; border-radius: 6px;">
-            <a href="${data.resumeUrl}" style="display: inline-block; padding: 12px 24px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none;">
-              Continue this chat
-            </a>
-          </td>
-        </tr>
-      </table>
+      ${renderEmailButton(data.resumeUrl, 'Continue this chat', PUBLIC_ORIGIN)}
       <p style="margin: 0 0 24px; font-size: 13px; color: #65676b; line-height: 1.5;">
         To continue the conversation, use the button above or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.
       </p>`
@@ -3277,7 +3027,7 @@ export async function sendTicketTranscript(data: {
         return `
           <tr>
             <td style="padding: 6px 0; text-align: center;">
-              <span style="display: inline-block; font-size: 11px; color: #65676b; background: #f0f2f5; padding: 4px 10px; border-radius: 999px;">
+              <span style="font-size: 12px; color: #65676b;">
                 ${escapeHtml(m.body)}
               </span>
             </td>
@@ -3331,15 +3081,7 @@ export async function sendTicketTranscript(data: {
       </tr>
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 16px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 6px;">
-          <a href="${ticketUrl}" style="display: inline-block; padding: 12px 24px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Open this ticket
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(ticketUrl, 'Open this ticket', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #65676b; line-height: 1.5;">
       To add a follow-up to ticket <strong>${escapeHtml(data.ticketId)}</strong>, open it in your Dermaspace dashboard using the button above.
@@ -3352,7 +3094,6 @@ export async function sendTicketTranscript(data: {
     sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `A copy of your full conversation on ticket ${data.ticketId}.`,
-      eyebrow: 'Ticket transcript',
       sender: 'support',
     }),
   })
@@ -3460,15 +3201,7 @@ export async function sendTicketResolvedReview(data: {
 
     <!-- Primary CTA. Routes to the inline review form on the dashboard
          where the customer can also leave an optional comment. -->
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 6px 0 18px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 10px;">
-          <a href="${ticketUrl}#review" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Leave a review
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${ticketUrl}#review`, 'Leave a review', PUBLIC_ORIGIN)}
 
     <p style="margin: 0 0 6px; font-size: 13px; line-height: 1.6; color: #6b7280;">
       Not sorted yet? Open ticket
@@ -3482,7 +3215,6 @@ export async function sendTicketResolvedReview(data: {
     sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `Your ticket ${data.ticketId} is resolved. Tap a star to let us know how we did.`,
-      eyebrow: 'Ticket resolved',
       sender: 'support',
     }),
   })
@@ -3541,13 +3273,13 @@ export async function sendTicketStatusUpdateEmail(data: {
           <div>
             ${
               oldStatusLabel
-                ? `<span style="display: inline-block; padding: 4px 12px; background-color: #f3f4f6; color: #6b7280; border-radius: 20px; font-size: 12px; text-transform: capitalize; text-decoration: line-through; vertical-align: middle;">
+                ? `<span style="color: #6b7280; font-size: 15px; text-transform: capitalize; text-decoration: line-through;">
                     ${escapeHtml(oldStatusLabel)}
                   </span>
                   <span style="display: inline-block; padding: 0 6px; font-size: 14px; color: #9ca3af; vertical-align: middle;">&rarr;</span>`
                 : ''
             }
-            <span style="display: inline-block; padding: 6px 14px; background-color: ${meta.badgeBg}; color: ${meta.badgeText}; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: capitalize; vertical-align: middle;">
+            <span style="color: ${meta.badgeText}; font-size: 15px; font-weight: 700; text-transform: capitalize;">
               ${escapeHtml(meta.statusLabel)}
             </span>
           </div>
@@ -3555,15 +3287,7 @@ export async function sendTicketStatusUpdateEmail(data: {
       </tr>
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 6px 0 18px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 10px;">
-          <a href="${ticketUrl}" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            ${escapeHtml(meta.ctaLabel)}
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(ticketUrl, escapeHtml(meta.ctaLabel), PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #6b7280;">
       Need to add anything else? Open your support thread using the button above${
@@ -3580,7 +3304,6 @@ export async function sendTicketStatusUpdateEmail(data: {
     sender: 'support',
     html: getEmailTemplate(content, {
       preheader: `${meta.heading} — Status: ${meta.statusLabel}.`,
-      eyebrow: meta.eyebrow,
       sender: 'support',
     }),
   })
@@ -3707,7 +3430,7 @@ export async function sendBookingReceipt(data: {
                 <div style="font-size: 11px; color: #787a82; margin-top: 2px; letter-spacing: 0.5px;">ESTHETIC &amp; WELLNESS CENTRE</div>
               </td>
               <td style="vertical-align: middle; text-align: right;">
-                <div style="display: inline-block; background-color: ${BRAND_COLOR}; color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; padding: 7px 16px; border-radius: 999px;">RECEIPT</div>
+                <div style="color: ${BRAND_COLOR}; font-size: 18px; font-weight: 700;">Receipt</div>
                 <div style="font-size: 11px; color: #787a82; margin-top: 8px;">Issued ${issued}</div>
               </td>
             </tr>
@@ -3735,7 +3458,7 @@ export async function sendBookingReceipt(data: {
         </td>
         <td style="vertical-align: top; text-align: right;">
           <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
-          <div style="display: inline-block; background-color: #f3e8f7; color: ${BRAND_COLOR}; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 4px;">Confirmed</div>
+          <div style="color: ${BRAND_COLOR}; font-size: 16px; font-weight: 700; margin-top: 4px;">Confirmed</div>
         </td>
       </tr>
     </table>
@@ -3813,15 +3536,7 @@ export async function sendBookingReceipt(data: {
     </table>
 
     <!-- CTA -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 28px;">
-      <tr>
-        <td align="center">
-          <a href="${receiptUrl}" style="display: inline-block; background-color: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 13px 28px; border-radius: 10px;">
-            View receipt &amp; download PDF
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(receiptUrl, 'View receipt &amp; download PDF', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 12px; color: #787a82; line-height: 1.6; text-align: center;">
       Need to reschedule? Email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> or message us at least 24 hours before your slot.<br>
@@ -3920,7 +3635,7 @@ export async function sendBookingCancellation(data: {
         </td>
         <td style="vertical-align: top; text-align: right;">
           <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
-          <div style="display: inline-block; background-color: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 4px;">Cancelled</div>
+          <div style="color: #b91c1c; font-size: 16px; font-weight: 700; margin-top: 4px;">Cancelled</div>
         </td>
       </tr>
     </table>
@@ -3957,15 +3672,7 @@ export async function sendBookingCancellation(data: {
     ${reasonHtml}
 
     <!-- CTA -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 28px;">
-      <tr>
-        <td align="center">
-          <a href="${bookUrl}" style="display: inline-block; background-color: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 13px 28px; border-radius: 10px;">
-            Book a new appointment
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(bookUrl, 'Book a new appointment', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 12px; color: #787a82; line-height: 1.6; text-align: center;">
       Didn&rsquo;t request this? Email us at <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> and we&rsquo;ll look into it right away.
@@ -4094,21 +3801,8 @@ export async function sendBookingCompletedEmail(data: {
       feedback shapes the experience for the next person who walks in.
     </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 4px 0 18px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${reviewUrl}" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Leave a review
-          </a>
-        </td>
-        <td style="width: 10px;"></td>
-        <td style="border: 1px solid #EFE5F4; border-radius: 10px;">
-          <a href="${dashboardUrl}" style="display: inline-block; padding: 12px 22px; font-size: 14px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; line-height: 1;">
-            View bookings
-          </a>
-        </td>
-      </tr>
-    </table>
+      ${renderEmailButton(reviewUrl, 'Leave a review', PUBLIC_ORIGIN, { margin: '0 0 12px' })}
+      ${renderEmailButton(dashboardUrl, 'View bookings', PUBLIC_ORIGIN, { secondary: true })}
 
     <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #6b7280;">
       With care,<br/>
@@ -4123,7 +3817,6 @@ export async function sendBookingCompletedEmail(data: {
     html: getEmailTemplate(content, {
       banner: 'thank-you',
       preheader: `Your booking ${data.bookingReference} is complete. We hope you loved your visit.`,
-      eyebrow: 'Visit completed',
       sender: 'bookings',
     }),
   })
@@ -4267,15 +3960,7 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
         : 'At reception, give your name and this email address and our team will find your gift card.'}
     </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${bookUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Book Your Treatment
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(bookUrl, 'Book Your Treatment', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #888;">
       Questions? Contact us at <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> or call 09013134945 / 09061836625.
@@ -4285,7 +3970,6 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
   return getEmailTemplate(content, {
     banner: 'gift-card',
     preheader: `${data.senderName || 'Someone special'} gifted you ${plainAmount} to enjoy at Dermaspace.`,
-    eyebrow: 'Your gift card',
     sender: 'general',
   })
 }
@@ -4454,15 +4138,7 @@ export function buildAccountSuspendedEmailHtml(data: {
       If you believe this was done in error or you have resolved the matter with your manager, submit an internal staff appeal below for Dermaspace Leadership &amp; Security to review.
     </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${safeAppealUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Submit Staff Appeal
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(safeAppealUrl, 'Submit Staff Appeal', PUBLIC_ORIGIN)}
 
     <p style="margin: 0 0 12px; font-size: 12px; color: #666; line-height: 1.55; word-break: break-all;">
       Or copy and paste your appeal link into your browser:<br />
@@ -4505,15 +4181,7 @@ export function buildAccountSuspendedEmailHtml(data: {
       If you believe this happened by mistake or would like our Care &amp; Security team to review your account for reinstatement, submit a client appeal below.
     </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${safeAppealUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Submit Account Appeal
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(safeAppealUrl, 'Submit Account Appeal', PUBLIC_ORIGIN)}
 
     <p style="margin: 0 0 12px; font-size: 12px; color: #666; line-height: 1.55; word-break: break-all;">
       Or copy and paste this link into your browser:<br />
@@ -4536,7 +4204,6 @@ export function buildAccountSuspendedEmailHtml(data: {
       preheader: isTeamMember
         ? 'Your Dermaspace staff workspace access is paused. Submit an internal staff appeal for review.'
         : 'Your Dermaspace client account is paused. Submit an account appeal if you believe this was an error.',
-      eyebrow: isTeamMember ? 'Staff security notice' : 'Account security notice',
       sender,
     }),
   }
@@ -4619,7 +4286,6 @@ export async function sendAppealReceivedEmail(data: {
       preheader: isTeamMember
         ? `Staff appeal ${data.appealId} is queued for Dermaspace Leadership review.`
         : `Appeal ${data.appealId} is under review by our team.`,
-      eyebrow: isTeamMember ? 'Staff appeal received' : 'Appeal received',
       sender,
     }),
   })
@@ -4689,15 +4355,7 @@ export async function sendAppealDecisionEmail(data: {
     ${
       approved
         ? `
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${signInUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            ${isTeamMember ? 'Sign In to Staff Workspace' : 'Sign In to Dermaspace'}
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(signInUrl, isTeamMember ? 'Sign In to Staff Workspace' : 'Sign In to Dermaspace', PUBLIC_ORIGIN)}
     `
         : ''
     }
@@ -4727,13 +4385,6 @@ export async function sendAppealDecisionEmail(data: {
           ? 'Your staff appeal was approved — you can sign back in to the workspace now.'
           : 'Your appeal was approved — you can sign back into Dermaspace now.'
         : 'A decision has been reached regarding your Dermaspace appeal.',
-      eyebrow: approved
-        ? isTeamMember
-          ? 'Staff access reinstated'
-          : 'Account reinstated'
-        : isTeamMember
-          ? 'Staff appeal decision'
-          : 'Appeal decision',
       sender,
     }),
   })
@@ -4796,15 +4447,7 @@ export async function sendAccountReinstatedEmail(data: {
         : ''
     }
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${signInUrl}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            ${isTeamMember ? 'Sign In to Staff Workspace' : 'Sign In to Dermaspace'}
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(signInUrl, isTeamMember ? 'Sign In to Staff Workspace' : 'Sign In to Dermaspace', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
       ${
@@ -4825,7 +4468,6 @@ export async function sendAccountReinstatedEmail(data: {
       preheader: isTeamMember
         ? 'Your Dermaspace staff workspace access is active again — sign in anytime.'
         : 'Your Dermaspace account is active again — sign in anytime.',
-      eyebrow: isTeamMember ? 'Staff access reactivated' : 'Account reactivated',
       sender,
     }),
   })
@@ -4896,15 +4538,7 @@ export function buildStaffPromotedEmailHtml(data: {
       For security, your previous sessions have been refreshed. Sign back in below to activate your ${roleLabel.toLowerCase()} workspace.
     </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${escapeHtml(signInUrl)}" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Sign In to ${roleLabel} Workspace
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(escapeHtml(signInUrl), `Sign In to ${roleLabel} Workspace`, PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
       Reach your Dermaspace administrator or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> if you have questions about your access.
@@ -4921,7 +4555,6 @@ export function buildStaffPromotedEmailHtml(data: {
       preheader: isAdmin
         ? 'Your Dermaspace account now has Admin access. Sign in to open the dashboard.'
         : 'Welcome to the Dermaspace team! Sign in to open your Staff workspace.',
-      eyebrow: isAdmin ? 'Team role update' : 'Welcome to the team',
       sender: 'team',
     }),
   }
@@ -5118,15 +4751,7 @@ export function buildLiveChatTranscriptEmailHtml(data: {
       ${rowsHtml}
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 18px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 10px;">
-          <a href="${escapeHtml(contactUrl)}" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none; line-height: 1;">
-            Need More Help? Contact Us
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(escapeHtml(contactUrl), 'Need More Help? Contact Us', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55;">
       Quote Support ID <strong>${safeCode}</strong> anytime in Derma AI or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.
@@ -5139,7 +4764,6 @@ export function buildLiveChatTranscriptEmailHtml(data: {
     subject,
     html: getEmailTemplate(content, {
       preheader: `Copy of your Dermaspace live support conversation (${data.supportCode}).`,
-      eyebrow: 'Live support transcript',
       sender: 'support',
     }),
   }
