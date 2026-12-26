@@ -626,7 +626,7 @@ const EMPTY_FORM = {
 //
 // Each template is a one-tap starting point that fills the whole composer
 // (subject → CTA) with polished, on-brand copy. Bodies are plain, email-safe
-// HTML (no embedded illustrations) so they render cleanly in every inbox and
+// HTML with optional photographic flyers so they render cleanly in every inbox and
 // stay easy to edit in the rich-text editor.
 // ---------------------------------------------------------------------------
 
@@ -653,6 +653,29 @@ type NewsletterTemplate = {
 }
 
 const NEWSLETTER_TEMPLATES: NewsletterTemplate[] = [
+  {
+    id: 'christmas',
+    name: 'Christmas',
+    blurb: 'A photo greeting, ready to edit. No offer or discount.',
+    icon: Gift,
+    fill: {
+      subject: 'Merry Christmas from all of us at Dermaspace',
+      preheader: 'A season to slow down. A moment of care, just for you.',
+      eyebrow: '',
+      headline: '',
+      bodyHtml:
+        `<p><img src="${SITE_ORIGIN}/images/christmas-photo-flyer.jpg" alt="Merry Christmas from Dermaspace. Give them a day of real rest." width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;" /></p>` +
+        `<h2 style="margin:24px 0 16px;font-size:28px;line-height:1.25;color:#1c1e21;">With warm wishes, from all of us</h2>` +
+        `<p>Hi there,</p>` +
+        `<p>From everyone at Dermaspace, Merry Christmas. Thank you for letting us be part of your self-care journey this year.</p>` +
+        `<p>We hope this season brings you a little stillness, a little warmth, and time to feel cared for.</p>` +
+        `<p>Whenever you’re ready for a moment to yourself, we’d love to welcome you at Victoria Island or Ikoyi.</p>` +
+        `<p>Looking for a thoughtful gift? Explore our <a href="${SITE_ORIGIN}/gift-cards">Dermaspace gift cards</a>.</p>` +
+        `<p>With care,<br />The Dermaspace family</p>`,
+      ctaLabel: 'Book a moment for yourself',
+      ctaUrl: `${SITE_ORIGIN}/booking`,
+    },
+  },
   {
     id: 'monthly',
     name: 'Monthly update',
@@ -1291,13 +1314,13 @@ function CampaignPreview({
   ctaUrl: string
 }) {
   // In the composer preview (and on the deployed site) the branded
-  // illustrations live at /newsletter/*. In the actual email they must be
-  // absolute, so templates embed the production origin. Rewrite that origin
-  // to a same-origin path here so the illustration renders in-preview no
+  // photos live at /images/* (older assets at /newsletter/*). In the actual
+  // email they must be absolute. Rewrite only our first-party image origins
+  // to same-origin paths so new photos render in-preview before deployment, no
   // matter which environment the composer is running in.
   const previewHtml = bodyHtml.replace(
-    /https:\/\/www\.dermaspaceng\.com\/newsletter\//g,
-    '/newsletter/',
+    /https:\/\/(?:www\.)?dermaspaceng\.com\/(newsletter|images)\//g,
+    '/$1/',
   )
   return (
     <div className="rounded-2xl border border-gray-200 overflow-hidden bg-white">
@@ -1307,19 +1330,20 @@ function CampaignPreview({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/dermaspace-logo.png"
-          alt="Dermaspace"
-          className="w-7 h-7 object-contain flex-shrink-0"
+          alt="Dermaspace Esthetic & Wellness Centre"
+          className="w-[138px] h-7 object-contain mx-auto"
         />
-        <p className="text-[13px] font-semibold text-[#7B2D8E]">Dermaspace</p>
-        <p className="ml-auto text-[10px] uppercase tracking-widest text-gray-500">
-          Esthetic &amp; Wellness
-        </p>
       </div>
       <div className="px-4 py-4">
         {eyebrow && (
           <span className="inline-block text-[10px] font-bold uppercase tracking-[0.14em] px-2 py-1 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] mb-3">
             {eyebrow}
           </span>
+        )}
+        {!/<img\b/i.test(bodyHtml) && (
+          // Match the campaign renderer: keep an admin's own photo if present.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/images/newsletter-photo-flyer.jpg" alt="The Dermaspace newsletter. Your glow, one tap away." width="576" className="block w-full h-auto mb-7" />
         )}
         {headline && (
           <h3 className="text-[18px] font-semibold text-gray-900 leading-tight mb-2.5">

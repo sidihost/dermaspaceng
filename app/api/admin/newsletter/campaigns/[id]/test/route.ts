@@ -13,10 +13,6 @@ import { sendNewsletterCampaign } from '@/lib/email'
  * a glance that a test went out.
  */
 
-const PUBLIC_ORIGIN =
-  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-  'https://www.dermaspaceng.com'
-
 // Tiny RFC-loose email validator. Good enough for the test-send form
 // — Zepto will reject anything genuinely malformed at SMTP time.
 function isEmail(value: string): boolean {
@@ -74,7 +70,7 @@ export async function POST(
       bodyHtml: (c.body_html as string) || '',
       ctaLabel: (c.cta_label as string) || null,
       ctaUrl: (c.cta_url as string) || null,
-      unsubscribeUrl: `${PUBLIC_ORIGIN}/unsubscribe?test=1`,
+      unsubscribeUrl: `mailto:info@dermaspaceng.com?subject=Unsubscribe&body=${encodeURIComponent(`Please unsubscribe ${testEmail} from Dermaspace emails.`)}`,
     })
 
     if (!ok) {

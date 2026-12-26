@@ -373,6 +373,22 @@ function footerIcon(kind: 'mail' | 'phone' | 'globe'): string {
 export { BRAND_COLOR }
 
 /**
+ * Flyers (site screen plus gift card) belong to the marketing messages,
+ * never the shared shell.
+ * Essential copy and actions are repeated as live text below each flyer.
+ * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
+ * required by Gmail or Outlook. Existing admin-authored images take priority.
+ */
+function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas'): string {
+  const alt = {
+    newsletter: 'The Dermaspace newsletter. Your glow, one tap away.',
+    welcome: 'Welcome to Dermaspace. Good skin starts here.',
+    christmas: 'Merry Christmas from Dermaspace. Give them a day of real rest.',
+  }[kind]
+  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${kind}-photo-flyer.jpg" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
+}
+
+/**
  * Send a single piece of a newsletter campaign.
  *
  * Used by both the "Send to test address" and "Send to full list"
@@ -391,7 +407,7 @@ export { BRAND_COLOR }
  * we trust it the same way the rest of the templates trust their
  * `content` arg.
  */
-export async function sendNewsletterCampaign(input: {
+export function renderNewsletterCampaignEmail(input: {
   to: string
   subject: string
   preheader?: string | null
@@ -403,9 +419,9 @@ export async function sendNewsletterCampaign(input: {
   /** Per-recipient unsubscribe link. Always rendered even on test
    *  sends so admins can verify the link works. */
   unsubscribeUrl: string
-}): Promise<boolean> {
+}): string {
   const headlineHtml = input.headline
-    ? `<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:700;color:#1c1e21;">${escapeHtml(
+    ? `<h1 style="margin:0 0 16px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">${escapeHtml(
         input.headline,
       )}</h1>`
     : ''
@@ -415,8 +431,8 @@ export async function sendNewsletterCampaign(input: {
       ? `
         <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 8px;">
           <tr>
-            <td style="border-radius:10px;background-color:${BRAND_COLOR};">
-              <a href="${input.ctaUrl}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;background-color:${BRAND_COLOR};">
+            <td bgcolor="${BRAND_COLOR}" style="border-radius:10px;background-color:${BRAND_COLOR};mso-padding-alt:12px 22px;">
+              <a href="${escapeHtml(input.ctaUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;background-color:${BRAND_COLOR};">
                 ${escapeHtml(input.ctaLabel)}
               </a>
             </td>
@@ -429,13 +445,14 @@ export async function sendNewsletterCampaign(input: {
   // the shared chrome footer) because it has to differ per email —
   // each subscriber gets their own unsubscribe URL.
   const unsubscribeLine = `
-    <p style="margin:28px 0 0;padding-top:16px;border-top:1px solid #ececf2;font-size:11.5px;line-height:1.6;color:#8a8b91;">
+    <p style="margin:28px 0 0;padding-top:16px;border-top:1px solid #ececf2;font-size:11.5px;line-height:1.6;color:#5b5d63;">
       You&apos;re receiving this because you signed up for Dermaspace updates.
-      <a href="${input.unsubscribeUrl}" style="color:${BRAND_COLOR};font-weight:600;">Unsubscribe</a>.
+      <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${BRAND_COLOR};font-weight:600;">Unsubscribe</a>.
     </p>
   `
 
   const content = `
+    ${/<img\b/i.test(input.bodyHtml) ? '' : renderNewsletterFlyer('newsletter')}
     ${headlineHtml}
     <div style="font-size:15px;line-height:1.6;color:#1c1e21;">
       ${input.bodyHtml}
@@ -449,10 +466,16 @@ export async function sendNewsletterCampaign(input: {
     eyebrow: input.eyebrow || undefined,
   })
 
+  return html
+}
+
+export async function sendNewsletterCampaign(
+  input: Parameters<typeof renderNewsletterCampaignEmail>[0],
+): Promise<boolean> {
   return sendEmail({
     to: input.to,
     subject: input.subject,
-    html,
+    html: renderNewsletterCampaignEmail(input),
   })
 }
 
@@ -1985,41 +2008,40 @@ export async function sendPaymentCancelledEmail(data: {
 }
 
 // Send newsletter welcome email
-export async function sendNewsletterWelcome(email: string): Promise<boolean> {
+export function renderNewsletterWelcomeEmail(): string {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Welcome to Dermaspace!</h2>
-    <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
-      Thank you for subscribing to our newsletter! You're now part of the Dermaspace family.
+    ${renderNewsletterFlyer('welcome')}
+    <h1 style="margin:0 0 16px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">A warm welcome to your next chapter of care.</h1>
+    <p style="margin:0 0 24px;font-size:16px;color:#4a4a4a;line-height:1.7;">
+      Thank you for joining the Dermaspace newsletter. We&rsquo;re glad you&rsquo;re here.
+      Consider this a little space in your inbox for your skin and your wellbeing.
     </p>
-    
-    <div style="background-color: #f8f5fa; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
-      <h3 style="margin: 0 0 16px; font-size: 16px; font-weight: 600; color: #7B2D8E;">What to expect:</h3>
-      <ul style="margin: 0; padding: 0 0 0 20px; color: #4a4a4a; font-size: 14px; line-height: 1.8;">
-        <li>Weekly skincare tips and advice</li>
-        <li>Exclusive offers and discounts</li>
-        <li>Early access to new treatments</li>
-        <li>Beauty and wellness inspiration</li>
-      </ul>
-    </div>
-    
-    <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
-      Ready to book your first treatment? Visit our spa in Victoria Island or Ikoyi.
-    </p>
-    
-    <a href="https://dermaspaceng.com/booking" style="display: inline-block; padding: 14px 28px; background-color: #7B2D8E; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">
-      Book an Appointment
-    </a>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;background-color:#f8f5fa;">
+      <tr><td style="padding:24px;">
+        <h2 style="margin:0 0 16px;font-size:18px;font-weight:600;color:${BRAND_COLOR};">A little something to look forward to</h2>
+        <p style="margin:0 0 12px;font-size:15px;color:#4a4a4a;line-height:1.6;"><strong style="color:#1c1e21;">Skin notes</strong><br />Thoughtful skincare tips and everyday advice.</p>
+        <p style="margin:0 0 12px;font-size:15px;color:#4a4a4a;line-height:1.6;"><strong style="color:#1c1e21;">Inside Dermaspace</strong><br />Treatment news and updates from our team.</p>
+        <p style="margin:0;font-size:15px;color:#4a4a4a;line-height:1.6;"><strong style="color:#1c1e21;">Time for you</strong><br />Beauty and wellness inspiration, at your pace.</p>
+      </td></tr>
+    </table>
+    <p style="margin:0 0 24px;font-size:16px;color:#4a4a4a;line-height:1.7;">When you&rsquo;re ready, we&rsquo;d love to welcome you at Victoria Island or Ikoyi.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px;"><tr>
+      <td bgcolor="${BRAND_COLOR}" style="background-color:${BRAND_COLOR};border-radius:8px;mso-padding-alt:14px 28px;">
+        <a href="${PUBLIC_ORIGIN}/booking" style="display:inline-block;padding:14px 28px;background-color:${BRAND_COLOR};color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">Book an appointment</a>
+      </td>
+    </tr></table>
+    <p style="margin:0;font-size:15px;color:#4a4a4a;line-height:1.7;">With care,<br /><strong style="color:${BRAND_COLOR};">The Dermaspace team</strong></p>
   `
-  
+  return getEmailTemplate(content, {
+    preheader: 'Welcome to Dermaspace. Skincare notes, treatment news and a little time for you.',
+  })
+}
+
+export async function sendNewsletterWelcome(email: string): Promise<boolean> {
   return sendEmail({
     to: email,
     subject: 'Welcome to Dermaspace Newsletter!',
-    html: getEmailTemplate(content, {
-      preheader: `You're in. Weekly skincare tips, exclusive offers and early access to new treatments are on the way.`,
-      eyebrow: 'Welcome aboard',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-welcome.jpg`,
-      heroAlt: 'A purple paper plane carrying the welcome note',
-    }),
+    html: renderNewsletterWelcomeEmail(),
   })
 }
 
@@ -2947,9 +2969,7 @@ export async function sendChristmasEmail(data: {
   token?: string
 }): Promise<boolean> {
   const name = data.firstName?.trim() || 'there'
-  const safeName = escapeHtml(name)
   const year = data.year ?? new Date().getFullYear()
-  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
   let resolvedToken = data.token
   if (!resolvedToken && data.userId) {
     try {
@@ -2965,65 +2985,43 @@ export async function sendChristmasEmail(data: {
   const storyUrl = resolvedToken
     ? `${PUBLIC_ORIGIN}/christmas?token=${encodeURIComponent(resolvedToken)}`
     : `${PUBLIC_ORIGIN}/christmas`
-  const giftUrl = `${PUBLIC_ORIGIN}/gift-cards`
-
-  const content = `
-    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
-      <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
-        Season&rsquo;s Greetings &middot; ${year}
-      </p>
-      <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #ffffff; line-height: 1.2;">
-        Merry Christmas, ${safeName}!
-      </h1>
-      <p style="margin: 0; font-size: 15px; color: rgba(255,255,255,0.9); line-height: 1.5;">
-        Wishing you stillness, warmth, and holiday radiance from Dermaspace.
-      </p>
-    </div>
-
-    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      Hi ${safeName},
-    </p>
-
-    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      As the year draws to a close, everyone at Dermaspace wants to say thank you for making space for yourself with us.
-    </p>
-
-    <div style="border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px 24px; margin: 0 0 24px;">
-      <p style="margin: 0 0 8px; font-size: 13px; font-weight: 600; color: ${BRAND_COLOR}; letter-spacing: 0.5px; text-transform: uppercase;">
-        Your Christmas Glow keepsake
-      </p>
-      <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-        Open your holiday story anytime, unwind with a December session, or send a festive <a href="${giftUrl}" style="color: ${BRAND_COLOR}; font-weight: 600;">Dermaspace gift card</a> to someone special.
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0">
-        <tr>
-          <td style="padding-right: 10px;">
-            <a href="${storyUrl}" style="display: inline-block; padding: 12px 22px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
-              Open Holiday Story
-            </a>
-          </td>
-          <td>
-            <a href="${bookingUrl}" style="display: inline-block; padding: 11px 20px; font-size: 15px; font-weight: 600; color: ${BRAND_COLOR}; text-decoration: none; border: 1px solid ${BRAND_COLOR}; border-radius: 6px;">
-              Book a holiday visit
-            </a>
-          </td>
-        </tr>
-      </table>
-    </div>
-
-    <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
-      Warmest holiday wishes,<br>
-      The Dermaspace family
-    </p>
-  `
-
   return sendEmail({
     to: data.email,
     subject: `Merry Christmas, ${name}! Your Holiday Glow story awaits`,
-    html: getEmailTemplate(content, {
-      preheader: `Merry Christmas, ${name}! Open your Dermaspace Holiday Glow recap.`,
-      eyebrow: 'Merry Christmas',
-    }),
+    html: renderChristmasEmail({ firstName: name, year, storyUrl }),
+  })
+}
+
+/** Pure renderer: safe to preview without tokens, a database, or delivery. */
+export function renderChristmasEmail(data: {
+  firstName: string
+  year: number
+  storyUrl: string
+}): string {
+  const safeName = escapeHtml(data.firstName?.trim() || 'there')
+  const content = `
+    ${renderNewsletterFlyer('christmas')}
+    <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:${BRAND_COLOR};">Season&rsquo;s greetings &middot; ${escapeHtml(String(data.year))}</p>
+    <h1 style="margin:0 0 20px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">Merry Christmas, ${safeName}.</h1>
+    <p style="margin:0 0 16px;font-size:16px;color:#4a4a4a;line-height:1.7;">A little stillness. A little warmth. A moment that&rsquo;s entirely yours.</p>
+    <p style="margin:0 0 24px;font-size:16px;color:#4a4a4a;line-height:1.7;">As the year draws to a close, thank you for making space for yourself with us. From everyone at Dermaspace, we wish you a restful Christmas and a beautiful season ahead.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;background-color:#f8f5fa;">
+      <tr><td style="padding:24px;">
+        <h2 style="margin:0 0 12px;font-size:18px;color:${BRAND_COLOR};font-weight:600;">Your Christmas Glow keepsake</h2>
+        <p style="margin:0 0 20px;font-size:15px;color:#4a4a4a;line-height:1.7;">A holiday story to return to whenever you need a quiet moment.</p>
+        <table role="presentation" cellspacing="0" cellpadding="0"><tr>
+          <td bgcolor="${BRAND_COLOR}" style="background-color:${BRAND_COLOR};border-radius:8px;mso-padding-alt:14px 22px;">
+            <a href="${escapeHtml(data.storyUrl)}" style="display:inline-block;padding:14px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;background-color:${BRAND_COLOR};border-radius:8px;">Open your holiday story</a>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+    <p style="margin:0 0 12px;font-size:15px;color:#4a4a4a;line-height:1.7;">Make time for yourself: <a href="${PUBLIC_ORIGIN}/booking" style="color:${BRAND_COLOR};font-weight:600;">book a holiday visit</a>.</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#4a4a4a;line-height:1.7;">Share a moment of care with a <a href="${PUBLIC_ORIGIN}/gift-cards" style="color:${BRAND_COLOR};font-weight:600;">Dermaspace gift card</a>.</p>
+    <p style="margin:0;font-size:15px;color:#4a4a4a;line-height:1.7;">Warmest Christmas wishes,<br /><strong style="color:${BRAND_COLOR};">The Dermaspace family</strong></p>
+  `
+  return getEmailTemplate(content, {
+    preheader: `Merry Christmas, ${data.firstName?.trim() || 'there'}! A season to slow down with Dermaspace.`,
   })
 }
 
