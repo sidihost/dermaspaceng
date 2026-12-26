@@ -38,10 +38,13 @@ import {
   ArrowUpRight,
 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { PageBanner } from "@/components/admin/page-banner"
+import { LoginHours } from "@/components/admin/login-hours"
+import { SplitText } from "@/components/motion/split-text"
+import { dayLabel, type LoginHour } from "@/lib/login-clock"
 import { cn } from "@/lib/utils"
 import type {
   SignupJourneyStats,
@@ -116,18 +119,6 @@ const actionColors: Record<string, string> = {
   payment: "bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25",
 }
 
-const loginEventColors: Record<string, string> = {
-  signin: "bg-[#7B2D8E] text-white border-[#7B2D8E]",
-  signin_failed: "bg-white text-[#5A1D6A] border-[#5A1D6A]/35",
-  signup: "bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25",
-  logout: "bg-gray-50 text-gray-500 border-gray-200",
-  password_change: "bg-[#7B2D8E]/[0.06] text-[#7B2D8E] border-[#7B2D8E]/20",
-  password_reset_requested: "bg-[#7B2D8E]/[0.06] text-[#7B2D8E] border-[#7B2D8E]/20",
-  role_change: "bg-[#7B2D8E]/[0.15] text-[#7B2D8E] border-[#7B2D8E]/30",
-  "2fa_enabled": "bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25",
-  "2fa_disabled": "bg-white text-[#5A1D6A] border-[#5A1D6A]/35",
-}
-
 const loginEventIcons: Record<string, React.ReactNode> = {
   signin: <LogIn className="h-4 w-4" />,
   signin_failed: <ShieldAlert className="h-4 w-4" />,
@@ -178,21 +169,26 @@ function ActivityLogContent() {
       : "all"
 
   const [tab, setTab] = useState<"actions" | "logins" | "signups">(initialTab)
+  const TabIcon = tab === "logins" ? KeyRound : tab === "signups" ? UserPlus : Activity
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
-            Activity Log
+      <PageBanner
+        className="rounded-2xl"
+        icon={<TabIcon className="h-6 w-6" strokeWidth={2.25} />}
+      >
+        <div className="py-5 pl-5 pr-24 sm:py-7 sm:pl-7 sm:pr-28">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            <SplitText>Activity Log</SplitText>
           </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="mt-0.5 max-w-md text-sm text-white/85">
             Monitor team actions, sign-in security, and every user sign-up journey.
           </p>
         </div>
+      </PageBanner>
 
         <div
-          className="inline-flex flex-wrap items-center rounded-lg border border-gray-200 bg-[#FAF6FB] p-0.5 w-fit shrink-0"
+          className="grid grid-cols-3 rounded-xl border border-gray-200 bg-white p-1 sm:inline-grid"
           role="tablist"
           aria-label="Activity views"
         >
@@ -202,13 +198,13 @@ function ActivityLogContent() {
             aria-selected={tab === "actions"}
             onClick={() => setTab("actions")}
             className={cn(
-              "inline-flex items-center gap-1.5 h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
+              "inline-flex items-center justify-center gap-1.5 h-9 rounded-lg px-1.5 sm:px-4 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
               tab === "actions"
                 ? "bg-[#7B2D8E] text-white"
                 : "text-gray-600 hover:text-[#7B2D8E]",
             )}
           >
-            <Activity className="h-3 w-3 shrink-0" />
+            <Activity className="h-3 w-3 shrink-0 hidden min-[380px]:block" />
             Staff activity
           </button>
           <button
@@ -217,13 +213,13 @@ function ActivityLogContent() {
             aria-selected={tab === "logins"}
             onClick={() => setTab("logins")}
             className={cn(
-              "inline-flex items-center gap-1.5 h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
+              "inline-flex items-center justify-center gap-1.5 h-9 rounded-lg px-1.5 sm:px-4 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
               tab === "logins"
                 ? "bg-[#7B2D8E] text-white"
                 : "text-gray-600 hover:text-[#7B2D8E]",
             )}
           >
-            <LogIn className="h-3 w-3 shrink-0" />
+            <LogIn className="h-3 w-3 shrink-0 hidden min-[380px]:block" />
             Login activity
           </button>
           <button
@@ -232,17 +228,16 @@ function ActivityLogContent() {
             aria-selected={tab === "signups"}
             onClick={() => setTab("signups")}
             className={cn(
-              "inline-flex items-center gap-1.5 h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
+              "inline-flex items-center justify-center gap-1.5 h-9 rounded-lg px-1.5 sm:px-4 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
               tab === "signups"
                 ? "bg-[#7B2D8E] text-white"
                 : "text-gray-600 hover:text-[#7B2D8E]",
             )}
           >
-            <UserPlus className="h-3 w-3 shrink-0" />
+            <UserPlus className="h-3 w-3 shrink-0 hidden min-[380px]:block" />
             Signup activity
           </button>
         </div>
-      </div>
 
       {tab === "actions" ? (
         <ActionsPanel initialRole={initialRole} />
@@ -348,7 +343,7 @@ function ActionsPanel({ initialRole = "all" }: { initialRole?: string }) {
         </button>
       </div>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 lg:flex-row">
             <div className="relative flex-1">
@@ -434,7 +429,7 @@ function ActionsPanel({ initialRole = "all" }: { initialRole?: string }) {
         </CardContent>
       </Card>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardHeader className="border-b border-border/50">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Activity className="h-5 w-5 text-[#7B2D8E]" />
@@ -501,9 +496,9 @@ function ActionsPanel({ initialRole = "all" }: { initialRole?: string }) {
                             {a.actor_name || "System"}
                           </span>
                         )}
-                        <Badge variant="outline" className="text-xs capitalize">
+                        <span className="text-xs capitalize text-muted-foreground">
                           {a.actor_role || "system"}
-                        </Badge>
+                        </span>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">
                         <span className="font-medium text-foreground/80">
@@ -576,6 +571,7 @@ function LoginsPanel() {
     failed24h: 0,
     signups7d: 0,
     unique24h: 0,
+    hours: [] as LoginHour[],
   })
 
   useEffect(() => {
@@ -609,21 +605,11 @@ function LoginsPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Sign-ins · 24h" value={stats.signins24h} icon={LogIn} tone="purple" />
-        <StatTile label="Unique · 24h" value={stats.unique24h} icon={User} tone="muted" />
-        <StatTile
-          label="Failed · 24h"
-          value={stats.failed24h}
-          icon={ShieldAlert}
-          tone={stats.failed24h > 0 ? "rose" : "muted"}
-        />
-        <StatTile label="New signups · 7d" value={stats.signups7d} icon={UserPlus} tone="emerald" />
-      </div>
+      <LoginHours hours={stats.hours ?? []} stats={stats} />
 
-      <Card className="border-border/50">
-        <CardContent className="p-4">
-          <div className="flex flex-col gap-4 sm:flex-row">
+      <Card className="shadow-none border-border/50 py-0">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex flex-col gap-2.5 sm:flex-row">
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -640,7 +626,7 @@ function LoginsPanel() {
                 className="pl-9"
               />
             </form>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:flex sm:items-center">
               <Select
                 value={roleFilter}
                 onValueChange={(v) => {
@@ -648,7 +634,7 @@ function LoginsPanel() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="w-full sm:w-[140px]">
+                <SelectTrigger className="w-full min-w-0 sm:w-[140px]">
                   <SelectValue placeholder="Role" />
                 </SelectTrigger>
                 <SelectContent>
@@ -665,8 +651,8 @@ function LoginsPanel() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="w-full sm:w-[180px]">
-                  <Filter className="mr-2 h-4 w-4" />
+                <SelectTrigger className="w-full min-w-0 sm:w-[180px] [&>span]:mr-auto">
+                  <Filter className="mr-1 hidden h-4 w-4 sm:block" />
                   <SelectValue placeholder="Event" />
                 </SelectTrigger>
                 <SelectContent>
@@ -689,18 +675,19 @@ function LoginsPanel() {
                   void fetchLogins()
                 }}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] disabled:opacity-50 transition-colors cursor-pointer"
+                aria-label="Refresh"
+                className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-                Refresh
+                <span className="hidden sm:inline">Refresh</span>
               </button>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      <Card className="border-border/50">
-        <CardHeader className="border-b border-border/50">
+      <Card className="gap-0 overflow-hidden border-border/50 py-0">
+        <CardHeader className="border-b border-border/50 px-4 pt-5 sm:px-6">
           <CardTitle className="flex items-center gap-2 text-lg">
             <LogIn className="h-5 w-5 text-[#7B2D8E]" />
             Login &amp; auth events
@@ -726,59 +713,57 @@ function LoginsPanel() {
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border/50">
-              {logins.map((l) => {
-                const tone =
-                  loginEventColors[l.eventType] ||
-                  "bg-gray-100 text-gray-600 border-gray-200"
-                const icon =
-                  loginEventIcons[l.eventType] || <Activity className="h-4 w-4" />
+            <ul>
+              {logins.map((l, idx) => {
+                const day = dayLabel(l.createdAt)
+                const newDay = idx === 0 || day !== dayLabel(logins[idx - 1].createdAt)
                 const device = deviceFromUA(l.userAgent)
-                const newDevice = (l.eventData as any)?.newDevice
+                const newDevice = Boolean(l.eventData?.newDevice)
+                const failed = l.eventType === "signin_failed"
                 return (
                   <li key={l.id}>
+                    {newDay && (
+                      <p className="flex items-center gap-3 border-t border-border/50 bg-[#FAF6FB] px-4 py-2 text-xs font-semibold text-[#5A1D6A] first:border-t-0">
+                        {day}
+                      </p>
+                    )}
                     <Link
                       href={`/admin/activity/${l.id}`}
-                      className="flex items-start gap-4 p-4 transition-colors hover:bg-muted/30"
+                      className="group relative flex items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#FAF6FB]"
                     >
-                      <div
+                      {/* event marker on a line that joins the day together */}
+                      <span className="absolute bottom-0 left-[35px] top-0 w-0.5 bg-[#EBDCF2]" aria-hidden="true" />
+                      <span
                         className={cn(
-                          "flex h-10 w-10 items-center justify-center rounded-full border flex-shrink-0",
-                          tone,
+                          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-4 ring-white transition-transform duration-300 group-hover:scale-110 group-hover:ring-[#FAF6FB]",
+                          failed
+                            ? "bg-[#C2255C] text-white"
+                            : l.eventType === "signin"
+                              ? "bg-[#7B2D8E] text-white"
+                              : l.eventType === "logout"
+                                ? "bg-[#EBDCF2] text-[#7B2D8E]"
+                                : "bg-[#4A1458] text-white",
                         )}
                       >
-                        {icon}
-                      </div>
+                        {loginEventIcons[l.eventType] || <Activity className="h-4 w-4" />}
+                      </span>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-foreground truncate">
-                            {l.userName}
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="truncate font-medium text-foreground">{l.userName}</span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                            {formatRelative(l.createdAt)}
                           </span>
-                          {l.userRole && (
-                            <Badge variant="outline" className="text-xs capitalize">
-                              {l.userRole}
-                            </Badge>
-                          )}
-                          <Badge
-                            className={cn(
-                              "text-xs border",
-                              loginEventColors[l.eventType] ||
-                                "bg-gray-100 text-gray-600 border-gray-200",
-                            )}
-                          >
-                            {formatLabel(l.eventType)}
-                          </Badge>
-                          {newDevice && (
-                            <Badge className="text-xs border bg-[#5A1D6A]/10 text-[#5A1D6A] border-[#5A1D6A]/25">
-                              New device
-                            </Badge>
-                          )}
                         </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          <span className={cn("font-semibold", failed ? "text-[#C2255C]" : "text-[#7B2D8E]")}>
+                            {formatLabel(l.eventType)}
+                          </span>
+                          {l.userRole && <span className="capitalize">{` · ${l.userRole}`}</span>}
+                          {newDevice && <span className="font-medium text-[#5A1D6A]"> · New device</span>}
+                        </p>
                         {l.userEmail && (
-                          <p className="mt-0.5 text-xs text-muted-foreground truncate">
-                            {l.userEmail}
-                          </p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">{l.userEmail}</p>
                         )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1">
@@ -793,18 +778,10 @@ function LoginsPanel() {
                           )}
                         </div>
                         {l.userAgent && (
-                          <p className="mt-1 truncate text-[11px] text-muted-foreground/80">
-                            {l.userAgent}
-                          </p>
+                          <p className="mt-1 truncate text-[11px] text-muted-foreground">{l.userAgent}</p>
                         )}
                       </div>
-
-                      <div className="shrink-0 text-right flex items-center gap-1.5">
-                        <span className="text-sm text-muted-foreground whitespace-nowrap">
-                          {formatRelative(l.createdAt)}
-                        </span>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground/40" />
-                      </div>
+                      <ChevronRightIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#C79BDB] transition-transform group-hover:translate-x-1" />
                     </Link>
                   </li>
                 )
@@ -852,29 +829,29 @@ function formatDurationShort(sec: number): string {
 
 const signupStatusMeta: Record<
   SignupJourneySummary["status"],
-  { label: string; badgeClass: string; iconClass: string; Icon: typeof CheckCircle2 }
+  { label: string; textClass: string; iconClass: string; Icon: typeof CheckCircle2 }
 > = {
   completed: {
     label: "Completed",
-    badgeClass: "bg-[#7B2D8E] text-white border-[#7B2D8E]",
+    textClass: "text-[#7B2D8E]",
     iconClass: "bg-[#7B2D8E] text-white border-[#7B2D8E]",
     Icon: CheckCircle2,
   },
   error: {
     label: "Blocked by error",
-    badgeClass: "bg-white text-[#5A1D6A] border-[#5A1D6A]/35",
+    textClass: "text-[#5A1D6A]",
     iconClass: "bg-[#FAF6FB] text-[#5A1D6A] border-[#5A1D6A]/35",
     Icon: AlertTriangle,
   },
   stopped: {
     label: "Stopped",
-    badgeClass: "bg-gray-50 text-gray-700 border-gray-200",
+    textClass: "text-gray-600",
     iconClass: "bg-gray-50 text-gray-600 border-gray-200",
     Icon: Clock,
   },
   in_progress: {
     label: "In progress",
-    badgeClass: "bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25",
+    textClass: "text-[#7B2D8E]",
     iconClass: "bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/25",
     Icon: UserPlus,
   },
@@ -945,7 +922,7 @@ function SignupsPanel() {
         />
       </div>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
@@ -1015,7 +992,7 @@ function SignupsPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/50">
+      <Card className="shadow-none border-border/50">
         <CardHeader className="border-b border-border/50">
           <CardTitle className="flex items-center gap-2 text-lg">
             <UserPlus className="h-5 w-5 text-[#7B2D8E]" />
@@ -1083,17 +1060,13 @@ function SignupsPanel() {
                           <span className="font-medium text-foreground truncate">
                             {j.displayName}
                           </span>
-                          <Badge className={cn("text-xs border", meta.badgeClass)}>
-                            {meta.label}
-                          </Badge>
-                          <Badge variant="outline" className="text-xs text-gray-700 bg-white">
+                          <span className="text-xs text-muted-foreground">
+                            <span className={cn("font-semibold", meta.textClass)}>{meta.label}</span>
+                            {" · "}
                             {j.stoppedAtLabel}
-                          </Badge>
-                          {j.errorCount > 0 && (
-                            <Badge className="text-xs border bg-[#5A1D6A]/10 text-[#5A1D6A] border-[#5A1D6A]/25">
-                              {j.errorCount} {j.errorCount === 1 ? "error" : "errors"}
-                            </Badge>
-                          )}
+                            {j.errorCount > 0 &&
+                              ` · ${j.errorCount} ${j.errorCount === 1 ? "error" : "errors"}`}
+                          </span>
                         </div>
 
                         {j.email && j.email !== j.displayName && (

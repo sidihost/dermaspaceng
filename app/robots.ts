@@ -31,6 +31,7 @@ export default function robots(): MetadataRoute.Robots {
           // /signin are intentionally allowed so they can surface as
           // sitelinks ("Signup", "Sign in") on the brand SERP.
           '/signin/2fa',
+          '/signin/stay',
           '/2fa',
           '/reset-password',
           '/forgot-password',

@@ -221,6 +221,8 @@ export function resolvePostAuthRedirect(
  * flows bounce directly back to `/complete-profile` across tabs & reloads.
  */
 export function isOnboardingGatedPath(pathname: string): boolean {
+  // Asked right after sign-in; it then sends the person to /complete-profile.
+  if (pathname === '/signin/stay') return false
   return (
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||

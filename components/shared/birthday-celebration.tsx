@@ -58,7 +58,9 @@ const BANNER_TTL_MS = 8000
 export default function BirthdayCelebration() {
   const pathname = usePathname()
   const { user: authUser, isAuthenticated } = useAuth()
-  const isStoryRoute = isCelebrationStoryRoute(pathname)
+  // Also wait while "Stay signed in?" is on screen; it shows on the next page.
+  const isStoryRoute =
+    isCelebrationStoryRoute(pathname) || pathname === '/signin/stay'
   const [banner, setBanner] = useState<CelebrationBannerCopy | null>(null)
   const [visible, setVisible] = useState(false)
   const [hoverPaused, setHoverPaused] = useState(false)

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { formatXError, sanitizeRedirectPath } from '@/lib/x-oauth'
 import {
   broadcastUserUpdated,
@@ -13,6 +14,12 @@ interface XAuthButtonProps {
   redirectTo?: string
   onError: (message: string) => void
   onSuspended?: (info: { appealToken?: string; email?: string }) => void
+  /** Replaces the default button look, so it matches its neighbours. */
+  className?: string
+  /** Replaces "Sign in with X" or "Sign up with X". */
+  label?: string
+  iconClassName?: string
+  onStart?: () => void
 }
 
 interface XCompletionPayload {
@@ -32,6 +39,10 @@ export function XAuthButton({
   redirectTo,
   onError,
   onSuspended,
+  label,
+  iconClassName = 'w-5 h-5',
+  onStart,
+  className = 'w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed',
 }: XAuthButtonProps) {
   const [loading, setLoading] = useState(false)
   const popupRef = useRef<Window | null>(null)
@@ -194,6 +205,7 @@ export function XAuthButton({
 
   const handleClick = async () => {
     if (loading) return
+    onStart?.()
     onErrorRef.current('')
     setLoading(true)
     completingRef.current = false
@@ -280,6 +292,8 @@ export function XAuthButton({
     }
   }
 
+  const action = label ?? (mode === 'signup' ? 'Sign up with X' : 'Sign in with X')
+
   return (
     <div>
       <button
@@ -287,13 +301,13 @@ export function XAuthButton({
         onClick={handleClick}
         disabled={loading}
         aria-busy={loading}
-        className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
+        className={className}
       >
         {loading ? (
-          <Loader2 className="w-5 h-5 animate-spin text-gray-700" />
+          <Loader2 className={cn(iconClassName, 'animate-spin text-gray-700')} />
         ) : (
           <svg
-            className="w-5 h-5 text-gray-900"
+            className={cn(iconClassName, 'text-gray-900')}
             viewBox="0 0 24 24"
             fill="currentColor"
             aria-hidden="true"
@@ -301,11 +315,7 @@ export function XAuthButton({
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z" />
           </svg>
         )}
-        {loading
-          ? 'Waiting for X…'
-          : mode === 'signup'
-            ? 'Sign up with X'
-            : 'Sign in with X'}
+        {loading ? 'Waiting for X…' : action}
       </button>
       {loading && (
         <div className="mt-1.5 text-center">

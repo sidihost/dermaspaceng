@@ -160,7 +160,7 @@ const HCaptcha = forwardRef<HCaptchaRef, HCaptchaProps>(function HCaptcha(
   return (
     <>
       <Script src="https://js.hcaptcha.com/1/api.js" strategy="afterInteractive" />
-      <div ref={containerRef} className="flex justify-center my-4" />
+      <div ref={containerRef} className="flex min-h-[78px] justify-center my-4" />
     </>
   )
 })

@@ -6,6 +6,7 @@ import { appendAuditEvent } from '@/lib/auth-audit'
 import { v4 as uuidv4 } from 'uuid'
 import { delKey, getJson, invalidateUserMe } from '@/lib/redis'
 import { isPlaceholderEmail, resolvePostAuthRedirect } from '@/lib/auth-onboarding'
+import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { getAppOrigin } from '@/lib/x-oauth'
 import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocation'
 import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
@@ -338,7 +339,7 @@ export async function GET(request: NextRequest) {
     })
 
     const redirectResponse = clearStateCookie(
-      NextResponse.redirect(`${appOrigin}${targetPath}`),
+      NextResponse.redirect(`${appOrigin}${withStaySignedInPrompt(targetPath)}`),
     )
     redirectResponse.cookies.set(
       'session_id',
