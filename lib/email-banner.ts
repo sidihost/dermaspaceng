@@ -1,8 +1,9 @@
 /**
  * Banners, icons and social links shared by every Dermaspace email.
  *
- * Each banner is a 1280x320 JPEG shown at 640x160: flat brand purple with a product
- * photo in white, silver and lilac. No gold and no pattern (owner's choice).
+ * Each 1280x320 banner is displayed at 640x160, with its own real Pexels
+ * photo or topic-matched object. No photo is reused in another banner or flyer.
+ * Flat brand purple, white and lilac; no gold or heavy patterns.
  * Titles name the topic only ("Your visit"), never an outcome, because one banner
  * covers confirmations, reminders and cancellations. The specific news is always
  * live text underneath. When a client blocks images the purple cell and the white

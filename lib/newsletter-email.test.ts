@@ -65,7 +65,7 @@ test('welcome, Christmas and New Year retain useful live copy and links with ima
     firstName: 'Ada <&>', year: 2027,
     wrapUrl: 'https://dermaspaceng.com/new-year?token=fixture&source=email',
   })
-  for (const [html, asset] of [[welcome, 'email/banner-welcome'], [christmas, 'christmas-gift-flyer'], [newYear, 'new-year-2027-flyer']]) {
+  for (const [html, asset] of [[welcome, 'email/banner-welcome'], [newYear, 'new-year-2027-flyer']]) {
     assert.match(html, new RegExp(asset + '\\.jpg'))
     assert.match(html, /alt="[^"]+"/)
     const blocked = html.replace(/<img\b[^>]*>/gi, '')
@@ -78,6 +78,7 @@ test('welcome, Christmas and New Year retain useful live copy and links with ima
   }
   assert.match(welcome, /Skin notes/)
   assert.ok(!/Weekly|discount|exclusive offer/i.test(welcome))
+  assert.ok(!christmas.includes('christmas-gift-flyer'))
   assert.match(christmas, /Merry Christmas, Ada &lt;&amp;&gt;\./)
   assert.match(christmas, /Season&rsquo;s greetings &middot; 2026/)
   assert.match(christmas, /token=fixture&amp;source=email/)
@@ -87,14 +88,16 @@ test('welcome, Christmas and New Year retain useful live copy and links with ima
 })
 
 test('flyer assets exist and festive starters remain editable, unsent bodies', () => {
-  for (const file of ['christmas-gift-flyer', 'new-year-2027-flyer']) {
+  for (const file of ['new-year-2027-flyer']) {
     assert.ok(existsSync('public/images/' + file + '.jpg'))
   }
   const page = readFileSync('app/admin/newsletter/page.tsx', 'utf8')
-  const starter = page.slice(page.indexOf("id: 'christmas'"), page.indexOf("id: 'monthly'"))
-  assert.match(starter, /christmas-gift-flyer\.jpg/)
+  const starter = page.slice(page.indexOf("id: 'new-year'"), page.indexOf("id: 'monthly'"))
+  assert.ok(!page.includes("id: 'christmas'"))
+  assert.ok(!existsSync('public/images/christmas-gift-flyer.jpg'))
   assert.match(starter, /new-year-2027-flyer\.jpg/)
-  assert.match(starter, /ctaLabel: 'Book a moment for yourself'/)
+  assert.match(starter, /ctaLabel: 'Book your first visit of 2027'/)
+  assert.match(starter, /width="576" height="920"/)
   assert.ok(!/discount|₦|\d+%\s*off|sendNewsletter|fetch\(/i.test(starter.replaceAll('No offer or discount.', '')))
   assert.match(page, /setForm\(prev => \(\{ \.\.\.prev, \.\.\.tpl.fill, audience: prev.audience \}\)\)/)
 })

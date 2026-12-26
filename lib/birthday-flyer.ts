@@ -41,5 +41,9 @@ export function verifiedBirthdayFlyerName(name: string | null, sig: string | nul
 
 /** Largest size at which the name stays on one line of the flyer. */
 export function birthdayFlyerNameSize(name: string): number {
-  return Math.min(190, Math.floor(1560 / Math.max(name.length + 1, 1)))
+  // Match the approved artwork, while reserving enough width for unusually wide names.
+  // A conservative em estimate also covers accented letters in the bundled font.
+  const emWidth = Array.from(`${name}.`).reduce((width, letter) =>
+    width + (/[MWmw]/.test(letter) ? 1.1 : /[ilIjt .']/.test(letter) ? 0.45 : 0.9), 0)
+  return Math.min(230, Math.floor(1700 / (name.length + 1)), Math.floor(1044 / emWidth))
 }

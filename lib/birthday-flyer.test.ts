@@ -25,6 +25,16 @@ test('changed or unsigned names are never printed', () => {
 })
 
 test('long names shrink to stay on one line', () => {
-  assert.equal(birthdayFlyerNameSize('Ada'), 190)
+  assert.equal(birthdayFlyerNameSize('Ada'), 230)
   assert.ok(birthdayFlyerNameSize('Oluwatobiloba') < 115)
+})
+
+test('the approved headline stays in bounds for 24 characters, accents and missing names', () => {
+  for (const name of ['OluwatobilobaOluwatobiloba'.slice(0, 24), 'W'.repeat(24), 'Olúwaṣeun']) {
+    assert.equal(birthdayFlyerName(name), name)
+    const size = birthdayFlyerNameSize(name)
+    assert.ok(size > 30 && size <= 230)
+  }
+  assert.ok(birthdayFlyerNameSize('W'.repeat(24)) < birthdayFlyerNameSize('i'.repeat(24)))
+  assert.equal(birthdayFlyerName(undefined), null)
 })

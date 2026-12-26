@@ -330,17 +330,11 @@ function footerIcon(kind: 'email' | 'phone' | 'web'): string {
 export { BRAND_COLOR }
 
 /**
- * Seasonal flyers open the Christmas and New Year greetings in place of a banner.
- * Essential copy and actions are repeated as live text below each flyer.
- * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
- * required by Gmail or Outlook. Existing admin-authored images take priority.
+ * The New Year greeting opens with a real-photo Pexels flyer.
+ * Essential copy and actions remain live text below it for images-off inboxes.
  */
-function renderFestiveFlyer(kind: 'christmas' | 'new-year-2027'): string {
-  const { file, alt } = {
-    christmas: { file: 'christmas-gift-flyer.jpg', alt: 'Unwrap a little calm. Merry Christmas from Dermaspace.' },
-    'new-year-2027': { file: 'new-year-2027-flyer.jpg', alt: 'New year. New glow. Happy New Year from Dermaspace.' },
-  }[kind]
-  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/${file}" alt="${alt}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
+function renderFestiveFlyer(): string {
+  return `<p style="margin:0 0 28px;"><img src="${PUBLIC_ORIGIN}/images/new-year-2027-flyer.jpg" alt="Happy New Year 2027 from Dermaspace. Facials, body care and nail care in Victoria Island and Ikoyi." width="576" height="920" style="display:block;width:100%;max-width:576px;height:auto;border:0;color:${BRAND_COLOR};font-size:16px;line-height:1.5;" /></p>`
 }
 
 /**
@@ -2635,8 +2629,8 @@ export async function sendBirthdayEmail(data: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 576px; margin: 0 0 28px;">
       <tr>
         <td bgcolor="${BRAND_COLOR}" style="background-color: ${BRAND_COLOR}; font-size: 0; line-height: 0;">
-          <img src="${escapeHtml(flyerTop)}" alt="Happy birthday, ${safeName}." width="576" style="${flyerImage}" />
-          <img src="${PUBLIC_ORIGIN}/images/email/birthday-flyer-base.jpg" alt="With love from everyone at Dermaspace" width="576" style="${flyerImage}" />
+          <img src="${escapeHtml(flyerTop)}" alt="Happy birthday${name === 'there' ? '.' : `, ${safeName}.`}" width="576" height="270" style="${flyerImage}" />
+          <img src="${PUBLIC_ORIGIN}/images/email/birthday-flyer-base.jpg" alt="Today, glow first. Cake later. Book your birthday spa visit at dermaspaceng.com." width="576" height="650" style="${flyerImage}" />
         </td>
       </tr>
     </table>
@@ -2721,7 +2715,6 @@ export function renderChristmasEmail(data: {
 }): string {
   const safeName = escapeHtml(data.firstName?.trim() || 'there')
   const content = `
-    ${renderFestiveFlyer('christmas')}
     <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:${BRAND_COLOR};">Season&rsquo;s greetings &middot; ${escapeHtml(String(data.year))}</p>
     <h1 style="margin:0 0 20px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">Merry Christmas, ${safeName}.</h1>
     <p style="margin:0 0 16px;font-size:16px;color:#4a4a4a;line-height:1.7;">A little stillness. A little warmth. A moment that&rsquo;s entirely yours.</p>
@@ -2764,7 +2757,7 @@ export function renderNewYearEmail(data: {
   const bookingUrl = `${PUBLIC_ORIGIN}/booking`
   // The flyer artwork says 2027, so other years keep the plain banner.
   const greeting = targetYear === 2027
-    ? `${renderFestiveFlyer('new-year-2027')}
+    ? `${renderFestiveFlyer()}
     <h1 style="margin:0 0 20px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">Happy New Year, ${safeName}.</h1>`
     : `<div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
       <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
