@@ -1,234 +1,275 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import {
-  ArrowRight,
-  Calendar,
-  MessageSquare,
-  Wallet,
-  Check,
-  Flower2,
-  Lock,
-  ShieldCheck,
-  MoreHorizontal,
-} from 'lucide-react'
+import Image from 'next/image'
+import { ArrowRight, ArrowUp, CalendarCheck, CalendarSync, Flower2, Wallet } from 'lucide-react'
 import SectionHeader from '@/components/shared/section-header'
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
+import {
+  DrawnTick,
+  LogoButterfly,
+  PauseButton,
+  TickDisc,
+  Words,
+  delay,
+  motion,
+} from '@/components/previews/preview-parts'
+import {
+  JOBS,
+  PREVIEW_TIME,
+  TOP_UP_NAIRA,
+  jobScript,
+  naira,
+  nextOpenDays,
+  type JobId,
+  type PreviewDay,
+} from '@/components/previews/preview-data'
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
+import { useTimeline } from '@/components/previews/use-timeline'
 import { useAuth } from '@/hooks/use-auth'
 
 /* ------------------------------------------------------------------
- * Homepage "Derma AI" showcase section.
+ * Homepage Derma AI section.
  *
- *   Left column  : copy + capability list + CTAs (matches services
- *                   / laser / booking sections in spacing, heading
- *                   scale, and rhythm).
- *   Right column : a clean floating app-window mockup that rotates
- *                   through REAL screenshots of the actual Derma AI
- *                   assistant — its welcome screen, an in-chat
- *                   conversation with quick actions, and the live
- *                   voice picker — so visitors see the real concierge
- *                   they'll be talking to. Screenshots are captured
- *                   straight from the running chat and live in
- *                   /public/images/mockups.
- *
- *   When a user is signed in, the eyebrow / headline / capability
- *   copy / CTAs all personalize so the section feels like "your
- *   concierge" rather than a generic marketing pitch.
+ * Pick a job and watch Derma AI do it: the request types itself, the
+ * assistant's real steps tick off one by one, then the result appears.
+ * Steps use the same words as the live chat (see preview-data.ts).
  * ------------------------------------------------------------------ */
 
-/* -------------------- Real Derma AI screenshots -------------------
- * Each shot is a faithful screenshot of the actual Derma AI chat.
- * `label` is shown on the screen pills; the window chrome reads as a
- * real, secure session rather than an illustration.
- * ------------------------------------------------------------------ */
-type Shot = {
-  id: string
-  label: string
-  path: string
-  src: string
-  alt: string
+const ICONS: Record<JobId, typeof Wallet> = {
+  book: CalendarCheck,
+  move: CalendarSync,
+  wallet: Wallet,
+  skin: Flower2,
 }
 
-const SHOTS: Shot[] = [
-  {
-    id: 'welcome',
-    label: 'Welcome',
-    path: 'Derma AI',
-    src: '/images/mockups/derma-ai-welcome.png',
-    alt: 'Derma AI welcome screen greeting the user with quick suggestions like popular services, skin advice and finding a branch',
-  },
-  {
-    id: 'chat',
-    label: 'Ask anything',
-    path: 'Derma AI',
-    src: '/images/mockups/derma-ai-chat.png',
-    alt: 'Derma AI chat showing the assistant greeting with quick action cards to book an appointment or browse services',
-  },
-  {
-    id: 'live',
-    label: 'Voice',
-    path: 'Derma AI · Live',
-    src: '/images/mockups/derma-ai-live.png',
-    alt: 'Derma AI Live voice picker letting you choose a voice before starting a real-time voice chat',
-  },
-]
-
-/* -------------------- Real Derma AI desktop screenshots -----------
- * On large screens the assistant doesn't shrink into a phone — it
- * docks into the corner of the full Dermaspace site. These shots are
- * captured straight from the running desktop experience so visitors
- * see exactly how the concierge sits alongside the real website.
- * ------------------------------------------------------------------ */
-const DESKTOP_SHOTS: Shot[] = [
-  {
-    id: 'desktop-welcome',
-    label: 'Welcome',
-    path: 'dermaspace.ng',
-    src: '/images/mockups/derma-ai-desktop-welcome.png',
-    alt: 'Derma AI docked on the right of the Dermaspace website on desktop, greeting the visitor with quick suggestions',
-  },
-  {
-    id: 'desktop-voice',
-    label: 'Voice',
-    path: 'dermaspace.ng',
-    src: '/images/mockups/derma-ai-desktop-voice.png',
-    alt: 'Derma AI Live voice mode highlighted on the Dermaspace website on desktop, inviting the visitor to start a real-time voice chat',
-  },
-]
+const TYPE_MS = 26
+const openChat = () => window.dispatchEvent(new Event('openDermaAI'))
 
 export default function AISection() {
   const { user, isAuthenticated } = useAuth()
   const firstName = isAuthenticated ? user?.firstName || null : null
 
-  const capabilities = [
-    {
-      icon: <Calendar className="w-4 h-4" />,
-      title: 'Books & reschedules for you',
-      copy: firstName
-        ? 'Just say when. Derma AI picks the right slot at the right branch and confirms.'
-        : 'Any service, any branch — one message is all it takes.',
-    },
-    {
-      icon: <Wallet className="w-4 h-4" />,
-      title: 'Pays straight from your wallet',
-      copy: 'Top up, check balance, or pay for a visit without leaving the chat.',
-    },
-    {
-      icon: <Flower2 className="w-4 h-4" />,
-      title: 'Picks real products for your skin',
-      copy: 'Live product search with sources — no invented brands or prices.',
-    },
-    {
-      icon: <MessageSquare className="w-4 h-4" />,
-      title: 'Answers anything, 24/7',
-      copy: 'Aftercare, directions, pricing, routines — always on, by text or voice.',
-    },
-  ]
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const [active, setActive] = useState(0)
+  // Once someone picks a job we stay on it instead of moving on.
+  const [picked, setPicked] = useState(false)
+  const [days, setDays] = useState<PreviewDay[] | null>(null)
+  useEffect(() => setDays(nextOpenDays(new Date())), [])
+
+  const job = JOBS[active]
+  const script = useMemo(() => (days ? jobScript(job.id, days) : null), [days, job.id])
+  const durations = useMemo(
+    () => [(script?.ask.length ?? 40) * TYPE_MS + 500, ...job.steps.map(() => 1050), 900, 5200],
+    [script, job],
+  )
+  const total = durations.reduce((a, b) => a + b, 0)
+
+  const timeline = useTimeline(stageRef, durations, () => {
+    if (picked) return
+    setActive((i) => (i + 1) % JOBS.length)
+    timeline.jump(0)
+  })
+  const { running, reduced } = timeline
+  const step = reduced ? durations.length - 1 : timeline.step
+
+  const pick = (i: number) => {
+    setPicked(true)
+    setActive(i)
+    timeline.jump(0)
+  }
+
+  const progress = {
+    animationDuration: `${total}ms`,
+    animationPlayState: running ? 'running' : 'paused',
+  } as const
 
   return (
     <section
-      className="py-12 md:py-16 bg-white overflow-hidden"
+      className="overflow-hidden bg-white py-12 md:py-16"
       aria-labelledby="derma-ai-heading"
     >
-      <div className="relative max-w-7xl mx-auto px-4">
+      <div className="relative mx-auto max-w-7xl px-4">
         <SectionHeader
-          badge={firstName ? `Welcome back, ${firstName}` : 'Derma AI'}
           title={firstName ? 'Just tell it,' : 'Ask. It'}
           highlight={firstName ? 'it\u2019s done' : 'handles it.'}
           description={
             firstName
-              ? `Book, reschedule, top up your wallet, or get a product sorted. Ping it like you would a friend at the front desk, ${firstName}.`
-              : 'It books visits, pays from your wallet, picks products, and answers the questions you\u2019d rather not call to ask. One chat, round the clock.'
+              ? `${firstName}, ask Derma AI like you would a friend at the front desk. It gets bookings ready, moves visits and tops up your wallet.`
+              : 'Derma AI gets your booking ready, moves visits, tops up your wallet and finds what your skin needs. One chat, day or night.'
           }
         />
+        <h3 id="derma-ai-heading" className="sr-only">
+          Meet Derma AI
+        </h3>
 
-        <div className="grid lg:grid-cols-2 gap-8 md:gap-10 lg:gap-14 items-center">
-          {/* ------------------- Left: copy + bullets + CTA ---------------- */}
+        <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          {/* ---------------- The jobs (large screens) ---------------- */}
           <div className="order-2 lg:order-1">
-            <h3 id="derma-ai-heading" className="sr-only">
-              Meet Derma AI
-            </h3>
-
-            <div className="mb-5 flex items-center gap-3">
-              <div className="relative w-12 h-12 rounded-2xl bg-[#7B2D8E] text-white flex items-center justify-center">
-                <ButterflyLogo className="w-6 h-6 text-white" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-base font-bold text-gray-900 leading-tight">
-                  Derma AI
-                </p>
-              </div>
-            </div>
-
-            <ul className="space-y-4">
-              {capabilities.map((cap) => (
-                <li key={cap.title} className="flex gap-3">
-                  <span className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center">
-                    {cap.icon}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm md:text-base font-semibold text-gray-900 leading-tight">
-                      {cap.title}
-                    </p>
-                    <p className="mt-1 text-sm text-gray-600 leading-relaxed text-pretty">
-                      {cap.copy}
-                    </p>
-                  </div>
-                </li>
-              ))}
+            <ul className="hidden lg:block">
+              {JOBS.map((j, i) => {
+                const Icon = ICONS[j.id]
+                const on = i === active
+                return (
+                  <li key={j.id}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => pick(i)}
+                      className="group relative flex w-full gap-4 py-4 pl-6 pr-2 text-left"
+                    >
+                      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-[#EBDCF2]">
+                        {on && (
+                          <span
+                            key={`${j.id}-${picked}`}
+                            className={`${motion.progressY} absolute inset-0 bg-[#7B2D8E]`}
+                            style={progress}
+                          />
+                        )}
+                      </span>
+                      <span
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                          on
+                            ? 'bg-[#7B2D8E] text-white'
+                            : 'bg-[#7B2D8E]/10 text-[#7B2D8E] group-hover:bg-[#EBDCF2]'
+                        }`}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span
+                          className={`block text-base font-semibold leading-tight transition-colors ${
+                            on ? 'text-[#7B2D8E]' : 'text-gray-900'
+                          }`}
+                        >
+                          {j.title}
+                        </span>
+                        <span className="mt-1 block text-sm leading-relaxed text-gray-600">{j.copy}</span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-600">
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-[#7B2D8E]" />
-                Voice or text
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-[#7B2D8E]" />
-                Replies in &lt; 2 sec
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-[#7B2D8E]" />
-                Works on every device
-              </span>
-            </div>
-
-            <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              {/* Opens the floating Derma AI chat (mounted globally via
-                  components/shared/derma-ai-mount.tsx) by dispatching
-                  the `openDermaAI` window event it already listens
-                  for. No dedicated page — the chat lives everywhere. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center lg:mt-8 lg:justify-start">
               <button
                 type="button"
-                onClick={() => {
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new Event('openDermaAI'))
-                  }
-                }}
-                className="group inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#7B2D8E] text-white rounded-full font-semibold text-sm hover:bg-[#6B2278] transition-colors"
+                onClick={openChat}
+                className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#6B2278]"
               >
                 {firstName ? 'Open Derma AI' : 'Try Derma AI free'}
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </button>
               <Link
                 href={firstName ? '/dashboard' : '/services'}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white border border-gray-200 text-gray-900 rounded-full font-semibold text-sm hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-6 py-3.5 text-sm font-semibold text-gray-900 transition-colors hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]"
               >
                 {firstName ? 'Go to dashboard' : 'Browse services'}
               </Link>
             </div>
+            {!firstName && (
+              <p className="mt-4 text-center text-xs text-gray-500 lg:text-left">
+                Sign in to book, move a visit or top up.
+              </p>
+            )}
           </div>
 
-          {/* ------------------- Right: app mockup + screen pills ---------------- */}
-          <div className="order-1 lg:order-2 flex flex-col items-center gap-5 md:gap-6">
-            {/* Phone-style window for mobile/tablet. */}
-            <div className="w-full lg:hidden">
-              <AppShowcase shots={SHOTS} variant="phone" />
+          {/* ------------------------ The stage ------------------------ */}
+          <div
+            ref={stageRef}
+            className="relative order-1 mx-auto w-full max-w-xl overflow-hidden rounded-[28px] bg-[#4A1458] p-3 sm:p-6 lg:order-2 lg:max-w-none lg:px-14 lg:pb-12 lg:pt-[104px]"
+          >
+            {/* Perched on the window's edge. */}
+            <LogoButterfly
+              className={`${motion.flutter} pointer-events-none absolute right-5 top-6 w-[72px] text-[#C79BDB] sm:right-9 sm:top-7 lg:right-20 lg:top-7 lg:w-28`}
+            />
+
+            {/* On phones the job is named here, above the window. */}
+            <div key={job.id} className="relative min-h-[118px] px-2 pb-4 pr-24 pt-3 lg:hidden">
+              <p className={`${motion.rise} text-xl font-semibold leading-tight text-white`}>{job.title}</p>
+              <p
+                className={`${motion.rise} mt-1.5 text-pretty text-sm leading-relaxed text-[#EBDCF2] sm:max-w-xs`}
+                style={delay(90)}
+              >
+                {job.copy}
+              </p>
             </div>
-            {/* Desktop browser window with the docked concierge for lg+. */}
-            <div className="hidden w-full lg:block">
-              <AppShowcase shots={DESKTOP_SHOTS} variant="desktop" />
+
+            <div className="relative overflow-hidden rounded-[20px] bg-white">
+              <div className="flex min-h-14 items-center gap-2.5 border-b border-[#F1E8F5] pl-4 pr-1.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
+                  <ButterflyLogo className="h-[18px] w-[18px]" />
+                </span>
+                <span className="flex-1 text-[15px] font-semibold text-gray-900">Derma AI</span>
+                <PauseButton
+                  paused={timeline.paused}
+                  onToggle={timeline.togglePaused}
+                  className="text-[#7B2D8E] hover:bg-[#F7F1FA]"
+                />
+              </div>
+
+              <p className="sr-only">
+                Preview: {job.title}. {job.copy}
+              </p>
+              <div aria-hidden="true" className="h-[420px] overflow-hidden px-4 py-4 sm:px-5">
+                {script && days && (
+                  <Conversation
+                    key={job.id}
+                    jobId={job.id}
+                    ask={script.ask}
+                    reply={script.reply}
+                    steps={job.steps.map((x) => x.label)}
+                    step={step}
+                    running={running}
+                    reduced={reduced}
+                    days={days}
+                  />
+                )}
+              </div>
+
+              <div className="px-3 pb-3">
+                <button
+                  type="button"
+                  onClick={openChat}
+                  className="flex w-full items-center rounded-full bg-[#F7F1FA] py-1.5 pl-4 pr-1.5 text-left text-sm text-[#6B5572] transition-colors hover:bg-[#EBDCF2]"
+                >
+                  <span className="flex-1">Ask Derma AI anything</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
+                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="relative mt-3 grid grid-cols-4 gap-1 lg:hidden">
+              {JOBS.map((j, i) => {
+                const Icon = ICONS[j.id]
+                const on = i === active
+                return (
+                  <button
+                    key={j.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pick(i)}
+                    className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 overflow-hidden rounded-xl text-xs font-medium transition-colors ${
+                      on ? 'bg-[#7B2D8E] text-white' : 'text-[#EBDCF2] hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    {j.tab}
+                    {on && (
+                      <span
+                        key={`${j.id}-${picked}`}
+                        aria-hidden="true"
+                        className={`${motion.progressX} absolute inset-x-0 bottom-0 h-[3px] bg-[#C79BDB]`}
+                        style={progress}
+                      />
+                    )}
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -237,154 +278,214 @@ export default function AISection() {
   )
 }
 
-/* -------------------------- App showcase -----------------------------
- *
- * A clean floating app-window that cross-fades between real product
- * screenshots. The window chrome (dots + locked URL pill) reads as a
- * genuine secure page; the screenshots themselves are the actual app.
- * Visitors can tap a pill to jump to a specific screen, and the view
- * auto-advances every few seconds so the full set is seen without
- * interaction.
- * ------------------------------------------------------------------ */
-function AppShowcase({
-  shots,
-  variant,
+/* ------------------------- The conversation ------------------------- */
+
+function Conversation({
+  jobId,
+  ask,
+  reply,
+  steps,
+  step,
+  running,
+  reduced,
+  days,
 }: {
-  shots: Shot[]
-  variant: 'phone' | 'desktop'
+  jobId: JobId
+  ask: string
+  reply: string
+  steps: string[]
+  step: number
+  running: boolean
+  reduced: boolean
+  days: PreviewDay[]
 }) {
-  const [idx, setIdx] = useState(0)
-  const [isInView, setIsInView] = useState(false)
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const isDesktop = variant === 'desktop'
-
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setIsInView(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsInView(entry.isIntersecting),
-      { threshold: 0.1 },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
-  // Auto-advance through the screenshots only while visible in the viewport.
-  useEffect(() => {
-    if (shots.length < 2 || !isInView) return
-    const tick = setTimeout(() => {
-      if (!document.hidden) {
-        setIdx((i) => (i + 1) % shots.length)
-      }
-    }, 4200)
-    return () => clearTimeout(tick)
-  }, [idx, isInView, shots.length])
-
-  // Keep the index valid if the shot set ever changes length.
-  const safeIdx = idx % shots.length
-  const active = shots[safeIdx]
-
+  // 0 = typing, 1..n = working through the steps, n+1 = answer, n+2 = result
+  const n = steps.length
   return (
-    <div ref={containerRef} className="w-full flex flex-col items-center gap-5 md:gap-6">
-      <div
-        className={`relative w-full mx-auto pb-6 ${
-          isDesktop
-            ? 'max-w-[560px] xl:max-w-[640px]'
-            : 'max-w-[300px] sm:max-w-[360px] md:max-w-[400px] lg:max-w-[440px]'
-        }`}
-      >
-        {/* Ambient brand halo behind the window. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-4 top-6 bottom-10 rounded-[44px] bg-[#7B2D8E]/10 blur-3xl"
-        />
-
-        <div className="relative rounded-3xl bg-white border border-gray-200/80 overflow-hidden shadow-[0_12px_32px_-16px_rgba(17,24,39,0.15)]">
-          {/* Browser-style chrome strip with a locked URL pill. */}
-          <div className="flex items-center gap-2 px-2.5 sm:px-3 py-2 bg-gray-50 border-b border-gray-100">
-            <div className="flex items-center gap-1 flex-shrink-0">
-              <span aria-hidden="true" className="block w-2.5 h-2.5 rounded-full bg-[#7B2D8E]/30" />
-              <span aria-hidden="true" className="block w-2.5 h-2.5 rounded-full bg-[#7B2D8E]/55" />
-              <span aria-hidden="true" className="block w-2.5 h-2.5 rounded-full bg-[#7B2D8E]" />
-            </div>
-            <div className="flex-1 flex justify-center min-w-0">
-              <div className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-md bg-white border border-gray-200 max-w-full min-w-0">
-                <Lock className="w-2.5 h-2.5 text-gray-400 flex-shrink-0" />
-                <span className="text-[9.5px] sm:text-[10px] font-medium text-gray-500 truncate">
-                  {active.path}
-                </span>
-              </div>
-            </div>
-            <MoreHorizontal className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-          </div>
-
-          {/* Screenshot stage — the container matches the real
-              screenshot ratio (420 × 760) so nothing is cropped, and
-              `object-contain` keeps each full screen visible. Images are
-              stacked and toggled via opacity for a smooth transition. */}
-          <div
-            className="relative bg-white overflow-hidden"
-            style={{ aspectRatio: isDesktop ? '1440 / 900' : '420 / 760' }}
-          >
-            {shots.map((shot, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={shot.id}
-                src={shot.src || '/placeholder.svg'}
-                alt={shot.alt}
-                loading="lazy"
-                decoding="async"
-                className={`absolute inset-0 w-full h-full transition-opacity duration-700 ${
-                  isDesktop ? 'object-cover object-top' : 'object-contain'
-                } ${i === safeIdx ? 'opacity-100' : 'opacity-0'}`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Trust strip directly beneath the window. */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[10.5px] text-gray-500">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-3 h-3 text-[#7B2D8E]" />
-            Private to your account
-          </span>
-          <span className="text-gray-300" aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1.5">
-            <Check className="w-3 h-3 text-[#7B2D8E]" strokeWidth={2.5} />
-            Replies in under 2s
-          </span>
-        </div>
+    <div>
+      <div className="flex justify-end">
+        <p className="max-w-[86%] rounded-[18px] rounded-br-md bg-[#EBDCF2] px-4 py-2.5 text-[15px] leading-snug text-[#4A1458]">
+          <Typed text={ask} done={reduced || step > 0} running={running} />
+        </p>
       </div>
 
-      {/* Screen pills — tap to jump to a specific screenshot. */}
-      <div
-        className="flex flex-wrap items-center justify-center gap-1.5 md:gap-2 max-w-[320px]"
-        role="tablist"
-        aria-label="Product screens"
-      >
-        {shots.map((s, i) => {
-          const isActive = i === safeIdx
+      <ol className="mt-4">
+        {steps.slice(0, Math.min(step, n)).map((label, i) => {
+          const done = step > i + 1
           return (
-            <button
-              key={s.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setIdx(i)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all ${
-                isActive
-                  ? 'bg-[#7B2D8E] text-white shadow-sm'
-                  : 'bg-white border border-gray-200 text-gray-600 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]'
-              }`}
-            >
-              {s.label}
-            </button>
+            <li key={label} className="relative flex items-center gap-3 pb-3">
+              {i > 0 && (
+                <span className={`${motion.rail} absolute -top-3 left-[9px] h-3 w-0.5 bg-[#C79BDB]`} />
+              )}
+              {done ? (
+                <TickDisc />
+              ) : (
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                  <span
+                    className={`${motion.spin} h-[18px] w-[18px] rounded-full border-2 border-[#EBDCF2] border-t-[#7B2D8E]`}
+                  />
+                </span>
+              )}
+              <span
+                className={`${motion.rise} text-sm leading-5 transition-colors duration-500 ${
+                  done ? 'text-[#6B5572]' : 'font-medium text-[#4A1458]'
+                }`}
+              >
+                {label}
+              </span>
+            </li>
           )
         })}
-      </div>
+      </ol>
+
+      {step > n && (
+        <p className="mt-1 text-[15px] leading-relaxed text-gray-900">
+          <Words text={reply} />
+        </p>
+      )}
+      {step > n + 1 && (
+        <div className={`${motion.rise} mt-3`}>
+          <Result jobId={jobId} days={days} />
+        </div>
+      )}
     </div>
+  )
+}
+
+/** Types text in place; the untyped part keeps its room so nothing jumps. */
+function Typed({ text, done, running }: { text: string; done: boolean; running: boolean }) {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (done || !running || count >= text.length) return
+    const timer = window.setTimeout(() => setCount((c) => c + 1), TYPE_MS)
+    return () => window.clearTimeout(timer)
+  }, [count, done, running, text.length])
+  if (done) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, count)}
+      <span className="relative">
+        <span className={`${motion.caret} absolute -left-px top-0 h-[1.1em] w-0.5 bg-[#7B2D8E]`} />
+      </span>
+      <span className="opacity-0">{text.slice(count)}</span>
+    </>
+  )
+}
+
+/* ---------------------------- The results --------------------------- */
+
+const Frame = ({ children }: { children: ReactNode }) => (
+  <div className="overflow-hidden rounded-2xl border border-[#E4D3EC]">{children}</div>
+)
+
+const CardButton = ({ children }: { children: ReactNode }) => (
+  <div className="flex h-11 items-center justify-center bg-[#7B2D8E] text-sm font-semibold text-white">
+    {children}
+  </div>
+)
+
+function Result({ jobId, days }: { jobId: JobId; days: PreviewDay[] }) {
+  const treatments = useLiveTreatments()
+  const visit = days[1]
+  const moved = days[2]
+
+  if (jobId === 'book') {
+    return (
+      <Frame>
+        <div className="flex items-center gap-3 p-3">
+          <Image
+            src="/images/spaces-hd/ikoyi-treatment-room.jpg"
+            alt=""
+            width={128}
+            height={128}
+            className="h-16 w-16 shrink-0 rounded-xl object-cover"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-snug text-gray-900">{treatments.facial.name}</p>
+            <p className="mt-0.5 text-[13px] text-gray-600">
+              Ikoyi, {visit.short} {visit.day} {visit.month}, {PREVIEW_TIME}
+            </p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#7B2D8E]">
+              {naira(treatments.facial.naira)}
+            </p>
+          </div>
+        </div>
+        <CardButton>Confirm booking</CardButton>
+      </Frame>
+    )
+  }
+
+  if (jobId === 'move') {
+    return (
+      <Frame>
+        <div className="border-b border-[#F1E8F5] px-4 py-2.5">
+          <p className="text-sm font-semibold text-gray-900">{treatments.massage.name}</p>
+          <p className="text-[13px] text-gray-600">Ikoyi, {treatments.massage.minutes} min</p>
+        </div>
+        <div className="flex items-center gap-2 p-3">
+          <div className="relative flex-1 rounded-xl bg-[#F7F1FA] py-2 text-center text-[#8A7591]">
+            <p className="text-[13px]">
+              {visit.short} {visit.day} {visit.month}
+            </p>
+            <p className="relative mx-auto w-fit text-lg font-semibold leading-tight tabular-nums">
+              {PREVIEW_TIME}
+              <span
+                className={`${motion.strike} absolute inset-x-[-4px] top-1/2 h-0.5 rounded-full bg-[#8A7591]`}
+              />
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-[#7B2D8E]" />
+          <div
+            className={`${motion.pop} flex-1 rounded-xl bg-[#7B2D8E] py-2 text-center text-white`}
+            style={delay(550)}
+          >
+            <p className="text-[13px] text-[#EBDCF2]">
+              {moved.short} {moved.day} {moved.month}
+            </p>
+            <p className="flex items-center justify-center gap-1.5 text-lg font-semibold leading-tight tabular-nums">
+              11:00
+              <DrawnTick className="h-4 w-4" wait={900} />
+            </p>
+          </div>
+        </div>
+      </Frame>
+    )
+  }
+
+  if (jobId === 'wallet') {
+    return (
+      <Frame>
+        <div className="flex items-end justify-between gap-3 px-4 pb-4 pt-3.5">
+          <div>
+            <p className="text-[13px] text-gray-600">Wallet top-up</p>
+            <p className="mt-0.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[#4A1458]">
+              {naira(TOP_UP_NAIRA)}
+            </p>
+          </div>
+          <Wallet className="h-7 w-7 text-[#C79BDB]" strokeWidth={1.75} />
+        </div>
+        <CardButton>Pay with Paystack</CardButton>
+      </Frame>
+    )
+  }
+
+  return (
+    <Frame>
+      {[treatments.acne, treatments.acneExtraction].map((t, i) => (
+        <div
+          key={t.id}
+          className={`${motion.rise} flex items-center gap-3 px-3.5 py-2.5 ${i ? 'border-t border-[#F1E8F5]' : ''}`}
+          style={delay(120 + i * 220)}
+        >
+          <TickDisc wait={300 + i * 220} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-snug text-gray-900">{t.name}</p>
+            <p className="text-[13px] text-gray-600">{t.minutes} min</p>
+          </div>
+          <p className="text-sm font-semibold tabular-nums text-[#7B2D8E]">{naira(t.naira)}</p>
+        </div>
+      ))}
+      <CardButton>Book a free consultation</CardButton>
+    </Frame>
   )
 }

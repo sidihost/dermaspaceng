@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { ChevronDown, Clock, Plus, Check, Star } from 'lucide-react'
+import { ArrowRight, ChevronDown, Clock, Plus, Check, Search, Star } from 'lucide-react'
 import { SERVICES_CATALOG, type CatalogCategory } from '@/lib/services-catalog'
+import { matchingTreatments } from './matching-treatments'
 import type { WizardServiceChoice } from './types'
 
 interface ServicesStepProps {
@@ -13,6 +14,7 @@ interface ServicesStepProps {
   locationId?: string | null
   selected: WizardServiceChoice[]
   onChange: (next: WizardServiceChoice[]) => void
+  onContinue: () => void
 }
 
 const formatNaira = (kobo: number) =>
@@ -30,7 +32,7 @@ const catalogFetcher = (url: string) =>
         ((body?.catalog as CatalogCategory[] | undefined) ?? SERVICES_CATALOG) as CatalogCategory[],
     )
 
-export function ServicesStep({ locationId, selected, onChange }: ServicesStepProps) {
+export function ServicesStep({ locationId, selected, onChange, onContinue }: ServicesStepProps) {
   // Live-merged catalog (code + admin edits). We seed SWR with the
   // static catalog so the wizard renders instantly on first paint
   // and only refines once the API responds. Focus + reconnect
@@ -66,6 +68,11 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
       }))
       .filter((cat) => cat.treatments.length > 0)
   }, [rawCatalog, locationId])
+
+  const [search, setSearch] = useState('')
+  const results = matchingTreatments(catalog, search)
+  // Preserve browsing state when clearing the search.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
   // Track which categories are expanded. Default to "first category open"
   // to give the user something to act on without scrolling.
@@ -171,9 +178,28 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
 
   return (
     <div className="space-y-3">
+      <label className="flex min-h-12 items-center gap-2 rounded-xl bg-[#F7F1FA] px-3 text-[var(--derma-purple)] focus-within:outline-2">
+        <Search className="size-5 shrink-0" aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Find a treatment"
+          placeholder="Find a treatment"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setCollapsed({})
+          }}
+          className="min-w-0 flex-1 bg-transparent py-2 text-base text-gray-900 outline-none placeholder:text-gray-600"
+        />
+      </label>
+      {results.length === 0 && (
+        <p role="status" className="py-2 text-sm text-gray-600">
+          No matching treatments at this branch.
+        </p>
+      )}
       <div className="space-y-3">
-        {catalog.map((category) => {
-          const isOpen = !!openIds[category.slug]
+        {results.map((category) => {
+          const isOpen = search.trim() ? !collapsed[category.slug] : !!openIds[category.slug]
           const countSelected = selected.filter(
             (s) => s.categoryId === category.slug,
           ).length
@@ -188,9 +214,10 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
             >
               <button
                 type="button"
-                onClick={() =>
-                  setOpenIds((prev) => ({ ...prev, [category.slug]: !prev[category.slug] }))
-                }
+                onClick={() => {
+                  const toggle = search.trim() ? setCollapsed : setOpenIds
+                  toggle((prev) => ({ ...prev, [category.slug]: !prev[category.slug] }))
+                }}
                 aria-expanded={isOpen}
                 className={[
                   'flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors',
@@ -433,22 +460,27 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
       </div>
 
       {/* Sticky bottom summary so the user always sees what they've
-          picked when scrolling through long category lists. */}
+          picked when scrolling through long category lists. On phones it
+          sits above the bottom menu. */}
       {selected.length > 0 ? (
-        <div className="sticky bottom-2 z-10 rounded-2xl border border-[#7B2D8E]/30 bg-white p-3">
-          <div className="flex items-center justify-between text-sm">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-gray-500">
-                {selected.length} {selected.length === 1 ? 'service' : 'services'} • {totalDuration} min
-              </p>
-              <p className="mt-0.5 text-base font-bold text-gray-900">
-                {formatNaira(totalKobo)}
-              </p>
-            </div>
-            <span className="rounded-full bg-[#7B2D8E]/10 px-3 py-1 text-[11px] font-semibold text-[#7B2D8E]">
-              Continue when ready
-            </span>
+        <div className="sticky bottom-[calc(100px+env(safe-area-inset-bottom))] z-10 flex items-center gap-2 rounded-2xl bg-[#4A1458] p-2 pl-3 text-white md:bottom-3">
+          <div className="min-w-0 flex-1" aria-live="polite">
+            <p className="text-sm font-bold tabular-nums [overflow-wrap:anywhere] sm:text-base">
+              {formatNaira(totalKobo)}
+            </p>
+            <p className="text-xs text-[#EBDCF2]">
+              {selected.length} {selected.length === 1 ? 'service' : 'services'} · {totalDuration}&nbsp;min
+            </p>
+            <span className="sr-only">{selected.map((s) => s.treatmentName).join(', ')}</span>
           </div>
+          <button
+            type="button"
+            onClick={onContinue}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-white px-2 text-sm font-semibold text-[#4A1458] hover:bg-[#EBDCF2] min-[360px]:px-3"
+          >
+            Continue
+            <ArrowRight className="hidden size-4 min-[390px]:block" aria-hidden="true" />
+          </button>
         </div>
       ) : null}
     </div>
