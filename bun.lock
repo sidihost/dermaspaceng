@@ -55,7 +55,6 @@
         "@upstash/qstash": "^2.10.1",
         "@upstash/redis": "^1.37.0",
         "@upstash/vector": "^1.2.3",
-        "@vapi-ai/web": "^2.3.3",
         "@vercel/analytics": "1.6.1",
         "@vercel/blob": "^2.3.3",
         "@vercel/speed-insights": "^2.0.0",
@@ -643,7 +642,6 @@
 
     "@upstash/vector": ["@upstash/vector@1.2.6", "", {}, "sha512-pdpgV0HDuvxMtFLfoFuvJAJ5iXnyoQUKhs1sj/agEgdv3cC9sEdOJTMLU8B0pSDgdqtXrApI4AzOHbtIK0Mqlw=="],
 
-    "@vapi-ai/web": ["@vapi-ai/web@2.7.1", "", { "dependencies": { "@daily-co/daily-js": "^0.87.0", "events": "^3.3.0" } }, "sha512-074wXF2NdljXWv6rw0VQyIamMS8u5qsBejJBOLrcd9mT9z9xbQbd8Zu5CKe2UXdsxYpCzDYopsISE2EnwvaKSA=="],
 
     "@vercel/analytics": ["@vercel/analytics@1.6.1", "", { "peerDependencies": { "@remix-run/react": "^2", "@sveltejs/kit": "^1 || ^2", "next": ">= 13", "react": "^18 || ^19 || ^19.0.0-rc", "svelte": ">= 4", "vue": "^3", "vue-router": "^4" }, "optionalPeers": ["@remix-run/react", "@sveltejs/kit", "next", "react", "svelte", "vue", "vue-router"] }, "sha512-oH9He/bEM+6oKlv3chWuOOcp8Y6fo6/PSro8hEkgCW3pu9/OiCXiUpRUogDh3Fs3LH2sosDrx8CxeOLBEE+afg=="],
 

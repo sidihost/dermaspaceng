@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect, useCallback, Component, type ReactNode } from 'react'
 import { Send, X, Mic, Volume2, ArrowRight, Inbox, Plus, Trash2, Phone, Calendar, Wallet, MapPin, Gift, Flower2, User, ExternalLink, ShieldCheck, Mail, ArrowUpRight, ArrowDownLeft, TrendingUp, Paperclip, Search, Globe, Copy, Check, RotateCcw, Download, MoreHorizontal, Pencil, LogOut, ThumbsUp, ThumbsDown, Star, AlertTriangle, TextCursor, FilePen, Navigation, Settings as SettingsIcon, ChevronRight, Info, FileText, LifeBuoy, Brain, Type, Video, Upload, AudioLines, Play, Pause, Camera, Lock, MonitorUp, MonitorOff, Smartphone } from 'lucide-react'
-import { getVapi, voiceToVapiOverrides } from '@/lib/vapi-client'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
@@ -2256,13 +2255,8 @@ export default function DermaAI({
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null)
   const [voiceCallMode, setVoiceCallMode] = useState(false)
   const [callStatus, setCallStatus] = useState<'idle' | 'listening' | 'speaking' | 'processing'>('idle')
-  // Vapi session — null when no Live call is running or when Vapi
-  // isn't configured (we fall back to Web Speech + ElevenLabs then).
-  // `vapiAmp` is a 0..1 volume level from Vapi's `volume-level` event
-  // used to drive the Live canvas blob so it scales with the assistant's
-  // actual speech rather than a canned animation.
-  const vapiRef = useRef<Awaited<ReturnType<typeof getVapi>> | null>(null)
-  const [vapiAmp, setVapiAmp] = useState(0)
+  // Microphone amplitude drives the Live canvas while listening.
+  const [liveAmp, setLiveAmp] = useState(0)
   const [liveMuted, setLiveMuted] = useState(false)
   // Captions default OFF — Live is voice-first. Users can flip them
   // on via the captions button if they need subtitles for a noisy
@@ -3638,7 +3632,7 @@ export default function DermaAI({
 
     // ── DIFFERENT message tapped while one is playing/paused ────────
     // Tear down the existing audio so we don't end up with two
-    // ElevenLabs streams competing for the speaker.
+    // Fish Audio streams competing for the speaker.
     if (isSpeaking || isPaused) {
       try {
         audioRef.current?.pause()
@@ -3660,7 +3654,7 @@ export default function DermaAI({
       if (opts?.messageId) setSpeakingMessageId(opts.messageId)
       setCallStatus('speaking')
       // Mirror the same currency rewrites as `stripMarkdownForVoice`
-      // so the BROWSER TTS fallback (used when ElevenLabs isn't
+      // so the BROWSER TTS fallback (used when Fish Audio isn't
       // configured) also pronounces ₦ / NGN as "naira" instead of
       // dropping the symbol silently.
       const cleanText = text
@@ -3700,7 +3694,7 @@ export default function DermaAI({
       }
 
       // Browser-native fallback — when our server-side TTS isn't
-      // configured (e.g. no ELEVENLABS_API_KEY in dev) or when it
+      // configured (e.g. no FISH_API_KEY in dev) or when it
       // fails for any reason, we synthesise speech locally using
       // the Web Speech API. Every modern browser ships at least one
       // English voice, so the user always hears something instead
@@ -3799,7 +3793,7 @@ export default function DermaAI({
   // Gemini Live uses — without it the call feels like a one-way
   // monologue.
   //
-  // We tear down BOTH playback paths (the ElevenLabs <Audio> element
+  // We tear down BOTH playback paths (the Fish Audio <Audio> element
   // AND the browser-TTS speechSynthesis fallback) since either one
   // could be active depending on whether the server-side voice
   // proxy is configured. Then we restart speech recognition so the
@@ -3809,7 +3803,7 @@ export default function DermaAI({
     // Tear down the streaming-TTS queue so any sentences that
     // haven't been played yet are discarded — barge-in should feel
     // instantaneous, even if 4 sentences were already in flight to
-    // Voxtral.
+    // Fish Audio.
     try { ttsStreamHelpersRef.current.cancelTtsStream() } catch { /* ignore */ }
     try {
       audioRef.current?.pause()
@@ -4057,9 +4051,8 @@ export default function DermaAI({
   //      growing `fullContent` for completed sentences (`.`, `!`,
   //      `?`, or a hard newline that follows real prose).
   //   2. Each completed sentence is immediately fired off to
-  //      `/api/voice` (Mistral Voxtral). The fetches run
-  //      concurrently — Voxtral handles them in parallel, so the
-  //      first sentence's audio is ready in ~700-900ms.
+  //      `/api/voice` (Fish Audio). The fetches run
+  //      concurrently; playback starts when the first audio is ready.
   //   3. A serial player drains the queue in order, so playback
   //      feels like one continuous reply even though the audio is
   //      assembled from 3-6 separate Voxtral calls.
@@ -4094,10 +4087,8 @@ export default function DermaAI({
   //   "NGN 500"   → "500 naira"
   //   "₦"         → "naira"
   //
-  // The naira symbol (U+20A6) is missing from virtually every shipped
-  // browser/ElevenLabs voice, so without this it gets dropped and
-  // the user hears "12,345" with no currency at all (the bug the user
-  // reported in Live mode). We also strip the comma between digit
+  // Spell out the naira symbol (U+20A6) to keep currency pronunciation
+  // consistent across server and browser speech. Strip commas between digit
   // groups so the TTS engine speaks the number as a whole, not as
   // "twelve, three forty five".
   const stripMarkdownForVoice = useCallback((s: string) => {
@@ -4360,7 +4351,7 @@ export default function DermaAI({
         try { recorder?.state !== 'inactive' && recorder?.stop() } catch { /* ignore */ }
         try { ctx?.close() } catch { /* ignore */ }
         stream?.getTracks().forEach((t) => { try { t.stop() } catch { /* ignore */ } })
-        setVapiAmp(0)
+        setLiveAmp(0)
         liveListenAbortRef.current = null
       }
 
@@ -4425,7 +4416,7 @@ export default function DermaAI({
               sumSq += v * v
             }
             const rms = Math.sqrt(sumSq / buf.length)
-            setVapiAmp(Math.min(1, rms * 4))
+            setLiveAmp(Math.min(1, rms * 4))
 
             const now = Date.now()
             if (rms > 0.025) {
@@ -4457,7 +4448,7 @@ export default function DermaAI({
           recorder.onstop = async () => {
             try { ctx?.close() } catch { /* ignore */ }
             stream?.getTracks().forEach((t) => { try { t.stop() } catch { /* ignore */ } })
-            setVapiAmp(0)
+            setLiveAmp(0)
             liveListenAbortRef.current = null
 
             // No voice picked up — re-arm so the user can keep
@@ -4586,7 +4577,7 @@ export default function DermaAI({
     try { liveListenAbortRef.current?.stop() } catch { /* ignore */ }
     liveListenAbortRef.current = null
     setIsListening(false)
-    setVapiAmp(0)
+    setLiveAmp(0)
   }, [])
 
   // Refs so the recursive re-arm callbacks above always read the
@@ -4638,23 +4629,7 @@ export default function DermaAI({
     setLiveCaption('')
     setCallStatus('listening')
 
-    // ── Live runtime ──�����────���─────────────────────────────────────
-    // We previously had a parallel Vapi → ElevenLabs path here that
-    // tried to upgrade Live into a full duplex Vapi session whenever
-    // `NEXT_PUBLIC_VAPI_ASSISTANT_ID` was set. That branch read each
-    // catalog entry's `elevenLabsVoiceId` and forwarded it to Vapi,
-    // but the entire ElevenLabs surface area has been retired in
-    // favour of Mistral Voxtral (the catalog now stores
-    // `mistralVoiceId` only). Keeping the Vapi branch wired up was
-    // also actively misleading — it shipped audio in voices the
-    // user *didn't* pick, and it never loaded the Mistral persona at
-    // all, which is what made the picker feel broken.
-    //
-    // Today every Live session runs on a single coherent Mistral
-    // stack: Voxtral STT (this component's `startLiveListenLoop`),
-    // the chat backbone (Pixtral / Mistral Large via `ai-chain.ts`),
-    // and Voxtral TTS (`/api/voice` → speakText). The vision loop
-    // sits on top of the same `voiceCallMode` flag, unchanged.
+    // Live uses Mistral transcription/chat and Fish Audio speech via /api/voice.
     // Spoken intro — the AI introduces *itself* by name and tells
     // the user where to change voices, instead of us firing a
     // separate visual toast. This was a direct user request: "the
@@ -4665,7 +4640,7 @@ export default function DermaAI({
     const personaName = persona.name
     // Build the change-voice hint as a separate, briefer sentence
     // so the listener naturally pauses between the greeting and
-    // the metadata. Keeps each utterance short so the Voxtral TTS
+    // the metadata. Keeps each utterance short so the Fish Audio TTS
     // round-trip stays snappy.
     const greetingLead = userInfo.name
       ? `Hi ${userInfo.name}, I'm ${personaName}.`
@@ -4681,13 +4656,6 @@ export default function DermaAI({
   }
 
   const endVoiceCall = () => {
-    // Tear down Vapi first if it's running. The call-end handler
-    // also sets voiceCallMode=false, but we set it synchronously
-    // here so the UI transitions immediately on tap.
-    if (vapiRef.current) {
-      try { vapiRef.current.stop() } catch { /* ignore */ }
-      vapiRef.current = null
-    }
     // Release the camera if it's open — leaving a stream running
     // after the call ends is a privacy footgun and keeps the OS
     // camera indicator lit.
@@ -4720,7 +4688,7 @@ export default function DermaAI({
     setVoiceCallMode(false)
     setCallStatus('idle')
     setIsListening(false)
-    setVapiAmp(0)
+    setLiveAmp(0)
     setLiveCaption('')
     // Drop any lingering action card so the next live session
     // starts on a clean canvas instead of inheriting the previous
@@ -4746,20 +4714,17 @@ export default function DermaAI({
   const toggleLiveMute = () => {
     setLiveMuted((m) => {
       const next = !m
-      try { vapiRef.current?.setMuted(next) } catch { /* ignore */ }
-      // Voxtral fallback: hard-stop the active listen turn when
+      // Hard-stop the active listen turn when
       // muting (so the recorder + AudioContext + mic stream all tear
       // down) and re-arm a fresh listen turn when unmuting so the
       // user's next reply is captured immediately.
-      if (!vapiRef.current) {
-        try {
-          if (next) {
-            liveListenStopRef.current?.()
-          } else if (!isSpeaking) {
-            liveListenStartRef.current?.()
-          }
-        } catch { /* ignore */ }
-      }
+      try {
+        if (next) {
+          liveListenStopRef.current?.()
+        } else if (!isSpeaking) {
+          liveListenStartRef.current?.()
+        }
+      } catch { /* ignore */ }
       return next
     })
   }
@@ -7229,7 +7194,7 @@ export default function DermaAI({
                   aria-hidden
                   className="absolute left-1/2 -translate-x-1/2 bottom-[22%] w-[72%] aspect-square rounded-full bg-[#7B2D8E]/30 blur-3xl pointer-events-none z-0"
                   style={{
-                    transform: `translate(-50%, 0) scale(${1 + vapiAmp * 0.35})`,
+                    transform: `translate(-50%, 0) scale(${1 + liveAmp * 0.35})`,
                     transition: 'transform 90ms linear',
                   }}
                 />
