@@ -1973,7 +1973,7 @@ export async function sendReplyNotification(data: {
   const statusBadge = data.newStatus ? `
     <span style="color: ${
       data.newStatus === 'approved' || data.newStatus === 'confirmed' ? '#166534' :
-      data.newStatus === 'rejected' || data.newStatus === 'cancelled' ? '#991b1b' : '#92400e'
+      data.newStatus === 'rejected' || data.newStatus === 'cancelled' ? '#991b1b' : '#7B2D8E'
     }; font-size: 13px; font-weight: 700; text-transform: capitalize;">
       ${data.newStatus.replace(/_/g, ' ')}
     </span>
@@ -2250,7 +2250,7 @@ export async function sendStatusUpdateNotification(data: {
   // route every "good" outcome through the brand purple (#7B2D8E) rather
   // than the generic green/blue most transactional emails ship with.
   const statusColors: Record<string, { bg: string; text: string }> = {
-    pending:     { bg: '#fef3c7', text: '#92400e' },
+    pending:     { bg: '#f3e8f7', text: '#7B2D8E' },
     approved:    { bg: '#F3E6F7', text: '#7B2D8E' },
     confirmed:   { bg: '#F3E6F7', text: '#7B2D8E' },
     completed:   { bg: '#F3E6F7', text: '#7B2D8E' },
@@ -2258,7 +2258,7 @@ export async function sendStatusUpdateNotification(data: {
     rejected:    { bg: '#fef2f2', text: '#991b1b' },
     cancelled:   { bg: '#fef2f2', text: '#991b1b' },
     in_progress: { bg: '#f3e8f7', text: '#7B2D8E' },
-    processing:  { bg: '#fef3c7', text: '#92400e' },
+    processing:  { bg: '#f3e8f7', text: '#7B2D8E' },
   }
   
   const newStatusColor = statusColors[data.newStatus] || statusColors.pending
