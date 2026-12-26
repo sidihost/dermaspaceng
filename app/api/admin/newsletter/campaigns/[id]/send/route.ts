@@ -169,7 +169,6 @@ export async function POST(
           to: email,
           subject: c.subject as string,
           preheader: (c.preheader as string) || null,
-          eyebrow: (c.eyebrow as string) || null,
           headline: (c.headline as string) || null,
           bodyHtml: (c.body_html as string) || '',
           ctaLabel: (c.cta_label as string) || null,

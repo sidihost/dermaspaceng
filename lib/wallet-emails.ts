@@ -12,70 +12,10 @@ interface EmailOptions {
 }
 
 import { resolveEmailOrigin } from './email-url'
+import { getEmailTemplate } from './email'
+import { renderEmailButton } from './email-banner'
 
 const PUBLIC_ORIGIN = resolveEmailOrigin()
-
-// Clean, full-width email template like Facebook
-function getEmailTemplate(content: string) {
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dermaspace</title>
-  <style>
-    a:not([style*="background"]) { color: #7B2D8E; }
-    a:not([style*="background"]):visited { color: #7B2D8E; }
-  </style>
-</head>
-<body style="margin: 0; padding: 0; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #ffffff;">
-    <tr>
-      <td align="center" style="padding: 0;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px;">
-          
-          <!-- Header with Logo -->
-          <tr>
-            <td style="padding: 16px 24px; border-bottom: 1px solid #e5e5e5;">
-              <img src="${PUBLIC_ORIGIN}/images/dermaspace-logo.png" alt="Dermaspace Esthetic &amp; Wellness Centre" width="138" height="28" style="display: block; width: 138px; max-width: 138px; height: 28px; border: 0; outline: none;" />
-            </td>
-          </tr>
-          
-          <!-- Content -->
-          <tr>
-            <td style="padding: 32px 24px;">
-              ${content}
-            </td>
-          </tr>
-          
-          <!-- Footer -->
-          <tr>
-            <td style="padding: 24px; border-top: 1px solid #e5e5e5;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                <tr>
-                  <td>
-                    <p style="margin: 0 0 8px; font-size: 12px; color: #65676b; line-height: 1.5;">
-                      Victoria Island: 237b Muri Okunola St, Lagos<br>
-                      Ikoyi: 9 Agbeke Rotinwa Cl, Dolphin Extension Estate, Lagos
-                    </p>
-                    <p style="margin: 0; font-size: 12px; color: #65676b;">
-                      &copy; ${new Date().getFullYear()} Dermaspace. All rights reserved.
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`
-}
 
 async function sendEmail({ to, subject, html }: EmailOptions): Promise<boolean> {
   const safeSubject = String(subject ?? '')
@@ -109,7 +49,7 @@ export async function sendWalletFundingConfirmation(data: {
   reference: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Wallet Funded Successfully</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Wallet Funded Successfully</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your Dermaspace wallet has been funded successfully. You can now use your wallet balance to book services and purchase gift cards.
@@ -137,15 +77,7 @@ export async function sendWalletFundingConfirmation(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            View Wallet
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'View Wallet', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       Thank you for choosing Dermaspace!
@@ -155,7 +87,7 @@ export async function sendWalletFundingConfirmation(data: {
   return sendEmail({
     to: data.email,
     subject: 'Wallet Funded Successfully - Dermaspace',
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -169,7 +101,7 @@ export async function sendPaymentConfirmation(data: {
   reference: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Successful</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Payment Successful</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your payment has been processed successfully from your Dermaspace wallet.
@@ -209,7 +141,7 @@ export async function sendPaymentConfirmation(data: {
   return sendEmail({
     to: data.email,
     subject: 'Payment Successful - Dermaspace',
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -232,7 +164,7 @@ export async function sendInvoiceEmail(data: {
   `).join('')
   
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Invoice #${data.invoiceNumber}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Invoice #${data.invoiceNumber}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Thank you for your purchase. Please find your invoice details below.
@@ -286,7 +218,7 @@ export async function sendInvoiceEmail(data: {
   return sendEmail({
     to: data.email,
     subject: `Invoice #${data.invoiceNumber} - Dermaspace`,
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -299,7 +231,7 @@ export async function sendPaymentFailedEmail(data: {
   reference: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Failed</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Payment Failed</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Unfortunately, your recent payment attempt was unsuccessful.
@@ -327,15 +259,7 @@ export async function sendPaymentFailedEmail(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Try Again
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'Try Again', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       If you continue to experience issues, please contact our support team.
@@ -345,7 +269,7 @@ export async function sendPaymentFailedEmail(data: {
   return sendEmail({
     to: data.email,
     subject: 'Payment Failed - Dermaspace',
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -367,16 +291,16 @@ export async function sendAbandonedPaymentReminder(data: {
     : 'purchase'
     
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Continue Your ${itemDescription.charAt(0).toUpperCase() + itemDescription.slice(1)}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Continue Your ${itemDescription.charAt(0).toUpperCase() + itemDescription.slice(1)}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       We noticed you didn't complete your recent ${itemDescription}. Your cart is still waiting for you!
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fef3c7; border-radius: 12px; border: 1px solid #fcd34d;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #ece5f0;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #92400e;">Your Pending ${itemDescription.charAt(0).toUpperCase() + itemDescription.slice(1)}</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E;">Your Pending ${itemDescription.charAt(0).toUpperCase() + itemDescription.slice(1)}</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 100px;">Amount:</td>
@@ -387,15 +311,7 @@ export async function sendAbandonedPaymentReminder(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${data.recoveryUrl}" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Continue Where You Left Off
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(data.recoveryUrl, 'Continue Where You Left Off', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       This link will expire in 7 days. If you have any questions, feel free to reach out to us.
@@ -405,7 +321,7 @@ export async function sendAbandonedPaymentReminder(data: {
   return sendEmail({
     to: data.email,
     subject: `Complete Your ${itemDescription.charAt(0).toUpperCase() + itemDescription.slice(1)} - Dermaspace`,
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -418,16 +334,16 @@ export async function sendBudgetAlert(data: {
   percentage: number
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Budget Alert</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Budget Alert</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       You've reached ${data.percentage}% of your monthly budget on Dermaspace.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fff8e6; border-radius: 12px; border: 1px solid #f0d78c;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #f0d78c;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #856404;">Budget Status</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E;">Budget Status</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Monthly Budget:</td>
@@ -452,15 +368,7 @@ export async function sendBudgetAlert(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/settings" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Manage Budget Settings
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/settings`, 'Manage Budget Settings', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       You can adjust your budget settings anytime from your wallet dashboard.
@@ -470,7 +378,7 @@ export async function sendBudgetAlert(data: {
   return sendEmail({
     to: data.email,
     subject: 'Budget Alert - Dermaspace',
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -482,7 +390,7 @@ export async function sendLowBalanceAlert(data: {
   threshold: number
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Low Wallet Balance</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Low Wallet Balance</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your Dermaspace wallet balance is running low. Consider topping up to continue enjoying our services.
@@ -497,15 +405,7 @@ export async function sendLowBalanceAlert(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: #7B2D8E; border-radius: 8px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 14px 32px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Top Up Wallet
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'Top Up Wallet', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 13px; color: #888;">
       Your alert threshold is set to ${formatCurrency(data.threshold)}. You can change this in your wallet settings.
@@ -515,7 +415,7 @@ export async function sendLowBalanceAlert(data: {
   return sendEmail({
     to: data.email,
     subject: 'Low Wallet Balance - Dermaspace',
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -525,7 +425,7 @@ export async function sendWalletWelcomeEmail(data: {
   firstName: string
 }): Promise<boolean> {
   const content = `
-    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">Your Wallet is Ready!</h1>
+    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.2;">Your Wallet is Ready!</h1>
     
     <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.5;">
       Hi ${data.firstName},
@@ -547,15 +447,7 @@ export async function sendWalletWelcomeEmail(data: {
       </tr>
     </table>
     
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td>
-          <a href="${PUBLIC_ORIGIN}/dashboard/wallet" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">
-            Fund Your Wallet
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard/wallet`, 'Fund Your Wallet', PUBLIC_ORIGIN)}
     
     <p style="margin: 0; font-size: 14px; color: #1c1e21; line-height: 1.5;">
       Thanks,<br>
@@ -566,7 +458,7 @@ export async function sendWalletWelcomeEmail(data: {
   return sendEmail({
     to: data.email,
     subject: 'Your Dermaspace Wallet is Ready!',
-    html: getEmailTemplate(content)
+    html: getEmailTemplate(content, { banner: 'payment' })
   })
 }
 
@@ -626,7 +518,7 @@ export async function sendMembershipConfirmation(data: {
        and you&rsquo;ve earned <strong>${formattedPoints}</strong> of Glow Points to unlock more across the site.`
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a; line-height: 1.3;">Welcome to ${data.planName}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a; line-height: 1.3;">Welcome to ${data.planName}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       ${introCopy}
@@ -705,15 +597,7 @@ export async function sendMembershipConfirmation(data: {
     </table>
 
     <!-- Single brand-purple CTA — keeps the email focused. -->
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-      <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 999px;">
-          <a href="${PUBLIC_ORIGIN}/dashboard" style="display: inline-block; padding: 12px 28px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Go to dashboard
-          </a>
-        </td>
-      </tr>
-    </table>
+    ${renderEmailButton(`${PUBLIC_ORIGIN}/dashboard`, 'Go to dashboard', PUBLIC_ORIGIN)}
 
     <p style="margin: 0; font-size: 13px; color: #888; line-height: 1.6;">
       You can review your receipt anytime at
@@ -724,6 +608,6 @@ export async function sendMembershipConfirmation(data: {
   return sendEmail({
     to: data.email,
     subject: `Welcome to ${data.planName} — your Dermaspace membership is active`,
-    html: getEmailTemplate(content),
+    html: getEmailTemplate(content, { banner: 'membership' }),
   })
 }
