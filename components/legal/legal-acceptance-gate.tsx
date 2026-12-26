@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/hooks/use-auth'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { useCurrentLegalState } from '@/hooks/use-current-legal'
 import { LegalAcceptanceModal } from './legal-acceptance-modal'
 
 /**
@@ -72,6 +72,7 @@ const EXCLUDED_PATH_PREFIXES = [
 
 export function LegalAcceptanceGate() {
   const { user, isLoading } = useAuth()
+  const { legalState, isLoading: legalLoading } = useCurrentLegalState()
   // Pathname can be null pre-hydration; coerce to '' so the
   // `.startsWith()` calls below don't crash the tree.
   const pathname = usePathname() ?? ''
@@ -88,7 +89,7 @@ export function LegalAcceptanceGate() {
   // user's acceptance state.
   useEffect(() => {
     setJustAccepted(false)
-  }, [user?.id])
+  }, [user?.id, legalState.acceptanceVersion])
 
   // Path-based exclusion — runs before any auth checks so we
   // don't even peek at the user state on excluded surfaces.
@@ -96,14 +97,15 @@ export function LegalAcceptanceGate() {
     return null
   }
 
-  if (isLoading) return null
+  if (isLoading || legalLoading) return null
   if (!user) return null
   if (user.needsProfileCompletion) return null
   if (justAccepted) return null
-  if (user.legalAcceptedVersion === CURRENT_LEGAL_VERSION) return null
+  if (user.legalAcceptedVersion === legalState.acceptanceVersion) return null
 
   return (
     <LegalAcceptanceModal
+      legalState={legalState}
       surface="dashboard-gate"
       dismissible={false}
       onAccepted={() => setJustAccepted(true)}

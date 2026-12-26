@@ -1,26 +1,24 @@
 import { NextResponse } from 'next/server'
 import { headers, cookies } from 'next/headers'
 import { sql } from '@/lib/db'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { getCurrentLegalState } from '@/lib/policy-store'
 import { invalidateUserMe } from '@/lib/redis'
 
 /**
  * POST /api/legal/accept
  * ----------------------
  * Records that the currently signed-in user has accepted the
- * legal pack at `CURRENT_LEGAL_VERSION`. Two writes inside one
+ * legal pack at the server's current acceptanceVersion. Two writes inside one
  * call:
  *   1. UPDATE users  (drives gating in /api/auth/me)
  *   2. INSERT legal_acceptance_log  (immutable forensic trail)
  *
- * Both writes use the *server* version constant — we deliberately
- * ignore any version the client might try to send. That way a
- * malicious client can't pre-accept a future version they haven't
- * actually seen, and can't bypass a re-prompt by replaying an old
- * acceptance.
+ * Both writes use the server's current acceptanceVersion. If the
+ * client supplies a version, it must match, preventing an open review
+ * from silently accepting a newer publication. Older clients may omit it.
  *
  * Body shape:
- *   { surface?: 'signup' | 'dashboard-gate' | 'admin' | string }
+ *   { surface?: 'signup' | 'dashboard-gate' | 'admin' | string, version?: string }
  * `surface` is purely a tag we keep for analytics — it tells us
  * where in the app the user accepted from. Omitted/invalid values
  * are clamped to 'unknown' to keep the audit trail tidy.
@@ -39,7 +37,10 @@ export async function POST(request: Request) {
     const sessions = await sql`
       SELECT s.user_id
       FROM sessions s
+      JOIN users u ON u.id = s.user_id
       WHERE s.id = ${sessionId} AND s.expires_at > NOW()
+        AND COALESCE(to_jsonb(u)->>'is_active', 'true') <> 'false'
+        AND to_jsonb(u)->>'deleted_at' IS NULL
       LIMIT 1
     `
     if (sessions.length === 0) {
@@ -47,11 +48,19 @@ export async function POST(request: Request) {
     }
     const userId = sessions[0].user_id
 
-    let body: { surface?: unknown } = {}
+    let body: { surface?: unknown; version?: unknown } = {}
     try {
-      body = await request.json()
+      const input = await request.json()
+      body = input && typeof input === 'object' ? input : {}
     } catch {
       // empty body is fine — surface defaults to 'unknown'
+    }
+    const { acceptanceVersion } = await getCurrentLegalState()
+    if (body.version !== undefined && body.version !== acceptanceVersion) {
+      return NextResponse.json(
+        { error: 'Our policies have changed. Please review the current version before accepting.' },
+        { status: 409 },
+      )
     }
     const surface =
       typeof body.surface === 'string' && body.surface.length <= 32
@@ -63,24 +72,20 @@ export async function POST(request: Request) {
       (h.get('x-forwarded-for') || '').split(',')[0]?.trim() || null
     const ua = h.get('user-agent') || null
 
-    // Persist on the user row so the gate read in /api/auth/me is
-    // a single column lookup. NOW() is captured server-side — never
-    // trust client-supplied timestamps for compliance writes.
+    // One SQL statement atomically updates the account and audit trail.
+    // An audit insertion failure must never mark the account accepted.
     await sql`
-      UPDATE users
-      SET legal_accepted_version = ${CURRENT_LEGAL_VERSION},
-          legal_accepted_at      = NOW()
-      WHERE id = ${userId}
-    `
-
-    // Append-only audit row. ON CONFLICT (user_id, version) keeps
-    // the log clean if the user ever ends up POSTing twice (e.g.
-    // double-tapping the button before the first request returns).
-    await sql`
+      WITH accepted AS (
+        UPDATE users
+        SET legal_accepted_version = ${acceptanceVersion},
+            legal_accepted_at      = NOW()
+        WHERE id = ${userId}
+        RETURNING id
+      )
       INSERT INTO legal_acceptance_log
         (user_id, version, surface, ip_address, user_agent)
-      VALUES
-        (${userId}, ${CURRENT_LEGAL_VERSION}, ${surface}, ${ip}, ${ua})
+      SELECT id, ${acceptanceVersion}, ${surface}, ${ip}, ${ua}
+      FROM accepted
       ON CONFLICT (user_id, version) DO NOTHING
     `
 
@@ -92,7 +97,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      version: CURRENT_LEGAL_VERSION,
+      version: acceptanceVersion,
     })
   } catch (error) {
     console.error('[legal/accept] error:', error)

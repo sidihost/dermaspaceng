@@ -22,7 +22,7 @@ import { ArrowRight, Cake, Clock, Snowflake, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { HangingBauble } from '@/components/shared/christmas-ornaments'
 import { CrystalLattice, DecoScaleLattice, PearlBurst } from '@/components/shared/festive-patterns'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { fetchCurrentLegalState } from '@/lib/legal-current'
 import { getLocalCalendarDate } from '@/lib/birthday'
 import {
   getActiveCelebrationOccasion,
@@ -71,7 +71,7 @@ export default function BirthdayCelebration() {
     if (isStoryRoute || !isAuthenticated || !authUser?.id) return
     if (authUser.needsProfileCompletion) return
     try {
-      const [meRes, festiveRes] = await Promise.all([
+      const [meRes, festiveRes, legalState] = await Promise.all([
         fetch('/api/auth/me', {
           credentials: 'include',
           cache: 'no-store',
@@ -79,6 +79,7 @@ export default function BirthdayCelebration() {
         fetch('/api/festive', {
           cache: 'no-store',
         }).catch(() => null),
+        fetchCurrentLegalState(),
       ])
 
       if (!meRes.ok) return
@@ -91,7 +92,7 @@ export default function BirthdayCelebration() {
       if (data.user?.needsProfileCompletion) return
       if (
         data.user?.legalAcceptedVersion !== undefined &&
-        data.user.legalAcceptedVersion !== CURRENT_LEGAL_VERSION
+        data.user.legalAcceptedVersion !== legalState.acceptanceVersion
       ) {
         return
       }

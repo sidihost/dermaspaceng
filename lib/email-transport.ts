@@ -31,6 +31,8 @@ export interface ResendSendOptions {
   to: string
   subject: string
   html: string
+  /** Stable key for a durable service-email outbox, if supplied. */
+  idempotencyKey?: string
   attachments?: EmailAttachment[]
   maxAttempts?: number
   retryDelayMs?: number
@@ -124,6 +126,7 @@ export async function sendViaResend(opts: ResendSendOptions): Promise<boolean> {
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
+          ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
         },
         body: JSON.stringify({
           from: fromAddress,
@@ -181,6 +184,9 @@ export interface TransactionalEmailRequest {
   to: string
   subject: string
   html: string
+  /** Keyed outbox calls cannot retry/fail over a possibly accepted SMTP send.
+   * Resend receives its native idempotency header. Unkeyed mail is unchanged. */
+  idempotencyKey?: string
   attachments?: EmailAttachment[]
   /** Optional explicit mode override (used by tests or callers). */
   providerMode?: EmailProviderMode
@@ -195,6 +201,7 @@ export interface TransactionalEmailRequest {
     to: string
     subject: string
     html: string
+    maxAttempts?: number
     attachments?: EmailAttachment[]
   }) => Promise<boolean>
   sendResend?: (opts: ResendSendOptions) => Promise<boolean>
@@ -242,7 +249,7 @@ export async function sendTransactionalEmail(
   const zeptoSender = req.sendZepto ?? sendMailWithRetry
   const resendSender = req.sendResend ?? sendViaResend
 
-  for (const provider of order) {
+  for (const provider of (req.idempotencyKey ? order.slice(0, 1) : order)) {
     if (provider === 'zeptomail') {
       const ok = await zeptoSender({
         password: zeptoPassword,
@@ -250,6 +257,7 @@ export async function sendTransactionalEmail(
         to: req.to,
         subject: req.subject,
         html: req.html,
+        ...(req.idempotencyKey ? { maxAttempts: 1 } : {}),
         ...(req.attachments?.length ? { attachments: req.attachments } : {}),
       })
       if (ok) return true
@@ -260,6 +268,7 @@ export async function sendTransactionalEmail(
         to: req.to,
         subject: req.subject,
         html: req.html,
+        ...(req.idempotencyKey ? { idempotencyKey: req.idempotencyKey } : {}),
         ...(req.attachments?.length ? { attachments: req.attachments } : {}),
       })
       if (ok) return true

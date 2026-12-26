@@ -12,7 +12,7 @@ import PasswordStrengthMeter from '@/components/shared/password-strength-meter'
 import Header from '@/components/layout/header'
 import { XAuthButton } from '@/components/auth/x-auth-button'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { useCurrentLegalState } from '@/hooks/use-current-legal'
 import { commitAuthenticatedUser } from '@/lib/auth-cache'
 import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
 
@@ -74,6 +74,7 @@ function SignUpForm() {
   //       fire the actual /api/auth/signup call. Captcha lives here
   //       too, since it's the last thing before submission.
   const [step, setStep] = useState<1 | 2 | 3>(1)
+  const { legalState } = useCurrentLegalState()
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [optOutMarketing, setOptOutMarketing] = useState(false)
   const [shareDataForMarketing, setShareDataForMarketing] = useState(false)
@@ -438,7 +439,7 @@ function SignUpForm() {
           phone: formData.phone ? `${selectedCountry.dial}${formData.phone}` : '',
           countryCode: selectedCountry.code,
           captchaToken,
-          acceptedLegalVersion: CURRENT_LEGAL_VERSION,
+          acceptedLegalVersion: legalState.acceptanceVersion,
           attemptId: getAttemptId(),
         })
       })
