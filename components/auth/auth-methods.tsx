@@ -1,6 +1,6 @@
 import { Fingerprint, Loader2 } from 'lucide-react'
+import { AuthButtonDisc } from '@/components/auth/auth-shell'
 import { XAuthButton } from '@/components/auth/x-auth-button'
-import { cn } from '@/lib/utils'
 
 type Provider = 'Google' | 'X' | 'Microsoft'
 
@@ -26,7 +26,7 @@ const GoogleIcon = () => (
 )
 
 const MicrosoftIcon = () => (
-  <svg className="h-5 w-5" viewBox="0 0 23 23" aria-hidden="true">
+  <svg className="ds-way-logo" viewBox="0 0 23 23" aria-hidden="true">
     <path fill="#F25022" d="M1 1h10v10H1z" />
     <path fill="#7FBA00" d="M12 1h10v10H12z" />
     <path fill="#00A4EF" d="M1 12h10v10H1z" />
@@ -34,7 +34,7 @@ const MicrosoftIcon = () => (
   </svg>
 )
 
-/** Every quick way in, on one row, then the "or with email" line. */
+/** Every quick way in, as full-width buttons. */
 export function AuthMethods({
   mode,
   redirectTo,
@@ -50,58 +50,50 @@ export function AuthMethods({
   onSuspended?: (info: { appealToken?: string; email?: string }) => void
   passkey?: { loading: boolean; onClick: () => void }
 }) {
-  const verb = mode === 'signup' ? 'Sign up with' : 'Sign in with'
   const query = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ''
   return (
-    <>
-      <div className={cn('ds-rise grid gap-2', passkey ? 'grid-cols-4' : 'grid-cols-3')}>
-        <a
-          href={`/api/auth/google${query}`}
-          onClick={() => onStart?.('Google')}
-          aria-label={`${verb} Google`}
-          className="ds-btn-plain ds-btn-tile"
-        >
+    <div className="space-y-[clamp(8px,1.2svh,10px)]">
+      <a href={`/api/auth/google${query}`} onClick={() => onStart?.('Google')} className="ds-btn ds-way">
+        <span className="ds-way-logo">
           <GoogleIcon />
-          Google
-        </a>
-        <XAuthButton
-          mode={mode}
-          tile
-          redirectTo={redirectTo}
-          onStart={() => onStart?.('X')}
-          onError={onError}
-          onSuspended={onSuspended}
-        />
-        <a
-          href={`/api/auth/microsoft${query}`}
-          onClick={() => onStart?.('Microsoft')}
-          aria-label={`${verb} Microsoft`}
-          className="ds-btn-plain ds-btn-tile"
+        </span>
+        Continue with Google
+        <AuthButtonDisc />
+      </a>
+      <XAuthButton
+        mode={mode}
+        redirectTo={redirectTo}
+        onStart={() => onStart?.('X')}
+        onError={onError}
+        onSuspended={onSuspended}
+        label="Continue with X"
+        iconClassName="ds-way-logo"
+        className="ds-btn-plain ds-way"
+      />
+      <a
+        href={`/api/auth/microsoft${query}`}
+        onClick={() => onStart?.('Microsoft')}
+        className="ds-btn-plain ds-way"
+      >
+        <MicrosoftIcon />
+        Continue with Microsoft
+      </a>
+      {passkey && (
+        <button
+          type="button"
+          onClick={passkey.onClick}
+          disabled={passkey.loading}
+          aria-busy={passkey.loading}
+          className="ds-btn-plain ds-way"
         >
-          <MicrosoftIcon />
-          Microsoft
-        </a>
-        {passkey && (
-          <button
-            type="button"
-            onClick={passkey.onClick}
-            disabled={passkey.loading}
-            aria-busy={passkey.loading}
-            aria-label={`${verb} Passkey`}
-            className="ds-btn-plain ds-btn-tile"
-          >
-            {passkey.loading ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <Fingerprint className="h-5 w-5 text-[#7B2D8E]" />
-            )}
-            Passkey
-          </button>
-        )}
-      </div>
-      <div className="my-4 flex items-center gap-4 text-sm text-gray-500 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200">
-        or with email
-      </div>
-    </>
+          {passkey.loading ? (
+            <Loader2 className="ds-way-logo animate-spin" />
+          ) : (
+            <Fingerprint className="ds-way-logo text-[#7B2D8E]" />
+          )}
+          Continue with a passkey
+        </button>
+      )}
+    </div>
   )
 }

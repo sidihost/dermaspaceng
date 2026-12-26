@@ -6,8 +6,8 @@
   display: inline-block;
   white-space: nowrap;
   overflow: hidden;
-  padding: 0.12em 0.06em 0.2em;
-  margin: -0.12em -0.06em -0.2em;
+  padding: 0.12em 0.16em 0.2em;
+  margin: -0.12em -0.16em -0.2em;
 }
 .ds-letter {
   display: inline-block;
@@ -69,44 +69,123 @@
 }
 
 /* ---------- illustration ---------- */
-/* --u is one portrait unit: the picture always fits its frame's height, or its width if that is tighter. */
+/* --u is one portrait unit. --h is how much of her the frame's height holds; --shown is how
+   much is drawn from the bottom edge up, so anything beyond --h stands out over the top. */
 .ds-art {
-  position: relative;
-  overflow: hidden;
-  container-type: size;
-  background: #c79bdb;
-}
-.ds-art-stage {
-  --w: 1120;
+  --w: 1240;
   --h: 906;
+  --shown: 906;
+  --at: 50cqw;
   --spread: 1;
-  --u: min(100cqw / var(--w), 100cqh / var(--h));
-  position: absolute;
-  left: 50%;
-  top: calc(100cqh - var(--u) * var(--h));
+  --ground: #7b2d8e;
+  --disc: #c79bdb;
+  --leaf-a: #4a1458;
+  --leaf-b: #5c2169;
+  --ink: #fff;
+  --accent: #ebdcf2;
+  --wing: #fff;
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  color: var(--ink);
 }
-.ds-art[data-layout='band'] > .ds-art-stage {
-  --h: 850;
-  --spread: 1.35;
+.ds-art[data-ground='plum'] {
+  --ground: #4a1458;
+  --leaf-a: #7b2d8e;
+  --leaf-b: #8f48a3;
 }
-.ds-art[data-layout='arch'] {
-  background: #ebdcf2;
+.ds-art[data-ground='pale'] {
+  --ground: #ebdcf2;
+  --leaf-a: #b783ce;
+  --leaf-b: #7b2d8e;
+  --ink: #4a1458;
+  --accent: #7b2d8e;
+  --wing: #7b2d8e;
 }
-.ds-art[data-layout='arch'] > .ds-art-stage {
-  --w: 860;
-  --h: 960;
-  --spread: 0.55;
+.ds-art[data-layout='card'] {
+  --w: 1290;
+  --h: 800;
+  --shown: 890;
+  --at: 69cqw;
 }
-.ds-art[data-layout='tall'] > .ds-art-stage {
-  --w: 980;
-  --h: 1340;
+.ds-art[data-layout='band'] {
+  --w: 1800;
+  --h: 790;
+  --shown: 880;
+  --at: 78cqw;
   --spread: 0.86;
 }
+/* Words sit here on phones, so the leaves and butterflies keep to her side. */
+.ds-art[data-layout='band'] .ds-art-plant {
+  scale: 0.78;
+}
+.ds-art[data-layout='card'] .ds-art-butterfly[data-n='1'],
+.ds-art[data-layout='band'] .ds-art-butterfly:not([data-n='0']) {
+  display: none;
+}
+.ds-art[data-layout='panel'] {
+  --spread: 0.8;
+}
+.ds-art[data-layout='arch'] {
+  --w: 860;
+  --h: 960;
+  --shown: 960;
+  --spread: 0.55;
+}
+.ds-art[data-layout='tall'] {
+  --w: 1040;
+  --h: 1300;
+  --shown: 1300;
+  --spread: 0.86;
+}
+.ds-art-ground,
+.ds-art-front {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ds-art-ground {
+  overflow: hidden;
+  background: var(--ground);
+  transition: background-color 700ms;
+}
+/* On phones the frame reaches above the picture, so her head can too. */
+.ds-art-front {
+  --over: 0px;
+  top: calc(var(--over) * -1);
+  overflow: hidden;
+}
+.ds-art[data-layout='card'] > .ds-art-front,
+.ds-art[data-layout='band'] > .ds-art-front {
+  --over: 48px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.ds-art-stage {
+  --u: min(100cqw / var(--w), 100cqh / var(--h));
+  --edge: (100cqw - var(--at));
+  position: absolute;
+  left: var(--at);
+  top: calc(var(--over, 0px) + 100cqh - var(--u) * var(--shown));
+}
+.ds-art-words {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 20px;
+  pointer-events: none;
+}
 /* Every piece hangs from a zero-size point, so a new scene only has to move the points. */
-.ds-art-spot {
+.ds-art-spot,
+.ds-art-stand {
   position: absolute;
   width: 0;
   height: 0;
+}
+.ds-art-spot {
   transition: transform 1100ms cubic-bezier(0.3, 1.15, 0.4, 1);
 }
 .ds-art-disc {
@@ -115,31 +194,65 @@
   height: calc(var(--u) * 1120);
   margin: calc(var(--u) * -560);
   border-radius: 50%;
-  background: #ebdcf2;
-  animation: ds-art-disc 900ms cubic-bezier(0.2, 1.2, 0.35, 1) both;
+  background: var(--disc);
+  animation: ds-art-disc 900ms cubic-bezier(0.2, 1.2, 0.35, 1) backwards;
 }
 @keyframes ds-art-disc {
   from {
     transform: scale(0.3);
   }
+}
+.ds-art-plant {
+  position: absolute;
+  overflow: visible;
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 100);
+  transform-origin: 0 0;
+  animation: ds-art-sway 7s ease-in-out infinite alternate;
+}
+.ds-art-plant > path {
+  transition:
+    fill 700ms,
+    stroke 700ms;
+}
+.ds-art-plant[data-n='1'] {
+  animation-duration: 9s;
+  animation-delay: -4s;
+}
+.ds-art-plant[data-n='2'] {
+  animation-duration: 8s;
+  animation-delay: -2s;
+}
+@keyframes ds-art-sway {
+  from {
+    transform: rotate(-3deg);
+  }
   to {
-    transform: none;
+    transform: rotate(4deg);
   }
 }
 .ds-art-portrait {
   position: absolute;
-  left: calc(var(--u) * -560);
+  left: calc(var(--u) * var(--pf) * -1);
   max-width: none;
-  width: calc(var(--u) * 1040);
+  width: calc(var(--u) * var(--pw));
   height: calc(var(--u) * 1300);
-  animation: ds-art-rise 1000ms cubic-bezier(0.2, 1, 0.3, 1) both;
+  animation: ds-art-rise 1000ms cubic-bezier(0.2, 1, 0.3, 1) backwards;
+  transition:
+    transform 700ms cubic-bezier(0.2, 1, 0.3, 1),
+    visibility 0s;
+}
+/* She sinks out of the frame while the next one rises. */
+.ds-art-portrait[data-on='false'] {
+  visibility: hidden;
+  transform: translateY(105%);
+  transition:
+    transform 420ms cubic-bezier(0.6, 0, 0.9, 0.4),
+    visibility 0s 420ms;
 }
 @keyframes ds-art-rise {
   from {
-    transform: translateY(34%);
-  }
-  to {
-    transform: none;
+    transform: translateY(100%);
   }
 }
 .ds-art-butterfly {
@@ -147,6 +260,8 @@
   width: calc(var(--u) * 330);
   height: calc(var(--u) * 330);
   margin: calc(var(--u) * -165);
+  color: var(--wing);
+  transition: color 700ms;
   animation:
     ds-art-land 1300ms cubic-bezier(0.2, 1, 0.3, 1) both,
     ds-art-drift 7s ease-in-out 1300ms infinite alternate;
@@ -281,17 +396,56 @@
     background-color 180ms,
     transform 90ms;
 }
-/* Icon over a short label, for a row of equal buttons. */
-.ds-btn-tile {
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  min-height: 64px;
-  padding: 10px 4px 8px;
-  font-size: 12px;
-  font-weight: 500;
+/* A full-width way in: its logo at the left, the words in the middle. */
+.ds-way {
+  position: relative;
+  min-height: clamp(46px, 6.3svh, 54px);
+  padding-left: 52px;
+  padding-right: 46px;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.2;
-  color: #374151;
+  color: #1f1326;
+}
+.ds-btn.ds-way {
+  color: #fff;
+}
+.ds-way > .ds-way-logo {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+}
+.ds-way > span.ds-way-logo {
+  left: 11px;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff;
+}
+/* Which of the pictures is showing. */
+.ds-show-marks {
+  display: flex;
+  gap: 5px;
+}
+.ds-show-marks > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.4;
+  transition:
+    width 420ms cubic-bezier(0.3, 1, 0.4, 1),
+    opacity 420ms;
+}
+.ds-show-marks > span[data-on='true'] {
+  width: 20px;
+  opacity: 1;
 }
 .ds-btn-plain > svg {
   transition: transform 320ms cubic-bezier(0.3, 1.6, 0.4, 1);
@@ -376,6 +530,7 @@
   .ds-rise,
   .ds-step,
   .ds-art-disc,
+  .ds-art-plant,
   .ds-art-portrait,
   .ds-art-butterfly,
   .ds-art-butterfly > svg,
@@ -391,6 +546,12 @@
   .ds-btn-plain > svg,
   .ds-code-ring,
   .ds-art-spot,
+  .ds-art-ground,
+  .ds-art-plant > path,
+  .ds-art-portrait,
+  .ds-art-portrait[data-on='false'],
+  .ds-art-butterfly,
+  .ds-show-marks > span,
   .ds-progress > span::before,
   .ds-arch {
     transition: none;

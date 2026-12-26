@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { formatXError, sanitizeRedirectPath } from '@/lib/x-oauth'
 import {
   broadcastUserUpdated,
@@ -15,8 +16,9 @@ interface XAuthButtonProps {
   onSuspended?: (info: { appealToken?: string; email?: string }) => void
   /** Replaces the default button look, so it matches its neighbours. */
   className?: string
-  /** Icon over a one-word label, for a row of equal buttons. Must sit in a grid. */
-  tile?: boolean
+  /** Replaces "Sign in with X" or "Sign up with X". */
+  label?: string
+  iconClassName?: string
   onStart?: () => void
 }
 
@@ -37,7 +39,8 @@ export function XAuthButton({
   redirectTo,
   onError,
   onSuspended,
-  tile,
+  label,
+  iconClassName = 'w-5 h-5',
   onStart,
   className = 'w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed',
 }: XAuthButtonProps) {
@@ -289,23 +292,22 @@ export function XAuthButton({
     }
   }
 
-  const action = mode === 'signup' ? 'Sign up with X' : 'Sign in with X'
+  const action = label ?? (mode === 'signup' ? 'Sign up with X' : 'Sign in with X')
 
   return (
-    <div className={tile ? 'contents' : undefined}>
+    <div>
       <button
         type="button"
         onClick={handleClick}
         disabled={loading}
         aria-busy={loading}
-        aria-label={tile ? action : undefined}
-        className={tile ? 'ds-btn-plain ds-btn-tile' : className}
+        className={className}
       >
         {loading ? (
-          <Loader2 className="w-5 h-5 animate-spin text-gray-700" />
+          <Loader2 className={cn(iconClassName, 'animate-spin text-gray-700')} />
         ) : (
           <svg
-            className="w-5 h-5 text-gray-900"
+            className={cn(iconClassName, 'text-gray-900')}
             viewBox="0 0 24 24"
             fill="currentColor"
             aria-hidden="true"
@@ -313,10 +315,10 @@ export function XAuthButton({
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z" />
           </svg>
         )}
-        {tile ? 'X' : loading ? 'Waiting for X…' : action}
+        {loading ? 'Waiting for X…' : action}
       </button>
       {loading && (
-        <div className={tile ? 'order-last col-span-full text-center' : 'mt-1.5 text-center'}>
+        <div className="mt-1.5 text-center">
           <button
             type="button"
             onClick={handleCancel}

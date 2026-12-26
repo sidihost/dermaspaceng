@@ -7,8 +7,7 @@ import { Loader2, ArrowLeft, HelpCircle } from 'lucide-react'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { commitAuthenticatedUser } from '@/lib/auth-cache'
-import { AuthArt } from '@/components/auth/auth-art'
-import { AuthButton, AuthSideArt, CodeRing } from '@/components/auth/auth-shell'
+import { AuthBand, AuthButton, AuthHeading, AuthSideArt, CodeRing } from '@/components/auth/auth-shell'
 import { SplitText } from '@/components/motion/split-text'
 
 /**
@@ -251,18 +250,23 @@ function TwoFactorForm() {
             </div>
           ) : (
             <>
-              <AuthArt scene="code" layout="band" className="mb-6 h-[clamp(72px,13svh,116px)] rounded-[20px] sm:h-[190px] lg:hidden" />
+              <AuthBand
+                scene="code"
+                plain={useBackupMode ? 'Enter your' : 'Two-factor'}
+                accentText={useBackupMode ? 'backup code' : 'code'}
+              />
+              <div className="h-7 lg:hidden" />
               <CodeRing
                 key={useBackupMode ? 'backup' : 'app'}
                 filled={code.length}
                 total={useBackupMode ? 8 : 6}
               />
               <div className="text-center mb-7">
-                <h1 className="text-2xl md:text-3xl font-bold text-gray-900 text-balance mb-3">
+                <AuthHeading className="mb-3 hidden text-3xl text-gray-900 lg:block">
                   <SplitText key={useBackupMode ? 'backup' : 'app'}>
-                    {useBackupMode ? 'Enter backup code' : 'Two-factor authentication'}
+                    {useBackupMode ? 'Enter your backup code' : 'Two-factor authentication'}
                   </SplitText>
-                </h1>
+                </AuthHeading>
                 <p className="text-[15px] text-gray-600 leading-relaxed text-pretty">
                   {useBackupMode
                     ? 'Enter one of your 8-character recovery codes (for example, A1B2-C3D4) to sign in.'

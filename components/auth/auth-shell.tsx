@@ -18,17 +18,24 @@ export function AccentTitle({
   plain,
   accentText,
   onDark,
+  inherit,
 }: {
   plain: string
   accentText: string
   onDark?: boolean
+  /** On the illustration, which sets its own accent colour. */
+  inherit?: boolean
 }) {
   return (
     <>
       <SplitText>{plain}</SplitText>{' '}
       <SplitText
         start={plain.length}
-        className={cn(accent.className, 'text-[1.12em]', onDark ? 'text-[#DCC3E6]' : 'text-[#7B2D8E]')}
+        className={cn(
+          accent.className,
+          'text-[1.12em]',
+          inherit ? 'text-[var(--accent)]' : onDark ? 'text-[#DCC3E6]' : 'text-[#7B2D8E]',
+        )}
       >
         {accentText}
       </SplitText>
@@ -36,49 +43,90 @@ export function AccentTitle({
   )
 }
 
-/** Phone and tablet: the logo, then a strip of the picture (`slim` on the longest page). */
-export function AuthBand({ scene, slim }: { scene: AuthSceneName; slim?: boolean }) {
+/** Phone and tablet: the logo on the left, the other account page on the right. */
+export function AuthTopBar({ href, label }: { href?: string; label?: string }) {
   return (
-    <div className="px-4 pt-4 sm:mx-auto sm:max-w-xl sm:pt-6 lg:hidden">
-      <Link href="/" className="flex justify-center" aria-label="Dermaspace home">
-        <img src={DERMASPACE_LOGO} alt="Dermaspace" className="h-8 w-auto" />
+    <div className="flex items-center justify-between lg:hidden">
+      <Link href="/" aria-label="Dermaspace home">
+        <img src={DERMASPACE_LOGO} alt="Dermaspace" className="-ml-2 h-9 w-auto" />
       </Link>
-      <AuthArt
-        scene={scene}
-        layout="band"
-        className={cn(
-          'mt-4 rounded-[20px]',
-          slim ? 'h-[clamp(64px,9.5svh,84px)] sm:h-[130px]' : 'h-[clamp(72px,13svh,116px)] sm:h-[190px]',
-        )}
-      />
+      {href && (
+        <Link
+          href={href}
+          className="-mr-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold text-[#7B2D8E] hover:underline focus-visible:outline-3 focus-visible:outline-[#C79BDB]"
+        >
+          {label}
+        </Link>
+      )}
     </div>
   )
 }
 
-const FACTS = [
-  ['12k+', 'Treatments'],
-  ['4.9', 'Avg rating'],
-  ['24/7', 'Derma AI'],
-]
+/** Phone and tablet: the heading on a strip of the picture (`slim` on the longest page). */
+export function AuthBand({
+  scene,
+  plain,
+  accentText,
+  slim,
+}: {
+  scene: AuthSceneName
+  plain: string
+  accentText: string
+  slim?: boolean
+}) {
+  return (
+    <AuthArt
+      scene={scene}
+      layout="band"
+      className={cn(
+        'mt-6 rounded-[22px] lg:hidden',
+        slim ? 'h-[clamp(80px,13svh,112px)] sm:h-[150px]' : 'h-[clamp(96px,calc(34svh_-_130px),152px)] sm:h-[190px]',
+      )}
+    >
+      <AuthHeading key={plain} className="flex max-w-[62%] flex-col text-[25px] leading-[1.1] sm:text-4xl">
+        <AccentTitle plain={plain} accentText={accentText} inherit />
+      </AuthHeading>
+    </AuthArt>
+  )
+}
+
+/** The page's heading. It is drawn once for phones and once for desktop; only one is ever shown. */
+export function AuthHeading({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <h1 tabIndex={-1} data-auth-heading className={cn('font-bold tracking-tight outline-none', className)}>
+      {children}
+    </h1>
+  )
+}
 
 /** Desktop side panel: the illustration over a solid caption block. */
-export function AuthPanel({ scene, children }: { scene: AuthSceneName; children: React.ReactNode }) {
+export function AuthPanel({
+  scene,
+  plain,
+  accentText,
+  line,
+  marks,
+}: {
+  scene: AuthSceneName
+  plain: string
+  accentText: string
+  line: string
+  marks?: React.ReactNode
+}) {
   return (
     <aside className="relative hidden bg-white lg:block">
       {/* Stays in view, whole, while a tall form scrolls beside it. */}
       <div className="sticky top-[68px] h-[calc(100vh-116px)] min-h-[600px] p-4 pl-0">
         <div className="flex h-full flex-col overflow-hidden rounded-[28px] bg-[#4A1458] text-white">
           <AuthArt scene={scene} layout="panel" className="min-h-0 flex-1" />
-          <div className="px-10 pb-9 pt-8 xl:px-12">
-            {children}
-            <dl className="mt-7 grid max-w-md grid-cols-3 gap-5 border-t border-white/15 pt-6">
-              {FACTS.map(([value, label]) => (
-                <div key={label} className="flex flex-col-reverse justify-end">
-                  <dt className="mt-1.5 text-xs text-white/75">{label}</dt>
-                  <dd className="text-2xl font-bold leading-none">{value}</dd>
-                </div>
-              ))}
-            </dl>
+          <div className="relative z-10 min-h-[212px] bg-[#4A1458] px-10 pb-9 pt-8 xl:px-12">
+            <div key={plain + accentText}>
+              <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
+                <AccentTitle plain={plain} accentText={accentText} onDark />
+              </h2>
+              <p className="ds-rise mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">{line}</p>
+            </div>
+            {marks && <div className="mt-6">{marks}</div>}
           </div>
         </div>
       </div>

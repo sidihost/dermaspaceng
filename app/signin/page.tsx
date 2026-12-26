@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Eye, EyeOff, Mail, Lock, Check, Fingerprint } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, Check, Fingerprint, ArrowLeft } from 'lucide-react'
 import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
 import { startAuthentication } from '@simplewebauthn/browser'
 import PageLoader from '@/components/shared/page-loader'
@@ -13,8 +13,12 @@ import {
   AccentTitle,
   AuthBand,
   AuthButton,
+  AuthHeading,
   AuthPanel,
+  AuthTopBar,
 } from '@/components/auth/auth-shell'
+import { AuthWelcome, useAuthShow } from '@/components/auth/auth-welcome'
+import { useAuthStep } from '@/components/auth/use-auth-step'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { clearCachedUser, commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
@@ -22,6 +26,13 @@ import { buildAppealHref, normalizePrefillEmail } from '@/lib/suspension-appeal-
 
 const SIGNIN_BOUNCE_KEY = 'ds.signinAutoRedirect'
 const SIGNIN_BOUNCE_WINDOW_MS = 4000
+
+const SIGNIN_PANEL = {
+  scene: 'signIn',
+  plain: 'Welcome',
+  accentText: 'back.',
+  line: 'Your bookings, gift cards and skin advice are right where you left them.',
+} as const
 
 function getRedirectSubtitle(target: string): string {
   if (target === '/complete-profile') return 'Redirecting to finish your profile...'
@@ -48,6 +59,14 @@ function SignInForm() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [showNoPasskeyModal, setShowNoPasskeyModal] = useState(false)
+
+  // Two screens: every way in, then email and password.
+  const [withEmail, setWithEmail] = useState(false)
+  const show = useAuthShow('signin', !withEmail && !isCheckingAuth)
+  useAuthStep(withEmail ? 1 : 0, (to) => {
+    setError('')
+    setWithEmail(to === 1)
+  })
 
   const [formData, setFormData] = useState({
     email: '',
@@ -389,6 +408,24 @@ function SignInForm() {
     email: effectiveSuspendedEmail,
   })
 
+  const signupHref = explicitRedirect
+    ? `/signup?redirect=${encodeURIComponent(explicitRedirect)}`
+    : '/signup'
+
+  const errorBox = error && (
+    <div role="alert" className="rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/5 p-3.5 text-sm text-[#7B2D8E]">
+      <p>{error}</p>
+      {/suspended/i.test(error) && (
+        <Link
+          href={appealHref}
+          className="mt-2 inline-block text-xs font-semibold text-[#7B2D8E] underline underline-offset-2 hover:text-[#5A1D6A]"
+        >
+          Submit an account appeal
+        </Link>
+      )}
+    </div>
+  )
+
   return (
     <>
     {/* Marketing header — desktop only on auth pages. Mobile keeps
@@ -398,49 +435,44 @@ function SignInForm() {
     <div className="hidden lg:block">
       <Header />
     </div>
-    {/* Mobile: clean full-bleed flow (no card chrome, maximum space
-        for thumbs). Desktop: a two-column layout — form on the left,
-        brand panel on the right — sitting under the marketing header. */}
-    <main className="min-h-svh lg:min-h-[calc(100vh-116px)] bg-white lg:grid lg:grid-cols-2">
-      <AuthBand scene="signIn" />
-      <section className="flex flex-col items-center bg-white px-4 pt-5 pb-6 sm:pt-8 sm:pb-12 lg:px-12 lg:py-6 lg:justify-center">
-      <div className="w-full max-w-sm">
-        {/* Flat bordered card shell on sm+; borderless native flow on mobile. */}
-        <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8">
-        <div className="text-center mb-5">
-          <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-            <AccentTitle plain="Sign" accentText="in" />
-          </h1>
-          <p className="mt-1.5 text-balance text-sm text-gray-600 leading-relaxed">
-            Good to see you again. Pick how you&apos;d like to continue.
-          </p>
-        </div>
-
-        {error && (
-          <div role="alert" className="mb-5 p-4 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E]">
-            <p>{error}</p>
-            {/suspended/i.test(error) && (
-              <Link
-                href={appealHref}
-                className="mt-2 inline-block text-xs font-semibold text-[#7B2D8E] underline underline-offset-2 hover:text-[#5A1D6A]"
-              >
-                Submit an account appeal
-              </Link>
-            )}
-          </div>
-        )}
-
-        {/* Social + passkey options up top: the fastest path for returning users. */}
-        <AuthMethods
-          mode="signin"
-          redirectTo={explicitRedirect || undefined}
-          onError={setError}
-          onSuspended={({ appealToken: tok, email: mail }) => {
-            if (tok) setAppealToken(tok)
-            if (mail) setSuspendedEmail(mail)
+    <main className="min-h-svh overflow-x-clip bg-white lg:grid lg:min-h-[calc(100vh-116px)] lg:grid-cols-2">
+      {!withEmail && (
+        <AuthWelcome
+          plain="Good to see"
+          accentText="you again."
+          line="Pick how you'd like to sign in."
+          show={show}
+          other={{ question: 'New here?', label: 'Sign up', href: signupHref }}
+          error={errorBox}
+          onUseEmail={() => {
+            setError('')
+            window.history.pushState({ ...window.history.state, dsStep: 1 }, '')
+            setWithEmail(true)
           }}
-          passkey={{ loading: passkeyLoading, onClick: handlePasskeySignIn }}
-        />
+        >
+          <AuthMethods
+            mode="signin"
+            redirectTo={explicitRedirect || undefined}
+            onError={setError}
+            onSuspended={({ appealToken: tok, email: mail }) => {
+              if (tok) setAppealToken(tok)
+              if (mail) setSuspendedEmail(mail)
+            }}
+            passkey={{ loading: passkeyLoading, onClick: handlePasskeySignIn }}
+          />
+        </AuthWelcome>
+      )}
+
+      {withEmail && (
+      <section className="mx-auto w-full max-w-[600px] px-5 pb-6 pt-4 sm:pt-6 lg:flex lg:max-w-[488px] lg:flex-col lg:justify-center lg:py-6">
+        <AuthTopBar href={signupHref} label="Sign up" />
+        <AuthBand scene="signIn" plain="Sign in" accentText="with email" />
+        <div className="ds-step mt-5 lg:mt-0">
+        <AuthHeading className="mb-6 hidden text-4xl text-gray-900 lg:block">
+          <AccentTitle plain="Sign in" accentText="with email" />
+        </AuthHeading>
+
+        {errorBox && <div className="mb-4">{errorBox}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -498,10 +530,37 @@ function SignInForm() {
               onError={() => setCaptchaToken('')}
             />
 
-            <AuthButton type="submit" disabled={isLoading} busy={isLoading}>
-              {isLoading ? 'Signing in…' : 'Sign in'}
-            </AuthButton>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.history.back()}
+                className="ds-btn-plain !w-auto !min-h-[48px] !gap-1.5 text-sm font-medium text-gray-700"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </button>
+              <AuthButton type="submit" disabled={isLoading} busy={isLoading} className="flex-1">
+                {isLoading ? 'Signing in…' : 'Sign in'}
+              </AuthButton>
+            </div>
           </form>
+
+          {/* Some passkeys can only be found by email, so this uses the one typed above. */}
+          <button
+            type="button"
+            onClick={handlePasskeySignIn}
+            disabled={passkeyLoading}
+            className="mx-auto mt-2 flex min-h-[44px] items-center gap-2 px-4 text-sm font-semibold text-[#7B2D8E] hover:underline disabled:opacity-60"
+          >
+            <Fingerprint className="h-4 w-4" />
+            {passkeyLoading ? 'Waiting for your passkey…' : 'Use a passkey instead'}
+          </button>
+        </div>
+      </section>
+      )}
+
+      <AuthPanel {...(withEmail ? { ...SIGNIN_PANEL } : show)} />
+    </main>
 
           {/* No Passkey Modal */}
           {showNoPasskeyModal && (
@@ -518,7 +577,13 @@ function SignInForm() {
                 </div>
 
                 <div className="space-y-3">
-                  <AuthButton type="button" onClick={() => setShowNoPasskeyModal(false)}>
+                  <AuthButton type="button" onClick={() => {
+                      setShowNoPasskeyModal(false)
+                      if (!withEmail) {
+                        window.history.pushState({ ...window.history.state, dsStep: 1 }, '')
+                        setWithEmail(true)
+                      }
+                    }}>
                     Sign in with Password
                   </AuthButton>
                   <p className="text-xs text-gray-500 text-center">
@@ -528,36 +593,6 @@ function SignInForm() {
               </div>
             </div>
           )}
-
-        </div>
-        {/* "New here?" sits *outside* the card — it's a secondary
-            navigation hint, not part of the sign-in action itself. */}
-        <p className="mt-5 sm:mt-6 text-center text-sm text-gray-600">
-          New here?{' '}
-          <Link
-            href={
-              explicitRedirect
-                ? `/signup?redirect=${encodeURIComponent(explicitRedirect)}`
-                : '/signup'
-            }
-            className="text-[#7B2D8E] font-medium hover:underline"
-          >
-            Create an account
-          </Link>
-        </p>
-      </div>
-      </section>
-
-      <AuthPanel scene="signIn">
-        <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-          <AccentTitle plain="Skincare," accentText="sorted." onDark />
-        </h2>
-        <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
-          Personalised treatments, expert dermatologists, and a regimen that fits your life — all in one
-          place.
-        </p>
-      </AuthPanel>
-    </main>
     </>
   )
 }

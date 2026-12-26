@@ -18,24 +18,91 @@ import {
   AuthBand,
   AuthButton,
   AuthButtonDisc,
+  AuthHeading,
   AuthPanel,
   AuthSideArt,
+  AuthTopBar,
 } from '@/components/auth/auth-shell'
+import { AuthWelcome, useAuthShow } from '@/components/auth/auth-welcome'
+import { useAuthStep } from '@/components/auth/use-auth-step'
 import type { AuthSceneName } from '@/components/auth/auth-art'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
 import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
 
-/** Short screens instead of one long form. The picture and the sign-up log follow along. */
+/** Every way in, then short screens instead of one long form. The picture and the sign-up log follow along. */
 const STEPS = [
-  { key: 'email', scene: 'details', logged: 'details' },
-  { key: 'name', scene: 'name', logged: 'details' },
-  { key: 'password', scene: 'code', logged: 'details' },
-  { key: 'about', scene: 'about', logged: 'gender' },
-  { key: 'terms', scene: 'terms', logged: 'terms' },
-] as const satisfies readonly { key: string; scene: AuthSceneName; logged: SignupStep }[]
+  {
+    key: 'welcome',
+    scene: 'glow',
+    logged: 'details',
+    title: ['Your best skin', 'starts here.'],
+    line: 'Book treatments and get skin advice.',
+  },
+  {
+    key: 'email',
+    scene: 'email',
+    logged: 'details',
+    title: ['Create your', 'account'],
+    line: <>A few details and you&apos;re in. We&apos;ll sort the rest.</>,
+  },
+  {
+    key: 'name',
+    scene: 'name',
+    logged: 'details',
+    title: ['Nice to', 'meet you'],
+    line: 'Your name, and a number we can reach you on.',
+  },
+  {
+    key: 'password',
+    scene: 'password',
+    logged: 'details',
+    title: ['Choose a', 'password'],
+    line: <>You&apos;ll use it with your email to sign in.</>,
+  },
+  {
+    key: 'about',
+    scene: 'about',
+    logged: 'gender',
+    title: ['One quick', 'thing'],
+    line: 'Pick what fits so we can personalize your experience.',
+  },
+  {
+    key: 'terms',
+    scene: 'terms',
+    logged: 'terms',
+    title: ['Terms &', 'Conditions'],
+    line: 'A quick look at the ground rules, then tap Sign up to create your account.',
+  },
+] as const satisfies readonly {
+  key: string
+  scene: AuthSceneName
+  logged: SignupStep
+  title: readonly [string, string]
+  line: React.ReactNode
+}[]
 
-type Step = 1 | 2 | 3 | 4 | 5
+/** The words beside the picture on a computer. */
+const panelFor = (step: Step) =>
+  step === 5
+    ? {
+        plain: 'Almost',
+        accentText: 'there.',
+        line: "A quick look at our terms, then tap Sign up. We'll email you a code to confirm your account and you're in.",
+      }
+    : step === 4
+      ? {
+          plain: 'Tell us',
+          accentText: 'about you.',
+          line: 'A few quick details so our therapists can tailor your visits, from skin type to the treatments you love.',
+        }
+      : {
+          plain: 'Welcome to a glow',
+          accentText: 'that lasts.',
+          line: 'Personalised treatments and a routine that fits your life.',
+        }
+
+type Step = 0 | 1 | 2 | 3 | 4 | 5
 
 /** Which step a refusal from the server is about, so the person lands where they can fix it. */
 function stepForServerError(message: string): Step | null {
@@ -137,14 +204,14 @@ function SignUpForm() {
   const [selectedCountry, setSelectedCountry] = useState(COUNTRY_CODES[0])
   const [showToast, setShowToast] = useState(false)
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
-  // Email, name, password, about you, terms. The account is only created on the last one.
-  const [step, setStep] = useState<Step>(1)
+  // Every way in, then email, name, password, about you, terms. The account is only created on the last one.
+  const [step, setStep] = useState<Step>(0)
   const [slide, setSlide] = useState(28)
-  const stepRef = useRef<Step>(1)
-  const reachedRef = useRef<Step>(1)
+  const stepRef = useRef<Step>(0)
+  const reachedRef = useRef<Step>(0)
   const errorAfterBackRef = useRef('')
   const createdRef = useRef(false)
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const show = useAuthShow('signup', step === 0 && !isCheckingAuth)
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [optOutMarketing, setOptOutMarketing] = useState(false)
 
@@ -175,7 +242,7 @@ function SignUpForm() {
   const socialRedirectingRef = useRef(false)
   const abandonSentRef = useRef(false)
   const latestStateRef = useRef({
-    step: 1 as Step,
+    step: 0 as Step,
     success: false,
     emailVerified: false,
     email: '',
@@ -250,11 +317,11 @@ function SignUpForm() {
     const from = stepRef.current
     const to = (from + 1) as Step
     trackSignupEvent({
-      step: STEPS[to - 1].logged,
+      step: STEPS[to].logged,
       eventType: 'step_completed',
       metadata: {
-        fromStep: STEPS[from - 1].key,
-        toStep: STEPS[to - 1].key,
+        fromStep: STEPS[from].key,
+        toStep: STEPS[to].key,
         countryCode: selectedCountry.code,
         hasPhone: Boolean(formData.phone.trim()),
         hasDob: Boolean(formData.dateOfBirth),
@@ -349,12 +416,12 @@ function SignUpForm() {
       abandonSentRef.current = true
       const currentStep: SignupStep = s.success
         ? 'verify_email'
-        : STEPS[s.step - 1].logged
+        : STEPS[s.step].logged
       trackSignupEvent(
         {
           step: currentStep,
           eventType: 'abandoned',
-          metadata: s.success ? undefined : { field: STEPS[s.step - 1].key },
+          metadata: s.success ? undefined : { field: STEPS[s.step].key },
         },
         { beacon: true },
       )
@@ -369,44 +436,20 @@ function SignUpForm() {
 
   // Each step is a browser history entry, so the phone's Back button goes back one
   // step with everything still filled in, instead of leaving the page.
-  useEffect(() => {
-    window.history.replaceState({ ...window.history.state, dsStep: 1 }, '')
-    const onPop = (e: PopStateEvent) => {
-      const wanted = e.state?.dsStep
-      if (typeof wanted !== 'number') return
-      const to = Math.min(wanted, reachedRef.current) as Step
-      const from = stepRef.current
-      if (to < from && !createdRef.current) {
-        trackSignupEvent({
-          step: STEPS[to - 1].logged,
-          eventType: 'step_back',
-          metadata: { fromStep: STEPS[from - 1].key, toStep: STEPS[to - 1].key },
-        })
-      }
-      setError(errorAfterBackRef.current)
-      errorAfterBackRef.current = ''
-      showStep(to)
+  useAuthStep(step, (wanted) => {
+    const to = Math.min(wanted, reachedRef.current) as Step
+    const from = stepRef.current
+    if (to < from && !createdRef.current) {
+      trackSignupEvent({
+        step: STEPS[to].logged,
+        eventType: 'step_back',
+        metadata: { fromStep: STEPS[from].key, toStep: STEPS[to].key },
+      })
     }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Put the cursor in the first empty field on a computer. On a touch screen only
-  // the heading takes focus, so the keyboard does not jump up over the new step.
-  const firstStepRender = useRef(true)
-  useEffect(() => {
-    if (firstStepRender.current) {
-      firstStepRender.current = false
-      return
-    }
-    const form = headingRef.current?.closest('[data-signup-step]')
-    const empty = window.matchMedia('(hover: hover)').matches
-      ? Array.from(form?.querySelectorAll<HTMLInputElement>('input:not([tabindex="-1"])') ?? []).find((i) => !i.value)
-      : null
-    ;(empty ?? headingRef.current)?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [step])
+    setError(errorAfterBackRef.current)
+    errorAfterBackRef.current = ''
+    showStep(to)
+  })
 
   if (isCheckingAuth) {
     return <PageLoader />
@@ -436,7 +479,7 @@ function SignUpForm() {
   const reject = (errorCode: string, field: string, message: string) => {
     setError(message)
     trackSignupEvent({
-      step: STEPS[step - 1].logged,
+      step: STEPS[step].logged,
       eventType: 'validation_error',
       errorCode,
       errorMessage: message,
@@ -580,9 +623,9 @@ function SignUpForm() {
       }
 
       setSuccess(true)
-      // Fold the steps away, so Back from the next page is one tap, not five.
+      // Fold the steps away, so Back from the next page is one tap, not six.
       createdRef.current = true
-      backTo(1)
+      backTo(0)
       setResendCooldown(30)
     } catch {
       const msg = 'Something went wrong. Please try again.'
@@ -685,9 +728,12 @@ function SignUpForm() {
     if (emailVerified) {
       return (
         <div className="relative min-h-svh bg-white">
-          <AuthSideArt scene="signIn" />
-          <AuthBand scene="signIn" />
-          <div className="flex justify-center px-4 pb-6 pt-8 lg:mr-[50%] lg:min-h-svh lg:items-center">
+          <AuthSideArt scene="done" />
+          <div className="mx-auto max-w-[600px] px-5 pt-4 sm:pt-6 lg:hidden">
+            <AuthTopBar />
+            <AuthBand scene="done" plain="Email" accentText="verified" />
+          </div>
+          <div className="flex justify-center px-5 pb-6 pt-8 lg:mr-[50%] lg:min-h-svh lg:items-center">
           <div className="max-w-sm w-full text-center">
             <Link href="/" className="mb-6 hidden lg:inline-block" aria-label="Dermaspace home">
               <img
@@ -699,7 +745,7 @@ function SignUpForm() {
             <div className="ds-pop w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
               <Check className="w-8 h-8 text-[#7B2D8E]" strokeWidth={2.5} />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-3"><AccentTitle plain="Email" accentText="verified" /></h1>
+            <h1 className="mb-3 hidden text-3xl font-bold text-gray-900 lg:block"><AccentTitle plain="Email" accentText="verified" /></h1>
             <p className="text-gray-600 mb-8">
               <strong>{formData.email}</strong> has been confirmed. Your account is ready.
             </p>
@@ -719,8 +765,11 @@ function SignUpForm() {
     return (
       <div className="relative min-h-svh bg-white">
         <AuthSideArt scene="code" />
-          <AuthBand scene="code" />
-        <div className="flex justify-center px-4 pb-6 pt-8 lg:mr-[50%] lg:min-h-svh lg:items-center">
+        <div className="mx-auto max-w-[600px] px-5 pt-4 sm:pt-6 lg:hidden">
+          <AuthTopBar />
+          <AuthBand scene="code" plain="Enter your" accentText="code" />
+        </div>
+        <div className="flex justify-center px-5 pb-6 pt-7 lg:mr-[50%] lg:min-h-svh lg:items-center">
         <div className="max-w-sm w-full">
           <div className="text-center">
             <Link href="/" className="mb-6 hidden lg:inline-block" aria-label="Dermaspace home">
@@ -733,7 +782,7 @@ function SignUpForm() {
             <div className="ds-pop w-16 h-16 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-6">
               <Mail className="w-8 h-8 text-[#7B2D8E]" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-3"><AccentTitle plain="Enter your" accentText="code" /></h1>
+            <h1 className="mb-3 hidden text-3xl font-bold text-gray-900 lg:block"><AccentTitle plain="Enter your" accentText="code" /></h1>
             <p className="text-gray-600 mb-8">
               We sent a 6-digit code to <strong>{formData.email}</strong>.
               Enter it below to verify and finish signing in.
@@ -821,6 +870,9 @@ function SignUpForm() {
                   metadata: { fromStep: 'verify_email', toStep: 'details' },
                 })
                 createdRef.current = false
+                setError('')
+                window.history.pushState({ ...window.history.state, dsStep: 1 }, '')
+                showStep(1)
                 setSuccess(false)
                 setOtp('')
                 setOtpError('')
@@ -837,6 +889,16 @@ function SignUpForm() {
     )
   }
 
+  const signinHref = explicitRedirect
+    ? `/signin?redirect=${encodeURIComponent(explicitRedirect)}`
+    : '/signin'
+
+  const errorBox = error && (
+    <div role="alert" className="rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/5 p-3.5 text-sm text-[#7B2D8E]">
+      {error}
+    </div>
+  )
+
   return (
     <>
     {/* Marketing header — desktop only on auth pages. Same pattern
@@ -845,63 +907,17 @@ function SignUpForm() {
     <div className="hidden lg:block">
       <Header />
     </div>
-    {/* Mirrors /signin exactly — clean mobile, two-column desktop
-        with a step-aware brand panel on the right. */}
-    <main className="min-h-svh lg:min-h-[calc(100vh-116px)] bg-white lg:grid lg:grid-cols-2">
-      <AuthBand scene={STEPS[step - 1].scene} slim={step === 5} />
-      <section className="flex flex-col items-center overflow-x-clip bg-white px-4 pt-5 pb-6 sm:pt-8 sm:pb-12 lg:px-12 lg:py-6 lg:justify-center">
-      <div className="w-full max-w-sm">
-        <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8 lg:min-h-[32.75rem]">
-        <div
-          className="ds-progress mb-5 flex gap-1.5"
-          role="progressbar"
-          aria-valuenow={step}
-          aria-valuemin={1}
-          aria-valuemax={STEPS.length}
-          aria-label={`Step ${step} of ${STEPS.length}`}
+    <main className="min-h-svh overflow-x-clip bg-white lg:grid lg:min-h-[calc(100vh-116px)] lg:grid-cols-2">
+      {step === 0 && (
+        <AuthWelcome
+          plain={STEPS[0].title[0]}
+          accentText={STEPS[0].title[1]}
+          line={STEPS[0].line}
+          show={show}
+          other={{ question: 'Already have an account?', label: 'Sign in', href: signinHref }}
+          error={errorBox}
+          onUseEmail={nextStep}
         >
-          {STEPS.map((s, i) => (
-            <span key={s.key} data-done={i < step} />
-          ))}
-        </div>
-
-        <div
-          key={step}
-          data-signup-step={STEPS[step - 1].key}
-          className="ds-step"
-          style={{ '--from': `${slide}px` } as React.CSSProperties}
-        >
-        <div className={`text-center ${step === 5 ? 'mb-4' : 'mb-5'}`}>
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight outline-none"
-          >
-            {step === 1 && <AccentTitle plain="Create your" accentText="account" />}
-            {step === 2 && <AccentTitle plain="Nice to" accentText="meet you" />}
-            {step === 3 && <AccentTitle plain="Choose a" accentText="password" />}
-            {step === 4 && <AccentTitle plain="One quick" accentText="thing" />}
-            {step === 5 && <AccentTitle plain="Terms &" accentText="Conditions" />}
-          </h1>
-          <p className="mt-1.5 text-balance text-sm text-gray-600 leading-relaxed">
-            {step === 1 && <>A few details and you&apos;re in. We&apos;ll sort the rest.</>}
-            {step === 2 && 'Your name, and a number we can reach you on.'}
-            {step === 3 && <>You&apos;ll use it with your email to sign in.</>}
-            {step === 4 && 'Pick what fits so we can personalize your experience.'}
-            {step === 5 && 'A quick look at the ground rules, then tap Sign up to create your account.'}
-          </p>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-5 p-4 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E]"
-          >
-            {error}
-          </div>
-        )}
-
-        {step === 1 && (
           <AuthMethods
             mode="signup"
             redirectTo={explicitRedirect || undefined}
@@ -925,7 +941,45 @@ function SignUpForm() {
               })
             }}
           />
-        )}
+        </AuthWelcome>
+      )}
+
+      {step > 0 && (
+      <section className="mx-auto w-full max-w-[600px] px-5 pb-6 pt-4 sm:pt-6 lg:flex lg:max-w-[488px] lg:flex-col lg:justify-center lg:py-6">
+        <AuthTopBar href={signinHref} label="Sign in" />
+        <AuthBand
+          scene={STEPS[step].scene}
+          plain={STEPS[step].title[0]}
+          accentText={STEPS[step].title[1]}
+          slim={step === 5}
+        />
+        <div
+          className={`ds-progress flex gap-1.5 lg:mb-7 lg:mt-0 ${step === 5 ? 'my-3.5' : 'my-4'}`}
+          role="progressbar"
+          aria-valuenow={step}
+          aria-valuemin={1}
+          aria-valuemax={STEPS.length - 1}
+          aria-label={`Step ${step} of ${STEPS.length - 1}`}
+        >
+          {STEPS.slice(1).map((s, i) => (
+            <span key={s.key} data-done={i < step} />
+          ))}
+        </div>
+
+        <div
+          key={step}
+          data-signup-step={STEPS[step].key}
+          className="ds-step lg:min-h-[25rem]"
+          style={{ '--from': `${slide}px` } as React.CSSProperties}
+        >
+        <AuthHeading className="mb-2 hidden text-4xl text-gray-900 lg:block">
+          <AccentTitle plain={STEPS[step].title[0]} accentText={STEPS[step].title[1]} />
+        </AuthHeading>
+        <p className={`text-pretty text-[15px] leading-relaxed text-gray-600 ${step === 5 ? 'mb-3.5 !text-sm !leading-normal max-lg:[@media(max-height:700px)]:hidden' : 'mb-5'}`}>
+          {STEPS[step].line}
+        </p>
+
+        {errorBox && <div className="mb-4">{errorBox}</div>}
 
         {step < 5 && (
         <form onSubmit={handleContinue} className="space-y-4">
@@ -1156,7 +1210,7 @@ function SignUpForm() {
           )}
 
           <div className="flex items-center gap-3 pt-1">
-            {step > 1 && <BackButton onClick={() => backTo((step - 1) as Step)} />}
+            <BackButton onClick={() => backTo((step - 1) as Step)} />
             <AuthButton type="submit" disabled={step === 4 && !formData.gender} className="flex-1">
               Continue
             </AuthButton>
@@ -1259,65 +1313,11 @@ function SignUpForm() {
           </div>
         )}
         </div>
-        </div>
-        {/* Sits outside the card — secondary navigation, not part of
-            the sign-up action itself. */}
-        <p className="mt-5 sm:mt-6 text-center text-sm text-gray-600">
-          Already have an account?{' '}
-          <Link
-            href={
-              explicitRedirect
-                ? `/signin?redirect=${encodeURIComponent(explicitRedirect)}`
-                : '/signin'
-            }
-            className="text-[#7B2D8E] font-medium hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
-      </div>
       </section>
+      )}
 
       {/* The picture and headline follow the steps. */}
-      <AuthPanel scene={STEPS[step - 1].scene}>
-          <div key={STEPS[step - 1].logged}>
-            {step <= 3 && (
-              <>
-                <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-                  <AccentTitle plain="Welcome to a glow" accentText="that lasts." onDark />
-                </h2>
-                <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
-                  Create your account to unlock personalised treatments,
-                  expert dermatologists, and a regimen that fits your
-                  life.
-                </p>
-              </>
-            )}
-            {step === 4 && (
-              <>
-                <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-                  <AccentTitle plain="Tell us" accentText="about you." onDark />
-                </h2>
-                <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
-                  A few quick details so our therapists can tailor your
-                  visits — from skin type to the treatments you love.
-                </p>
-              </>
-            )}
-            {step === 5 && (
-              <>
-                <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
-                  <AccentTitle plain="Almost" accentText="there." onDark />
-                </h2>
-                <p className="mt-3 max-w-md text-pretty text-base leading-relaxed text-white/85">
-                  A quick look at our terms, then tap Sign up — we&apos;ll
-                  email you a code to confirm your account and you&apos;re
-                  in.
-                </p>
-              </>
-            )}
-          </div>
-      </AuthPanel>
+      <AuthPanel {...(step === 0 ? show : { scene: STEPS[step].scene, ...panelFor(step) })} />
     </main>
     </>
   )

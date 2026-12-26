@@ -37,7 +37,7 @@ export function StaySignedIn({ target, account, days }: { target: string; accoun
 
   return (
     <div className="relative min-h-svh overflow-hidden bg-white">
-      <AuthSideArt scene="signIn" />
+      <AuthSideArt scene="hello" />
       <div className="lg:mr-[50%]">
         <main
           className="ds-stay relative mx-auto flex min-h-svh w-full max-w-sm flex-col items-center px-5 pb-8 pt-7 text-center lg:justify-center lg:pt-8"
@@ -53,9 +53,9 @@ export function StaySignedIn({ target, account, days }: { target: string; accoun
           {account && <p className="mt-2 max-w-full truncate text-[15px] text-gray-600">{account}</p>}
 
           <AuthArt
-            scene="signIn"
+            scene="hello"
             layout="arch"
-            className="ds-arch mb-6 mt-6 h-[212px] w-[188px] rounded-[94px_94px_20px_20px] lg:hidden"
+            className="ds-arch my-[clamp(12px,2.6svh,24px)] aspect-[188/212] h-[clamp(132px,25svh,212px)] rounded-[94px_94px_20px_20px] lg:hidden"
           />
 
           <p className="text-pretty text-[15px] leading-relaxed text-gray-600 lg:mt-6">
