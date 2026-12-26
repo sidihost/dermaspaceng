@@ -26,7 +26,7 @@ import {
 import { AuthWelcome, useAuthShow } from '@/components/auth/auth-welcome'
 import { useAuthStep } from '@/components/auth/use-auth-step'
 import type { AuthSceneName } from '@/components/auth/auth-art'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { useCurrentLegalState } from '@/hooks/use-current-legal'
 import { commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
 import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
 
@@ -212,6 +212,7 @@ function SignUpForm() {
   const errorAfterBackRef = useRef('')
   const createdRef = useRef(false)
   const show = useAuthShow('signup', step === 0 && !isCheckingAuth)
+  const { legalState } = useCurrentLegalState()
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [optOutMarketing, setOptOutMarketing] = useState(false)
 
@@ -606,7 +607,7 @@ function SignUpForm() {
           phone: formData.phone ? `${selectedCountry.dial}${formData.phone}` : '',
           countryCode: selectedCountry.code,
           captchaToken,
-          acceptedLegalVersion: CURRENT_LEGAL_VERSION,
+          acceptedLegalVersion: legalState.acceptanceVersion,
           optOutMarketing,
           attemptId: getAttemptId(),
         })

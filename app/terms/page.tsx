@@ -1,4 +1,10 @@
 import { Metadata } from "next"
+import { notFound } from "next/navigation"
+import { CURRENT_LEGAL_VERSION } from "@/lib/legal"
+import { getPublishedPolicy } from "@/lib/policy-store"
+import PublishedPolicyDocument from "@/components/legal/policy-document"
+
+export const dynamic = "force-dynamic"
 import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import LegalShell, { type LegalSection } from "@/components/legal/legal-shell"
@@ -318,7 +324,36 @@ const sections: LegalSection[] = [
   },
 ]
 
-export default function TermsPage() {
+export default async function TermsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ version?: string | string[] }>
+} = {}) {
+  const query = await searchParams
+  const explicitVersion = query?.version
+  if (explicitVersion !== undefined && (typeof explicitVersion !== "string" || !explicitVersion)) {
+    notFound()
+  }
+  const baseline = explicitVersion === CURRENT_LEGAL_VERSION
+  const policy = baseline ? null : await getPublishedPolicy(explicitVersion as string | undefined)
+  if (explicitVersion !== undefined && !baseline && !policy) notFound()
+  if (policy) {
+    const document = policy.documents.find((document) => document.slug === "terms")
+    if (!document) notFound()
+    return (
+      <main>
+        <Header />
+        <PublishedPolicyDocument
+          document={document}
+          policy={policy}
+          subtitle="The rules of the road when you book a treatment, top up your wallet, redeem a gift card, or chat with Derma AI."
+          kicker="Legal"
+        />
+        <Footer />
+      </main>
+    )
+  }
+  // No publication (including missing policy tables): original JSX, unchanged.
   return (
     <main>
       <Header />
