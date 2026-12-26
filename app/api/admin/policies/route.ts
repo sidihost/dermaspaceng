@@ -36,7 +36,16 @@ export async function POST(request: NextRequest) {
   const user = await operator()
   if (!user) return response({ error: 'Super admin access required.' }, 403)
   // Authenticated service-email actions must originate from this admin app.
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
+  // Next can normalize nextUrl to the bind host (0.0.0.0) behind a proxy.
+  // Browser Host is the actual destination and cannot be changed by a
+  // cross-origin form/fetch. Do not trust an arbitrary forwarded-host header.
+  let sameOrigin = false
+  try {
+    const origin = new URL(request.headers.get('origin') ?? '')
+    sameOrigin = ['http:', 'https:'].includes(origin.protocol) &&
+      origin.host === request.headers.get('host')
+  } catch { /* Missing / malformed origin is not an editor action. */ }
+  if (!sameOrigin) {
     return response({ error: 'Please use the policy editor on this site.' }, 403)
   }
   try {

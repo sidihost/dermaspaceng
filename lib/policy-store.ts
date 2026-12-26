@@ -5,14 +5,18 @@ import type { PolicyDeliveryCounts, PolicyDraftInput, PolicyVersion } from './po
 
 type Row = {
   id: string; version: string; revision: number; status: 'draft' | 'published'
-  documents: PolicyVersion['documents']; summary: string; effective_date: string
+  documents: PolicyVersion['documents']; summary: string; effective_date: string | Date
   require_acceptance: boolean; created_at: string; published_at: string | null
+}
+/** Neon/pg decodes DATE as Date in Node; adapters may return ISO strings. */
+function dateOnly(value: string | Date): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10)
 }
 function unpack(row: Row): PolicyVersion {
   return {
     id: row.id, version: row.version, revision: row.revision, status: row.status,
     documents: row.documents, summary: row.summary,
-    effectiveDate: String(row.effective_date).slice(0, 10),
+    effectiveDate: dateOnly(row.effective_date),
     requireAcceptance: row.require_acceptance,
     createdAt: new Date(row.created_at).toISOString(),
     publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
@@ -33,8 +37,8 @@ export async function getPublishedPolicy(version?: string): Promise<PolicyVersio
   if (version === CURRENT_LEGAL_VERSION) return null
   try {
     const { rows } = version
-      ? await query<Row>("SELECT * FROM policy_versions WHERE status = 'published' AND version = $1 LIMIT 1", [version])
-      : await query<Row>("SELECT * FROM policy_versions WHERE status = 'published' ORDER BY publication_number DESC LIMIT 1")
+      ? await query<Row>("SELECT *, effective_date::text AS effective_date FROM policy_versions WHERE status = 'published' AND version = $1 LIMIT 1", [version])
+      : await query<Row>("SELECT *, effective_date::text AS effective_date FROM policy_versions WHERE status = 'published' ORDER BY publication_number DESC LIMIT 1")
     return rows[0] ? unpack(rows[0]) : null
   } catch (error) {
     if (missingTable(error)) return null
@@ -51,7 +55,7 @@ export async function getCurrentLegalState() {
   }
   try {
     // A single statement snapshot keeps the displayed and required versions consistent.
-    const { rows } = await query<Row>(`SELECT * FROM policy_versions WHERE status = 'published'
+    const { rows } = await query<Row>(`SELECT *, effective_date::text AS effective_date FROM policy_versions WHERE status = 'published'
       AND (publication_number = (SELECT MAX(publication_number) FROM policy_versions WHERE status = 'published')
         OR publication_number = (SELECT MAX(publication_number) FROM policy_versions WHERE status = 'published' AND require_acceptance))
       ORDER BY publication_number DESC`)
@@ -61,7 +65,7 @@ export async function getCurrentLegalState() {
     return {
       version: latest.version, acceptanceVersion: required?.version ?? CURRENT_LEGAL_VERSION,
       effectiveDate: latest.effectiveDate, summary: latest.summary, requireAcceptance: latest.requireAcceptance,
-      acceptanceEffectiveDate: required ? String(required.effective_date).slice(0, 10) : CURRENT_LEGAL_VERSION,
+      acceptanceEffectiveDate: required ? dateOnly(required.effective_date) : CURRENT_LEGAL_VERSION,
       acceptanceSummary: required?.summary ?? '',
     }
   } catch (error) {
@@ -83,13 +87,13 @@ export async function getPolicyDeliveryCounts(id: string): Promise<PolicyDeliver
   return counts
 }
 export async function listPolicyVersions(): Promise<PolicyVersion[]> {
-  const { rows } = await query<Row>('SELECT * FROM policy_versions ORDER BY created_at DESC LIMIT 200')
+  const { rows } = await query<Row>('SELECT *, effective_date::text AS effective_date FROM policy_versions ORDER BY created_at DESC')
   return Promise.all(rows.map(async row => ({
     ...unpack(row), ...(row.status === 'published' ? { delivery: await getPolicyDeliveryCounts(row.id) } : {}),
   })))
 }
 export async function getPolicyById(id: string): Promise<PolicyVersion | null> {
-  const { rows } = await query<Row>('SELECT * FROM policy_versions WHERE id = $1', [id])
+  const { rows } = await query<Row>('SELECT *, effective_date::text AS effective_date FROM policy_versions WHERE id = $1', [id])
   return rows[0] ? unpack(rows[0]) : null
 }
 export async function savePolicyDraft(input: PolicyDraftInput, actor: string): Promise<PolicyVersion> {
@@ -98,9 +102,9 @@ export async function savePolicyDraft(input: PolicyDraftInput, actor: string): P
   const { rows } = input.id
     ? await query<Row>(`UPDATE policy_versions SET documents = $1::jsonb, summary = $2, effective_date = $3::date,
         require_acceptance = $4, revision = revision + 1, updated_at = NOW()
-        WHERE id = $5 AND revision = $6 AND status = 'draft' RETURNING *`, [...params, input.revision])
+        WHERE id = $5 AND revision = $6 AND status = 'draft' RETURNING *, effective_date::text AS effective_date`, [...params, input.revision])
     : await query<Row>(`INSERT INTO policy_versions (documents, summary, effective_date, require_acceptance, id, version, created_by)
-        VALUES ($1::jsonb, $2, $3::date, $4, $5, $6, $7) RETURNING *`, [...params, `policy-${id}`, actor])
+        VALUES ($1::jsonb, $2, $3::date, $4, $5, $6, $7) RETURNING *, effective_date::text AS effective_date`, [...params, `policy-${id}`, actor])
   if (!rows[0]) throw new Error('This draft changed or was published. Reload before saving.')
   return unpack(rows[0])
 }

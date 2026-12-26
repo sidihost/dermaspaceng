@@ -18,7 +18,7 @@ import { invalidateUserMe } from '@/lib/redis'
  * from silently accepting a newer publication. Older clients may omit it.
  *
  * Body shape:
- *   { surface?: 'signup' | 'dashboard-gate' | 'admin' | string }
+ *   { surface?: 'signup' | 'dashboard-gate' | 'admin' | string, version?: string }
  * `surface` is purely a tag we keep for analytics — it tells us
  * where in the app the user accepted from. Omitted/invalid values
  * are clamped to 'unknown' to keep the audit trail tidy.
@@ -37,7 +37,10 @@ export async function POST(request: Request) {
     const sessions = await sql`
       SELECT s.user_id
       FROM sessions s
+      JOIN users u ON u.id = s.user_id
       WHERE s.id = ${sessionId} AND s.expires_at > NOW()
+        AND COALESCE(to_jsonb(u)->>'is_active', 'true') <> 'false'
+        AND to_jsonb(u)->>'deleted_at' IS NULL
       LIMIT 1
     `
     if (sessions.length === 0) {
@@ -69,24 +72,20 @@ export async function POST(request: Request) {
       (h.get('x-forwarded-for') || '').split(',')[0]?.trim() || null
     const ua = h.get('user-agent') || null
 
-    // Persist on the user row so the gate read in /api/auth/me is
-    // a single column lookup. NOW() is captured server-side — never
-    // trust client-supplied timestamps for compliance writes.
+    // One SQL statement atomically updates the account and audit trail.
+    // An audit insertion failure must never mark the account accepted.
     await sql`
-      UPDATE users
-      SET legal_accepted_version = ${acceptanceVersion},
-          legal_accepted_at      = NOW()
-      WHERE id = ${userId}
-    `
-
-    // Append-only audit row. ON CONFLICT (user_id, version) keeps
-    // the log clean if the user ever ends up POSTing twice (e.g.
-    // double-tapping the button before the first request returns).
-    await sql`
+      WITH accepted AS (
+        UPDATE users
+        SET legal_accepted_version = ${acceptanceVersion},
+            legal_accepted_at      = NOW()
+        WHERE id = ${userId}
+        RETURNING id
+      )
       INSERT INTO legal_acceptance_log
         (user_id, version, surface, ip_address, user_agent)
-      VALUES
-        (${userId}, ${acceptanceVersion}, ${surface}, ${ip}, ${ua})
+      SELECT id, ${acceptanceVersion}, ${surface}, ${ip}, ${ua}
+      FROM accepted
       ON CONFLICT (user_id, version) DO NOTHING
     `
 

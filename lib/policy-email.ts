@@ -1,5 +1,5 @@
 import { getEmailTemplate } from './email'
-import type { EmailBanner } from './email-banner'
+import { renderEmailButton } from './email-banner'
 import { resolveEmailSender } from './email-senders'
 import { sendTransactionalEmail } from './email-transport'
 import { resolveEmailOrigin } from './email-url'
@@ -33,6 +33,7 @@ export function renderPolicyUpdateEmail(input: PolicyUpdateEmailInput): string {
   const action = input.requireAcceptance
     ? 'Please review the updated policies and accept them when prompted in your Dermaspace account.'
     : 'No action is required. You can review the updated policies at any time.'
+  const reviewUrl = input.requireAcceptance ? escapeHtml(`${origin}/dashboard`) : url('terms')
   const content = `
     ${input.isTest ? '<p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#595959;"><strong>Draft test</strong> — policy links become available after publication.</p>' : ''}
     <h1 style="margin:0 0 20px;font-size:24px;line-height:1.25;color:#1c1e21;">Our policies are being updated</h1>
@@ -42,7 +43,7 @@ export function renderPolicyUpdateEmail(input: PolicyUpdateEmailInput): string {
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;overflow-wrap:anywhere;">${escapeHtml(input.summary).replace(/\r?\n/g, '<br />')}</p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;"><strong>Effective date:</strong> ${escapeHtml(effectiveDate)}</p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">${action}</p>
-    <p style="margin:0 0 24px;"><a href="${url('terms')}" style="display:inline-block;background:#7B2D8E;color:#ffffff;padding:12px 20px;font-size:15px;line-height:1.4;font-weight:600;text-decoration:none;">${input.requireAcceptance ? 'Review &amp; accept policies' : 'Review updated policies'}</a></p>
+    ${renderEmailButton(reviewUrl, input.requireAcceptance ? 'Review &amp; accept policies' : 'Review updated policies', origin)}
     <h2 style="margin:0 0 12px;font-size:18px;line-height:1.4;color:#1c1e21;">Read the full policies</h2>
     <p style="margin:0 0 12px;font-size:15px;line-height:1.6;"><a href="${url('terms')}" style="color:#7B2D8E;text-decoration:underline;">Terms of Service</a></p>
     <p style="margin:0 0 12px;font-size:15px;line-height:1.6;"><a href="${url('privacy')}" style="color:#7B2D8E;text-decoration:underline;">Privacy Policy</a></p>
@@ -51,7 +52,7 @@ export function renderPolicyUpdateEmail(input: PolicyUpdateEmailInput): string {
     <p style="margin:0;font-size:13px;line-height:1.6;color:#595959;">This is a service notice about your Dermaspace account, not a marketing email. You are receiving it regardless of your marketing preferences.</p>`
 
   return getEmailTemplate(content, {
-    banner: 'policy' as EmailBanner,
+    banner: 'policy',
     emailTitle: 'Dermaspace policy update',
     preheader: `Our policies take effect on ${effectiveDate}. ${input.requireAcceptance ? 'Please review and accept.' : 'No action required.'}`,
     sender: 'general',

@@ -17,6 +17,10 @@ CREATE TABLE user_preferences (
   avatar_intro_dismissed BOOLEAN DEFAULT TRUE, notifications BOOLEAN DEFAULT TRUE
 );
 CREATE TABLE app_settings (key TEXT PRIMARY KEY, value JSONB);
+-- Existing application toggle: keep visual policy proof free of unrelated
+-- seasonal toast/confetti while preserving the actual shared application UI.
+INSERT INTO app_settings(key,value) VALUES
+  ('christmas_animation','{"enabled":false,"intensity":"gentle"}'::jsonb);
 INSERT INTO users (id,email,first_name,last_name,role,is_super_admin,username) VALUES
   ('00000000-0000-0000-0000-000000000001','policy-admin@dermaspaceng.com','Policy','Admin','admin',TRUE,'policy-admin'),
   ('00000000-0000-0000-0000-000000000002','policy-member@dermaspaceng.com','Amina','Fixture','user',FALSE,'policy-member'),

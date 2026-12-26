@@ -101,6 +101,15 @@ export function LegalAcceptanceModal({
 }: Props) {
   const { legalState: currentLegalState, isLoading: legalLoading, refresh } = useCurrentLegalState()
   const legalState = suppliedLegalState ?? currentLegalState
+  // Legacy highlights summarize the original pack only. Never present them as
+  // promises about newly edited documents; the admin's actual change summary
+  // and immutable full-text links are the source of truth for publications.
+  const cards = legalState.acceptanceSummary ? LEGAL_CARDS.map((card) => ({
+    ...card,
+    title: card.cta.replace(/^Read the full /, ''),
+    intro: 'Read the full document for this published version before accepting the policy pack.',
+    highlights: [] as string[],
+  })) : LEGAL_CARDS
   const [index, setIndex] = useState(0)
   const [seenLast, setSeenLast] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -228,13 +237,13 @@ export function LegalAcceptanceModal({
           </span>
           {/* Pagination dots — also act as click targets */}
           <div className="flex items-center gap-1.5" role="tablist" aria-label="Document">
-            {LEGAL_CARDS.map((_, i) => (
+            {cards.map((_, i) => (
               <button
                 key={i}
                 type="button"
                 role="tab"
                 aria-selected={i === index}
-                aria-label={`Go to ${LEGAL_CARDS[i].title}`}
+                aria-label={`Go to ${cards[i].title}`}
                 onClick={() => setIndex(i)}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
                   i === index ? 'w-6 bg-[#7B2D8E]' : 'w-1.5 bg-[#7B2D8E]/25 hover:bg-[#7B2D8E]/45'
@@ -265,7 +274,7 @@ export function LegalAcceptanceModal({
           className="flex w-full transition-transform duration-300 ease-out"
           style={{ transform: `translateX(-${index * 100}%)` }}
         >
-          {LEGAL_CARDS.map((card) => {
+          {cards.map((card) => {
             const Icon = CARD_ICONS[card.id]
             return (
               <article

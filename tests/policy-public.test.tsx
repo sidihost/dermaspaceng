@@ -179,7 +179,8 @@ test('accept stamps required version, not latest notify-only publication', async
   const response = await POST(acceptRequest({ surface: 'dashboard-gate', version: required }))
   assert.equal(response.status, 200)
   assert.equal((await response.json()).version, required)
-  assert.equal(writes.length, 2)
+  assert.equal(writes.length, 1)
+  assert.match(writes[0].query, /WITH accepted AS[\s\S]*UPDATE users[\s\S]*INSERT INTO legal_acceptance_log/)
   assert.ok(writes.every(write => write.values.includes(required)))
   assert.ok(writes.every(write => !write.values.includes(state.version)))
 })
@@ -187,7 +188,7 @@ test('accept stamps required version, not latest notify-only publication', async
 test('accept keeps legacy clients without a provided version working', async () => {
   const { POST, writes } = acceptanceRoute()
   assert.equal((await POST(acceptRequest({}))).status, 200)
-  assert.equal(writes.length, 2)
+  assert.equal(writes.length, 1)
 })
 
 test('accept preserves baseline behaviour before publication', async () => {
@@ -240,6 +241,8 @@ test('modal displays actual required summary/date and immutable document links',
   assert.ok(html.includes('Required changes &lt;script&gt;'))
   assert.ok(!html.includes('Notification only'))
   assert.ok(html.includes(formatLegalVersion(state.acceptanceEffectiveDate)))
+  assert.ok(!html.includes('We never sell your data. Period.'))
+  assert.ok(html.includes('Read the full document for this published version'))
   for (const card of LEGAL_CARDS) assert.ok(html.includes(`${card.href}?version=${required}`))
 })
 

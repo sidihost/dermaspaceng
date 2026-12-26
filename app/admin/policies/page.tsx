@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { BookOpen, Check, Loader2, Mail, Save, Send } from 'lucide-react'
+import { BookOpen, Check, Loader2, Mail, Plus, Save, Send, Trash2 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { Switch } from '@/components/ui/switch'
 import type { PolicyDocument, PolicyVersion } from '@/lib/policy-types'
@@ -188,6 +188,19 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
     await refresh()
   }
 
+  async function drainPending(id: string, delivery: Delivery) {
+    // Publish explicitly authorizes the complete audience. Continue in bounded
+    // HTTP batches while this editor stays open; interruption leaves a durable
+    // outbox for the explicit Resume control, never an automatic SMTP resend.
+    let current = delivery
+    while (current.pending > 0) {
+      const result = await request<{ delivery: Delivery }>('resume', { id })
+      setSaved((version) => version ? { ...version, delivery: result.delivery } : version)
+      if (result.delivery.pending >= current.pending) break
+      current = result.delivery
+    }
+  }
+
   return (
     <div className="min-w-0 space-y-8">
       <section className="space-y-5">
@@ -208,6 +221,12 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
                 </label>
                 {document.sections.map((section, sectionIndex) => (
                   <div key={sectionIndex} className="space-y-3">
+                    {document.sections.length > 1 && (
+                      <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-red-700" aria-label={`Remove section ${sectionIndex + 1} from ${document.title}`} onClick={() => {
+                        changed()
+                        setDocuments((current) => current.map((item, index) => index === documentIndex ? { ...item, sections: item.sections.filter((_, position) => position !== sectionIndex) } : item))
+                      }}><Trash2 className="h-4 w-4" />Remove section {sectionIndex + 1}</button>
+                    )}
                     <label className="block space-y-2 text-sm font-medium">
                       <span>Section {sectionIndex + 1} heading</span>
                       <input className={field} value={section.heading} onChange={(event) => {
@@ -224,6 +243,10 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
                     </label>
                   </div>
                 ))}
+                <button type="button" className={secondary} disabled={document.sections.length >= 120} onClick={() => {
+                  changed()
+                  setDocuments((current) => current.map((item, index) => index === documentIndex ? { ...item, sections: [...item.sections, { heading: '', body: '' }] } : item))
+                }}><Plus className="h-4 w-4" />Add section to {document.title}</button>
               </div>
             </details>
           ))}
@@ -298,6 +321,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
           {delivery && delivery.pending > 0 && <button className={`${primary} w-full sm:ml-2 sm:w-auto`} disabled={disabled} onClick={() => void run('resume', async () => {
             const result = await request<{ delivery: Delivery }>('resume', { id: saved!.id })
             setSaved((current) => current ? { ...current, delivery: result.delivery } : current)
+            await drainPending(saved!.id, result.delivery)
             setNotice('Pending delivery resumed. Refresh the status to see progress.')
             await refresh()
           })}>{busy === 'resume' ? 'Resuming…' : 'Resume pending delivery'}</button>}
@@ -306,6 +330,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
         <section className="space-y-4 border-t border-border pt-6">
           <h2 className="text-lg font-semibold">Publish policy update</h2>
           <p className="text-sm leading-6 text-muted-foreground">Publishing makes this wording live and sends a service notice to <strong className="text-foreground">{audienceCount.toLocaleString()} users</strong>. A published version cannot be edited.</p>
+          <p className="text-sm leading-6 text-muted-foreground">All active accounts also receive an in-app notice. Emails run in batches while this page is open. If delivery is interrupted, reopen the published version and resume its pending notices.</p>
           {confirmation === null ? (
             <button className={`${primary} w-full sm:w-auto`} disabled={disabled || !saved || dirty || !valid} onClick={() => { setConfirmation(audienceCount); setConfirmed(false) }}>Review publication</button>
           ) : (
@@ -321,6 +346,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
                   const result = await request<{ version: PolicyVersion; delivery: Delivery }>('publish', { id: saved!.id, revision: saved!.revision, confirmAudienceCount: confirmation, confirm: true })
                   setSaved({ ...result.version, delivery: result.delivery })
                   setConfirmation(null)
+                  await drainPending(result.version.id, result.delivery)
                   setNotice('Policy version published. See email delivery below.')
                   await refresh()
                 })}>{busy === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Publish and notify {confirmation.toLocaleString()} users</button>
