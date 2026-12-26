@@ -20,6 +20,10 @@ export async function GET(request: Request) {
     readFile(join(process.cwd(), 'public/images/dermaspace-logo.png'), 'base64'),
   ])
 
+  const nameSize = name ? birthdayFlyerNameSize(name) : 0
+  // Smaller names carry less built-in space, so keep them clear of the headline's tails.
+  const nameGap = Math.round((230 - nameSize) * 0.2)
+
   return new ImageResponse(
     (
       <div
@@ -48,7 +52,7 @@ export async function GET(request: Request) {
         >
           <div style={{ display: 'flex', fontFamily: 'Playfair Display', fontStyle: 'italic', fontWeight: 800, fontSize: 112, whiteSpace: 'nowrap' }}>{name ? 'Happy birthday,' : 'Happy birthday.'}</div>
           {name && (
-            <div style={{ display: 'flex', fontSize: birthdayFlyerNameSize(name), letterSpacing: '-0.05em', lineHeight: 1.02, whiteSpace: 'nowrap' }}>{`${name}.`}</div>
+            <div style={{ display: 'flex', marginTop: nameGap, fontSize: nameSize, letterSpacing: '-0.05em', lineHeight: 1.02, whiteSpace: 'nowrap' }}>{`${name}.`}</div>
           )}
         </div>
       </div>
