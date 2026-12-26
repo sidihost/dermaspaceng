@@ -1,0 +1,172 @@
+/* Motion for the homepage previews and the booking summary.
+   The resting state of every class is the finished state, so with reduced
+   motion everything is simply there. */
+
+.rise {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.pop {
+  animation: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.word {
+  display: inline-block;
+  white-space: pre;
+  animation: word 0.4s ease-out backwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.fade {
+  animation: fade 0.7s ease-out backwards;
+}
+
+.tick {
+  stroke-dasharray: 1;
+  animation: draw 0.4s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.rail {
+  transform-origin: top;
+  animation: rail 0.45s ease-out backwards;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.caret {
+  animation: caret 0.9s steps(1) infinite;
+}
+
+.tap {
+  animation: tap 0.7s ease-out both;
+}
+
+.press {
+  animation: press 0.5s ease-in-out;
+}
+
+.progressX,
+.progressY {
+  animation: progress-x linear both;
+}
+
+.progressX {
+  transform-origin: left;
+}
+
+.progressY {
+  transform-origin: top;
+  animation-name: progress-y;
+}
+
+.flutter {
+  transform-origin: 40% 90%;
+  animation: flutter 7s ease-in-out infinite;
+}
+
+.strike {
+  transform-origin: left;
+  animation: progress-x 0.45s ease-out backwards;
+  animation-delay: 250ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes word {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes rail {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes tap {
+  from {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.7);
+  }
+}
+@keyframes press {
+  40% {
+    transform: scale(0.96);
+  }
+}
+@keyframes progress-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes progress-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes flutter {
+  50% {
+    transform: rotate(-4deg) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .pop,
+  .word,
+  .fade,
+  .tick,
+  .rail,
+  .spin,
+  .caret,
+  .press,
+  .progressX,
+  .progressY,
+  .flutter,
+  .strike {
+    animation: none;
+  }
+  .tap,
+  .caret {
+    display: none;
+  }
+}

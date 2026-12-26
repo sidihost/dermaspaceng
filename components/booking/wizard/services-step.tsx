@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { ChevronDown, Clock, Plus, Check, Star } from 'lucide-react'
 import { SERVICES_CATALOG, type CatalogCategory } from '@/lib/services-catalog'
+import { TickDisc } from '@/components/previews/preview-parts'
 import type { WizardServiceChoice } from './types'
 
 interface ServicesStepProps {
@@ -433,21 +434,23 @@ export function ServicesStep({ locationId, selected, onChange }: ServicesStepPro
       </div>
 
       {/* Sticky bottom summary so the user always sees what they've
-          picked when scrolling through long category lists. */}
+          picked when scrolling through long category lists. On phones it
+          sits above the bottom menu and beside the chat button. */}
       {selected.length > 0 ? (
-        <div className="sticky bottom-2 z-10 rounded-2xl border border-[#7B2D8E]/30 bg-white p-3">
-          <div className="flex items-center justify-between text-sm">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-gray-500">
-                {selected.length} {selected.length === 1 ? 'service' : 'services'} • {totalDuration} min
+        <div className="sticky bottom-[100px] z-10 mr-[60px] rounded-2xl md:bottom-2 md:mr-0 border border-[#7B2D8E]/30 bg-white p-3">
+          <div className="flex items-center gap-3">
+            <TickDisc key={selected.length} className="h-7 w-7" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-gray-900">
+                {selected.map((s) => s.treatmentName).join(', ')}
               </p>
-              <p className="mt-0.5 text-base font-bold text-gray-900">
-                {formatNaira(totalKobo)}
+              <p className="mt-0.5 text-[12px] text-gray-600">
+                {selected.length} {selected.length === 1 ? 'service' : 'services'}, {totalDuration} min
               </p>
             </div>
-            <span className="rounded-full bg-[#7B2D8E]/10 px-3 py-1 text-[11px] font-semibold text-[#7B2D8E]">
-              Continue when ready
-            </span>
+            <p className="shrink-0 text-base font-bold tabular-nums text-[#4A1458]">
+              {formatNaira(totalKobo)}
+            </p>
           </div>
         </div>
       ) : null}

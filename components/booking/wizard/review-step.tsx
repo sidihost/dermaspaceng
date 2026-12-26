@@ -3,16 +3,13 @@
 import { useEffect } from 'react'
 import useSWR from 'swr'
 import {
-  MapPin,
-  Calendar,
-  Clock,
   Wallet,
   CreditCard,
   Info,
   Repeat,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
-import { latticePattern } from '@/components/membership/membership-ornaments'
+import { AppointmentTicket } from '@/components/booking/appointment-ticket'
 import { VoucherInput } from './voucher-input'
 import type { WizardLocation, WizardServiceChoice } from './types'
 
@@ -61,6 +58,12 @@ interface ReviewStepProps {
   onVoucherChange: (voucher: AppliedVoucherState | null) => void
   onRecurrenceChange: (r: BookingRecurrence) => void
   onRecurrenceCustomChange: (value: string) => void
+}
+
+/** Real room photos already used on the homepage and gallery. */
+const BRANCH_PHOTOS: Record<string, string> = {
+  vi: '/images/spaces-hd/vi-reception-area.jpg',
+  ikoyi: '/images/spaces-hd/ikoyi-reception.jpg',
 }
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
@@ -129,118 +132,66 @@ export function ReviewStep({
     }
   }, [authLoading, isAuthenticated, paymentMethod, onPaymentMethodChange])
 
-  const dateLabel = new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-NG', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-
   return (
     <div className="space-y-4">
-      {/* Booking summary card */}
-      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        <div
-          className="border-b border-[#7B2D8E]/10 bg-[#7B2D8E]/[0.05] px-4 py-3"
-          style={latticePattern('#7B2D8E', 0.12, 20)}
-        >
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]" />
-            Your appointment
-          </p>
-        </div>
-
-        <div className="space-y-3 px-4 py-4 text-sm">
-          <div className="flex items-start gap-3">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
-            <div>
-              <p className="font-semibold text-gray-900">{location.name}</p>
-              <p className="text-[12px] text-gray-500">{location.address}</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
-            <div>
-              <p className="font-semibold text-gray-900">{dateLabel}</p>
-              <p className="text-[12px] text-gray-500">at {time}</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#7B2D8E]" />
-            <p className="font-semibold text-gray-900">{totalDuration} min</p>
-          </div>
-        </div>
-
-        <ul className="divide-y divide-gray-100 border-t border-gray-100">
-          {services.map((s) => (
-            <li
-              key={`${s.categoryId}::${s.treatmentId}::${s.variantId ?? ''}`}
-              className="flex items-start justify-between gap-3 px-4 py-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-gray-900">{s.treatmentName}</p>
-                {/* Surface the exact option (1hr / 90min / couple …)
-                    so the customer confirms — and the frontdesk later
-                    sees — precisely which session was booked. */}
-                {s.variantLabel ? (
-                  <p className="mt-0.5 text-[12px] font-medium text-[#7B2D8E]">
-                    {s.variantLabel}
-                  </p>
-                ) : null}
-                <p className="mt-0.5 text-[11px] text-gray-500">
-                  {s.categoryName} • {s.duration} min
-                </p>
+      {/* The appointment, shown as a ticket. The money part keeps the
+          same rows as before: a voucher adds subtotal and discount. */}
+      <section aria-labelledby="appointment-title">
+        <h2 id="appointment-title" className="mb-2.5 text-base font-semibold text-gray-900">
+          Your appointment
+        </h2>
+        <AppointmentTicket
+          dateISO={date}
+          time={time}
+          minutes={totalDuration}
+          branch={location.name}
+          address={location.address}
+          photo={BRANCH_PHOTOS[location.id] ?? location.image_url}
+          lines={services.map((s) => ({
+            key: `${s.categoryId}::${s.treatmentId}::${s.variantId ?? ''}`,
+            name: s.treatmentName,
+            option: s.variantLabel,
+            detail: `${s.categoryName}, ${s.duration} min`,
+            price: formatNaira(s.priceKobo),
+          }))}
+          total={
+            discountKobo > 0 ? (
+              <div className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">Subtotal</span>
+                  <span className="font-medium text-gray-700 tabular-nums">
+                    {formatNaira(subtotalKobo)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-[#7B2D8E]">
+                    Voucher{voucher?.code ? ` · ${voucher.code}` : ''}
+                  </span>
+                  <span className="font-semibold text-[#7B2D8E] tabular-nums">
+                    − {formatNaira(discountKobo)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-gray-200 pt-1.5">
+                  <span className="text-sm font-semibold text-[#4A1458]">
+                    Total due
+                  </span>
+                  <span className="text-xl font-bold leading-none tabular-nums text-[#4A1458]">
+                    {formatNaira(totalKobo)}
+                  </span>
+                </div>
               </div>
-              <span className="shrink-0 text-sm font-semibold text-gray-900">
-                {formatNaira(s.priceKobo)}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {/* Subtotal / discount / total breakdown.
-            We always render the same triple-row layout when a voucher
-            is applied so the customer can see exactly what we did
-            with their code. Without a voucher we collapse to a single
-            "Total" row, matching the original receipt-style summary. */}
-        <div className="border-t border-[#7B2D8E]/10 bg-[#7B2D8E]/[0.04] px-4 py-3">
-          {discountKobo > 0 ? (
-            <div className="space-y-1.5 text-sm">
+            ) : (
               <div className="flex items-center justify-between">
-                <span className="text-gray-500">Subtotal</span>
-                <span className="font-medium text-gray-700 tabular-nums">
-                  {formatNaira(subtotalKobo)}
+                <span className="text-sm font-semibold text-[#4A1458]">
+                  Total
                 </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1 text-[#7B2D8E]">
-                  Voucher{voucher?.code ? ` · ${voucher.code}` : ''}
-                </span>
-                <span className="font-semibold text-[#7B2D8E] tabular-nums">
-                  − {formatNaira(discountKobo)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-t border-gray-200 pt-1.5">
-                <span className="text-[12px] font-semibold uppercase tracking-wider text-gray-500">
-                  Total due
-                </span>
-                <span className="text-base font-bold text-gray-900 tabular-nums">
+                <span className="text-xl font-bold leading-none tabular-nums text-[#4A1458]">
                   {formatNaira(totalKobo)}
                 </span>
               </div>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-gray-500">
-                Total
-              </span>
-              <span className="text-base font-bold text-gray-900 tabular-nums">
-                {formatNaira(totalKobo)}
-              </span>
-            </div>
-          )}
-        </div>
+            )
+          }
+        />
       </section>
 
       {/* Voucher input — themed as a perforated coupon to encourage

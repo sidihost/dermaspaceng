@@ -1,153 +1,116 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import {
-  Calendar,
-  Clock,
-  ArrowRight,
-  Phone,
-  Check,
-  Gift,
-  RefreshCw,
-  MapPin,
-} from 'lucide-react'
 import Image from 'next/image'
+import { ArrowRight, Calendar, Clock, Gift, Phone, RefreshCw } from 'lucide-react'
 import SectionHeader from '@/components/shared/section-header'
-import { useGeo } from '@/lib/geo-context'
-
-const BRAND = '#7B2D8E'
+import { AppointmentTicket } from '@/components/booking/appointment-ticket'
+import {
+  DrawnTick,
+  PauseButton,
+  Tap,
+  TickDisc,
+  delay,
+  motion,
+} from '@/components/previews/preview-parts'
+import {
+  PREVIEW_SLOTS,
+  PREVIEW_TIME,
+  naira,
+  nextOpenDays,
+  type PreviewDay,
+} from '@/components/previews/preview-data'
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
+import { useTimeline } from '@/components/previews/use-timeline'
 
 const FEATURES = [
   { icon: Calendar, title: 'Book at 2am if you want', desc: 'No more waiting for the shop to open' },
-  { icon: Clock, title: 'See real availability', desc: 'Not placeholder slots — actual live openings' },
+  { icon: Clock, title: 'See real availability', desc: 'Only times that are open right now' },
   { icon: Gift, title: 'Send a gift voucher', desc: 'Straight to their phone, no wrapping paper' },
   { icon: RefreshCw, title: 'Change your mind? Fine', desc: 'Reschedule or cancel with two taps' },
 ]
 
-const DAYS = [
-  { d: 'Mon', n: 15 },
-  { d: 'Tue', n: 16 },
-  { d: 'Wed', n: 17, selected: true },
-  { d: 'Thu', n: 18 },
-  { d: 'Fri', n: 19 },
-  { d: 'Sat', n: 20 },
+/* ------------------------------------------------------------------
+ * The preview follows the real booking page: branch, treatment, time,
+ * review. Each beat below is one moment of it.
+ * ------------------------------------------------------------------ */
+const BEATS = [
+  { stage: 0, ms: 1300 }, // 0 branches
+  { stage: 0, ms: 1200 }, // 1 branch picked
+  { stage: 1, ms: 1300 }, // 2 treatments
+  { stage: 1, ms: 1300 }, // 3 treatment picked
+  { stage: 2, ms: 1000 }, // 4 days
+  { stage: 2, ms: 900 }, //  5 day picked
+  { stage: 2, ms: 1300 }, // 6 time picked
+  { stage: 3, ms: 2600 }, // 7 review
+  { stage: 3, ms: 5000 }, // 8 booked
 ]
-
-const TIME_SLOTS = [
-  { time: '10:00', state: 'available' as const },
-  { time: '11:30', state: 'taken' as const },
-  { time: '1:00',  state: 'available' as const },
-  { time: '2:30',  state: 'selected' as const },
-  { time: '4:00',  state: 'available' as const },
-  { time: '5:30',  state: 'available' as const },
+const DURATIONS = BEATS.map((b) => b.ms)
+const STAGES = [
+  { label: 'Branch', first: 0, settled: 1, photo: '/images/spaces-hd/ikoyi-lounge-area.jpg', at: '50% 45%' },
+  { label: 'Treatment', first: 2, settled: 3, photo: '/images/spaces-hd/ikoyi-treatment-room.jpg', at: '50% 100%' },
+  { label: 'Time', first: 4, settled: 6, photo: '/images/spaces-hd/ikoyi-entrance.jpg', at: '50% 70%' },
+  { label: 'Review', first: 7, settled: 8, photo: '/images/spaces-hd/ikoyi-reception.jpg', at: '50% 40%' },
 ]
-
-type Stage = 0 | 1 | 2
-const STAGE_DURATION_MS = 3800
+const stageMs = (i: number) =>
+  BEATS.filter((b) => b.stage === i).reduce((sum, b) => sum + b.ms, 0)
 
 export default function BookingSection() {
-  const [stage, setStage] = useState<Stage>(0)
-  const [isInView, setIsInView] = useState(false)
-  const sectionRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    const el = sectionRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setIsInView(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsInView(entry.isIntersecting),
-      { threshold: 0.1 },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (!isInView) return
-    const id = window.setInterval(() => {
-      if (document.hidden) return
-      setStage((s) => ((s + 1) % 3) as Stage)
-    }, STAGE_DURATION_MS)
-    return () => window.clearInterval(id)
-  }, [isInView])
-
   return (
-    <section
-      ref={sectionRef}
-      id="booking-section"
-      className="py-12 md:py-20 bg-[#FAF6FC] overflow-hidden"
-    >
-      <div className="max-w-7xl mx-auto px-4">
+    <section id="booking-section" className="overflow-hidden bg-[#FAF6FC] py-12 md:py-20">
+      <div className="mx-auto max-w-7xl px-4">
         <SectionHeader
-          badge="Beta"
           title="Booking, but"
-          highlight="on your phone"
-          description={
-            'Online booking is now in beta. Pick a treatment, see real slots, pay, and be done — all without picking up the phone.'
-          }
+          highlight={'on\u00a0your\u00a0phone'}
+          description="Online booking is now in beta. Pick a treatment, see real slots, pay, and be done, all without picking up the phone."
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
-          <div className="flex justify-center lg:justify-start">
-            <AppPreview stage={stage} />
-          </div>
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
+          <BookingPreview />
 
-          <div className="space-y-6">
-            <ul className="space-y-3">
-              {FEATURES.map((f) => (
+          <div>
+            <ul className="mx-auto max-w-xl lg:max-w-none">
+              {FEATURES.map((f, i) => (
                 <li
                   key={f.title}
-                  className="flex items-start gap-3 bg-white rounded-xl p-4 border border-gray-100"
+                  className={`flex items-center gap-4 py-3.5 ${i ? 'border-t border-[#EBDCF2]' : ''}`}
                 >
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: `${BRAND}15` }}
-                  >
-                    <f.icon className="w-5 h-5" style={{ color: BRAND }} />
-                  </div>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EBDCF2] text-[#7B2D8E]">
+                    <f.icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-gray-900">{f.title}</h3>
-                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{f.desc}</p>
+                    <h3 className="text-sm font-bold text-gray-900 md:text-base">{f.title}</h3>
+                    <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 md:text-sm">{f.desc}</p>
                   </div>
                 </li>
               ))}
             </ul>
 
-            <div className="flex flex-wrap gap-3 pt-2">
+            <div className="mx-auto mt-6 grid max-w-xl grid-cols-2 gap-3 lg:max-w-none">
               <a
                 href="/booking"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white rounded-lg text-sm font-semibold hover:bg-[#6B2278] transition-colors"
+                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#6B2278]"
               >
-                <Calendar className="w-4 h-4" />
+                <Calendar className="h-4 w-4" aria-hidden="true" />
                 Book Online
               </a>
               <a
                 href="tel:+2349061836625"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-[#7B2D8E] border border-[#7B2D8E] rounded-lg text-sm font-semibold hover:bg-[#7B2D8E]/5 transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#C79BDB] bg-white px-3 py-3 text-sm font-semibold text-[#7B2D8E] transition-colors hover:bg-[#F7F1FA]"
               >
-                <Phone className="w-4 h-4" />
+                <Phone className="h-4 w-4" aria-hidden="true" />
                 Call to Book
               </a>
               <a
                 href="https://wa.me/+2349013134945"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-[#7B2D8E] border border-[#7B2D8E] rounded-lg text-sm font-semibold hover:bg-[#7B2D8E]/5 transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#C79BDB] bg-white px-3 py-3 text-sm font-semibold text-[#7B2D8E] transition-colors hover:bg-[#F7F1FA]"
               >
                 WhatsApp Us
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
-
-            <p className="text-xs text-gray-500">
-              Online booking is in beta — spot anything off?{' '}
-              <span className="font-semibold text-[#7B2D8E]">
-                WhatsApp us
-              </span>{' '}
-              and we&apos;ll sort it out fast.
-            </p>
           </div>
         </div>
       </div>
@@ -155,292 +118,309 @@ export default function BookingSection() {
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* App Preview                                                        */
-/*                                                                    */
-/* Redesign notes:                                                    */
-/*  - No gradients anywhere (no halo blur, no gradient bezel, no      */
-/*    gradient shadows).                                              */
-/*  - Dropped the iPhone gimmicks (dynamic island, status bar, home   */
-/*    indicator, curved 46px bezel) which were fighting the content   */
-/*    and making the mockup feel toy-like.                            */
-/*  - Replaced with a plain white product card on a light bg with     */
-/*    a single soft drop shadow and a hairline border. Matches the    */
-/*    "product UI screenshot" language Linear / Vercel / Cal.com use  */
-/*    on their landing pages.                                         */
-/*  - Bigger surface (max-w-sm) and larger typography inside so the   */
-/*    content reads clearly instead of squinting at 9-11px text.      */
-/* ------------------------------------------------------------------ */
-function AppPreview({ stage }: { stage: Stage }) {
-  const { formatPrice } = useGeo()
-  const previewPrice = formatPrice(70000)
+/* --------------------------- The preview --------------------------- */
+
+function BookingPreview() {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [days, setDays] = useState<PreviewDay[] | null>(null)
+  useEffect(() => setDays(nextOpenDays(new Date())), [])
+  const treatments = useLiveTreatments()
+
+  const timeline = useTimeline(ref, DURATIONS, () => timeline.jump(0))
+  const { step: beat, running, reduced, jump } = timeline
+  // With reduced motion, open on the finished booking.
+  useEffect(() => {
+    if (reduced) jump(BEATS.length - 1)
+  }, [reduced, jump])
+
+  const stage = BEATS[beat].stage
+  const facial = treatments.facial
+  const booked = beat === 8
+  // The button "presses" on the last beat of each stage.
+  const ready = beat === STAGES[stage].settled || stage === 3
 
   return (
-    <div className="w-full max-w-sm">
-      <div
-        className="rounded-2xl bg-white border border-gray-200 overflow-hidden"
-        style={{ boxShadow: '0 20px 40px -20px rgba(17, 17, 17, 0.15)' }}
-      >
-        {/* Top bar — minimal app chrome. Logo chip + app title on the
-            left, a mock "window controls" dot on the right to hint at
-            this being a product surface without screaming "iPhone". */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md bg-[#F8F2FB] flex items-center justify-center">
-              <Image
-                src="/images/dermaspace-logo.png"
-                alt="Dermaspace"
-                width={16}
-                height={16}
-                className="object-contain"
-              />
-            </div>
-            <p className="text-sm font-bold text-gray-900 tracking-tight">
-              Book Appointment
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-gray-200" />
-            <span className="w-1.5 h-1.5 rounded-full bg-gray-200" />
-            <span className="w-1.5 h-1.5 rounded-full bg-gray-200" />
-          </div>
+    <div
+      ref={ref}
+      className="relative mx-auto w-full max-w-xl overflow-hidden rounded-[28px] bg-[#EBDCF2] p-3 sm:p-6 lg:mx-0 lg:max-w-none lg:px-24 lg:pb-8"
+    >
+      {/* Real rooms at Dermaspace Ikoyi */}
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[176px] sm:h-[270px] lg:h-[330px]">
+        {STAGES.map((x, i) => (
+          <Image
+            key={x.photo}
+            src={x.photo}
+            alt=""
+            fill
+            sizes="(max-width: 1024px) 100vw, 720px"
+            style={{ objectPosition: x.at }}
+            className={`object-cover transition-opacity duration-1000 motion-reduce:transition-none ${
+              i === stage ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        ))}
+      </div>
+
+      <div className="relative mt-[136px] overflow-hidden rounded-[20px] bg-white sm:mt-52 lg:mt-64">
+        <div className="flex min-h-14 items-center gap-2 pl-4 pr-1.5">
+          <span className="flex-1 text-[15px] font-semibold text-gray-900">
+            {booked ? 'See you soon' : 'Book an appointment'}
+          </span>
+          <PauseButton
+            paused={timeline.paused}
+            onToggle={timeline.togglePaused}
+            className="text-[#7B2D8E] hover:bg-[#F7F1FA]"
+          />
+        </div>
+        <div aria-hidden="true" className="flex gap-1 px-4">
+          {STAGES.map((x, i) => (
+            <span key={x.label} className="h-1 flex-1 overflow-hidden rounded-full bg-[#EBDCF2]">
+              {i <= stage && (
+                <span
+                  key={i === stage ? 'now' : 'done'}
+                  className={`block h-full bg-[#7B2D8E] ${i === stage ? motion.progressX : ''}`}
+                  style={{
+                    animationDuration: `${stageMs(i)}ms`,
+                    animationPlayState: running ? 'running' : 'paused',
+                  }}
+                />
+              )}
+            </span>
+          ))}
         </div>
 
-        {/* Stage body */}
-        <div className="relative h-[420px] px-5 py-5">
-          <DemoStage active={stage === 0}>
-            <TreatmentStage priceLabel={previewPrice} />
-          </DemoStage>
-          <DemoStage active={stage === 1}>
-            <SlotStage priceLabel={previewPrice} />
-          </DemoStage>
-          <DemoStage active={stage === 2}>
-            <ConfirmedStage />
-          </DemoStage>
+        <p className="sr-only">
+          Preview of online booking: choose a branch, a treatment and a time, then review and pay.
+        </p>
+        <div aria-hidden="true">
+          <div key={stage} className="h-[334px] overflow-hidden px-4 pt-4">
+            {stage === 0 && <BranchStage picked={beat >= 1} />}
+            {stage === 1 && (
+              <TreatmentStage
+                rows={[treatments.massage, facial, treatments.pedicure]}
+                pickedId={beat >= 3 ? facial.id : null}
+              />
+            )}
+            {stage === 2 && days && <TimeStage days={days} dayPicked={beat >= 5} timePicked={beat >= 6} />}
+            {stage === 3 && days && (
+              <AppointmentTicket
+                dateISO={days[1].iso}
+                time={PREVIEW_TIME}
+                minutes={facial.minutes}
+                branch="Ikoyi"
+                address="Lagos"
+                lines={[
+                  {
+                    key: facial.id,
+                    name: facial.name,
+                    detail: `${facial.minutes} min`,
+                    price: naira(facial.naira),
+                  },
+                ]}
+                total={
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-semibold text-[#4A1458]">Total</span>
+                    <span className="text-xl font-bold leading-none tabular-nums text-[#4A1458]">
+                      {naira(facial.naira)}
+                    </span>
+                  </div>
+                }
+              />
+            )}
+          </div>
+
+          <div className="p-4 pt-3">
+            <div
+              key={`${stage}-${ready}-${booked}`}
+              className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
+                booked
+                  ? `${motion.rise} bg-[#4A1458] text-white`
+                  : ready
+                    ? `${stage < 3 ? motion.press : ''} bg-[#7B2D8E] text-white`
+                    : 'bg-[#EBDCF2] text-[#7B2D8E]'
+              }`}
+              style={{ animationDelay: booked ? '0ms' : '650ms' }}
+            >
+              {booked ? (
+                <>
+                  <DrawnTick className="h-5 w-5" wait={200} />
+                  Booked and paid
+                </>
+              ) : stage === 3 ? (
+                'Pay & confirm'
+              ) : (
+                <>
+                  Continue
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Stage indicator */}
-      <div
-        className="mt-4 flex items-center justify-center gap-1.5"
-        aria-hidden="true"
-      >
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className={`h-1 rounded-full transition-all duration-500 ${
-              i === stage ? 'w-6 bg-[#7B2D8E]' : 'w-1 bg-[#7B2D8E]/20'
+      <div className="relative mt-3 flex gap-1">
+        {STAGES.map((x, i) => (
+          <button
+            key={x.label}
+            type="button"
+            aria-pressed={i === stage}
+            onClick={() => jump(reduced ? x.settled : x.first)}
+            className={`flex min-h-11 flex-auto items-center justify-center rounded-xl px-2 text-xs font-semibold transition-colors sm:text-[13px] ${
+              i === stage ? 'bg-[#7B2D8E] text-white' : 'text-[#4A1458] hover:bg-white/60'
             }`}
-          />
+          >
+            {x.label}
+          </button>
         ))}
       </div>
     </div>
   )
 }
 
-function DemoStage({
-  active,
-  children,
-}: {
-  active: boolean
-  children: React.ReactNode
-}) {
+const rowClass = (on: boolean) =>
+  `relative flex items-center gap-3 overflow-hidden rounded-2xl border p-2.5 transition-colors duration-300 ${
+    on ? 'border-[#7B2D8E] bg-[#F7F1FA]' : 'border-[#EBDCF2] bg-white'
+  }`
+
+const Ring = ({ on }: { on: boolean }) =>
+  on ? <TickDisc /> : <span className="h-5 w-5 shrink-0 rounded-full border-[1.5px] border-[#C79BDB]" />
+
+function BranchStage({ picked }: { picked: boolean }) {
+  const branches = [
+    {
+      name: 'Victoria Island',
+      address: '237B Muri Okunola Street',
+      photo: '/images/spaces-hd/vi-reception-area.jpg',
+    },
+    {
+      name: 'Ikoyi',
+      address: 'Dolphin Extension Estate',
+      photo: '/images/spaces-hd/ikoyi-reception.jpg',
+    },
+  ]
   return (
-    <div
-      className={`absolute inset-0 px-5 py-5 transition-opacity duration-500 ease-out ${
-        active ? 'opacity-100' : 'pointer-events-none opacity-0'
-      }`}
-      aria-hidden={!active}
-    >
-      {children}
-    </div>
-  )
-}
-
-/* ---------- Stage 1 ---------- */
-function TreatmentStage({ priceLabel }: { priceLabel: string }) {
-  return (
-    <div className="flex h-full flex-col">
-      {/* Flat brand surface, no gradient. */}
-      <div className="rounded-xl bg-[#7B2D8E] text-white p-4">
-        <p className="text-[10px] uppercase tracking-[0.14em] text-white/70 font-semibold">
-          Selected Treatment
-        </p>
-        <h4 className="text-lg font-bold mt-1.5 leading-tight tracking-tight">
-          Signature Facial Rejuvenation
-        </h4>
-        <div className="mt-4 flex items-end justify-between">
-          <div className="flex items-center gap-2.5 text-xs text-white/80">
-            <span className="inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              60 min
-            </span>
-            <span className="text-white/30">•</span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5" />
-              Victoria Island
-            </span>
-          </div>
-          <span className="text-lg font-bold tabular-nums leading-none">
-            {priceLabel}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-5">
-        <div className="flex items-center justify-between mb-2.5">
-          <p className="text-sm font-bold text-gray-900">April 2026</p>
-          <p className="text-xs text-gray-400 font-medium">This week</p>
-        </div>
-        <div className="grid grid-cols-6 gap-1.5">
-          {DAYS.map((d) => (
-            <div
-              key={d.n}
-              className={`flex flex-col items-center justify-center py-2.5 rounded-lg ${
-                d.selected
-                  ? 'bg-[#7B2D8E] text-white'
-                  : 'bg-gray-50 text-gray-700'
-              }`}
-            >
-              <span
-                className={`text-[10px] font-semibold uppercase tracking-wider ${
-                  d.selected ? 'text-white/70' : 'text-gray-400'
-                }`}
-              >
-                {d.d}
-              </span>
-              <span className="text-sm font-bold leading-none mt-1 tabular-nums">
-                {d.n}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-auto">
-        <FakeCta label="Pick a time" />
-      </div>
-    </div>
-  )
-}
-
-/* ---------- Stage 2 ---------- */
-function SlotStage({ priceLabel }: { priceLabel: string }) {
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-sm font-bold text-gray-900">Available times</p>
-        <p className="text-xs text-gray-400 font-medium">Wed, Apr 17</p>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {TIME_SLOTS.map((s) => {
-          const base =
-            'text-xs font-semibold py-3 rounded-lg text-center tabular-nums'
-          if (s.state === 'selected') {
-            return (
-              <div
-                key={s.time}
-                className={`${base} bg-[#7B2D8E] text-white flex items-center justify-center gap-1`}
-              >
-                <Check className="w-3 h-3" strokeWidth={3} />
-                {s.time}
-              </div>
-            )
-          }
-          if (s.state === 'taken') {
-            return (
-              <div
-                key={s.time}
-                className={`${base} bg-gray-50 text-gray-300 line-through`}
-              >
-                {s.time}
-              </div>
-            )
-          }
+    <>
+      <p className={`${motion.rise} text-lg font-semibold text-gray-900`}>Choose your branch</p>
+      <div className="mt-3 space-y-2.5">
+        {branches.map((b, i) => {
+          const on = picked && i === 1
           return (
-            <div
-              key={s.time}
-              className={`${base} bg-white text-gray-800 border border-gray-200`}
-            >
-              {s.time}
+            <div key={b.name} className={motion.rise} style={delay(100 + i * 110)}>
+              <div className={rowClass(on)}>
+                <Image
+                  src={b.photo}
+                  alt=""
+                  width={192}
+                  height={192}
+                  className="h-[92px] w-[92px] shrink-0 rounded-xl object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold text-gray-900">{b.name}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-gray-600">{b.address}</p>
+                </div>
+                <Ring on={on} />
+                {on && <Tap x="60%" />}
+              </div>
             </div>
           )
         })}
       </div>
-
-      <div className="mt-5 rounded-xl bg-gray-50 p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500 font-medium">Treatment</span>
-          <span className="text-xs font-semibold text-gray-900">
-            Signature Facial Rejuvenation
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500 font-medium">Date</span>
-          <span className="text-xs font-semibold text-gray-900">
-            Wed, Apr 17 · 2:30 PM
-          </span>
-        </div>
-        <div className="h-px bg-gray-200" />
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500 font-medium">Total</span>
-          <span className="text-sm font-bold text-gray-900 tabular-nums">
-            {priceLabel}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-auto">
-        <FakeCta label="Continue to Checkout" />
-      </div>
-    </div>
+    </>
   )
 }
 
-/* ---------- Stage 3 ---------- */
-function ConfirmedStage() {
+function TreatmentStage({
+  rows,
+  pickedId,
+}: {
+  rows: { id: string; name: string; minutes: number; naira: number }[]
+  pickedId: string | null
+}) {
   return (
-    <div className="flex h-full flex-col items-center justify-center text-center">
-      {/* Flat brand circle, no rings, no gradient. */}
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#7B2D8E]">
-        <Check className="h-7 w-7 text-white" strokeWidth={3} />
+    <>
+      <p className={`${motion.rise} text-lg font-semibold text-gray-900`}>Choose your treatment</p>
+      <div className="mt-3 space-y-2.5">
+        {rows.map((t, i) => {
+          const on = pickedId === t.id
+          return (
+            <div key={t.id} className={motion.rise} style={delay(100 + i * 110)}>
+              <div className={`${rowClass(on)} min-h-[74px] !px-4`}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold leading-snug text-gray-900">{t.name}</p>
+                  <p className="mt-0.5 text-[13px] text-gray-600">
+                    {t.minutes} min
+                    <span className="ml-3 font-semibold tabular-nums text-[#7B2D8E]">{naira(t.naira)}</span>
+                  </p>
+                </div>
+                <Ring on={on} />
+                {on && <Tap x="45%" />}
+              </div>
+            </div>
+          )
+        })}
       </div>
-      <h4 className="mt-5 text-base font-bold text-gray-900 tracking-tight">
-        You&apos;re all set
-      </h4>
-      <p className="mt-1 text-xs text-gray-500 leading-relaxed max-w-[240px]">
-        We&apos;ve sent a confirmation to your email.
-      </p>
-
-      <div className="mt-5 w-full rounded-xl border border-gray-200 bg-white p-4 text-left space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500 font-medium">Treatment</span>
-          <span className="text-xs font-semibold text-gray-900">
-            Signature Facial Rejuvenation
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500 font-medium">When</span>
-          <span className="text-xs font-semibold text-gray-900">
-            Wed, Apr 17 · 2:30 PM
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500 font-medium">Reference</span>
-          <span className="text-xs font-semibold text-gray-900 font-mono">
-            DS-26-00017
-          </span>
-        </div>
-      </div>
-    </div>
+    </>
   )
 }
 
-function FakeCta({ label }: { label: string }) {
+function TimeStage({
+  days,
+  dayPicked,
+  timePicked,
+}: {
+  days: PreviewDay[]
+  dayPicked: boolean
+  timePicked: boolean
+}) {
   return (
-    <div className="w-full py-3 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-1.5 bg-[#7B2D8E]">
-      {label}
-      <ArrowRight className="w-4 h-4" />
-    </div>
+    <>
+      <p className={`${motion.rise} text-lg font-semibold text-gray-900`}>Pick a day and time</p>
+      <div className="mt-3 grid grid-cols-5 gap-1.5">
+        {days.map((d, i) => {
+          const on = dayPicked && i === 1
+          return (
+            <div key={d.iso} className={motion.rise} style={delay(80 + i * 60)}>
+              <div
+                className={`relative overflow-hidden rounded-xl py-2.5 text-center transition-colors duration-300 ${
+                  on ? 'bg-[#7B2D8E] text-white' : 'bg-[#F7F1FA] text-[#4A1458]'
+                }`}
+              >
+                <p className={`text-xs ${on ? 'text-[#EBDCF2]' : 'text-[#6B5572]'}`}>{d.short}</p>
+                <p className="mt-0.5 text-lg font-semibold leading-none tabular-nums">{d.day}</p>
+                {on && <Tap />}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {dayPicked && (
+        <>
+          <p className={`${motion.rise} mt-5 text-[13px] font-medium text-[#6B5572]`}>
+            Open on {days[1].long}
+          </p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {PREVIEW_SLOTS.map((slot, i) => {
+              const on = timePicked && slot === PREVIEW_TIME
+              return (
+                <div key={slot} className={motion.rise} style={delay(60 + i * 45)}>
+                  <div
+                    className={`relative flex h-12 items-center justify-center gap-1.5 overflow-hidden rounded-xl border text-sm font-semibold tabular-nums transition-colors duration-300 ${
+                      on
+                        ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white'
+                        : 'border-[#EBDCF2] bg-white text-gray-900'
+                    }`}
+                  >
+                    {on && <DrawnTick className="h-3.5 w-3.5" />}
+                    {slot}
+                    {on && <Tap />}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </>
   )
 }
