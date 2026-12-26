@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { createUser, verifyHCaptcha } from '@/lib/auth'
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
       // — older or future strings are rejected so the audit trail
       // can't be poisoned with values the user never actually saw.
       acceptedLegalVersion,
+      optOutMarketing,
       attemptId: rawAttemptId,
     } = body
 
@@ -243,6 +245,23 @@ export async function POST(request: Request) {
       `
     } catch (legalAuditErr) {
       console.error('legal acceptance audit failed:', legalAuditErr)
+    }
+
+    // Honour the "no marketing messages" choice from the terms step.
+    // `notification_promotions` is the column newsletter campaigns
+    // filter on; a missing row there means "not opted out".
+    if (optOutMarketing === true) {
+      try {
+        await sql`
+          INSERT INTO user_preferences (id, user_id, notifications, notification_promotions)
+          VALUES (${randomUUID()}, ${user.id}, true, false)
+          ON CONFLICT (user_id) DO UPDATE SET
+            notification_promotions = false,
+            updated_at = NOW()
+        `
+      } catch (preferenceErr) {
+        console.error('saving marketing opt-out failed:', preferenceErr)
+      }
     }
 
     // ── Email verification via OTP ─────────────────────────────────

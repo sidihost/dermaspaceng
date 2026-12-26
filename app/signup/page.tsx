@@ -565,6 +565,7 @@ function SignUpForm() {
           countryCode: selectedCountry.code,
           captchaToken,
           acceptedLegalVersion: CURRENT_LEGAL_VERSION,
+          optOutMarketing,
           attemptId: getAttemptId(),
         })
       })
