@@ -13,6 +13,8 @@ interface XAuthButtonProps {
   redirectTo?: string
   onError: (message: string) => void
   onSuspended?: (info: { appealToken?: string; email?: string }) => void
+  /** Replaces the default button look, so it matches its neighbours. */
+  className?: string
 }
 
 interface XCompletionPayload {
@@ -32,6 +34,7 @@ export function XAuthButton({
   redirectTo,
   onError,
   onSuspended,
+  className = 'w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed',
 }: XAuthButtonProps) {
   const [loading, setLoading] = useState(false)
   const popupRef = useRef<Window | null>(null)
@@ -287,7 +290,7 @@ export function XAuthButton({
         onClick={handleClick}
         disabled={loading}
         aria-busy={loading}
-        className="w-full py-3 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
+        className={className}
       >
         {loading ? (
           <Loader2 className="w-5 h-5 animate-spin text-gray-700" />

@@ -5,16 +5,16 @@ import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Loader2, ArrowLeft, HelpCircle } from 'lucide-react'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
+import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { commitAuthenticatedUser } from '@/lib/auth-cache'
+import { AuthButton, AuthSidePhoto, CodeRing } from '@/components/auth/auth-shell'
+import { SplitText } from '@/components/motion/split-text'
 
 /**
  * Two-Factor Authentication screen.
  *
- * Redesigned to feel closer to Yandex ID's "calm, centered, single-column"
- * sign-in flow while keeping the Dermaspace purple palette and logo
- * proportions. Layout is a single column (no decorative side panel) so the
- * page reads the same on mobile and desktop, with a large 6-slot OTP input
- * as the focal point and a full-width pill CTA in brand purple.
+ * One centred column on phone and desktop. The flower above the title has a
+ * petal for each character of the code and opens as the code is typed.
  */
 function TwoFactorForm() {
   const searchParams = useSearchParams()
@@ -168,7 +168,7 @@ function TwoFactorForm() {
       commitAuthenticatedUser(data.user)
       navigating = true
       window.location.replace(
-        resolvePostAuthRedirect(explicitRedirect || null, data.user),
+        withStaySignedInPrompt(resolvePostAuthRedirect(explicitRedirect || null, data.user)),
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed')
@@ -199,8 +199,9 @@ function TwoFactorForm() {
     : '/signin'
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
-      <header className="flex items-center justify-between px-5 py-4 md:px-8 md:py-5">
+    <div className="relative min-h-screen overflow-hidden bg-white flex flex-col">
+      <AuthSidePhoto name="reception" />
+      <header className="relative flex lg:mr-[50%] items-center justify-between px-5 py-4 md:px-8 md:py-5">
         <Link
           href={backToSignInHref}
           aria-label="Back to sign in"
@@ -226,7 +227,7 @@ function TwoFactorForm() {
         </Link>
       </header>
 
-      <main className="flex-1 flex items-start justify-center px-5 pt-6 md:pt-12">
+      <main className="relative flex-1 flex items-start lg:mr-[50%] justify-center px-5 pb-10 pt-2 md:pt-10">
         <div className="w-full max-w-sm">
           {sessionExpired ? (
             <div className="text-center">
@@ -249,9 +250,16 @@ function TwoFactorForm() {
             </div>
           ) : (
             <>
-              <div className="text-center mb-8">
+              <CodeRing
+                key={useBackupMode ? 'backup' : 'app'}
+                filled={code.length}
+                total={useBackupMode ? 8 : 6}
+              />
+              <div className="text-center mb-7">
                 <h1 className="text-2xl md:text-3xl font-bold text-gray-900 text-balance mb-3">
-                  {useBackupMode ? 'Enter backup code' : 'Two-factor authentication'}
+                  <SplitText key={useBackupMode ? 'backup' : 'app'}>
+                    {useBackupMode ? 'Enter backup code' : 'Two-factor authentication'}
+                  </SplitText>
                 </h1>
                 <p className="text-[15px] text-gray-600 leading-relaxed text-pretty">
                   {useBackupMode
@@ -325,20 +333,11 @@ function TwoFactorForm() {
                   </p>
                 ) : null}
 
-                <button
-                  type="submit"
-                  disabled={isLoading || !isComplete}
-                  className="mt-6 w-full py-3 bg-[#7B2D8E] text-white text-sm font-semibold rounded-full hover:bg-[#5A1D6A] disabled:bg-[#7B2D8E]/40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Verifying…
-                    </>
-                  ) : (
-                    'Verify & sign in'
-                  )}
-                </button>
+                <div className="mt-6">
+                  <AuthButton type="submit" disabled={isLoading || !isComplete} busy={isLoading}>
+                    {isLoading ? 'Verifying…' : 'Verify & sign in'}
+                  </AuthButton>
+                </div>
 
                 <div className="mt-5 text-center">
                   <button
