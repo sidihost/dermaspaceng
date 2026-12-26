@@ -1,23 +1,21 @@
 import { NextResponse } from 'next/server'
 import { headers, cookies } from 'next/headers'
 import { sql } from '@/lib/db'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { getCurrentLegalState } from '@/lib/policy-store'
 import { invalidateUserMe } from '@/lib/redis'
 
 /**
  * POST /api/legal/accept
  * ----------------------
  * Records that the currently signed-in user has accepted the
- * legal pack at `CURRENT_LEGAL_VERSION`. Two writes inside one
+ * legal pack at the server's current acceptanceVersion. Two writes inside one
  * call:
  *   1. UPDATE users  (drives gating in /api/auth/me)
  *   2. INSERT legal_acceptance_log  (immutable forensic trail)
  *
- * Both writes use the *server* version constant — we deliberately
- * ignore any version the client might try to send. That way a
- * malicious client can't pre-accept a future version they haven't
- * actually seen, and can't bypass a re-prompt by replaying an old
- * acceptance.
+ * Both writes use the server's current acceptanceVersion. If the
+ * client supplies a version, it must match, preventing an open review
+ * from silently accepting a newer publication. Older clients may omit it.
  *
  * Body shape:
  *   { surface?: 'signup' | 'dashboard-gate' | 'admin' | string }
@@ -47,11 +45,19 @@ export async function POST(request: Request) {
     }
     const userId = sessions[0].user_id
 
-    let body: { surface?: unknown } = {}
+    let body: { surface?: unknown; version?: unknown } = {}
     try {
-      body = await request.json()
+      const input = await request.json()
+      body = input && typeof input === 'object' ? input : {}
     } catch {
       // empty body is fine — surface defaults to 'unknown'
+    }
+    const { acceptanceVersion } = await getCurrentLegalState()
+    if (body.version !== undefined && body.version !== acceptanceVersion) {
+      return NextResponse.json(
+        { error: 'Our policies have changed. Please review the current version before accepting.' },
+        { status: 409 },
+      )
     }
     const surface =
       typeof body.surface === 'string' && body.surface.length <= 32
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
     // trust client-supplied timestamps for compliance writes.
     await sql`
       UPDATE users
-      SET legal_accepted_version = ${CURRENT_LEGAL_VERSION},
+      SET legal_accepted_version = ${acceptanceVersion},
           legal_accepted_at      = NOW()
       WHERE id = ${userId}
     `
@@ -80,7 +86,7 @@ export async function POST(request: Request) {
       INSERT INTO legal_acceptance_log
         (user_id, version, surface, ip_address, user_agent)
       VALUES
-        (${userId}, ${CURRENT_LEGAL_VERSION}, ${surface}, ${ip}, ${ua})
+        (${userId}, ${acceptanceVersion}, ${surface}, ${ip}, ${ua})
       ON CONFLICT (user_id, version) DO NOTHING
     `
 
@@ -92,7 +98,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      version: CURRENT_LEGAL_VERSION,
+      version: acceptanceVersion,
     })
   } catch (error) {
     console.error('[legal/accept] error:', error)
