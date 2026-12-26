@@ -43,10 +43,10 @@ import {
   renderEmailButton,
   renderEmailBannerRow,
   renderEmailFeatureRow,
-  renderEmailPatternRow,
   renderEmailSocials,
   type EmailBanner,
 } from './email-banner'
+import { birthdayFlyerUrl } from './birthday-flyer'
 import {
   GIFT_CARD_EMAIL_PHONE_CSS,
   formatGiftCardEmailAmount,
@@ -265,8 +265,6 @@ export function getEmailTemplate(
               ${addDetailIcons(content, PUBLIC_ORIGIN)}
             </td>
           </tr>
-
-          ${renderEmailPatternRow(PUBLIC_ORIGIN)}
 
           <!-- Footer: social accounts, contact row, addresses, legal.
                Deep brand purple, the same closing block as the flyers. -->
@@ -2624,14 +2622,26 @@ export async function sendBirthdayEmail(data: {
     ? `${PUBLIC_ORIGIN}/birthday?token=${encodeURIComponent(resolvedToken)}`
     : `${PUBLIC_ORIGIN}/birthday`
 
+  let flyerTop = `${PUBLIC_ORIGIN}/api/email/birthday-flyer`
+  try {
+    flyerTop = birthdayFlyerUrl(PUBLIC_ORIGIN, name)
+  } catch {
+    // No signing secret configured: the plain "Happy birthday." flyer still goes out.
+  }
+  const flyerImage = 'display:block;width:100%;max-width:576px;height:auto;border:0;color:#ffffff;font-size:20px;font-weight:700;line-height:1.5;'
+
+  // Two images on one purple cell, so they join as a single flyer.
   const content = `
-    <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #1c1e21; line-height: 1.2;">Happy Birthday, ${safeName}!</h1>
-    <p style="margin: 0 0 24px; font-size: 16px; font-weight: 600; color: ${BRAND_COLOR}; line-height: 1.5;">From everyone at Dermaspace &mdash; with love.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 576px; margin: 0 0 28px;">
+      <tr>
+        <td bgcolor="${BRAND_COLOR}" style="background-color: ${BRAND_COLOR}; font-size: 0; line-height: 0;">
+          <img src="${escapeHtml(flyerTop)}" alt="Happy birthday, ${safeName}." width="576" style="${flyerImage}" />
+          <img src="${PUBLIC_ORIGIN}/images/email/birthday-flyer-base.jpg" alt="With love from everyone at Dermaspace" width="576" style="${flyerImage}" />
+        </td>
+      </tr>
+    </table>
 
-    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      Hi ${safeName},
-    </p>
-
+    <h1 style="margin: 0 0 16px; font-size: 28px; font-weight: 700; color: #1c1e21; line-height: 1.2;">Happy Birthday, ${safeName}!</h1>
     <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
       Today is <strong>your</strong> day &mdash; and we couldn&rsquo;t let it go by without saying something.
       Thank you for trusting us with your skin, your wellness, and the little
@@ -2666,7 +2676,7 @@ export async function sendBirthdayEmail(data: {
     to: data.email,
     subject: `Happy Birthday, ${name}! A little something from Dermaspace`,
     html: getEmailTemplate(content, {
-      banner: 'birthday',
+      banner: null,
       preheader: `Happy Birthday, ${name}! Your Glow Year recap and birthday treat await at Dermaspace.`,
     }),
   })

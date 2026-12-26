@@ -1,0 +1,62 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { ImageResponse } from 'next/og'
+import {
+  BIRTHDAY_FLYER_TOP_HEIGHT,
+  BIRTHDAY_FLYER_WIDTH,
+  birthdayFlyerNameSize,
+  verifiedBirthdayFlyerName,
+} from '@/lib/birthday-flyer'
+
+export const runtime = 'nodejs'
+
+/** Top half of the birthday email flyer. See lib/birthday-flyer.ts. */
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams
+  const name = verifiedBirthdayFlyerName(params.get('name'), params.get('sig'))
+  const [font, logo] = await Promise.all([
+    readFile(join(process.cwd(), 'assets/fonts/LexendDeca-ExtraBold.ttf')),
+    readFile(join(process.cwd(), 'public/images/dermaspace-logo.png'), 'base64'),
+  ])
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center',
+          backgroundColor: '#7B2D8E', color: '#ffffff', fontFamily: 'Lexend Deca', position: 'relative',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute', left: 0, top: 0, display: 'flex', backgroundColor: '#ffffff',
+            padding: '38px 45px 29px 54px', borderBottomRightRadius: 50,
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`data:image/png;base64,${logo}`} alt="" width={338} />
+        </div>
+        <div style={{ position: 'absolute', right: 54, top: 52, display: 'flex', fontSize: 29 }}>
+          Victoria Island | Ikoyi
+        </div>
+        <div
+          style={{
+            marginTop: 160, height: 350, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center', letterSpacing: '-0.03em', lineHeight: 1.08,
+          }}
+        >
+          <div style={{ display: 'flex', fontSize: name ? 92 : 120, whiteSpace: 'nowrap' }}>{name ? 'Happy birthday,' : 'Happy birthday.'}</div>
+          {name && (
+            <div style={{ display: 'flex', fontSize: birthdayFlyerNameSize(name), whiteSpace: 'nowrap' }}>{`${name}.`}</div>
+          )}
+        </div>
+      </div>
+    ),
+    {
+      width: BIRTHDAY_FLYER_WIDTH,
+      height: BIRTHDAY_FLYER_TOP_HEIGHT,
+      fonts: [{ name: 'Lexend Deca', data: font, weight: 800, style: 'normal' }],
+      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+    },
+  )
+}

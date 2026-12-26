@@ -1,8 +1,8 @@
 /**
- * Pattern banners, icons and social links shared by every Dermaspace email.
+ * Banners, icons and social links shared by every Dermaspace email.
  *
- * Each banner is a 1280x320 JPEG shown at 640x160: brand purple, rings of pattern
- * drawn from the logo butterfly, and one custom icon. Slim, so the news is on screen.
+ * Each banner is a 1280x320 JPEG shown at 640x160: flat brand purple with a product
+ * photo in white, silver and lilac. No gold and no pattern (owner's choice).
  * Titles name the topic only ("Your visit"), never an outcome, because one banner
  * covers confirmations, reminders and cancellations. The specific news is always
  * live text underneath. When a client blocks images the purple cell and the white
@@ -20,7 +20,6 @@ export const EMAIL_BANNERS = {
   security: 'Account security',
   support: 'We\u2019re here to help',
   team: 'Dermaspace team',
-  birthday: 'Happy birthday',
   newsletter: 'Dermaspace news',
   'thank-you': 'Thank you for visiting',
   policy: 'Our policies, updated',
@@ -64,7 +63,7 @@ export function renderEmailFeatureRow(
 
 /**
  * The one email button: full width on phones, 320px on desktop, a plum lower edge so
- * it reads as pressable without a shadow, and a gold arrow. `label` is trusted template
+ * it reads as pressable without a shadow, and a white arrow. `label` is trusted template
  * HTML, `href` must already be safe for an attribute.
  */
 export function renderEmailButton(
@@ -109,16 +108,6 @@ export function renderEmailSocials(origin: string): string {
                 </tr>`)
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 18px;">${rows.join('')}
               </table>`
-}
-
-/** Pattern band that closes every email. Decorative, so its alt text is empty. */
-export function renderEmailPatternRow(origin: string): string {
-  return `
-          <tr>
-            <td bgcolor="${BANNER_COLOR}" style="padding: 0; background-color: ${BANNER_COLOR}; font-size: 0; line-height: 0;">
-              <img src="${origin}/images/email/pattern-strip.png" alt="" width="640" style="display: block; width: 100%; max-width: 640px; height: auto; border: 0;" />
-            </td>
-          </tr>`
 }
 
 const DETAIL_ICON_LABELS = {
