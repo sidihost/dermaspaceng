@@ -22,7 +22,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ValidateResult } from '@/lib/vouchers'
-import { Loader2, Ticket, X } from 'lucide-react'
+import {
+  Ticket,
+  Loader2,
+  X,
+} from 'lucide-react'
 
 interface AppliedVoucher {
   /** Voucher row id (`vouchers.id`) — we never trust this from the client
