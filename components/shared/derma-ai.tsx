@@ -43,6 +43,18 @@ import {
   type FinalizedLiveSessionPayload,
 } from './derma-inline-live-chat'
 import { sanitizeAssistantReply } from '@/lib/derma-prompt'
+import { DermaActionCard, DermaQuestionCard } from './derma-action-card'
+import {
+  buildActionCard,
+  cardStateInThread,
+  dropSupersededFailures,
+  isDermaAction,
+  stripCardNotes,
+  withCardNotes,
+  type ActionToolResult,
+  type CardButton,
+  type CardDecision,
+} from '@/lib/derma-action-card'
 
 // Leaflet is SSR-unsafe, so the interactive map must be dynamic-imported
 // with `ssr: false`. We render a small branded placeholder while the
@@ -152,10 +164,8 @@ interface Message {
   }
   }
 
-interface ToolResult {
-  toolName: string
-  result: Record<string, unknown>
-}
+/** `input` is what the action was asked to do; `decision` is what the customer tapped on its card. */
+type ToolResult = ActionToolResult
 
 interface ActionCard {
   title: string
@@ -407,7 +417,7 @@ const KNOWN_TOOL_NAMES = [
   'createSupportTicket', 'searchServices', 'recommendByConcern', 'fundWallet',
   'cancelBooking', 'rescheduleBooking', 'updateProfile', 'updatePreferences', 'logoutUser',
   'getCurrentDateTime', 'requestLiveChat', 'requestCallback', 'getSupportTickets',
-  'searchProducts', 'saveMemory', 'forgetMemory', 'getWebsiteInfo',
+  'searchProducts', 'saveMemory', 'forgetMemory', 'getWebsiteInfo', 'confirmAction',
 ] as const
 
 const LEAKED_TOOL_PREFIX_RE = new RegExp(
@@ -420,7 +430,7 @@ const LEAKED_TOOL_PREFIX_RE = new RegExp(
 
 function stripLeakedToolPrefix(text: string): string {
   if (!text) return text
-  let cleaned = text
+  let cleaned = stripCardNotes(text)
   // Some models double-leak (e.g. `getBookings"searchServices"Here's…`).
   // Cap at three passes so we can't loop forever on adversarial input.
   for (let i = 0; i < 3; i++) {
@@ -617,6 +627,7 @@ function loaderLabelForTool(toolName: string | null): string {
     case 'sendPasswordResetEmail': return 'Sending your reset link'
     case 'resendVerificationEmail': return 'Resending verification email'
     case 'createBooking': return 'Preparing your booking'
+    case 'confirmAction': return 'Preparing your preview'
     case 'bookConsultation': return 'Booking your consultation'
     case 'joinBookingWaitlist': return 'Adding you to the waitlist'
     case 'createSupportTicket': return 'Opening your support ticket'
@@ -1276,159 +1287,6 @@ function ToolResultCard({
     )
   }
 
-  // Password reset email sent
-  if (toolName === 'sendPasswordResetEmail' && result.success) {
-    return (
-      <div className="bg-[#7B2D8E]/5 rounded-xl p-3 border border-[#7B2D8E]/20">
-        <div className="flex items-center gap-2 mb-1.5">
-          <Mail className="w-4 h-4 text-[#7B2D8E]" />
-          <span className="text-xs font-semibold text-[#7B2D8E]">Password Reset Link Sent</span>
-        </div>
-        <p className="text-xs text-gray-700 leading-relaxed">
-          {(result.message as string) || `A reset link was sent to ${(result.email as string) || 'your inbox'}. It expires in 1 hour.`}
-        </p>
-      </div>
-    )
-  }
-
-  // Verification email resent
-  if (toolName === 'resendVerificationEmail' && result.success) {
-    if (result.alreadyVerified) {
-      return (
-        <div className="bg-gray-50 rounded-xl p-3 border border-gray-200">
-          <div className="flex items-center gap-2 mb-1">
-            <ShieldCheck className="w-4 h-4 text-[#7B2D8E]" />
-            <span className="text-xs font-semibold text-gray-700">Email Already Verified</span>
-          </div>
-        </div>
-      )
-    }
-    return (
-      <div className="bg-[#7B2D8E]/5 rounded-xl p-3 border border-[#7B2D8E]/20">
-        <div className="flex items-center gap-2 mb-1.5">
-          <Mail className="w-4 h-4 text-[#7B2D8E]" />
-          <span className="text-xs font-semibold text-[#7B2D8E]">Verification Email Sent</span>
-        </div>
-        <p className="text-xs text-gray-700 leading-relaxed">
-          {(result.message as string) || `Verification email sent to ${(result.email as string) || 'your inbox'}.`}
-        </p>
-      </div>
-    )
-  }
-
-  // Booking waitlist joined
-  if (toolName === 'joinBookingWaitlist' && result.success) {
-    return (
-      <div className="bg-[#7B2D8E]/5 rounded-xl p-3 border border-[#7B2D8E]/20">
-        <div className="flex items-center gap-2 mb-1.5">
-          <Calendar className="w-4 h-4 text-[#7B2D8E]" />
-          <span className="text-xs font-semibold text-[#7B2D8E]">
-            {result.alreadyOnList ? 'Already on Waitlist' : 'Added to Waitlist'}
-          </span>
-        </div>
-        <p className="text-xs text-gray-700 leading-relaxed">
-          {(result.message as string) || 'You are on the booking waitlist.'}
-        </p>
-      </div>
-    )
-  }
-
-  // Consultation booked
-  if (toolName === 'bookConsultation' && result.success) {
-    return (
-      <div className="bg-[#7B2D8E]/5 rounded-xl p-3 border border-[#7B2D8E]/20">
-        <div className="flex items-center gap-2 mb-1.5">
-          <Calendar className="w-4 h-4 text-[#7B2D8E]" />
-          <span className="text-xs font-semibold text-[#7B2D8E]">Consultation Booked</span>
-        </div>
-        <p className="text-xs text-gray-700 leading-relaxed">
-          {(result.message as string) || 'Your free consultation is booked.'}
-        </p>
-        {(result.location || result.date) && (
-          <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-            {result.location ? (
-              <span className="px-2 py-0.5 rounded-full bg-white border border-[#7B2D8E]/20 text-[#7B2D8E] font-medium">
-                {String(result.location)}
-              </span>
-            ) : null}
-            {result.date ? (
-              <span className="px-2 py-0.5 rounded-full bg-white border border-[#7B2D8E]/20 text-[#7B2D8E] font-medium">
-                {String(result.date)} {result.time ? `• ${String(result.time)}` : ''}
-              </span>
-            ) : null}
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  // Support ticket created — mirrors the "Ticket Submitted!" success
-  // state on /dashboard/support so the confirmation in chat looks and
-  // feels like the confirmation the user would see on the dashboard.
-  if (toolName === 'createSupportTicket' && result.success) {
-    const ticketId = result.ticketId ? String(result.ticketId) : ''
-    const subject = (result.subject as string) || ''
-    const category = (result.category as string) || ''
-    return (
-      <div className="bg-white rounded-2xl border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] overflow-hidden">
-        <div className="p-4 flex flex-col items-center text-center">
-          <div className="w-11 h-11 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mb-2.5">
-            <Check className="w-5 h-5 text-[#7B2D8E]" strokeWidth={2.5} />
-          </div>
-          <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#7B2D8E]">
-            Ticket submitted
-          </p>
-          <p className="text-[14px] font-semibold text-gray-900 leading-tight mt-0.5">
-            We&apos;re on it.
-          </p>
-          {ticketId && (
-            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#7B2D8E]/10 text-[11px] font-mono font-semibold text-[#7B2D8E]">
-              {ticketId}
-            </div>
-          )}
-          <p className="text-[11px] text-gray-500 leading-relaxed mt-2 max-w-[240px]">
-            {(result.message as string) ||
-              'Our team will reply within 24 hours. You can track progress from your dashboard.'}
-          </p>
-          {(subject || category) && (
-            <div className="w-full mt-3 bg-gray-50 rounded-xl px-3 py-2 text-left">
-              {subject && (
-                <p className="text-[12px] font-medium text-gray-900 leading-snug truncate">
-                  {subject}
-                </p>
-              )}
-              {category && (
-                <p className="text-[10px] text-gray-500 capitalize mt-0.5">
-                  {category}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="px-4 pb-3 flex gap-1.5">
-          {ticketId ? (
-            <Link
-              href={`/dashboard/support/${ticketId}`}
-              onClick={() => onNavigate?.()}
-              className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold hover:bg-[#6B2278] transition-colors"
-            >
-              View ticket
-            </Link>
-          ) : null}
-          <Link
-            href="/dashboard/support"
-            onClick={() => onNavigate?.()}
-            className={`${
-              ticketId ? '' : 'flex-1'
-            } inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full border border-gray-200 text-[11px] font-semibold text-gray-600 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors`}
-          >
-            All tickets
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
   // Service search results
   if (toolName === 'searchServices' && result.success) {
     const matches = result.matches as Array<{ name: string; price: string; category: string; link: string }>
@@ -1752,117 +1610,6 @@ function ToolResultCard({
     )
   }
 
-  // fundWallet — Paystack checkout handoff. We intentionally render
-  // the "Pay now" action as a real <a target="_blank"> button INSIDE
-  // the card so opening the checkout is a genuine user gesture; the
-  // previous auto window.open() fired from the stream handler was
-  // silently blocked by every modern browser (Chrome / Safari /
-  // Firefox all block popups that don't originate from a trusted
-  // click), which is why users told us "top up doesn't work".
-  if (toolName === 'fundWallet' && result.success) {
-    const paymentLink =
-      typeof result.paymentLink === 'string' ? result.paymentLink : ''
-    const amountRaw = Number(result.amount ?? 0)
-    const currency = (result.currency as string) || 'NGN'
-    const symbol = currency === 'NGN' ? '\u20A6' : currency === 'USD' ? '$' : currency === 'GBP' ? '\u00A3' : ''
-    const amount = amountRaw > 0
-      ? `${symbol}${amountRaw.toLocaleString('en-NG')}`
-      : null
-    return (
-      <div className="relative overflow-hidden rounded-2xl bg-white border border-gray-200">
-        {/* Top accent bar for a bit of premium polish */}
-        <div className="h-1 bg-[#7B2D8E]" />
-        <div className="p-4">
-          <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#7B2D8E] leading-none">
-                Secure checkout ready
-              </p>
-              <p className="text-[14px] font-semibold text-gray-900 leading-tight mt-1">
-                {amount ? `Top up ${amount}` : 'Top up your wallet'}
-              </p>
-              <p className="text-[11px] text-gray-500 leading-snug mt-1">
-                Paid via Paystack. Funds land in your Dermaspace wallet the moment payment is confirmed.
-              </p>
-            </div>
-          </div>
-
-          {/* Trust strip — helps the card feel safe to tap */}
-          <div className="flex items-center gap-2 text-[10px] text-gray-500 mb-3">
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 text-[#7B2D8E]" />
-              256-bit SSL
-            </span>
-            <span className="text-gray-300">·</span>
-            <span className="inline-flex items-center gap-1">
-              <Check className="w-3 h-3 text-[#7B2D8E]" strokeWidth={2.5} />
-              Cards, bank, USSD
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {paymentLink ? (
-              <a
-                href={paymentLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#7B2D8E] text-white text-[12px] font-semibold hover:bg-[#6B2278] transition-colors"
-              >
-                {amount ? `Pay ${amount} now` : 'Pay now'}
-                <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.5} />
-              </a>
-            ) : null}
-            <Link
-              href="/dashboard/wallet"
-              onClick={() => onNavigate?.()}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-full border border-gray-200 text-[11px] font-semibold text-gray-600 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
-            >
-              Wallet
-            </Link>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // logoutUser — "are you sure?" consent card. The tool deliberately
-  // does not end the session server-side; the confirm button below
-  // handles POST /api/auth/logout + redirect so the user can still
-  // back out if they called this tool by mistake.
-  if (toolName === 'logoutUser' && result.success && result.needsConfirmation) {
-    return <LogoutConfirmCard message={(result.message as string) || ''} />
-  }
-
-  // logoutUser — already signed out (edge case when the tool is called
-  // and the cookie is already gone, e.g. session timed out in another tab).
-  if (toolName === 'logoutUser' && result.success && result.alreadyLoggedOut) {
-    return (
-      <div className="bg-white rounded-2xl border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] p-4 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-          <Check className="w-4 h-4" strokeWidth={2.5} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-semibold text-gray-900 leading-tight">
-            You&apos;re already signed out
-          </p>
-          <p className="text-[11px] text-gray-500 leading-snug mt-0.5">
-            Your session has already ended. Sign in again whenever you&apos;re ready.
-          </p>
-        </div>
-        <Link
-          href="/signin"
-          onClick={() => onNavigate?.()}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold hover:bg-[#6B2278] transition-colors flex-shrink-0"
-        >
-          Sign in
-        </Link>
-      </div>
-    )
-  }
-
   // Generic result card
   if (result.success === false) {
     return null
@@ -1871,137 +1618,89 @@ function ToolResultCard({
   return null
 }
 
-/* ---------------------------- LogoutConfirmCard ---------------------------
- *
- * Renders a "Just to be safe — are you sure?" consent card for the
- * logoutUser tool. Three possible states:
- *
- *   idle        — two buttons: "Yes, sign me out" and "Cancel"
- *   signing-out — the user tapped confirm; we POST /api/auth/logout
- *   done        �� logout succeeded; we show a success state, wait a beat,
- *                 and redirect to "/"
- *
- * Done this way (instead of a browser confirm()) so the confirmation
- * lives inline in the chat — matching the rest of the assistant's UX
- * — and so the user sees a clear "Signed out" acknowledgement before
- * we redirect, rather than the page simply disappearing on them.
- * ------------------------------------------------------------------------ */
-function LogoutConfirmCard({ message }: { message: string }) {
-  const [state, setState] = useState<'idle' | 'signing-out' | 'done'>('idle')
-  const [cancelled, setCancelled] = useState(false)
+/**
+ * Signs out from the card. The homepage opens a moment later, so the
+ * "You are signed out" line is actually seen.
+ */
+async function signOutFromCard(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/auth/logout', { method: 'POST' })
+    if (!res.ok) return false
+  } catch (err) {
+    console.error('[derma-ai] logout fetch failed:', err)
+    return false
+  }
+  try {
+    localStorage.removeItem('derma-account-consent')
+  } catch {
+    /* localStorage not available in some environments */
+  }
+  // Without this the homepage's first paint briefly shows the old user.
+  try { clearCachedUser() } catch { /* ignore */ }
+  setTimeout(() => {
+    window.location.href = '/'
+  }, 1400)
+  return true
+}
 
-  const handleConfirm = async () => {
-    if (state !== 'idle') return
-    setState('signing-out')
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' })
-    } catch (err) {
-      console.error('[derma-ai] logout fetch failed:', err)
+/** Joins the shared action card to this chat: what is known, and what each button does. */
+function ActionToolCard({
+  tool,
+  cardState,
+  history,
+  viewer,
+  canAct,
+  onDecide,
+  onSendPrompt,
+  onNavigate,
+}: {
+  tool: ToolResult
+  cardState?: ReturnType<typeof cardStateInThread>
+  history: ToolResult[]
+  viewer: { name?: string; email?: string }
+  canAct: boolean
+  onDecide: (decision: CardDecision) => void
+  onSendPrompt?: (prompt: string) => void
+  onNavigate?: () => void
+}) {
+  const [signOut, setSignOut] = useState<'working' | 'done' | 'failed' | null>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  // The chat only scrolls for new messages, so bring a card that grew back into view.
+  useEffect(() => {
+    if (signOut) cardRef.current?.scrollIntoView({ block: 'end' })
+  }, [signOut])
+  const shown =
+    signOut === 'failed'
+      ? { ...tool, result: { ...tool.result, success: false, message: 'We could not reach Dermaspace. Please try again.' } }
+      : tool
+  const card = buildActionCard(shown, {
+    state: signOut === 'failed' ? undefined : (signOut ?? cardState),
+    history,
+    viewer,
+  })
+  if (!card) return null
+
+  const confirm = async (button: CardButton) => {
+    if (button.kind === 'logout') {
+      setSignOut('working')
+      setSignOut((await signOutFromCard()) ? 'done' : 'failed')
+    } else if (button.kind === 'send') {
+      onDecide('confirmed')
+      onSendPrompt?.(button.prompt)
+    } else if (button.kind === 'external') {
+      onDecide('confirmed')
     }
-    try {
-      localStorage.removeItem('derma-account-consent')
-    } catch {
-      /* localStorage not available in some environments */
-    }
-    // Wipe the cached user payload so the home page's first paint
-    // after this redirect doesn't briefly flash the previous user
-    // before /api/auth/me's 401 lands. We don't use logoutAndRedirect
-    // here because we want to keep the existing 1.4s "Signed out"
-    // acknowledgement visible — just borrow its cache-clear step.
-    try { clearCachedUser() } catch { /* ignore */ }
-    setState('done')
-    // Short delay so the "Signed out" acknowledgement is actually
-    // visible before the page navigates away.
-    setTimeout(() => {
-      window.location.href = '/'
-    }, 1400)
   }
-
-  if (cancelled) {
-    return (
-      <div className="bg-white rounded-2xl border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] p-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center flex-shrink-0">
-          <X className="w-4 h-4" strokeWidth={2.5} />
-        </div>
-        <p className="text-[11.5px] text-gray-600 leading-snug">
-          Understood. You remain signed in.
-        </p>
-      </div>
-    )
-  }
-
-  if (state === 'done') {
-    return (
-      <div className="bg-white rounded-2xl border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] overflow-hidden">
-        <div className="h-1 bg-[#7B2D8E]" />
-        <div className="p-4 flex flex-col items-center text-center">
-          <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mb-2">
-            <Check className="w-5 h-5 text-[#7B2D8E]" strokeWidth={2.5} />
-          </div>
-          <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#7B2D8E]">
-            Signed out
-          </p>
-          <p className="text-[13px] font-semibold text-gray-900 mt-1">
-            You&apos;ve been signed out.
-          </p>
-          <p className="text-[11px] text-gray-500 leading-snug mt-1 max-w-[240px]">
-            Taking you to the homepage now. See you again soon.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 ring-1 ring-[#7B2D8E]/[0.04] overflow-hidden">
-      <div className="p-4">
-        <div className="flex items-start gap-3 mb-3">
-          <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-            <LogOut className="w-5 h-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-gray-900 leading-tight">
-              Sign out of Dermaspace?
-            </p>
-            <p className="text-[11px] text-gray-500 leading-snug mt-1">
-              {message ||
-                "You'll need to sign in again to access your wallet, bookings, and profile."}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={state !== 'idle'}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#7B2D8E] text-white text-[12px] font-semibold hover:bg-[#6B2278] transition-colors disabled:opacity-70 disabled:cursor-wait"
-          >
-            {state === 'signing-out' ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="w-3 h-3 rounded-full border-2 border-white/40 border-t-white animate-spin"
-                />
-                Signing out…
-              </>
-            ) : (
-              <>
-                Yes, sign me out
-                <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.5} />
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCancelled(true)}
-            disabled={state !== 'idle'}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-full border border-gray-200 text-[11px] font-semibold text-gray-600 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors disabled:opacity-40"
-          >
-            Cancel
-          </button>
-        </div>
-      </div>
+    <div ref={cardRef} className="scroll-mb-4">
+      <DermaActionCard
+        card={card}
+        canAct={canAct && Boolean(onSendPrompt)}
+        onConfirm={confirm}
+        onDecline={() => onDecide('cancelled')}
+        onPick={onSendPrompt}
+        onNavigate={onNavigate}
+      />
     </div>
   )
 }
@@ -2276,11 +1975,7 @@ export default function DermaAI({
   // card over the live canvas so the user *sees* the answer while
   // they hear it spoken. Holds the most recent tool result; user can
   // dismiss with the X. Auto-clears on new tool calls + on call end.
-  const [liveActionCard, setLiveActionCard] = useState<{
-    toolName: string
-    result: Record<string, unknown>
-    id: number
-  } | null>(null)
+  const [liveActionCard, setLiveActionCard] = useState<(ToolResult & { id: number }) | null>(null)
   // Live camera — when on we show a mirrored self-view circle over
   // the blob so users can line up their face before analysis. Keeps
   // the MediaStream in a ref so React re-renders don't re-trigger
@@ -2401,6 +2096,8 @@ export default function DermaAI({
   }, [])
 
   const latestMessagesRef = useRef<Message[]>(messages)
+  // The action being carried out right now, drawn before its reply is finished.
+  const [runningAction, setRunningAction] = useState<{ id: string; tool: ToolResult; isDone: boolean } | null>(null)
   useEffect(() => {
     latestMessagesRef.current = messages
   }, [messages])
@@ -5552,7 +5249,7 @@ export default function DermaAI({
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          messages: formatThreadMessagesForAiApi(currentMessages),
+          messages: formatThreadMessagesForAiApi(withCardNotes(currentMessages)),
           userInfo: {
             name: userInfo.name,
             // Normalise to the keys the server's buildUserContext reads
@@ -5622,7 +5319,7 @@ export default function DermaAI({
       let streamError: string | null = null
       const toolResults: ToolResult[] = []
       // Track in-flight tool calls by id so we can attach results when they arrive
-      const toolCalls: Record<string, { toolName: string }> = {}
+      const toolCalls: Record<string, { toolName: string; input?: Record<string, unknown> }> = {}
 
       // Parse AI SDK 6 UI Message Stream (SSE-encoded JSON events)
       const reader = res.body?.getReader()
@@ -5718,7 +5415,15 @@ export default function DermaAI({
             const toolCallId = event.toolCallId as string | undefined
             const toolName = event.toolName as string | undefined
             if (toolCallId && toolName) {
-              toolCalls[toolCallId] = { toolName }
+              const input =
+                event.input && typeof event.input === 'object'
+                  ? (event.input as Record<string, unknown>)
+                  : toolCalls[toolCallId]?.input
+              toolCalls[toolCallId] = { toolName, input }
+              // Sign-out and booking only ask here, so there is nothing to show as under way.
+              if (input && isDermaAction(toolName) && toolName !== 'logoutUser' && toolName !== 'createBooking') {
+                setRunningAction({ id: toolCallId, tool: { toolName, input, result: {} }, isDone: false })
+              }
               if (toolName !== 'saveMemory' && toolName !== 'forgetMemory') {
                 setActiveTool(toolName)
               }
@@ -5727,14 +5432,29 @@ export default function DermaAI({
           }
 
           // Tool result: { type: 'tool-output-available', toolCallId, output }
-          if (type === 'tool-output-available' || type === 'tool-result') {
+          // An action that threw still gets its card, so a failure is never silent.
+          if (
+            type === 'tool-output-available' ||
+            type === 'tool-result' ||
+            type === 'tool-output-error'
+          ) {
             const toolCallId = event.toolCallId as string | undefined
-            const output = (event.output ?? event.result) as Record<string, unknown> | undefined
+            const output = (
+              type === 'tool-output-error' ? { success: false } : (event.output ?? event.result)
+            ) as Record<string, unknown> | undefined
             const toolName =
               (event.toolName as string | undefined) ||
               (toolCallId ? toolCalls[toolCallId]?.toolName : undefined)
             if (toolName && output && typeof output === 'object') {
-              toolResults.push({ toolName, result: output })
+              const finished: ToolResult = {
+                toolName,
+                result: output,
+                input: toolCallId ? toolCalls[toolCallId]?.input : undefined,
+              }
+              toolResults.push(finished)
+              setRunningAction((running) =>
+                running && running.id === toolCallId ? { ...running, tool: finished, isDone: true } : running,
+              )
               // Live mode: surface the tool result as an on-screen
               // action card so the user sees the wallet / booking /
               // service info while Derma reads it out loud — exactly
@@ -5742,11 +5462,7 @@ export default function DermaAI({
               // the user asked for. Keep silent background memory tools
               // out of the visual card layer.
               if (liveVoiceCallMode && toolName !== 'saveMemory' && toolName !== 'forgetMemory') {
-                setLiveActionCard({
-                  toolName,
-                  result: output,
-                  id: Date.now(),
-                })
+                setLiveActionCard({ ...finished, id: Date.now() })
               }
             }
             // Clear the active tool so the loader label falls back to the
@@ -5847,12 +5563,12 @@ export default function DermaAI({
         finalContent = "Here's what I found:"
       }
 
-      // Generate actions from the response
-      const actions = parseActionsFromText(finalContent)
-
-      const visibleToolResults = toolResults.filter(
-        (tr) => tr.toolName !== 'saveMemory' && tr.toolName !== 'forgetMemory'
+      const visibleToolResults = dropSupersededFailures(toolResults).filter(
+        (tr) => tr.toolName !== 'saveMemory'
       )
+      // An action card carries its own buttons; "Book Now" under a cancellation only confuses.
+      const hasActionCard = visibleToolResults.some((tr) => buildActionCard(tr) !== null)
+      const actions = hasActionCard ? [] : parseActionsFromText(finalContent)
 
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -5864,6 +5580,7 @@ export default function DermaAI({
         isError: isErrorReply || undefined,
       }
 
+      setRunningAction(null)
       setMessages(prev => [...prev, assistantMessage])
       setStreamingContent('')
       playChime('receive')
@@ -5979,6 +5696,7 @@ export default function DermaAI({
     } finally {
       setIsLoading(false)
       setActiveTool(null)
+      setRunningAction(null)
       abortControllerRef.current = null
     }
   }, [messages, userInfo, voiceEnabled, speakText, accountAccessConsent, playChime, pendingAttachments, memories, addMemory])
@@ -6162,6 +5880,17 @@ export default function DermaAI({
   // that override the function would read the stale `messages`
   // closure, re-append the user turn, and ship the old reply back to
   // the model as context.
+  // Remembers the tap on the message itself, so a saved chat reopens with the same answer.
+  const decideOnCard = useCallback((messageId: string, index: number, decision: CardDecision) => {
+    const next = latestMessagesRef.current.map((m) =>
+      m.id === messageId
+        ? { ...m, toolResults: m.toolResults?.map((tr, i) => (i === index ? { ...tr, decision } : tr)) }
+        : m,
+    )
+    latestMessagesRef.current = next
+    setMessages(next)
+  }, [])
+
   const regenerateLastResponse = useCallback(() => {
     if (isLoading) return
     setOpenActionsMenuId(null)
@@ -6962,31 +6691,17 @@ export default function DermaAI({
 
             {showClearAllConfirm && (
               <div className="absolute inset-0 z-20 bg-white/95 backdrop-blur-[2px] flex items-center justify-center p-3">
-                <div className="w-full bg-white rounded-xl border border-gray-200 p-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center mb-3">
-                    <Trash2 className="w-5 h-5 text-[#7B2D8E]" />
-                  </div>
-                  <p className="text-sm font-semibold text-gray-900">Clear all chats?</p>
-                  <p className="text-xs text-gray-500 mt-1 leading-snug">
-                    This will permanently delete every saved conversation across your devices.
-                  </p>
-                  <div className="mt-4 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowClearAllConfirm(false)}
-                      className="flex-1 py-2 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={clearAllSessions}
-                      className="flex-1 py-2 text-xs font-semibold text-white bg-[#7B2D8E] rounded-lg hover:bg-[#6B2278] transition-colors"
-                    >
-                      Delete all
-                    </button>
-                  </div>
-                </div>
+                <DermaQuestionCard
+                  title="Clear all chats?"
+                  subtitle="They are deleted on all your devices. This cannot be undone."
+                  heading="Saved chats"
+                  status="Still saved"
+                  rows={[{ label: 'Chats', value: String(sessions.length) }]}
+                  no="Keep"
+                  yes="Delete all"
+                  onNo={() => setShowClearAllConfirm(false)}
+                  onYes={clearAllSessions}
+                />
               </div>
             )}
           </div>
@@ -7161,6 +6876,33 @@ export default function DermaAI({
                       >
                         <X className="w-3.5 h-3.5" strokeWidth={2.5} />
                       </button>
+                      {liveActionCard.toolName === 'confirmAction' || isDermaAction(liveActionCard.toolName) ? (
+                        <ActionToolCard
+                          tool={liveActionCard}
+                          history={messages.flatMap((m) => m.toolResults ?? [])}
+                          viewer={userInfo}
+                          cardState={
+                            liveActionCard.decision === 'cancelled'
+                              ? 'cancelled'
+                              : liveActionCard.decision === 'confirmed' && isLoading && liveActionCard.toolName === 'confirmAction'
+                                ? 'working'
+                                : undefined
+                          }
+                          canAct={!isLoading}
+                          onDecide={(decision) => {
+                            setLiveActionCard((card) => (card ? { ...card, decision } : card))
+                            const last = latestMessagesRef.current[latestMessagesRef.current.length - 1]
+                            const index = last?.toolResults?.findIndex((tr) => tr.result === liveActionCard.result) ?? -1
+                            if (last && index >= 0) decideOnCard(last.id, index, decision)
+                          }}
+                          onSendPrompt={(prompt) => {
+                            void sendMessage(prompt)
+                          }}
+                          onNavigate={() => {
+                            endVoiceCall()
+                          }}
+                        />
+                      ) : (
                       <ToolResultCard
                         toolName={liveActionCard.toolName}
                         result={liveActionCard.result}
@@ -7172,6 +6914,7 @@ export default function DermaAI({
                         }}
                         inlineMapsEnabled={inlineMapsEnabled}
                       />
+                      )}
                     </div>
                   )}
                   {liveCaptionsOn ? (
@@ -7720,7 +7463,7 @@ export default function DermaAI({
                       </div>
                     )}
 
-                  {messages.map((message) => {
+                  {messages.map((message, messageIndex) => {
                     // Hide the default welcome message bubble — the hero
                     // above takes its place. We still keep it in state
                     // so downstream code (history, export) has a real
@@ -8139,7 +7882,27 @@ export default function DermaAI({
                           sm+ where there's room for it. */}
                       {message.toolResults && message.toolResults.length > 0 && (
                         <div className="ml-2 sm:ml-9 mt-3 space-y-2">
-                          {message.toolResults.map((tr, idx) => (
+                          {message.toolResults.map((tr, idx) => tr.toolName === 'confirmAction' || isDermaAction(tr.toolName) ? (
+                            <ActionToolCard
+                              key={idx}
+                              tool={tr}
+                              cardState={cardStateInThread(messages, messageIndex, idx, isLoading)}
+                              history={messages.slice(0, messageIndex + 1).flatMap((m) => m.toolResults ?? [])}
+                              viewer={userInfo}
+                              canAct={!isLoading}
+                              onDecide={(decision) => decideOnCard(message.id, idx, decision)}
+                              // Old cards stay readable but can no longer act.
+                              onSendPrompt={messageIndex === messages.length - 1 ? sendMessage : undefined}
+                              onNavigate={
+                                !isPageMode
+                                  ? () => {
+                                      setIsOpen(false)
+                                      setShowSidebar(false)
+                                    }
+                                  : undefined
+                              }
+                            />
+                          ) : (
                             <ToolResultCard
                               key={idx}
                               toolName={tr.toolName}
@@ -8256,6 +8019,26 @@ export default function DermaAI({
                       </div>
                     </div>
                   )}
+
+                  {/* The action under way. A card that was just confirmed
+                      above already shows its own progress. */}
+                  {isLoading && runningAction && (() => {
+                    const askedAt = messages.length - 2
+                    const isShownAbove = messages[askedAt]?.toolResults?.some(
+                      (_, i) => cardStateInThread(messages, askedAt, i, true) === 'working',
+                    )
+                    if (isShownAbove && !runningAction.isDone) return null
+                    const card = buildActionCard(runningAction.tool, {
+                      state: runningAction.isDone ? undefined : 'working',
+                      history: messages.flatMap((m) => m.toolResults ?? []),
+                    })
+                    if (!card) return null
+                    return (
+                      <div className="ml-2 sm:ml-9 mt-3">
+                        <DermaActionCard card={card} canAct={false} />
+                      </div>
+                    )
+                  })()}
 
                   {/* Loading — same minimalist butterfly + brand-purple
                       orbit, but now paired with a visible "Thinking…"
@@ -9685,46 +9468,34 @@ export default function DermaAI({
                   className="absolute inset-0 z-40 bg-black/30 animate-[derma-backdrop-in_0.18s_ease-out]"
                   onClick={() => setDeleteConfirmId(null)}
                 />
-                <div
-                  role="alertdialog"
-                  aria-label="Delete chat?"
-                  className="absolute left-0 right-0 bottom-0 z-50 bg-white rounded-t-2xl border-t border-gray-200 animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
-                >
-                  <div className="mx-auto my-2 h-1 w-10 rounded-full bg-gray-200" />
-                  <div className="px-5 pb-5">
-                    <div className="flex items-start gap-3 mb-4">
-                      <span className="inline-flex w-9 h-9 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex-shrink-0">
-                        <AlertTriangle className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-gray-900 leading-tight">Delete this chat?</p>
-                        <p className="text-[12px] text-gray-500 leading-snug mt-1">
-                          &ldquo;{session.title || 'Untitled chat'}&rdquo; will be permanently removed. This can&apos;t be undone.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDeleteConfirmId(null)}
-                        className="flex-1 py-2.5 rounded-xl border border-gray-200 text-[13px] font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const id = deleteConfirmId
-                          setDeleteConfirmId(null)
-                          setOpenMenuSessionId(null)
-                          deleteSession(id)
-                        }}
-                        className="flex-1 py-2.5 rounded-xl bg-[#7B2D8E] text-white text-[13px] font-semibold hover:bg-[#7B2D8E]/90 transition-colors"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
+                <div className="absolute inset-x-0 bottom-0 z-50 flex justify-center p-3 animate-[derma-sheet-up_0.22s_cubic-bezier(0.22,1,0.36,1)_both]">
+                  <DermaQuestionCard
+                    title="Delete this chat?"
+                    subtitle="It is deleted on all your devices. This cannot be undone."
+                    heading="Saved chat"
+                    status="Still saved"
+                    rows={[
+                      { label: 'Chat', value: session.title || 'Untitled chat' },
+                      { label: 'Messages', value: String(session.messages.length) },
+                      {
+                        label: 'Started',
+                        value: new Date(session.createdAt).toLocaleDateString('en-GB', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        }),
+                      },
+                    ]}
+                    no="Keep it"
+                    yes="Yes, delete"
+                    onNo={() => setDeleteConfirmId(null)}
+                    onYes={() => {
+                      const id = deleteConfirmId
+                      setDeleteConfirmId(null)
+                      setOpenMenuSessionId(null)
+                      deleteSession(id)
+                    }}
+                  />
                 </div>
               </>
             )

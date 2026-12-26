@@ -33,6 +33,7 @@ import {
 import { getAvailableSlots, listLocations } from '@/lib/booking'
 import { getMergedCatalog } from '@/lib/services-catalog-db'
 import { isFeatureEnabled } from '@/lib/feature-flags'
+import { confirmActionInput, prepareConfirmation } from '@/lib/derma-confirm-action'
 import { MEMBERSHIP_PLANS, formatNgn, formatGlowPoints } from '@/lib/membership-plans'
 import {
   WEBSITE_FACTS,
@@ -1362,6 +1363,7 @@ const tools = {
         return {
           success: true,
           reference: ref,
+          booking: { location: b.location_name, date: isoDay(b.appointment_date), time: b.appointment_time },
           message: `Booking ${ref} (${b.location_name}, ${b.appointment_date} at ${b.appointment_time}) has been cancelled.`,
           link: '/dashboard',
         }
@@ -1489,6 +1491,11 @@ const tools = {
           message: `Booking ${ref} is now ${date} at ${time24} (${b.location_name}). Your reminder was moved too.`,
           newDate: date,
           newTime: time24,
+          booking: {
+            location: b.location_name,
+            previousDate: isoDay(b.appointment_date),
+            previousTime: b.appointment_time,
+          },
           link: '/dashboard',
         }
       } catch (error) {
@@ -2030,6 +2037,69 @@ const tools = {
   }),
 }
 
+/** The driver hands dates back as Date objects or strings; the chat cards want YYYY-MM-DD. */
+const isoDay = (value: unknown): string =>
+  (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10)
+
+/** Shows the customer what is about to happen. Reads only: see lib/derma-confirm-action.ts. */
+const createConfirmActionTool = (blocked: ReadonlySet<string>) =>
+  tool({
+    description:
+      'Show the customer a card with exactly what will happen, with a yes and a no button, whenever you need their confirmation. It changes nothing. Call it INSTEAD of the action, then stop and wait for a clear yes before you call the action itself.',
+    inputSchema: confirmActionInput,
+    execute: async (input) => {
+      try {
+        return await prepareConfirmation(input, {
+          isBlocked: (action) => blocked.has(action),
+          isWalletOn: () => isFeatureEnabled('wallet'),
+          getUserId: async () => {
+            const sessionId = (await cookies()).get('session_id')?.value
+            if (!sessionId) return null
+            const rows = await sql`
+              SELECT user_id FROM sessions WHERE id = ${sessionId} AND expires_at > NOW()
+            `
+            return (rows[0]?.user_id as string) ?? null
+          },
+          getBalance: async (userId) => {
+            const rows = await sql`SELECT balance FROM wallets WHERE user_id = ${userId}`
+            return Number(rows[0]?.balance ?? 0)
+          },
+          getBooking: async (userId, reference) => {
+            const rows = await sql`
+              SELECT b.booking_reference, b.status, b.location_id, b.location_name,
+                     to_char(b.appointment_date, 'YYYY-MM-DD') AS day, b.appointment_time,
+                     b.total_duration, b.total_price_kobo,
+                     (SELECT string_agg(bs.treatment_name, ', ' ORDER BY bs.created_at)
+                      FROM booking_services bs WHERE bs.booking_id = b.id) AS services
+              FROM bookings b
+              WHERE b.user_id = ${userId} AND b.booking_reference = ${reference}
+              LIMIT 1
+            `
+            const b = rows[0]
+            return b
+              ? {
+                  reference: b.booking_reference,
+                  status: b.status,
+                  service: b.services || 'Your visit',
+                  location: b.location_name,
+                  locationId: b.location_id,
+                  date: b.day,
+                  time: b.appointment_time,
+                  duration: b.total_duration,
+                  priceKobo: Number(b.total_price_kobo),
+                }
+              : null
+          },
+          getOpenTimes: (booking, date) =>
+            getAvailableSlots({ locationId: booking.locationId, date, duration: booking.duration }),
+        })
+      } catch (error) {
+        console.error('confirmAction error:', error)
+        return { success: false, action: input.action, message: 'I could not load the details. Please try again.' }
+      }
+    },
+  })
+
 // System prompt, user context assembly, and punctuation hygiene live in
 // `lib/derma-prompt.ts` so they remain modular and unit-tested.
 
@@ -2146,9 +2216,11 @@ export async function POST(request: Request) {
       blocked.add('saveMemory')
       blocked.add('forgetMemory')
     }
+    // The preview step follows the same switches as the action it previews.
+    const allTools = { ...tools, confirmAction: createConfirmActionTool(blocked) }
     const activeTools = Object.fromEntries(
-      Object.entries(tools).filter(([name]) => !blocked.has(name)),
-    ) as typeof tools
+      Object.entries(allTools).filter(([name]) => !blocked.has(name)),
+    ) as typeof allTools
 
     // Convert messages for AI SDK 6. When a user message has `attachments`
     // (image URLs uploaded to Blob), build a multimodal content array so the

@@ -292,6 +292,55 @@
   100% { opacity: 1; transform: translateY(0); }
 }
 
+/* Derma AI action card: words settle in, ticks and arrows draw themselves. */
+@keyframes dac-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes dac-word {
+  from { opacity: 0; transform: translateY(0.35em); }
+}
+@keyframes dac-draw {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes dac-mark {
+  from { transform: scale(0.6); opacity: 0; }
+}
+@keyframes dac-turn {
+  from { transform: perspective(320px) rotateX(-70deg); opacity: 0; }
+}
+@keyframes dac-strike {
+  from { background-size: 0 2px; }
+}
+@keyframes dac-run {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.dac-card { animation: dac-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.dac-word {
+  display: inline-block;
+  white-space: pre;
+  animation: dac-word 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--dac-step, 0) * 45ms + 80ms);
+}
+.dac-draw {
+  stroke-dasharray: 1;
+  animation: dac-draw 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.22s backwards;
+}
+.dac-mark { animation: dac-mark 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.dac-turn {
+  transform-origin: top;
+  animation: dac-turn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.3s backwards;
+}
+.dac-strike {
+  background: linear-gradient(currentColor, currentColor) 0 55% / 100% 2px no-repeat;
+  animation: dac-strike 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.35s backwards;
+}
+.dac-run { animation: dac-run 1.3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .dac-card, .dac-word, .dac-draw, .dac-mark, .dac-turn, .dac-strike { animation: none; }
+  .dac-run { animation: none; width: 100%; }
+}
+
 /* Brand shimmer — a moving highlight that sweeps left→right inside a
    thin track. Replaces the three bouncing dots in the Derma AI loader
    for a calmer, on-brand "thinking" indicator. */
