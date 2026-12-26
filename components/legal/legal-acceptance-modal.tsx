@@ -11,9 +11,10 @@ import {
   ScrollText,
   Loader2,
 } from 'lucide-react'
+import { useCurrentLegalState } from '@/hooks/use-current-legal'
+import { legalDocumentHref, type CurrentLegalState } from '@/lib/legal-current'
 import { DermaAIMark } from '@/components/shared/derma-ai-mark'
 import {
-  CURRENT_LEGAL_VERSION,
   LEGAL_CARDS,
   formatLegalVersion,
   type LegalCard,
@@ -36,6 +37,7 @@ const CARD_ICONS: Record<LegalCard['id'], React.ComponentType<{ className?: stri
 }
 
 interface Props {
+  legalState?: CurrentLegalState
   /** Where the user accepted from — recorded in the audit log. */
   surface?: 'signup' | 'dashboard-gate' | 'admin' | (string & {})
   /**
@@ -95,11 +97,21 @@ export function LegalAcceptanceModal({
   onDismiss,
   inline = false,
   recordOnServer = true,
+  legalState: suppliedLegalState,
 }: Props) {
+  const { legalState: currentLegalState, isLoading: legalLoading, refresh } = useCurrentLegalState()
+  const legalState = suppliedLegalState ?? currentLegalState
   const [index, setIndex] = useState(0)
   const [seenLast, setSeenLast] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // A newly required publication must be reviewed again, even in an open tab.
+  useEffect(() => {
+    setIndex(0)
+    setSeenLast(false)
+    setError(null)
+  }, [legalState.acceptanceVersion])
 
   // Track if the user has reached the third card at least once. Only
   // then is the Accept button enabled — small but meaningful nudge
@@ -160,6 +172,7 @@ export function LegalAcceptanceModal({
   }, [inline])
 
   const handleAccept = async () => {
+    if (!suppliedLegalState && legalLoading) return
     setError(null)
     setSubmitting(true)
     try {
@@ -175,9 +188,10 @@ export function LegalAcceptanceModal({
       const res = await fetch('/api/legal/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ surface }),
+        body: JSON.stringify({ surface, version: legalState.acceptanceVersion }),
       })
       if (!res.ok) {
+        if (res.status === 409) await refresh()
         const data = await res.json().catch(() => null)
         throw new Error(data?.error || 'Could not save your acceptance')
       }
@@ -201,12 +215,12 @@ export function LegalAcceptanceModal({
   // changes (full-screen sheet vs. inline panel).
   const cardStack = (
     <div
-      className={`relative w-full max-w-md mx-auto bg-white rounded-3xl shadow-[0_24px_60px_-20px_rgba(123,45,142,0.35)] border border-gray-100 overflow-hidden flex flex-col ${
+      className={`relative w-full max-w-md mx-auto bg-white rounded-3xl border border-gray-100 overflow-hidden flex flex-col ${
         inline ? '' : 'max-h-[92vh]'
       }`}
     >
       {/* Brand-tinted header */}
-      <div className="px-5 pt-5 pb-3 bg-gradient-to-b from-[#7B2D8E]/[0.06] to-transparent">
+      <div className="px-5 pt-5 pb-3 bg-[#7B2D8E]/[0.06]">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#7B2D8E]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#7B2D8E]" />
@@ -231,13 +245,19 @@ export function LegalAcceptanceModal({
         </div>
       </div>
 
+      {legalState.acceptanceSummary && (
+        <div className="px-5 pb-3 text-[13px] leading-relaxed text-gray-700 whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
+          {legalState.acceptanceSummary}
+        </div>
+      )}
+
       {/* Card track — translateX'd by the active index. We render all
           three cards and clip to the viewport so we get a real
           horizontal scroll feel without the <input>-snapping
           baggage of native scroll-snap. */}
       <div
         ref={trackRef}
-        className="flex-1 overflow-hidden"
+        className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
@@ -289,7 +309,7 @@ export function LegalAcceptanceModal({
 
                 {/* Read-the-full link */}
                 <Link
-                  href={card.href}
+                  href={legalDocumentHref(card.href, legalState.acceptanceVersion)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-[#7B2D8E] hover:underline"
@@ -334,7 +354,7 @@ export function LegalAcceptanceModal({
             <button
               type="button"
               onClick={handleAccept}
-              disabled={!seenLast || submitting}
+              disabled={!seenLast || submitting || (!suppliedLegalState && legalLoading)}
               className="flex-1 h-9 rounded-xl bg-[#7B2D8E] text-white text-[13px] font-semibold hover:bg-[#5A1D6A] transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
             >
               {submitting ? (
@@ -359,7 +379,7 @@ export function LegalAcceptanceModal({
               aria-hidden
               className="w-1 h-1 rounded-full bg-gray-400"
             />
-            Effective {formatLegalVersion(CURRENT_LEGAL_VERSION)}
+            Effective {formatLegalVersion(legalState.acceptanceEffectiveDate)}
           </span>
           {dismissible && onDismiss && (
             <button
