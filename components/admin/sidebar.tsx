@@ -144,6 +144,7 @@ const adminNavItems: NavItem[] = [
   // at the top of the platform group so admins land on the catalogue
   // before they reach the developer-only feature flag console.
   { href: '/admin/addons', icon: Layers, label: 'Plugins & Add-ons', badge: 'NEW', group: 'platform' },
+  { href: '/admin/policies', icon: BookOpen, label: 'Policies', badge: null, group: 'platform' },
   { href: '/admin/features', icon: Power, label: 'Feature Flags', badge: null, group: 'platform' },
   { href: '/admin/banners', icon: Megaphone, label: 'Banners', badge: null, group: 'platform' },
     { href: '/admin/vouchers', icon: Tag, label: 'Vouchers', badge: null, group: 'platform' },
@@ -369,6 +370,7 @@ export default function AdminSidebar({ userRole, userName, userAvatar, userGende
       // Default — when no permissions object is provided we show
       // every link (preserves the legacy behaviour for any caller
       // that hasn't been updated yet).
+      if (item.href === '/admin/policies') return !!permissions?.isSuperAdmin
       if (!permissions) return true
       if (item.href === '/admin/schedules' && !permissions.canSeeQstash) return false
       if (item.href === '/admin/features' && !permissions.canSeeFeatureFlags) return false
