@@ -361,7 +361,7 @@ export async function sendBudgetAlert(data: {
           
           <!-- Progress bar -->
           <div style="margin-top: 16px; background-color: #e5e7eb; border-radius: 8px; height: 8px; overflow: hidden;">
-            <div style="background-color: ${data.percentage >= 90 ? '#dc2626' : data.percentage >= 75 ? '#f59e0b' : '#7B2D8E'}; height: 100%; width: ${Math.min(data.percentage, 100)}%;"></div>
+            <div style="background-color: ${data.percentage >= 90 ? '#dc2626' : data.percentage >= 75 ? '#4A1458' : '#7B2D8E'}; height: 100%; width: ${Math.min(data.percentage, 100)}%;"></div>
           </div>
           <p style="margin: 8px 0 0; font-size: 12px; color: #666; text-align: center;">${data.percentage}% of budget used</p>
         </td>
