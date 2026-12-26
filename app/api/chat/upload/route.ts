@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-
-// In-memory stub replacing @vercel/blob for AI Studio runtime.
-const blobStore = new Map<string, { dataUrl: string; contentType: string; size: number }>()
+import { getCurrentUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -12,10 +9,9 @@ const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', '
 
 export async function POST(req: Request) {
   try {
-    // Require an authenticated session to prevent public abuse of our blob quota.
-    const cookieStore = await cookies()
-    const sessionId = cookieStore.get('session_id')?.value
-    if (!sessionId) {
+    // Authenticate before reading or encoding the uploaded image.
+    const user = await getCurrentUser()
+    if (!user) {
       return NextResponse.json({ error: 'Sign in to upload images.' }, { status: 401 })
     }
 
@@ -34,12 +30,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Image too large (max 8 MB).' }, { status: 400 })
     }
 
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-    const key = `derma-ai/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
-
     const buffer = Buffer.from(await file.arrayBuffer())
     const dataUrl = `data:${file.type};base64,${buffer.toString('base64')}`
-    blobStore.set(key, { dataUrl, contentType: file.type, size: file.size })
 
     return NextResponse.json({
       url: dataUrl,
