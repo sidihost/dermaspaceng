@@ -64,7 +64,6 @@ export async function POST(
         stage: 'verify',
         overrides: {
           headline: 'Complete your email verification',
-          eyebrow: 'Complete your verification',
           ctaLabel: 'Complete my verification',
           subject: 'Complete your Dermaspace email verification',
           preheader: 'Tap the button to verify your email and activate your Dermaspace account.',
