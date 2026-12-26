@@ -1,6 +1,6 @@
 import { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { sql } from '@/lib/db'
+import { query } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { getMembershipPlan, type MembershipTierId } from '@/lib/membership-plans'
 import ReceiptClient from './receipt-client'
@@ -37,8 +37,8 @@ export const metadata: Metadata = {
  */
 
 type TxRow = {
-  id: number
-  user_id: number
+  id: string | number
+  user_id: string | number
   amount: string | number
   status: string
   payment_reference: string | null
@@ -89,15 +89,15 @@ export default async function MembershipReceiptPage({
   // reference fields (we set both during subscribe -> Paystack
   // hands us back the same string, but defensive against future
   // refactors).
-  const txRows = await sql<TxRow[]>`
-    SELECT id, user_id, amount, status, payment_reference, paystack_reference,
+  const { rows: txRows } = await query<TxRow>(`
+    SELECT id, user_id, amount, status, reference AS payment_reference, paystack_reference,
            description, metadata, created_at
     FROM transactions
-    WHERE payment_reference = ${decoded}
-       OR paystack_reference = ${decoded}
+    WHERE reference = $1
+       OR paystack_reference = $1
     ORDER BY created_at DESC
     LIMIT 1
-  `
+  `, [decoded])
   const tx = txRows[0]
   if (!tx) notFound()
 
@@ -109,36 +109,36 @@ export default async function MembershipReceiptPage({
   }
 
   // STAGE 4 - ownership. Customers see only their own receipts; an
-  // admin can open anyone&apos;s. We compare numbers-with-numbers using
-  // String() because user.id is a string and tx.user_id is a number.
+  // admin can open anyone&apos;s. Normalize identifiers because older
+  // payment rows can expose numeric IDs while auth uses strings.
   const isOwner = String(tx.user_id) === String(user.id)
   const isTeam = user.role === 'admin' || user.role === 'staff'
   if (!isOwner && !isTeam) notFound()
 
   // STAGE 5 - hydrate the buyer + invoice for the receipt body.
-  const buyerRows = await sql<UserRow[]>`
+  const { rows: buyerRows } = await query<UserRow>(`
     SELECT id, email, first_name, last_name,
            membership_tier, membership_status,
            membership_started_at, membership_expires_at,
            COALESCE(membership_funded_amount, 0) AS membership_funded_amount,
            COALESCE(membership_balance, 0)        AS membership_balance
     FROM users
-    WHERE id = ${tx.user_id}
+    WHERE id = $1
     LIMIT 1
-  `
+  `, [tx.user_id])
   const buyer = buyerRows[0]
   if (!buyer) notFound()
 
   // Invoice may not exist if the verify route hit a transient
   // failure between credit + invoice — the receipt still renders,
   // just without an invoice number.
-  const invoiceRows = await sql<InvoiceRow[]>`
-    SELECT invoice_number, amount, created_at
+  const { rows: invoiceRows } = await query<InvoiceRow>(`
+    SELECT invoice_number, total AS amount, created_at
     FROM invoices
-    WHERE transaction_id = ${tx.id}
+    WHERE transaction_id = $1
     ORDER BY created_at DESC
     LIMIT 1
-  `
+  `, [tx.id])
   const invoice = invoiceRows[0] || null
 
   // STAGE 6 - resolve the plan + the bonus math. We prefer the
