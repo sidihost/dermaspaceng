@@ -147,7 +147,6 @@ function SignUpForm() {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [optOutMarketing, setOptOutMarketing] = useState(false)
-  const [shareDataForMarketing, setShareDataForMarketing] = useState(false)
 
   // ── Email-verification OTP step ───────────────────────────────────
   const [otp, setOtp] = useState('')
@@ -1165,11 +1164,11 @@ function SignUpForm() {
         </form>
         )}
 
-        {/* Consent: two optional choices, the legal links, the captcha, then Sign up,
+        {/* Consent: the marketing choice, the legal links, the captcha, then Sign up,
             which records acceptance (the API stamps CURRENT_LEGAL_VERSION) and submits. */}
         {step === 5 && (
           <div className="space-y-3">
-            <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
             <button
               type="button"
               onClick={() => setOptOutMarketing((v) => !v)}
@@ -1190,29 +1189,6 @@ function SignUpForm() {
               <span className="text-[13px] text-gray-700 leading-snug">
                 I would prefer not to receive marketing messages from
                 Dermaspace
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShareDataForMarketing((v) => !v)}
-              aria-pressed={shareDataForMarketing}
-              className="w-full flex items-start gap-3 text-left px-4 py-3 hover:bg-[#7B2D8E]/5 transition-colors"
-            >
-              <span
-                className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 transition-colors ${
-                  shareDataForMarketing
-                    ? 'bg-[#7B2D8E] border-[#7B2D8E]'
-                    : 'bg-white border-gray-300'
-                }`}
-              >
-                {shareDataForMarketing && (
-                  <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />
-                )}
-              </span>
-              <span className="text-[13px] text-gray-700 leading-snug">
-                Share my registration data with Dermaspace&apos;s partners
-                for marketing purposes.
               </span>
             </button>
             </div>
