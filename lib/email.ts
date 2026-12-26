@@ -22,6 +22,7 @@ interface EmailOptions {
 // Brand color — exported below so individual templates can reference
 // it without re-declaring the hex everywhere.
 const BRAND_COLOR = '#7B2D8E'
+const FOOTER_COLOR = '#4A1458'
 // Public origin for absolute image URLs inside transactional emails.
 //
 // We INTENTIONALLY do NOT fall back to `NEXT_PUBLIC_APP_URL` here.
@@ -37,7 +38,14 @@ const BRAND_COLOR = '#7B2D8E'
 // available for staging environments that genuinely want a different
 // origin, but the default is the live marketing domain.
 import { resolveEmailOrigin } from './email-url'
-import { renderEmailBannerRow, renderEmailFeatureRow, type EmailBanner } from './email-banner'
+import {
+  addDetailIcons,
+  renderEmailBannerRow,
+  renderEmailFeatureRow,
+  renderEmailPatternRow,
+  renderEmailSocials,
+  type EmailBanner,
+} from './email-banner'
 import {
   GIFT_CARD_EMAIL_PHONE_CSS,
   formatGiftCardEmailAmount,
@@ -273,42 +281,38 @@ export function getEmailTemplate(
               headline doesn't hug the header divider.
             -->
             <td class="ds-content" style="padding: ${eyebrow ? '8px 32px 28px' : '28px 32px'};">
-              ${content}
+              ${addDetailIcons(content, PUBLIC_ORIGIN)}
             </td>
           </tr>
 
-          <!-- Footer: hairline divider, contact row, address, legal.
-               No grey background block any more — the footer sits on
-               the same white page as the rest of the email so the
-               document feels like one continuous letter. -->
+          ${renderEmailPatternRow(PUBLIC_ORIGIN)}
+
+          <!-- Footer: social accounts, contact row, addresses, legal.
+               Deep brand purple, the same closing block as the flyers. -->
           <tr>
-            <td class="ds-footer" style="padding: 20px 28px 28px; border-top: 1px solid #efeaf2;">
+            <td class="ds-footer" bgcolor="${FOOTER_COLOR}" style="padding: 24px 28px 28px; background-color: ${FOOTER_COLOR};">
+              ${renderEmailSocials(PUBLIC_ORIGIN)}
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 12px;">
                 <tr>
-                  <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #5b5d63; line-height: 1.55;">
-                    ${footerIcon('mail')}<a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>
+                  <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #ffffff; line-height: 1.55;">
+                    ${footerIcon('email')}<a href="mailto:info@dermaspaceng.com" style="color:#ffffff;font-weight:600;">info@dermaspaceng.com</a>
                   </td>
-                  <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #5b5d63; line-height: 1.55;">
-                    ${footerIcon('phone')}<a href="tel:+2349013134945" style="color:${BRAND_COLOR};font-weight:600;">09013134945 / 09061836625</a>
+                  <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #ffffff; line-height: 1.55;">
+                    ${footerIcon('phone')}<a href="tel:+2349013134945" style="color:#ffffff;font-weight:600;">09013134945 / 09061836625</a>
                   </td>
-                  <td class="ds-footer-cell" valign="top" style="vertical-align: top; font-size: 12px; color: #5b5d63; line-height: 1.55;">
-                    ${footerIcon('globe')}<a href="${PUBLIC_ORIGIN}" style="color:${BRAND_COLOR};font-weight:600;">dermaspaceng.com</a>
+                  <td class="ds-footer-cell" valign="top" style="vertical-align: top; font-size: 12px; color: #ffffff; line-height: 1.55;">
+                    ${footerIcon('web')}<a href="${PUBLIC_ORIGIN}" style="color:#ffffff;font-weight:600;">dermaspaceng.com</a>
                   </td>
                 </tr>
               </table>
 
-              <p style="margin: 0 0 8px; font-size: 12px; color: #6b7280; line-height: 1.6;">
-                <strong style="color:#1c1e21;font-weight:600;">Victoria Island</strong> &nbsp;·&nbsp; 237b Muri Okunola St, Lagos<br>
-                <strong style="color:#1c1e21;font-weight:600;">Ikoyi</strong> &nbsp;·&nbsp; 9 Agbeke Rotinwa Cl, Dolphin Ext. Estate, Lagos
+              <p style="margin: 0 0 8px; font-size: 12px; color: #ebdcf2; line-height: 1.6;">
+                <strong style="color:#ffffff;font-weight:600;">Victoria Island</strong> &nbsp;·&nbsp; 237b Muri Okunola St, Lagos<br>
+                <strong style="color:#ffffff;font-weight:600;">Ikoyi</strong> &nbsp;·&nbsp; 9 Agbeke Rotinwa Cl, Dolphin Ext. Estate, Lagos
               </p>
 
-              <p style="margin: 0 0 8px; font-size: 12px; color: #6b7280; line-height: 1.6;">
-                <strong style="color:#1c1e21;font-weight:600;">Instagram</strong> &nbsp;<a href="https://instagram.com/dermaspace.ng" style="color:${BRAND_COLOR};font-weight:600;">@dermaspace.ng</a> &nbsp;&middot;&nbsp;
-                <strong style="color:#1c1e21;font-weight:600;">X</strong> &nbsp;<a href="https://x.com/DermaspaceN" style="color:${BRAND_COLOR};font-weight:600;">@DermaspaceN</a>
-              </p>
-
-              <p style="margin: 12px 0 0; font-size: 11px; color: #8a8b91; line-height: 1.55;">
-                This is an automated email &mdash; please do not reply directly to this message. For assistance, visit your Dermaspace account or email <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a>.<br>
+              <p style="margin: 12px 0 0; font-size: 11px; color: #d9c2e4; line-height: 1.55;">
+                This is an automated email &mdash; please do not reply directly to this message. For assistance, visit your Dermaspace account or email <a href="mailto:info@dermaspaceng.com" style="color:#ffffff;font-weight:600;">info@dermaspaceng.com</a>.<br>
                 &copy; ${new Date().getFullYear()} Dermaspace Esthetic &amp; Wellness Centre. All rights reserved.
               </p>
             </td>
@@ -337,20 +341,9 @@ function escapeHtml(input: string): string {
     .replace(/'/g, '&#39;')
 }
 
-/**
- * Inline SVG icons used in the email footer. Tiny (14×14),
- * stroke-only, brand purple — render crisp in light/dark previews
- * and don't depend on a hosted image asset.
- */
-function footerIcon(kind: 'mail' | 'phone' | 'globe'): string {
-  const common = `width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${BRAND_COLOR}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px;"`
-  if (kind === 'mail') {
-    return `<svg ${common}><rect x="2" y="4" width="20" height="16" rx="3"></rect><path d="m22 7-10 6L2 7"></path></svg>`
-  }
-  if (kind === 'phone') {
-    return `<svg ${common}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.37 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.33 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"></path></svg>`
-  }
-  return `<svg ${common}><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`
+/** Footer contact icons. PNG, because Gmail strips inline SVG. */
+function footerIcon(kind: 'email' | 'phone' | 'web'): string {
+  return `<img src="${PUBLIC_ORIGIN}/images/email/icon-${kind}-light.png" alt="" width="18" height="18" style="display: inline-block; width: 18px; height: 18px; border: 0; vertical-align: -4px; margin-right: 6px;" />`
 }
 
 // Brand color is re-exported for individual templates and tests
@@ -962,7 +955,7 @@ export async function sendPasskeyAddedEmail(data: {
           <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: ${BRAND_COLOR};">Passkey Details</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
-              <td style="padding: 6px 0; font-size: 14px; color: #666; width: 100px;">Name:</td>
+              <td style="padding: 6px 0; font-size: 14px; color: #666; width: 100px;">Device:</td>
               <td style="padding: 6px 0; font-size: 14px; color: #1a1a1a;">${escapeHtml(data.passkeyName)}</td>
             </tr>
             <tr>
@@ -3397,19 +3390,10 @@ export async function sendTicketResolvedReview(data: {
   const starLink = (n: number) =>
     `${ticketUrl}?rating=${n}#review`
 
-  // Inline SVG stars render in every modern client (Gmail, Apple Mail,
-  // Outlook 2019+, mobile clients) and let us keep the brand purple
-  // without depending on a remote image. Filled = brand, empty = pale
-  // lavender outline so the row reads as "tap to rate" instead of a
-  // pre-decided score.
-  const filledStar = `
-    <svg width="34" height="34" viewBox="0 0 24 24" fill="#7B2D8E" xmlns="http://www.w3.org/2000/svg" style="display:block;">
-      <path d="M12 2.5l2.95 6.18 6.8.86-5.02 4.7 1.32 6.74L12 17.77l-6.05 3.21 1.32-6.74L2.25 9.54l6.8-.86L12 2.5z" />
-    </svg>`
-  const emptyStar = `
-    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7B2D8E" stroke-width="1.6" xmlns="http://www.w3.org/2000/svg" style="display:block; opacity:0.45;">
-      <path d="M12 2.5l2.95 6.18 6.8.86-5.02 4.7 1.32 6.74L12 17.77l-6.05 3.21 1.32-6.74L2.25 9.54l6.8-.86L12 2.5z" />
-    </svg>`
+  // Outline stars, so the row reads as "tap to rate" instead of a pre-decided
+  // score. PNG, because Gmail strips inline SVG and the row would look empty.
+  const emptyStar = (n: number) =>
+    `<img src="${PUBLIC_ORIGIN}/images/email/icon-star.png" alt="${n}" width="34" height="34" style="display:block; width:34px; height:34px; border:0; color:${BRAND_COLOR}; font-size:20px;" />`
 
   // Five tappable star cells. Each is its own anchor so big-inbox
   // clients (Gmail web, Apple Mail) hit-test on the star itself, not
@@ -3419,7 +3403,7 @@ export async function sendTicketResolvedReview(data: {
       (n) => `
         <td align="center" style="padding: 0 6px;">
           <a href="${starLink(n)}" style="text-decoration:none;" aria-label="${n} star${n === 1 ? '' : 's'}">
-            ${emptyStar}
+            ${emptyStar(n)}
           </a>
         </td>`,
     )
