@@ -9,7 +9,7 @@ import { evaluatePassword } from '@/lib/password-strength'
 import { isPasswordPwned } from '@/lib/password-breach'
 import { appendAuditEvent } from '@/lib/auth-audit'
 import { rateLimit } from '@/lib/redis'
-import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
+import { getCurrentLegalState } from '@/lib/policy-store'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
 import { notifyAdmins } from '@/lib/notifications'
 import { recordSignupJourneyEvent } from '@/lib/signup-journey'
@@ -101,7 +101,8 @@ export async function POST(request: Request) {
     // surface a friendly error if the client somehow forgot it,
     // even though the wizard's step 3 button click is the gate
     // that should make this impossible.
-    if (acceptedLegalVersion !== CURRENT_LEGAL_VERSION) {
+    const { acceptanceVersion } = await getCurrentLegalState()
+    if (acceptedLegalVersion !== acceptanceVersion) {
       const msg =
         'Please review and accept our Terms, Privacy Policy and Derma AI Terms to continue.'
       logSignupError('legal_not_accepted', msg, 400)
@@ -201,7 +202,7 @@ export async function POST(request: Request) {
       // gate is satisfied immediately on first sign-in. We use
       // the *server* constant (not the client value) so a tampered
       // request can never record an unsupported version.
-      legalAcceptedVersion: CURRENT_LEGAL_VERSION,
+      legalAcceptedVersion: acceptanceVersion,
     })
 
     if (error || !user) {
@@ -238,7 +239,7 @@ export async function POST(request: Request) {
         INSERT INTO legal_acceptance_log
           (user_id, version, surface, ip_address, user_agent)
         VALUES
-          (${user.id}, ${CURRENT_LEGAL_VERSION}, 'signup', ${headerIp}, ${ua})
+          (${user.id}, ${acceptanceVersion}, 'signup', ${headerIp}, ${ua})
         ON CONFLICT (user_id, version) DO NOTHING
       `
     } catch (legalAuditErr) {
