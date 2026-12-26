@@ -1,49 +1,33 @@
 /**
  * Fingerprint (FingerprintJS Pro) public configuration.
  *
- * Only the public browser key belongs here. It is the same value the
- * official loader snippet exposes in plain HTML; the secret key must never
- * be shipped to the client.
- *
- * `endpoints` points the JS agent at our custom subdomain. The agent
- * derives the bundle URL from it as
- * `<endpoint>/web/v4/<apiKey>` and sends every identification request to
- * the same origin, which keeps traffic on a domain that matches
- * dermaspaceng.com.
+ * Every deployment-specific value comes from NEXT_PUBLIC_* environment
+ * variables, so no key, region, or endpoint is committed to the
+ * repository. Only the public browser key belongs here; the secret key
+ * must never reach the client.
  */
-export type FingerprintRegion = 'us' | 'eu' | 'ap'
-
 export type FingerprintConfig = {
   apiKey: string
-  region: FingerprintRegion
+  region: string
   endpoints: string[]
 }
 
-const DEFAULT_ENDPOINT = 'https://metr.dermaspaceng.com'
-const DEFAULT_REGION: FingerprintRegion = 'eu'
+function resolveEndpoint(value: string | undefined): string | null {
+  const raw = value?.trim()
+  if (!raw) return null
 
-function resolveRegion(value: string | undefined): FingerprintRegion {
-  const region = value?.trim().toLowerCase()
-  return region === 'us' || region === 'eu' || region === 'ap' ? region : DEFAULT_REGION
-}
-
-function resolveEndpoint(value: string | undefined): string {
   try {
-    return new URL(value?.trim() || DEFAULT_ENDPOINT).origin
+    return new URL(raw).origin
   } catch {
-    return DEFAULT_ENDPOINT
+    return null
   }
 }
 
 const apiKey = process.env.NEXT_PUBLIC_FINGERPRINT_API_KEY?.trim()
+const region = process.env.NEXT_PUBLIC_FINGERPRINT_REGION?.trim().toLowerCase()
+const endpoint = resolveEndpoint(process.env.NEXT_PUBLIC_FINGERPRINT_ENDPOINT)
 
-export const FINGERPRINT_ENDPOINT = resolveEndpoint(process.env.NEXT_PUBLIC_FINGERPRINT_ENDPOINT)
-export const FINGERPRINT_SCRIPT_URL = apiKey ? `${FINGERPRINT_ENDPOINT}/web/v4/${apiKey}` : null
-
-export const FINGERPRINT_CONFIG: FingerprintConfig | null = apiKey
-  ? {
-      apiKey,
-      region: resolveRegion(process.env.NEXT_PUBLIC_FINGERPRINT_REGION),
-      endpoints: [FINGERPRINT_ENDPOINT],
-    }
-  : null
+export const FINGERPRINT_CONFIG: FingerprintConfig | null =
+  apiKey && region && endpoint
+    ? { apiKey, region, endpoints: [endpoint] }
+    : null

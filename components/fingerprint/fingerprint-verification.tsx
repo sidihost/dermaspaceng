@@ -9,28 +9,16 @@ import {
   Clock3,
   Copy,
   Fingerprint,
-  Globe2,
   Loader2,
   RefreshCw,
   ServerCog,
   ShieldCheck,
 } from 'lucide-react'
 
-import {
-  FINGERPRINT_CONFIG,
-  FINGERPRINT_ENDPOINT,
-  type FingerprintConfig,
-  type FingerprintRegion,
-} from '@/lib/fingerprint'
+import { FINGERPRINT_CONFIG } from '@/lib/fingerprint'
 import { cn } from '@/lib/utils'
 
 type CheckState = 'loading' | 'ready' | 'error'
-
-const REGION_LABELS: Record<FingerprintRegion, string> = {
-  eu: 'EU (Frankfurt)',
-  us: 'US',
-  ap: 'Asia Pacific',
-}
 
 function StatusPill({ state }: { state: CheckState }) {
   const styles: Record<CheckState, string> = {
@@ -112,9 +100,10 @@ function MissingConfiguration() {
       </span>
       <h1 className="mt-6 text-3xl font-bold tracking-tight text-gray-900">Fingerprint is not configured</h1>
       <p className="mt-4 text-base leading-7 text-gray-600">
-        Set <code className="font-mono text-[13px]">NEXT_PUBLIC_FINGERPRINT_API_KEY</code> and restart the
-        app. The endpoint and region fall back to{' '}
-        <span className="font-semibold text-gray-900">{FINGERPRINT_ENDPOINT}</span> and EU.
+        Set <code className="font-mono text-[13px]">NEXT_PUBLIC_FINGERPRINT_API_KEY</code>,{' '}
+        <code className="font-mono text-[13px]">NEXT_PUBLIC_FINGERPRINT_REGION</code>, and{' '}
+        <code className="font-mono text-[13px]">NEXT_PUBLIC_FINGERPRINT_ENDPOINT</code>, then restart or
+        rebuild the app. All three are required.
       </p>
       <p className="mt-3 text-sm leading-6 text-gray-500">
         The site continues to render without the provider; only identification is unavailable.
@@ -126,20 +115,15 @@ function MissingConfiguration() {
 export default function FingerprintVerification() {
   if (!FINGERPRINT_CONFIG) return <MissingConfiguration />
 
-  return <FingerprintVerificationContent config={FINGERPRINT_CONFIG} />
+  return <FingerprintVerificationContent />
 }
 
-function FingerprintVerificationContent({ config }: { config: FingerprintConfig }) {
+function FingerprintVerificationContent() {
   const { data, error, isLoading, getData } = useVisitorData({ immediate: true })
   const [copied, setCopied] = useState(false)
 
   const visitorId = data?.visitor_id
   const state: CheckState = error ? 'error' : data ? 'ready' : 'loading'
-
-  const endpoint = config.endpoints[0]
-  const hostname = new URL(endpoint).hostname
-  const scriptUrl = `${endpoint}/web/v4/${config.apiKey}`
-  const regionLabel = REGION_LABELS[config.region]
 
   const formattedResult = useMemo(
     () => (data ? JSON.stringify(data, null, 2) : ''),
@@ -169,9 +153,9 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
             Fingerprint device identification
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-gray-600">
-            This page runs a live identification request through our custom subdomain. Use it to confirm
-            the JS agent loads, the visitor ID is returned, and every Fingerprint request stays on
-            <span className="font-semibold text-gray-900"> {hostname}</span>.
+            This page runs a live identification request through the custom subdomain from the
+            environment. Use it to confirm the JS agent loads, the visitor ID is returned, and every
+            Fingerprint request stays on the configured endpoint.
           </p>
         </div>
       </section>
@@ -200,8 +184,8 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
                 </p>
                 <p className="mt-2 break-words text-sm leading-6 text-red-700">{error.message}</p>
                 <p className="mt-2 text-sm leading-6 text-red-700">
-                  Check that {hostname} is reachable, the public API key is active, and the custom
-                  subdomain is configured for the {regionLabel} region.
+                  Check that the configured endpoint is reachable, the public key is active, and the
+                  custom subdomain is configured for the selected region.
                 </p>
               </div>
             ) : (
@@ -233,19 +217,6 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
                   )}
                 </DetailRow>
                 <DetailRow label="Event ID" value={data?.event_id} mono />
-                <DetailRow label="Region" value={regionLabel} />
-                <DetailRow label="Custom endpoint" mono>
-                  <a
-                    href={endpoint}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-w-0 items-center gap-1.5 text-[#7B2D8E] underline-offset-4 hover:underline"
-                  >
-                    <Globe2 className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-                    <span className="break-all">{endpoint}</span>
-                  </a>
-                </DetailRow>
-                <DetailRow label="Agent script" value={scriptUrl} mono />
               </dl>
             )}
 
@@ -276,15 +247,13 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
             <ol className="mt-5 flex flex-col gap-4">
               <WiringStep step={1} title="Provider installed once">
                 The root layout wraps the app in <code className="font-mono text-[12px]">FingerprintProvider</code>{' '}
-                with the public key, the {regionLabel} region, and our custom endpoint. The agent starts at
+                with the public key, region, and endpoint from the environment. The agent starts at
                 application startup, so individual pages read visitor data without loading it themselves.
               </WiringStep>
               <WiringStep step={2} title="Traffic stays on our subdomain">
-                Because <code className="font-mono text-[12px]">endpoints</code> is set to{' '}
-                <span className="break-all font-medium text-gray-900">{endpoint}</span>, the agent
-                downloads its bundle from{' '}
-                <span className="break-all font-medium text-gray-900">/web/v4/{config.apiKey}</span>{' '}
-                and sends identification requests to the same origin.
+                Because <code className="font-mono text-[12px]">endpoints</code> is set from the
+                environment, the agent downloads its bundle from the configured subdomain and sends
+                identification requests to the same origin.
               </WiringStep>
               <WiringStep step={3} title="Visitor data is read with a hook">
                 This page calls{' '}
@@ -301,15 +270,14 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
             <li className="flex gap-2.5">
               <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#0F8A4D]" aria-hidden="true" />
               <span className="text-sm leading-6 text-gray-700">
-                Open the browser Network tab and filter for{' '}
-                <span className="font-medium text-gray-900">{hostname}</span>. The agent script and the
-                identification request should both appear there.
+                Open the browser Network tab and filter for the custom subdomain host you configured.
+                The agent script and the identification request should both appear there.
               </span>
             </li>
             <li className="flex gap-2.5">
               <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#0F8A4D]" aria-hidden="true" />
               <span className="text-sm leading-6 text-gray-700">
-                Confirm the script request ends in /web/v4/{config.apiKey} and returns 200.
+                Confirm the agent script request returns 200.
               </span>
             </li>
             <li className="flex gap-2.5">
