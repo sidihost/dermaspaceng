@@ -47,28 +47,162 @@
   }
 }
 
-/* ---------- photos ---------- */
-.ds-photo-in {
-  animation: ds-photo-in 1100ms cubic-bezier(0.7, 0, 0.2, 1) both;
+/* ---------- progress ---------- */
+.ds-progress > span {
+  height: 6px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #ebdcf2;
 }
-@keyframes ds-photo-in {
+.ds-progress > span::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #7b2d8e;
+  transform: translateX(-101%);
+  transition: transform 520ms cubic-bezier(0.3, 1, 0.4, 1);
+}
+.ds-progress > span[data-done='true']::before {
+  transform: none;
+}
+
+/* ---------- illustration ---------- */
+/* --u is one portrait unit: the picture always fits its frame's height, or its width if that is tighter. */
+.ds-art {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  background: #c79bdb;
+}
+.ds-art-stage {
+  --w: 1120;
+  --h: 906;
+  --spread: 1;
+  --u: min(100cqw / var(--w), 100cqh / var(--h));
+  position: absolute;
+  left: 50%;
+  top: calc(100cqh - var(--u) * var(--h));
+}
+.ds-art[data-layout='band'] > .ds-art-stage {
+  --h: 850;
+  --spread: 1.35;
+}
+.ds-art[data-layout='arch'] {
+  background: #ebdcf2;
+}
+.ds-art[data-layout='arch'] > .ds-art-stage {
+  --w: 860;
+  --h: 960;
+  --spread: 0.55;
+}
+.ds-art[data-layout='tall'] > .ds-art-stage {
+  --w: 980;
+  --h: 1340;
+  --spread: 0.86;
+}
+/* Every piece hangs from a zero-size point, so a new scene only has to move the points. */
+.ds-art-spot {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transition: transform 1100ms cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+.ds-art-disc {
+  position: absolute;
+  width: calc(var(--u) * 1120);
+  height: calc(var(--u) * 1120);
+  margin: calc(var(--u) * -560);
+  border-radius: 50%;
+  background: #ebdcf2;
+  animation: ds-art-disc 900ms cubic-bezier(0.2, 1.2, 0.35, 1) both;
+}
+@keyframes ds-art-disc {
   from {
-    clip-path: inset(0 0 0 100%);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-.ds-photo {
-  animation: ds-photo-drift 14s cubic-bezier(0.2, 0.5, 0.4, 1) both;
-  will-change: transform;
-}
-@keyframes ds-photo-drift {
-  from {
-    transform: scale(1.16);
+    transform: scale(0.3);
   }
   to {
     transform: none;
+  }
+}
+.ds-art-portrait {
+  position: absolute;
+  left: calc(var(--u) * -560);
+  max-width: none;
+  width: calc(var(--u) * 1040);
+  height: calc(var(--u) * 1300);
+  animation: ds-art-rise 1000ms cubic-bezier(0.2, 1, 0.3, 1) both;
+}
+@keyframes ds-art-rise {
+  from {
+    transform: translateY(34%);
+  }
+  to {
+    transform: none;
+  }
+}
+.ds-art-butterfly {
+  position: absolute;
+  width: calc(var(--u) * 330);
+  height: calc(var(--u) * 330);
+  margin: calc(var(--u) * -165);
+  animation:
+    ds-art-land 1300ms cubic-bezier(0.2, 1, 0.3, 1) both,
+    ds-art-drift 7s ease-in-out 1300ms infinite alternate;
+}
+.ds-art-butterfly > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: ds-art-flap 6s ease-in-out infinite;
+}
+.ds-art-butterfly[data-n='1'] {
+  animation-delay: 140ms, 1440ms;
+  animation-duration: 1300ms, 5.5s;
+}
+.ds-art-butterfly[data-n='1'] > svg {
+  animation-duration: 4.6s;
+  animation-delay: -1.4s;
+}
+.ds-art-butterfly[data-n='2'] {
+  animation-delay: 260ms, 1560ms;
+  animation-duration: 1300ms, 8s;
+}
+.ds-art-butterfly[data-n='2'] > svg {
+  animation-duration: 7.4s;
+  animation-delay: -2.6s;
+}
+@keyframes ds-art-land {
+  from {
+    transform: translate(90%, 150%) rotate(38deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes ds-art-drift {
+  from {
+    transform: none;
+  }
+  50% {
+    transform: translate(9%, -10%) rotate(5deg);
+  }
+  to {
+    transform: translate(-7%, -16%) rotate(-6deg);
+  }
+}
+/* Wings fold twice, then rest open. */
+@keyframes ds-art-flap {
+  0%,
+  16%,
+  32%,
+  100% {
+    transform: none;
+  }
+  8%,
+  24% {
+    transform: scaleX(0.42);
   }
 }
 
@@ -146,6 +280,18 @@
     border-color 180ms,
     background-color 180ms,
     transform 90ms;
+}
+/* Icon over a short label, for a row of equal buttons. */
+.ds-btn-tile {
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #374151;
 }
 .ds-btn-plain > svg {
   transition: transform 320ms cubic-bezier(0.3, 1.6, 0.4, 1);
@@ -229,8 +375,10 @@
   .ds-letter,
   .ds-rise,
   .ds-step,
-  .ds-photo-in,
-  .ds-photo,
+  .ds-art-disc,
+  .ds-art-portrait,
+  .ds-art-butterfly,
+  .ds-art-butterfly > svg,
   .ds-pop,
   .ds-bar {
     animation: none;
@@ -242,6 +390,8 @@
   .ds-btn-plain,
   .ds-btn-plain > svg,
   .ds-code-ring,
+  .ds-art-spot,
+  .ds-progress > span::before,
   .ds-arch {
     transition: none;
   }

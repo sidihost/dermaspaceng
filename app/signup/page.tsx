@@ -3,14 +3,15 @@
 import { useState, useEffect, Suspense, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Eye, EyeOff, Mail, Lock, User, ArrowRight, ArrowLeft, Check, ChevronDown, Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, User, ArrowLeft, Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { DatePicker } from '@/components/ui/date-picker'
 import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
 import PageLoader from '@/components/shared/page-loader'
 import PasswordStrengthMeter from '@/components/shared/password-strength-meter'
 import Header from '@/components/layout/header'
-import { XAuthButton } from '@/components/auth/x-auth-button'
+import { AuthMethods } from '@/components/auth/auth-methods'
+import { evaluatePassword } from '@/lib/password-strength'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import {
   AccentTitle,
@@ -18,18 +19,30 @@ import {
   AuthButton,
   AuthButtonDisc,
   AuthPanel,
-  AuthSidePhoto,
-  type AuthPhotoName,
+  AuthSideArt,
 } from '@/components/auth/auth-shell'
+import type { AuthSceneName } from '@/components/auth/auth-art'
 import { CURRENT_LEGAL_VERSION } from '@/lib/legal'
 import { commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
 import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
 
-/** One room of the spa per step. */
-const STEP_PHOTOS: Record<1 | 2 | 3, AuthPhotoName> = {
-  1: 'reception',
-  2: 'armchairs',
-  3: 'treatmentRoom',
+/** Short screens instead of one long form. The picture and the sign-up log follow along. */
+const STEPS = [
+  { key: 'email', scene: 'details', logged: 'details' },
+  { key: 'name', scene: 'name', logged: 'details' },
+  { key: 'password', scene: 'code', logged: 'details' },
+  { key: 'about', scene: 'about', logged: 'gender' },
+  { key: 'terms', scene: 'terms', logged: 'terms' },
+] as const satisfies readonly { key: string; scene: AuthSceneName; logged: SignupStep }[]
+
+type Step = 1 | 2 | 3 | 4 | 5
+
+/** Which step a refusal from the server is about, so the person lands where they can fix it. */
+function stepForServerError(message: string): Step | null {
+  if (/password/i.test(message)) return 3
+  if (/birth|years old/i.test(message)) return 4
+  if (/email/i.test(message)) return 1
+  return null
 }
 
 const SIGNUP_ATTEMPT_STORAGE_KEY = 'dermaspace_signup_attempt_id'
@@ -65,6 +78,48 @@ const COUNTRY_CODES = [
   { code: 'IN', dial: '+91', flag: '🇮🇳', name: 'India' },
 ]
 
+function TextField({
+  label,
+  icon: Icon,
+  action,
+  ...input
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  icon: LucideIcon
+  action?: React.ReactNode
+}) {
+  const id = `signup-${input.name}`
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-medium text-gray-700 mb-1.5">
+        {label}
+      </label>
+      <div className="group relative">
+        <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
+        <input
+          id={id}
+          {...input}
+          className={`w-full pl-10 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E] ${action ? 'pr-12' : 'pr-3'}`}
+        />
+        {action}
+      </div>
+    </div>
+  )
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="ds-btn-plain !w-auto !min-h-[48px] !gap-1.5 text-sm font-medium text-gray-700"
+    >
+      <ArrowLeft className="w-4 h-4" />
+      Back
+    </button>
+  )
+}
+
 function SignUpForm() {
   const searchParams = useSearchParams()
   const rawRedirectParam = searchParams.get('redirect') || searchParams.get('next')
@@ -82,14 +137,14 @@ function SignUpForm() {
   const [selectedCountry, setSelectedCountry] = useState(COUNTRY_CODES[0])
   const [showToast, setShowToast] = useState(false)
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
-  // Three-step signup:
-  //   1 = details (name / email / phone / DOB / password)
-  //   2 = gender picker (avatar pool selector)
-  //   3 = legal pack review (Derma AI / Privacy / Terms) — the user
-  //       swipes through three summary cards and taps "I accept" to
-  //       fire the actual /api/auth/signup call. Captcha lives here
-  //       too, since it's the last thing before submission.
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  // Email, name, password, about you, terms. The account is only created on the last one.
+  const [step, setStep] = useState<Step>(1)
+  const [slide, setSlide] = useState(28)
+  const stepRef = useRef<Step>(1)
+  const reachedRef = useRef<Step>(1)
+  const errorAfterBackRef = useRef('')
+  const createdRef = useRef(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [optOutMarketing, setOptOutMarketing] = useState(false)
   const [shareDataForMarketing, setShareDataForMarketing] = useState(false)
@@ -121,7 +176,7 @@ function SignUpForm() {
   const socialRedirectingRef = useRef(false)
   const abandonSentRef = useRef(false)
   const latestStateRef = useRef({
-    step: 1 as 1 | 2 | 3,
+    step: 1 as Step,
     success: false,
     emailVerified: false,
     email: '',
@@ -183,6 +238,41 @@ function SignUpForm() {
     } catch {
       // Never interfere with signup UI
     }
+  }
+
+  const showStep = (to: Step) => {
+    setSlide(to < stepRef.current ? -28 : 28)
+    stepRef.current = to
+    reachedRef.current = Math.max(reachedRef.current, to) as Step
+    setStep(to)
+  }
+
+  const nextStep = () => {
+    const from = stepRef.current
+    const to = (from + 1) as Step
+    trackSignupEvent({
+      step: STEPS[to - 1].logged,
+      eventType: 'step_completed',
+      metadata: {
+        fromStep: STEPS[from - 1].key,
+        toStep: STEPS[to - 1].key,
+        countryCode: selectedCountry.code,
+        hasPhone: Boolean(formData.phone.trim()),
+        hasDob: Boolean(formData.dateOfBirth),
+      },
+    })
+    setError('')
+    window.history.pushState({ ...window.history.state, dsStep: to }, '')
+    showStep(to)
+  }
+
+  const backTo = (to: Step, message = '') => {
+    if (to >= stepRef.current) {
+      setError(message)
+      return
+    }
+    errorAfterBackRef.current = message
+    window.history.go(to - stepRef.current)
   }
 
   useEffect(() => {
@@ -260,13 +350,13 @@ function SignUpForm() {
       abandonSentRef.current = true
       const currentStep: SignupStep = s.success
         ? 'verify_email'
-        : s.step === 3
-          ? 'terms'
-          : s.step === 2
-            ? 'gender'
-            : 'details'
+        : STEPS[s.step - 1].logged
       trackSignupEvent(
-        { step: currentStep, eventType: 'abandoned' },
+        {
+          step: currentStep,
+          eventType: 'abandoned',
+          metadata: s.success ? undefined : { field: STEPS[s.step - 1].key },
+        },
         { beacon: true },
       )
     }
@@ -278,13 +368,54 @@ function SignUpForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCheckingAuth, showToast])
 
+  // Each step is a browser history entry, so the phone's Back button goes back one
+  // step with everything still filled in, instead of leaving the page.
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, dsStep: 1 }, '')
+    const onPop = (e: PopStateEvent) => {
+      const wanted = e.state?.dsStep
+      if (typeof wanted !== 'number') return
+      const to = Math.min(wanted, reachedRef.current) as Step
+      const from = stepRef.current
+      if (to < from && !createdRef.current) {
+        trackSignupEvent({
+          step: STEPS[to - 1].logged,
+          eventType: 'step_back',
+          metadata: { fromStep: STEPS[from - 1].key, toStep: STEPS[to - 1].key },
+        })
+      }
+      setError(errorAfterBackRef.current)
+      errorAfterBackRef.current = ''
+      showStep(to)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Put the cursor in the first empty field on a computer. On a touch screen only
+  // the heading takes focus, so the keyboard does not jump up over the new step.
+  const firstStepRender = useRef(true)
+  useEffect(() => {
+    if (firstStepRender.current) {
+      firstStepRender.current = false
+      return
+    }
+    const form = headingRef.current?.closest('[data-signup-step]')
+    const empty = window.matchMedia('(hover: hover)').matches
+      ? Array.from(form?.querySelectorAll<HTMLInputElement>('input:not([tabindex="-1"])') ?? []).find((i) => !i.value)
+      : null
+    ;(empty ?? headingRef.current)?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [step])
+
   if (isCheckingAuth) {
     return <PageLoader />
   }
 
   if (showToast) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="min-h-svh flex items-center justify-center bg-white">
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-3 px-6 py-4 bg-white rounded-2xl border border-[#7B2D8E]/20 mb-4">
             <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center">
@@ -301,79 +432,55 @@ function SignUpForm() {
     )
   }
 
-  // Step 1 -> Step 2 transition. Validates the details form and
-  // surfaces errors without firing the network request.
+  const personalTerms = [formData.firstName, formData.lastName, formData.email.split('@')[0]].filter(Boolean)
+
+  const reject = (errorCode: string, field: string, message: string) => {
+    setError(message)
+    trackSignupEvent({
+      step: STEPS[step - 1].logged,
+      eventType: 'validation_error',
+      errorCode,
+      errorMessage: message,
+      metadata: { field },
+    })
+  }
+
+  // Checks the step on screen, then moves on. Nothing is sent until the last step.
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
 
-    if (!formData.firstName.trim() || !formData.lastName.trim()) {
-      const msg = 'Please enter your first and last name.'
-      setError(msg)
-      trackSignupEvent({
-        step: 'details',
-        eventType: 'validation_error',
-        errorCode: 'missing_name',
-        errorMessage: msg,
-        metadata: { field: 'name' },
-      })
-      return
+    if (step === 1 && !formData.email.trim()) {
+      return reject('missing_email', 'email', 'Please enter your email.')
     }
-
-    if (!formData.email.trim()) {
-      const msg = 'Please enter your email.'
-      setError(msg)
-      trackSignupEvent({
-        step: 'details',
-        eventType: 'validation_error',
-        errorCode: 'missing_email',
-        errorMessage: msg,
-        metadata: { field: 'email' },
-      })
-      return
+    if (step === 2 && (!formData.firstName.trim() || !formData.lastName.trim())) {
+      return reject('missing_name', 'name', 'Please enter your first and last name.')
     }
-
-    if (formData.password.length < 8) {
-      const msg = 'Password must be at least 8 characters'
-      setError(msg)
-      trackSignupEvent({
-        step: 'details',
-        eventType: 'validation_error',
-        errorCode: 'password_too_short',
-        errorMessage: msg,
-        metadata: { field: 'password' },
-      })
-      return
+    if (step === 3) {
+      if (formData.password.length < 8) {
+        return reject('password_too_short', 'password', 'Password must be at least 8 characters')
+      }
+      if (formData.password !== formData.confirmPassword) {
+        return reject('password_mismatch', 'confirmPassword', 'Passwords do not match')
+      }
+      // The same rule the server applies, said here rather than two steps later.
+      const strength = evaluatePassword(formData.password, personalTerms)
+      if (strength.score < 2 || strength.failedRequirements.length > 0) {
+        return reject(
+          'weak_password',
+          'password',
+          strength.failedRequirements[0] || 'Please choose a stronger password (at least Fair strength).',
+        )
+      }
     }
-
-    if (formData.password !== formData.confirmPassword) {
-      const msg = 'Passwords do not match'
-      setError(msg)
-      trackSignupEvent({
-        step: 'details',
-        eventType: 'validation_error',
-        errorCode: 'password_mismatch',
-        errorMessage: msg,
-        metadata: { field: 'confirmPassword' },
-      })
-      return
+    if (step === 4 && formData.gender !== 'male' && formData.gender !== 'female') {
+      return reject(
+        'missing_gender',
+        'gender',
+        'Please select your gender so we can personalize your profile.',
+      )
     }
-
-    trackSignupEvent({
-      step: 'gender',
-      eventType: 'step_completed',
-      metadata: {
-        fromStep: 'details',
-        toStep: 'gender',
-        countryCode: selectedCountry.code,
-        hasPhone: Boolean(formData.phone.trim()),
-        hasDob: Boolean(formData.dateOfBirth),
-      },
-    })
-    setStep(2)
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
+    nextStep()
   }
 
   const handleSubmit = async (
@@ -465,13 +572,17 @@ function SignUpForm() {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || 'Something went wrong')
+        const message = data.error || 'Something went wrong'
         setCaptchaToken('')
         captchaRef.current?.reset()
+        backTo(stepForServerError(message) ?? stepRef.current, message)
         return
       }
 
       setSuccess(true)
+      // Fold the steps away, so Back from the next page is one tap, not five.
+      createdRef.current = true
+      backTo(1)
       setResendCooldown(30)
     } catch {
       const msg = 'Something went wrong. Please try again.'
@@ -573,11 +684,12 @@ function SignUpForm() {
   if (success) {
     if (emailVerified) {
       return (
-        <div className="relative min-h-screen bg-white">
-          <AuthSidePhoto name="armchairs" />
-          <div className="flex min-h-screen items-center justify-center p-4 lg:mr-[50%]">
+        <div className="relative min-h-svh bg-white">
+          <AuthSideArt scene="signIn" />
+          <AuthBand scene="signIn" />
+          <div className="flex justify-center px-4 pb-6 pt-8 lg:mr-[50%] lg:min-h-svh lg:items-center">
           <div className="max-w-sm w-full text-center">
-            <Link href="/" className="inline-block mb-6" aria-label="Dermaspace home">
+            <Link href="/" className="mb-6 hidden lg:inline-block" aria-label="Dermaspace home">
               <img
                 src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
                 alt="Dermaspace"
@@ -605,12 +717,13 @@ function SignUpForm() {
     }
 
     return (
-      <div className="relative min-h-screen bg-white">
-        <AuthSidePhoto name="treatmentRoom" />
-        <div className="flex min-h-screen items-center justify-center p-4 lg:mr-[50%]">
+      <div className="relative min-h-svh bg-white">
+        <AuthSideArt scene="code" />
+          <AuthBand scene="code" />
+        <div className="flex justify-center px-4 pb-6 pt-8 lg:mr-[50%] lg:min-h-svh lg:items-center">
         <div className="max-w-sm w-full">
           <div className="text-center">
-            <Link href="/" className="inline-block mb-6" aria-label="Dermaspace home">
+            <Link href="/" className="mb-6 hidden lg:inline-block" aria-label="Dermaspace home">
               <img
                 src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
                 alt="Dermaspace"
@@ -653,7 +766,7 @@ function SignUpForm() {
                   <InputOTPSlot
                     key={i}
                     index={i}
-                    className="h-12 w-11 rounded-xl border-gray-200 text-lg font-semibold first:rounded-l-xl last:rounded-r-xl data-[active=true]:border-[#7B2D8E] data-[active=true]:ring-[#7B2D8E]/20"
+                    className="h-12 w-11 rounded-xl border border-gray-200 shadow-none text-lg font-semibold first:rounded-l-xl last:rounded-r-xl data-[active=true]:border-[#7B2D8E] data-[active=true]:ring-[#7B2D8E]/20"
                   />
                 ))}
               </InputOTPGroup>
@@ -707,11 +820,11 @@ function SignUpForm() {
                   eventType: 'step_back',
                   metadata: { fromStep: 'verify_email', toStep: 'details' },
                 })
+                createdRef.current = false
                 setSuccess(false)
                 setOtp('')
                 setOtpError('')
                 setResendNotice('')
-                setStep(1)
               }}
               className="underline hover:text-gray-700"
             >
@@ -734,241 +847,139 @@ function SignUpForm() {
     </div>
     {/* Mirrors /signin exactly — clean mobile, two-column desktop
         with a step-aware brand panel on the right. */}
-    <main className="min-h-screen lg:min-h-[calc(100vh-68px)] bg-white lg:grid lg:grid-cols-2">
-      <AuthBand photo={STEP_PHOTOS[step]} />
-      <section className="flex flex-col items-center overflow-x-clip bg-white px-4 pt-6 pb-16 sm:pt-10 sm:pb-24 lg:px-12 lg:py-16 lg:justify-center">
+    <main className="min-h-svh lg:min-h-[calc(100vh-116px)] bg-white lg:grid lg:grid-cols-2">
+      <AuthBand scene={STEPS[step - 1].scene} slim={step === 5} />
+      <section className="flex flex-col items-center overflow-x-clip bg-white px-4 pt-5 pb-6 sm:pt-8 sm:pb-12 lg:px-12 lg:py-6 lg:justify-center">
       <div className="w-full max-w-sm">
-        <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8">
-        {/* Step progress — quiet dots that signal there's a short
-            journey without feeling like a big multi-step checkout.
-            The active dot stretches; completed steps fill solid;
-            upcoming steps stay light gray. */}
+        <div className="sm:bg-white sm:border sm:border-gray-200 sm:rounded-2xl sm:p-8 lg:min-h-[32.75rem]">
         <div
-          className="flex items-center justify-center gap-1.5 mb-4"
+          className="ds-progress mb-5 flex gap-1.5"
           role="progressbar"
           aria-valuenow={step}
           aria-valuemin={1}
-          aria-valuemax={3}
-          aria-label={`Step ${step} of 3`}
+          aria-valuemax={STEPS.length}
+          aria-label={`Step ${step} of ${STEPS.length}`}
         >
-          {[1, 2, 3].map((s) => (
-            <span
-              key={s}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                step === s
-                  ? 'w-6 bg-[#7B2D8E]'
-                  : step > s
-                    ? 'w-1.5 bg-[#7B2D8E]'
-                    : 'w-1.5 bg-gray-200'
-              }`}
-            />
+          {STEPS.map((s, i) => (
+            <span key={s.key} data-done={i < step} />
           ))}
         </div>
 
-        <div className="text-center mb-6">
-          {step === 1 && (
-            <>
-              <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-                <AccentTitle plain="Create your" accentText="account" />
-              </h1>
-              <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
-                A few details and you&apos;re in. We&apos;ll sort the rest.
-              </p>
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-                <AccentTitle plain="One quick" accentText="thing" />
-              </h1>
-              <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
-                Pick what fits so we can personalize your experience.
-              </p>
-            </>
-          )}
-          {step === 3 && (
-            <>
-              <h1 className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight">
-                <AccentTitle plain="Terms &" accentText="Conditions" />
-              </h1>
-              <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
-                A quick look at the ground rules, then tap Sign up to
-                create your account.
-              </p>
-            </>
-          )}
+        <div
+          key={step}
+          data-signup-step={STEPS[step - 1].key}
+          className="ds-step"
+          style={{ '--from': `${slide}px` } as React.CSSProperties}
+        >
+        <div className={`text-center ${step === 5 ? 'mb-4' : 'mb-5'}`}>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-[22px] sm:text-2xl font-bold text-gray-900 tracking-tight outline-none"
+          >
+            {step === 1 && <AccentTitle plain="Create your" accentText="account" />}
+            {step === 2 && <AccentTitle plain="Nice to" accentText="meet you" />}
+            {step === 3 && <AccentTitle plain="Choose a" accentText="password" />}
+            {step === 4 && <AccentTitle plain="One quick" accentText="thing" />}
+            {step === 5 && <AccentTitle plain="Terms &" accentText="Conditions" />}
+          </h1>
+          <p className="mt-1.5 text-balance text-sm text-gray-600 leading-relaxed">
+            {step === 1 && <>A few details and you&apos;re in. We&apos;ll sort the rest.</>}
+            {step === 2 && 'Your name, and a number we can reach you on.'}
+            {step === 3 && <>You&apos;ll use it with your email to sign in.</>}
+            {step === 4 && 'Pick what fits so we can personalize your experience.'}
+            {step === 5 && 'A quick look at the ground rules, then tap Sign up to create your account.'}
+          </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E]">
+          <div
+            role="alert"
+            className="mb-5 p-4 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E]"
+          >
             {error}
           </div>
         )}
 
-        {/* Social options up top — fastest path for most users. The
-            email/password form sits below the "or with email" divider
-            as the explicit, fill-out-the-details fallback. Only shown
-            on step 1 so the gender step is distraction-free. */}
         {step === 1 && (
-        <>
-        <div className="space-y-3">
-          <a
-            href={
-              explicitRedirect
-                ? `/api/auth/google?redirect=${encodeURIComponent(explicitRedirect)}`
-                : '/api/auth/google'
-            }
-            onClick={() => {
-              socialRedirectingRef.current = true
+          <AuthMethods
+            mode="signup"
+            redirectTo={explicitRedirect || undefined}
+            onStart={(provider) => {
+              // X opens its own window, so this page stays open.
+              if (provider !== 'X') socialRedirectingRef.current = true
               trackSignupEvent(
-                { step: 'social', eventType: 'social_started', metadata: { provider: 'Google' } },
-                { beacon: true },
+                { step: 'social', eventType: 'social_started', metadata: { provider } },
+                { beacon: provider !== 'X' },
               )
             }}
-            className="ds-btn-plain text-sm font-medium text-gray-700"
-          >
-            <svg className="w-5 h-5" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-              />
-            </svg>
-            Sign up with Google
-          </a>
-
-          {/* Sign up with X — opens X OAuth 2.0 PKCE popup via /api/auth/x. */}
-          <div
-            onClick={() => {
+            onError={(msg) => {
+              setError(msg)
+              if (!msg) return
               trackSignupEvent({
                 step: 'social',
-                eventType: 'social_started',
+                eventType: 'validation_error',
+                errorCode: 'x_oauth_error',
+                errorMessage: msg,
                 metadata: { provider: 'X' },
               })
             }}
-          >
-            <XAuthButton
-              className="ds-btn-plain text-sm font-medium text-gray-700"
-              mode="signup"
-              redirectTo={explicitRedirect || undefined}
-              onError={(msg) => {
-                setError(msg)
-                trackSignupEvent({
-                  step: 'social',
-                  eventType: 'validation_error',
-                  errorCode: 'x_oauth_error',
-                  errorMessage: msg,
-                  metadata: { provider: 'X' },
-                })
-              }}
-            />
-          </div>
-
-          {/* Sign up with Microsoft — same OAuth flow as Google/X,
-              handled by /api/auth/microsoft → /api/auth/microsoft/callback. */}
-          <a
-            href={
-              explicitRedirect
-                ? `/api/auth/microsoft?redirect=${encodeURIComponent(explicitRedirect)}`
-                : '/api/auth/microsoft'
-            }
-            onClick={() => {
-              socialRedirectingRef.current = true
-              trackSignupEvent(
-                { step: 'social', eventType: 'social_started', metadata: { provider: 'Microsoft' } },
-                { beacon: true },
-              )
-            }}
-            className="ds-btn-plain text-sm font-medium text-gray-700"
-          >
-            <svg className="w-5 h-5" viewBox="0 0 23 23" aria-hidden="true">
-              <path fill="#F25022" d="M1 1h10v10H1z" />
-              <path fill="#7FBA00" d="M12 1h10v10H12z" />
-              <path fill="#00A4EF" d="M1 12h10v10H1z" />
-              <path fill="#FFB900" d="M12 12h10v10H12z" />
-            </svg>
-            Sign up with Microsoft
-          </a>
-        </div>
-
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-200" />
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="px-4 bg-white text-gray-500">or with email</span>
-          </div>
-        </div>
-        </>
+          />
         )}
 
-        {step === 1 && (
-        <form onSubmit={handleContinue} className="ds-rise space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1.5">First Name</label>
-                <div className="group relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
-                  <input
-                    type="text"
-                    required
-                    value={formData.firstName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
-                    placeholder="First name"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1.5">Last Name</label>
-                <div className="group relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
-                  <input
-                    type="text"
-                    required
-                    value={formData.lastName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
-                    placeholder="Last name"
-                  />
-                </div>
-              </div>
-            </div>
+        {step < 5 && (
+        <form onSubmit={handleContinue} className="space-y-4">
+          {step === 1 && (
+            <TextField
+              label="Email"
+              icon={Mail}
+              type="email"
+              name="email"
+              required
+              autoComplete="email"
+              autoCapitalize="none"
+              value={formData.email}
+              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+              placeholder="you@email.com"
+            />
+          )}
 
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">Email</label>
-              <div className="group relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
-                <input
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
-                  placeholder="you@email.com"
-                />
-              </div>
+          {step === 2 && (
+            <>
+            <div className="grid grid-cols-2 gap-3">
+              <TextField
+                label="First Name"
+                icon={User}
+                type="text"
+                name="firstName"
+                required
+                autoComplete="given-name"
+                value={formData.firstName}
+                onChange={(e) => setFormData((prev) => ({ ...prev, firstName: e.target.value }))}
+                placeholder="First name"
+              />
+              <TextField
+                label="Last Name"
+                icon={User}
+                type="text"
+                name="lastName"
+                required
+                autoComplete="family-name"
+                value={formData.lastName}
+                onChange={(e) => setFormData((prev) => ({ ...prev, lastName: e.target.value }))}
+                placeholder="Last name"
+              />
             </div>
-
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">Phone Number</label>
+              <label htmlFor="signup-phone" className="block text-xs font-medium text-gray-700 mb-1.5">Phone Number</label>
               <div className="flex gap-2">
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setShowCountryDropdown(!showCountryDropdown)}
-                    className="flex items-center gap-2 px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E] bg-white hover:bg-gray-50 transition-colors min-w-[110px]"
+                    aria-label={`Country code, ${selectedCountry.name} ${selectedCountry.dial}`}
+                    aria-expanded={showCountryDropdown}
+                    className="flex h-full items-center gap-2 px-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E] bg-white hover:bg-gray-50 transition-colors min-w-[110px]"
                   >
                     <span className="text-lg">{selectedCountry.flag}</span>
                     <span className="text-gray-700 font-medium">{selectedCountry.dial}</span>
@@ -1006,7 +1017,10 @@ function SignUpForm() {
                 
                 <div className="flex-1 relative">
                   <input
+                    id="signup-phone"
                     type="tel"
+                    name="phone"
+                    autoComplete="tel-national"
                     value={formData.phone}
                     onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value.replace(/\D/g, '') }))}
                     className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
@@ -1015,116 +1029,67 @@ function SignUpForm() {
                 </div>
               </div>
             </div>
+            </>
+          )}
 
-            {/* Date of birth — powered by our branded <DatePicker> so users
-                get Dermaspace-purple styling instead of the browser's default
-                date picker, and a year dropdown that makes picking a DOB
-                from decades ago effortless. */}
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                Date of Birth <span className="text-gray-400 font-normal">(optional)</span>
-              </label>
-              <DatePicker
-                value={formData.dateOfBirth}
-                onChange={(v) => setFormData((prev) => ({ ...prev, dateOfBirth: v }))}
-                placeholder="Select your birthday"
-                ariaLabel="Date of birth"
+          {step === 3 && (
+            <>
+              {/* Tells password managers which account this password belongs to. */}
+              <input
+                type="email"
+                name="username"
+                autoComplete="username"
+                value={formData.email}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
               />
-              <p className="mt-1 text-[11px] text-gray-400">
-                So we can wish you a happy birthday
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">Password</label>
-              <div className="group relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
-                <input
+              <div>
+                <TextField
+                  label="Password"
+                  icon={Lock}
                   type={showPassword ? 'text' : 'password'}
+                  name="new-password"
                   required
+                  autoComplete="new-password"
                   value={formData.password}
-                  onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                  className="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
+                  onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
                   placeholder="Min. 8 characters"
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  }
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+                {/* Same score the server enforces, ticking off as the user types. */}
+                <PasswordStrengthMeter
+                  password={formData.password}
+                  personalTerms={personalTerms}
+                  className="mt-3"
+                />
               </div>
-              {/* Live password strength meter — shows the same score
-                  the server enforces, with crossed-off requirements
-                  ticking green as the user types. We feed personal
-                  terms (their own first/last name + email local part)
-                  so we can flag passwords like "Mill1234" or
-                  "millfasanmi" before the server has to reject them. */}
-              <PasswordStrengthMeter
-                password={formData.password}
-                personalTerms={[
-                  formData.firstName,
-                  formData.lastName,
-                  String(formData.email || '').split('@')[0],
-                ]}
-                className="mt-3"
+              <TextField
+                label="Confirm Password"
+                icon={Lock}
+                type={showPassword ? 'text' : 'password'}
+                name="confirm-password"
+                required
+                autoComplete="new-password"
+                value={formData.confirmPassword}
+                onChange={(e) => setFormData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
+                placeholder="Confirm password"
               />
-            </div>
+            </>
+          )}
 
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">Confirm Password</label>
-              <div className="group relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 transition-colors group-focus-within:text-[#7B2D8E]" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={formData.confirmPassword}
-                  onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
-                  placeholder="Confirm password"
-                />
-              </div>
-            </div>
-
-            <AuthButton type="submit">Continue</AuthButton>
-          </form>
-        )}
-
-        {/* Step 2 — gender picker. Large, tactile, photo-first tap
-            targets so the choice feels like onboarding, not a form
-            field. Submitting this step advances to step 3 (legal
-            review) — the actual /api/auth/signup call only fires
-            after the user accepts the legal pack there. */}
-        {step === 2 && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            setError('')
-            if (formData.gender !== 'male' && formData.gender !== 'female') {
-              const msg = 'Please select your gender so we can personalize your profile.'
-              setError(msg)
-              trackSignupEvent({
-                step: 'gender',
-                eventType: 'validation_error',
-                errorCode: 'missing_gender',
-                errorMessage: msg,
-              })
-              return
-            }
-            trackSignupEvent({
-              step: 'terms',
-              eventType: 'step_completed',
-              metadata: { fromStep: 'gender', toStep: 'terms' },
-            })
-            setStep(3)
-            if (typeof window !== 'undefined') {
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }
-          }}
-          className="ds-step space-y-5"
-        >
+          {step === 4 && (
+            <>
           <div className="grid grid-cols-2 gap-2.5">
             {(
               [
@@ -1173,46 +1138,42 @@ function SignUpForm() {
           <p className="text-center text-[11px] text-gray-400">
             Helps us pick an avatar you&apos;ll love. You can change it anytime.
           </p>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                Date of Birth <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <DatePicker
+                value={formData.dateOfBirth}
+                onChange={(v) => setFormData((prev) => ({ ...prev, dateOfBirth: v }))}
+                placeholder="Select your birthday"
+                ariaLabel="Date of birth"
+              />
+              <p className="mt-1 text-[11px] text-gray-400">
+                So we can wish you a happy birthday
+              </p>
+            </div>
+            </>
+          )}
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                trackSignupEvent({
-                  step: 'details',
-                  eventType: 'step_back',
-                  metadata: { fromStep: 'gender', toStep: 'details' },
-                })
-                setError('')
-                setStep(1)
-              }}
-              className="ds-btn-plain !w-auto !gap-1.5 text-sm font-medium text-gray-700"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back
-            </button>
-            <AuthButton type="submit" disabled={!formData.gender} className="flex-1">
+          <div className="flex items-center gap-3 pt-1">
+            {step > 1 && <BackButton onClick={() => backTo((step - 1) as Step)} />}
+            <AuthButton type="submit" disabled={step === 4 && !formData.gender} className="flex-1">
               Continue
             </AuthButton>
           </div>
         </form>
         )}
 
-        {/* Step 3 — Terms & Conditions (Spotify-style).
-            A clean, scannable consent screen: two optional
-            marketing-preference cards, plain-English terms copy with
-            links to the canonical legal pages, the captcha, then one
-            big "Sign up" button. Tapping it both records legal
-            acceptance (the signup API stamps CURRENT_LEGAL_VERSION
-            onto the new user row) and fires the submit. */}
-        {step === 3 && (
-          <div className="ds-step space-y-5">
-            {/* Marketing preference cards */}
+        {/* Consent: two optional choices, the legal links, the captcha, then Sign up,
+            which records acceptance (the API stamps CURRENT_LEGAL_VERSION) and submits. */}
+        {step === 5 && (
+          <div className="space-y-3">
+            <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
             <button
               type="button"
               onClick={() => setOptOutMarketing((v) => !v)}
               aria-pressed={optOutMarketing}
-              className="w-full flex items-start gap-3 text-left px-4 py-3.5 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#7B2D8E]/40 transition-colors"
+              className="w-full flex items-start gap-3 text-left px-4 py-3 hover:bg-[#7B2D8E]/5 transition-colors"
             >
               <span
                 className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 transition-colors ${
@@ -1235,7 +1196,7 @@ function SignUpForm() {
               type="button"
               onClick={() => setShareDataForMarketing((v) => !v)}
               aria-pressed={shareDataForMarketing}
-              className="w-full flex items-start gap-3 text-left px-4 py-3.5 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#7B2D8E]/40 transition-colors"
+              className="w-full flex items-start gap-3 text-left px-4 py-3 hover:bg-[#7B2D8E]/5 transition-colors"
             >
               <span
                 className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 transition-colors ${
@@ -1253,10 +1214,11 @@ function SignUpForm() {
                 for marketing purposes.
               </span>
             </button>
+            </div>
 
             {/* Plain-English terms copy with links to the canonical
                 legal pages. */}
-            <div className="space-y-3 text-[13px] text-gray-600 leading-relaxed pt-1">
+            <div className="space-y-1.5 text-[13px] text-gray-600 leading-normal">
               <p className="font-semibold text-gray-900">
                 Dermaspace is a personalised service.
               </p>
@@ -1264,6 +1226,7 @@ function SignUpForm() {
                 By clicking on Sign up, you agree to Dermaspace&apos;s{' '}
                 <Link
                   href="/terms"
+                  target="_blank"
                   className="text-[#7B2D8E] font-medium hover:underline"
                 >
                   Terms and Conditions of Use
@@ -1274,6 +1237,7 @@ function SignUpForm() {
                 By clicking on Sign up, you also agree to the Dermaspace{' '}
                 <Link
                   href="/privacy"
+                  target="_blank"
                   className="text-[#7B2D8E] font-medium hover:underline"
                 >
                   Privacy Policy
@@ -1281,6 +1245,7 @@ function SignUpForm() {
                 and{' '}
                 <Link
                   href="/derma-ai-terms"
+                  target="_blank"
                   className="text-[#7B2D8E] font-medium hover:underline"
                 >
                   Derma AI Terms
@@ -1297,6 +1262,8 @@ function SignUpForm() {
               onError={() => setCaptchaToken('')}
             />
 
+            <div className="flex items-center gap-3">
+              <BackButton onClick={() => backTo(4)} />
             <AuthButton
               type="button"
               onClick={(e) => {
@@ -1307,29 +1274,14 @@ function SignUpForm() {
               }}
               disabled={isLoading || !captchaToken}
               busy={isLoading}
-              className="!text-base !font-bold"
+              className="flex-1 !text-base !font-bold"
             >
               {isLoading ? 'Creating your account…' : 'Sign up'}
             </AuthButton>
-
-            <button
-              type="button"
-              onClick={() => {
-                trackSignupEvent({
-                  step: 'gender',
-                  eventType: 'step_back',
-                  metadata: { fromStep: 'terms', toStep: 'gender' },
-                })
-                setError('')
-                setStep(2)
-              }}
-              className="ds-btn-plain !gap-1.5 text-sm font-medium text-gray-700"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back
-            </button>
+            </div>
           </div>
         )}
+        </div>
         </div>
         {/* Sits outside the card — secondary navigation, not part of
             the sign-up action itself. */}
@@ -1349,10 +1301,10 @@ function SignUpForm() {
       </div>
       </section>
 
-      {/* Step-aware panel: each step has its own room and headline. */}
-      <AuthPanel photo={STEP_PHOTOS[step]}>
-          <div key={step}>
-            {step === 1 && (
+      {/* The picture and headline follow the steps. */}
+      <AuthPanel scene={STEPS[step - 1].scene}>
+          <div key={STEPS[step - 1].logged}>
+            {step <= 3 && (
               <>
                 <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
                   <AccentTitle plain="Welcome to a glow" accentText="that lasts." onDark />
@@ -1364,7 +1316,7 @@ function SignUpForm() {
                 </p>
               </>
             )}
-            {step === 2 && (
+            {step === 4 && (
               <>
                 <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
                   <AccentTitle plain="Tell us" accentText="about you." onDark />
@@ -1375,7 +1327,7 @@ function SignUpForm() {
                 </p>
               </>
             )}
-            {step === 3 && (
+            {step === 5 && (
               <>
                 <h2 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
                   <AccentTitle plain="Almost" accentText="there." onDark />

@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { Playfair_Display } from 'next/font/google'
 import Link from 'next/link'
 import { ArrowRight, Check, Loader2, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { AuthArt, type AuthSceneName } from '@/components/auth/auth-art'
 import { SplitText } from '@/components/motion/split-text'
 
 /** True italic for the accent word, loaded only on the pages that use it. */
@@ -12,19 +12,6 @@ const accent = Playfair_Display({ subsets: ['latin'], style: 'italic', weight: '
 
 export const DERMASPACE_LOGO =
   'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp'
-
-/** Our own rooms, photographed at the spa. */
-const PHOTOS = {
-  armchairs: { src: '/images/auth/armchairs.webp', focus: 'object-[50%_30%]' },
-  reception: { src: '/images/auth/reception.webp', focus: 'object-[40%_22%] lg:object-[34%_50%]' },
-  treatmentRoom: { src: '/images/auth/treatment-room.webp', focus: 'object-[60%_88%]' },
-} as const
-
-export type AuthPhotoName = keyof typeof PHOTOS
-
-export const SIGN_IN_PHOTOS: AuthPhotoName[] = ['reception', 'armchairs', 'treatmentRoom']
-
-const HOLD_MS = 6500
 
 /** Heading in the house style: plain words, then one accent word in italics. */
 export function AccentTitle({
@@ -49,70 +36,21 @@ export function AccentTitle({
   )
 }
 
-/** Walks through the list, one photo at a time. Stays on the first when motion is reduced. */
-export function useRotatingPhoto(names: AuthPhotoName[]): AuthPhotoName {
-  const [at, setAt] = useState(0)
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    // Fetch the next photo during the hold, so the wipe never shows a gap.
-    const to = (at + 1) % names.length
-    const next = new Image()
-    next.src = PHOTOS[names[to]].src
-    let live = true
-    const t = setTimeout(() => {
-      next.decode().then(
-        () => live && setAt(to),
-        () => {},
-      )
-    }, HOLD_MS)
-    return () => {
-      live = false
-      clearTimeout(t)
-    }
-  }, [at, names])
-  return names[at]
-}
-
-/** A photo that wipes in over the one before it, then drifts slowly. */
-export function AuthPhoto({
-  name,
-  className,
-  focus,
-}: {
-  name: AuthPhotoName
-  className?: string
-  /** Overrides which part of the photo stays in view. */
-  focus?: string
-}) {
-  const [shown, setShown] = useState<{ now: AuthPhotoName; before?: AuthPhotoName }>({ now: name })
-  if (shown.now !== name) setShown({ now: name, before: shown.now })
-  const layers = shown.before ? [shown.before, shown.now] : [shown.now]
-  return (
-    <div className={cn('relative overflow-hidden bg-[#EFE6F2]', className)} aria-hidden="true">
-      {layers.map((layer) => (
-        <div
-          key={layer}
-          className={cn('absolute inset-0 overflow-hidden', layer === shown.now && 'ds-photo-in')}
-        >
-          <img
-            src={PHOTOS[layer].src}
-            alt=""
-            className={cn('ds-photo h-full w-full object-cover', focus ?? PHOTOS[layer].focus)}
-          />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** Phone and tablet: the logo, then a slim photo. */
-export function AuthBand({ photo }: { photo: AuthPhotoName }) {
+/** Phone and tablet: the logo, then a strip of the picture (`slim` on the longest page). */
+export function AuthBand({ scene, slim }: { scene: AuthSceneName; slim?: boolean }) {
   return (
     <div className="px-4 pt-4 sm:mx-auto sm:max-w-xl sm:pt-6 lg:hidden">
       <Link href="/" className="flex justify-center" aria-label="Dermaspace home">
         <img src={DERMASPACE_LOGO} alt="Dermaspace" className="h-8 w-auto" />
       </Link>
-      <AuthPhoto name={photo} className="mt-4 h-[116px] rounded-[20px] sm:h-[190px]" />
+      <AuthArt
+        scene={scene}
+        layout="band"
+        className={cn(
+          'mt-4 rounded-[20px]',
+          slim ? 'h-[clamp(64px,9.5svh,84px)] sm:h-[130px]' : 'h-[clamp(72px,13svh,116px)] sm:h-[190px]',
+        )}
+      />
     </div>
   )
 }
@@ -123,14 +61,14 @@ const FACTS = [
   ['24/7', 'Derma AI'],
 ]
 
-/** Desktop side panel: one real photo of the spa over a solid caption block. */
-export function AuthPanel({ photo, children }: { photo: AuthPhotoName; children: React.ReactNode }) {
+/** Desktop side panel: the illustration over a solid caption block. */
+export function AuthPanel({ scene, children }: { scene: AuthSceneName; children: React.ReactNode }) {
   return (
     <aside className="relative hidden bg-white lg:block">
       {/* Stays in view, whole, while a tall form scrolls beside it. */}
       <div className="sticky top-[68px] h-[calc(100vh-116px)] min-h-[600px] p-4 pl-0">
         <div className="flex h-full flex-col overflow-hidden rounded-[28px] bg-[#4A1458] text-white">
-          <AuthPhoto name={photo} className="min-h-0 flex-1" />
+          <AuthArt scene={scene} layout="panel" className="min-h-0 flex-1" />
           <div className="px-10 pb-9 pt-8 xl:px-12">
             {children}
             <dl className="mt-7 grid max-w-md grid-cols-3 gap-5 border-t border-white/15 pt-6">
@@ -148,11 +86,11 @@ export function AuthPanel({ photo, children }: { photo: AuthPhotoName; children:
   )
 }
 
-/** Desktop only: a tall photo beside the short pages. Pair with `lg:mr-[50%]` on the content. */
-export function AuthSidePhoto({ name }: { name: AuthPhotoName }) {
+/** Desktop only: the illustration, full height, beside the short pages. Pair with `lg:mr-[50%]` on the content. */
+export function AuthSideArt({ scene }: { scene: AuthSceneName }) {
   return (
     <div className="absolute inset-y-0 right-0 hidden w-1/2 p-4 lg:block">
-      <AuthPhoto name={name} className="h-full rounded-[28px]" />
+      <AuthArt scene={scene} layout="tall" className="h-full rounded-[28px]" />
     </div>
   )
 }
@@ -210,7 +148,11 @@ export function CodeRing({ filled, total }: { filled: number; total: number }) {
         key={full ? 'full' : 'open'}
         className="ds-pop absolute inset-[13px] grid place-items-center rounded-full bg-[#7B2D8E] text-white"
       >
-        {full ? <Check className="h-6 w-6" strokeWidth={3} /> : <Lock className="h-6 w-6" strokeWidth={2.25} />}
+        {full ? (
+          <Check className="h-6 w-6" strokeWidth={3} />
+        ) : (
+          <Lock className="h-6 w-6" strokeWidth={2.25} />
+        )}
       </span>
     </div>
   )

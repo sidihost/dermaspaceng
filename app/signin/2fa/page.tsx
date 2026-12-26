@@ -7,7 +7,8 @@ import { Loader2, ArrowLeft, HelpCircle } from 'lucide-react'
 import { resolvePostAuthRedirect, sanitizeSafeInternalPath } from '@/lib/auth-onboarding'
 import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { commitAuthenticatedUser } from '@/lib/auth-cache'
-import { AuthButton, AuthSidePhoto, CodeRing } from '@/components/auth/auth-shell'
+import { AuthArt } from '@/components/auth/auth-art'
+import { AuthButton, AuthSideArt, CodeRing } from '@/components/auth/auth-shell'
 import { SplitText } from '@/components/motion/split-text'
 
 /**
@@ -188,7 +189,7 @@ function TwoFactorForm() {
 
   if (!partialToken) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="min-h-svh flex items-center justify-center bg-white">
         <div className="w-8 h-8 border-2 border-[#7B2D8E] border-t-transparent rounded-full animate-spin" />
       </div>
     )
@@ -199,8 +200,8 @@ function TwoFactorForm() {
     : '/signin'
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-white flex flex-col">
-      <AuthSidePhoto name="reception" />
+    <div className="relative min-h-svh overflow-hidden bg-white flex flex-col">
+      <AuthSideArt scene="code" />
       <header className="relative flex lg:mr-[50%] items-center justify-between px-5 py-4 md:px-8 md:py-5">
         <Link
           href={backToSignInHref}
@@ -250,6 +251,7 @@ function TwoFactorForm() {
             </div>
           ) : (
             <>
+              <AuthArt scene="code" layout="band" className="mb-6 h-[clamp(72px,13svh,116px)] rounded-[20px] sm:h-[190px] lg:hidden" />
               <CodeRing
                 key={useBackupMode ? 'backup' : 'app'}
                 filled={code.length}
@@ -366,7 +368,7 @@ export default function TwoFactorPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
+        <div className="min-h-svh flex items-center justify-center bg-white">
           <div className="w-8 h-8 border-2 border-[#7B2D8E] border-t-transparent rounded-full animate-spin" />
         </div>
       }
