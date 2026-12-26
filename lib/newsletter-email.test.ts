@@ -20,13 +20,12 @@ const campaign = {
   unsubscribeUrl: 'https://dermaspaceng.com/unsubscribe?token=fixture&source=email',
 }
 
-test('campaign adds a photo flyer without changing saved rich body HTML', () => {
+test('campaign adds the news banner without changing saved rich body HTML', () => {
   const html = renderNewsletterCampaignEmail(campaign)
   assert.ok(html.includes(campaign.bodyHtml))
-  assert.match(html, /newsletter-photo-flyer\.jpg/)
-  assert.ok(html.indexOf('newsletter-photo-flyer.jpg') < html.indexOf('<h1'))
-  assert.match(html, /https:\/\/(?:www\.)?dermaspaceng\.com\/images\/newsletter-photo-flyer\.jpg/)
-  assert.match(html, /width="576" style="display:block;width:100%;max-width:576px;height:auto/)
+  assert.ok(html.indexOf('banner-newsletter.jpg') < html.indexOf('<h1'))
+  assert.match(html, /https:\/\/(?:www\.)?dermaspaceng\.com\/images\/email\/banner-newsletter\.jpg/)
+  assert.match(html, /width="640" style="display: block; width: 100%; max-width: 640px; height: auto/)
   assert.match(html, /from=newsletter&amp;test=1/)
   assert.match(html, /token=fixture&amp;source=email/)
   assert.match(html, />Unsubscribe<\/a>/)
@@ -39,7 +38,7 @@ test('campaign respects existing admin images and optional fields', () => {
       headline: null, preheader: null, eyebrow: null, ctaLabel: null, ctaUrl: null,
     })
     assert.ok(html.includes(image + campaign.bodyHtml))
-    assert.ok(!html.includes('newsletter-photo-flyer.jpg'))
+    assert.ok(!html.includes('/images/email/banner-'))
     assert.ok(!html.includes('<h1'))
     assert.ok(!html.includes('>Book a visit<'))
     assert.match(html, />Unsubscribe<\/a>/)
@@ -67,8 +66,8 @@ test('welcome, Christmas and New Year retain useful live copy and links with ima
     firstName: 'Ada <&>', year: 2027,
     wrapUrl: 'https://dermaspaceng.com/new-year?token=fixture&source=email',
   })
-  for (const [html, asset] of [[welcome, 'welcome-photo'], [christmas, 'christmas-gift'], [newYear, 'new-year-2027']]) {
-    assert.match(html, new RegExp(asset + '-flyer\\.jpg'))
+  for (const [html, asset] of [[welcome, 'email/banner-welcome'], [christmas, 'christmas-gift-flyer'], [newYear, 'new-year-2027-flyer']]) {
+    assert.match(html, new RegExp(asset + '\\.jpg'))
     assert.match(html, /alt="[^"]+"/)
     const blocked = html.replace(/<img\b[^>]*>/gi, '')
     assert.match(blocked, /<h1 /)
@@ -89,7 +88,7 @@ test('welcome, Christmas and New Year retain useful live copy and links with ima
 })
 
 test('flyer assets exist and festive starters remain editable, unsent bodies', () => {
-  for (const file of ['newsletter-photo-flyer', 'welcome-photo-flyer', 'christmas-gift-flyer', 'new-year-2027-flyer']) {
+  for (const file of ['christmas-gift-flyer', 'new-year-2027-flyer']) {
     assert.ok(existsSync('public/images/' + file + '.jpg'))
   }
   const page = readFileSync('app/admin/newsletter/page.tsx', 'utf8')

@@ -1365,7 +1365,7 @@ function CampaignPreview({
         {!/<img\b/i.test(bodyHtml) && (
           // Match the campaign renderer: keep an admin's own photo if present.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src="/images/newsletter-photo-flyer.jpg" alt="The Dermaspace newsletter. Your glow, one tap away." width="576" className="block w-full h-auto mb-7" />
+          <img src="/images/email/banner-newsletter.jpg" alt="Dermaspace news." width="640" className="block w-full h-auto mb-5" />
         )}
         {headline && (
           <h3 className="text-[18px] font-semibold text-gray-900 leading-tight mb-2.5">

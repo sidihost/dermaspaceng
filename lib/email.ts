@@ -37,6 +37,7 @@ const BRAND_COLOR = '#7B2D8E'
 // available for staging environments that genuinely want a different
 // origin, but the default is the live marketing domain.
 import { resolveEmailOrigin } from './email-url'
+import { renderEmailBannerRow, renderEmailFeatureRow, type EmailBanner } from './email-banner'
 import {
   GIFT_CARD_EMAIL_PHONE_CSS,
   formatGiftCardEmailAmount,
@@ -78,16 +79,9 @@ interface EmailTemplateOptions {
    *  CONFIRMED", "WELCOME ABOARD", etc.) — sets context the moment
    *  the email opens. */
   eyebrow?: string
-  /** Optional illustrated hero image. MUST be an absolute URL
-   *  (email clients block relative paths). Pair with `heroAlt`
-   *  for screen readers and image-blocking clients. */
-  heroImage?: string
-  /** Alt text for the hero. Required when `heroImage` is set. */
-  heroAlt?: string
-  /** Background color behind the hero image — matches the
-   *  illustration's negative space so transparent-PNG hero art
-   *  blends seamlessly. Defaults to a soft brand-purple wash. */
-  heroBg?: string
+  /** Photo banner under the logo. Defaults from `sender`; pass null when
+   *  the content opens with its own flyer or picture. */
+  banner?: EmailBanner | null
   /** Context-specific HTML <title> (e.g. "Dermaspace Support",
    *  "Dermaspace Security"). Defaults from `sender` when provided. */
   emailTitle?: string
@@ -110,9 +104,8 @@ interface EmailTemplateOptions {
  *      hairline divider underneath. The logo file already contains
  *      the Dermaspace mark visually — adding a separate "Dermaspace"
  *      text next to it created the doubled-up brand we used to ship.
- *   3. Optional eyebrow chip + hero illustration — used for
- *      milestone emails (welcome, booking confirmed, receipt,
- *      ticket created / resolved).
+ *   3. Photo banner (see `email-banner.ts`), then an optional
+ *      eyebrow chip for the specific status.
  *   4. Content block (passed in by the caller, rendered as-is).
  *   5. Footer with a contact icon row, address block, and legal.
  *      Footer chrome is unified across every transactional email
@@ -122,7 +115,15 @@ interface EmailTemplateOptions {
  * single-string call (`getEmailTemplate(content)`) — the new
  * `options` arg is optional, so existing templates keep working.
  */
-function getEmailTemplate(
+const SENDER_BANNERS: Partial<Record<EmailSenderCategory, EmailBanner>> = {
+  support: 'support',
+  security: 'security',
+  team_security: 'security',
+  team: 'team',
+  bookings: 'booking',
+}
+
+export function getEmailTemplate(
   content: string,
   options: EmailTemplateOptions = {},
 ) {
@@ -131,20 +132,7 @@ function getEmailTemplate(
     eyebrow,
     emailTitle,
     sender,
-    // `heroImage`, `heroAlt`, and `heroBg` are accepted for
-    // backward compatibility with the existing call sites
-    // (verify, booking, gift-card, welcome, ticket, ticket-reply,
-    // ticket-transcript, ticket-resolved) but are intentionally
-    // unused. The admin asked for a Cloudflare / Zoom / Upstash
-    // style — those references *do not use illustrations*. Their
-    // playbook is: thin brand accent bar at the top, small
-    // wordmark, bold headline, optional small tinted info block,
-    // a single solid CTA, signed footer. Generated chat-bubble /
-    // envelope / key / wallet illustrations always looked like
-    // stock filler in our brand context, so we stopped rendering
-    // them rather than trying to keep redesigning them. The
-    // params stay on the type so callers don't break and we can
-    // re-enable selective illustrations later if needed.
+    banner = SENDER_BANNERS[sender ?? 'general'] ?? null,
   } = options
   const resolvedTitle = emailTitle?.trim() || resolveEmailSender(sender).title
 
@@ -171,15 +159,7 @@ function getEmailTemplate(
     `
     : ''
 
-  // Hero illustration block — intentionally always empty now.
-  // See the comment on the destructured `heroImage` / `heroAlt` /
-  // `heroBg` options above for the rationale. Leaving the named
-  // constant in place (rather than inlining `''` into the shell
-  // template below) keeps the structural symmetry with `eyebrowHtml`
-  // and makes it a one-line revert if we ever decide to selectively
-  // bring back a *custom-designed* illustration for a single
-  // template (e.g. a hand-illustrated holiday card).
-  const heroHtml = ''
+  const bannerHtml = banner ? renderEmailBannerRow(banner, PUBLIC_ORIGIN) : ''
 
   // ─────────────────────────────────────────────────────────────
   // Email shell — flat / full-bleed redesign (May 2026)
@@ -281,8 +261,8 @@ function getEmailTemplate(
             </td>
           </tr>
 
+          ${bannerHtml}
           ${eyebrowHtml}
-          ${heroHtml}
 
           <!-- Content -->
           <tr>
@@ -320,6 +300,11 @@ function getEmailTemplate(
               <p style="margin: 0 0 8px; font-size: 12px; color: #6b7280; line-height: 1.6;">
                 <strong style="color:#1c1e21;font-weight:600;">Victoria Island</strong> &nbsp;·&nbsp; 237b Muri Okunola St, Lagos<br>
                 <strong style="color:#1c1e21;font-weight:600;">Ikoyi</strong> &nbsp;·&nbsp; 9 Agbeke Rotinwa Cl, Dolphin Ext. Estate, Lagos
+              </p>
+
+              <p style="margin: 0 0 8px; font-size: 12px; color: #6b7280; line-height: 1.6;">
+                <strong style="color:#1c1e21;font-weight:600;">Instagram</strong> &nbsp;<a href="https://instagram.com/dermaspace.ng" style="color:${BRAND_COLOR};font-weight:600;">@dermaspace.ng</a> &nbsp;&middot;&nbsp;
+                <strong style="color:#1c1e21;font-weight:600;">X</strong> &nbsp;<a href="https://x.com/DermaspaceN" style="color:${BRAND_COLOR};font-weight:600;">@DermaspaceN</a>
               </p>
 
               <p style="margin: 12px 0 0; font-size: 11px; color: #8a8b91; line-height: 1.55;">
@@ -373,15 +358,13 @@ function footerIcon(kind: 'mail' | 'phone' | 'globe'): string {
 export { BRAND_COLOR }
 
 /**
- * Flyers belong to the marketing messages, never the shared shell.
+ * Seasonal flyers open the Christmas and New Year greetings in place of a banner.
  * Essential copy and actions are repeated as live text below each flyer.
  * Use a normal fluid JPEG: no CSS background, flex/grid, or remote font is
  * required by Gmail or Outlook. Existing admin-authored images take priority.
  */
-function renderNewsletterFlyer(kind: 'newsletter' | 'welcome' | 'christmas' | 'new-year-2027'): string {
+function renderFestiveFlyer(kind: 'christmas' | 'new-year-2027'): string {
   const { file, alt } = {
-    newsletter: { file: 'newsletter-photo-flyer.jpg', alt: 'The Dermaspace newsletter. Your glow, one tap away.' },
-    welcome: { file: 'welcome-photo-flyer.jpg', alt: 'Welcome to Dermaspace. Good skin starts here.' },
     christmas: { file: 'christmas-gift-flyer.jpg', alt: 'Unwrap a little calm. Merry Christmas from Dermaspace.' },
     'new-year-2027': { file: 'new-year-2027-flyer.jpg', alt: 'New year. New glow. Happy New Year from Dermaspace.' },
   }[kind]
@@ -451,8 +434,9 @@ export function renderNewsletterCampaignEmail(input: {
     </p>
   `
 
+  // An admin's own photo or flyer is the header, so it replaces the banner.
+  const hasOwnImage = /<img\b/i.test(input.bodyHtml)
   const content = `
-    ${/<img\b/i.test(input.bodyHtml) ? '' : renderNewsletterFlyer('newsletter')}
     ${headlineHtml}
     <div style="font-size:15px;line-height:1.6;color:#1c1e21;">
       ${input.bodyHtml}
@@ -462,6 +446,7 @@ export function renderNewsletterCampaignEmail(input: {
   `
 
   const html = getEmailTemplate(content, {
+    banner: hasOwnImage ? null : 'newsletter',
     preheader: input.preheader || undefined,
     eyebrow: input.eyebrow || undefined,
   })
@@ -501,7 +486,7 @@ export async function sendVerificationEmail(email: string, firstName: string, to
   const verifyUrl = `${PUBLIC_ORIGIN}/verify-email?token=${token}`
   
   const content = `
-    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">One more step to sign up</h1>
+    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.2;">One more step to sign up</h1>
     
     <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.5;">
       Hi ${firstName},
@@ -540,11 +525,10 @@ export async function sendVerificationEmail(email: string, firstName: string, to
     subject: 'Verify Your Email - Dermaspace',
     sender: 'security',
     html: getEmailTemplate(content, {
+      banner: 'verify',
       preheader: `Confirm your email to finish creating your Dermaspace account. Link expires in 24 hours.`,
       eyebrow: 'Verify your email',
       sender: 'security',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-verify.jpg`,
-      heroAlt: 'Sealed envelope with a verification check-mark',
     }),
   })
 }
@@ -567,7 +551,7 @@ export async function sendSignupOtpEmail(
   // (email clients butcher flexbox/grid) — a single letter-spaced
   // string in a tinted rounded block reads cleanly everywhere.
   const content = `
-    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">Confirm your email</h1>
+    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.2;">Confirm your email</h1>
 
     <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.5;">
       Hi ${firstName},
@@ -624,6 +608,7 @@ export async function sendSignupOtpEmail(
     subject: `${code} is your Dermaspace verification code`,
     sender: 'security',
     html: getEmailTemplate(content, {
+      banner: 'verify',
       preheader: `Your Dermaspace verification code is ${code}. It expires in 10 minutes.`,
       eyebrow: 'Complete your verification',
       sender: 'security',
@@ -682,7 +667,7 @@ export async function sendOnboardingReminderEmail(data: {
        and start booking treatments, earning glow points, and more.`)
 
   const content = `
-    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">${headline}</h1>
+    <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.2;">${headline}</h1>
 
     <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.5;">
       Hi ${escapeHtml(data.firstName)},
@@ -719,6 +704,7 @@ export async function sendOnboardingReminderEmail(data: {
       ? 'Finish creating your Dermaspace account'
       : 'Your Dermaspace profile is almost ready'),
     html: getEmailTemplate(content, {
+      banner: isVerify ? 'verify' : 'welcome',
       preheader: data.overrides?.preheader ?? (isVerify
         ? 'You started signing up but never confirmed your email. Pick up where you left off.'
         : 'You started setting up your profile but never finished. It only takes a minute.'),
@@ -762,7 +748,7 @@ export async function sendConsultationConfirmation(data: {
     : ''
 
   const content = `
-    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">Consultation Requested</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #1a1a1a;">Consultation Requested</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Thank you for requesting a consultation with Dermaspace. Our team will review your request and confirm your appointment within 24 hours.
@@ -800,7 +786,7 @@ export async function sendConsultationConfirmation(data: {
     to: data.email,
     subject: 'Consultation Request Received - Dermaspace Bookings',
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: getEmailTemplate(content, { banner: 'consultation', sender: 'bookings' }),
   })
 }
 
@@ -871,7 +857,7 @@ export async function sendConsultationStatusEmail(data: {
     <div style="margin: 0 0 14px;">
       <span style="display: inline-block; padding: 4px 12px; border-radius: 999px; background-color: ${badgeBg}; color: ${badgeColor}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">${escapeHtml(data.status)}</span>
     </div>
-    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">${headingMap[data.status] || 'Consultation Update'}</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #1a1a1a;">${headingMap[data.status] || 'Consultation Update'}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${escapeHtml(data.firstName || 'there')},<br><br>
       ${copyMap[data.status] || 'Your consultation details have been updated.'}
@@ -893,7 +879,7 @@ export async function sendConsultationStatusEmail(data: {
     to: data.email,
     subject: subjectMap[data.status] || 'Consultation Update - Dermaspace Bookings',
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: getEmailTemplate(content, { banner: 'consultation', sender: 'bookings' }),
   })
 }
 
@@ -906,16 +892,16 @@ export async function sendNewDeviceAlert(data: {
   location: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">New Login Detected</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">New Login Detected</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       We detected a new login to your Dermaspace account from a device we don't recognize.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fff8e6; border-radius: 12px; border: 1px solid #f0d78c;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #f0d78c;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #856404;">Login Details</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E;">Login Details</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 6px 0; font-size: 14px; color: #666; width: 100px;">Device:</td>
@@ -964,7 +950,7 @@ export async function sendPasskeyAddedEmail(data: {
   })
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">New Passkey Added</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">New Passkey Added</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${escapeHtml(data.firstName)},<br><br>
       A new passkey was just added to your Dermaspace account. You can now use it to sign in quickly and securely with your device.
@@ -1022,7 +1008,7 @@ export async function sendBookingConfirmation(data: {
   amount: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Booking Confirmed!</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Booking Confirmed!</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your appointment has been confirmed. We look forward to seeing you!
@@ -1071,8 +1057,6 @@ export async function sendBookingConfirmation(data: {
       preheader: `Your ${data.service} on ${data.date} at ${data.time} is locked in. We can't wait to see you.`,
       eyebrow: 'Appointment confirmed',
       sender: 'bookings',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-booking.jpg`,
-      heroAlt: 'Calendar with a marked appointment day',
     }),
   })
 }
@@ -1114,17 +1098,8 @@ export async function sendBookingPaymentFailedEmail(data: {
   const dateLabel = new Date(`${data.appointmentDate}T00:00:00.000Z`)
     .toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   const content = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #7B2D8E; border-radius: 14px;">
-      <tr>
-        <td style="padding: 28px 24px; text-align: center;">
-          <div style="display:inline-block; width:48px; height:48px; border-radius:50%; background:rgba(255,255,255,0.18); line-height:48px; text-align:center; margin-bottom:14px;">
-            <span style="font-size:22px; color:#ffffff;">!</span>
-          </div>
-          <h2 style="margin: 0; font-size: 22px; font-weight: 700; color: #ffffff;">Your payment didn\u2019t go through</h2>
-          <p style="margin: 8px 0 0; font-size: 14px; color: rgba(255,255,255,0.86);">We\u2019re still holding your slot \u2014 finish in one tap.</p>
-        </td>
-      </tr>
-    </table>
+    <h1 style="margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.25;">Your payment didn\u2019t go through</h1>
+    <p style="margin: 0 0 24px; font-size: 16px; font-weight: 600; color: ${BRAND_COLOR}; line-height: 1.5;">We\u2019re still holding your slot \u2014 finish in one tap.</p>
 
     <p style="margin: 0 0 20px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${firstName},<br><br>
@@ -1179,7 +1154,7 @@ export async function sendBookingPaymentFailedEmail(data: {
     to: data.to,
     subject: `Finish your Dermaspace booking ${data.bookingReference}`,
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: getEmailTemplate(content, { banner: 'payment', sender: 'bookings' }),
   })
 }
 
@@ -1203,14 +1178,8 @@ export async function sendBookingRebookReminderEmail(data: {
   const dateLabel = new Date(`${data.appointmentDate}T00:00:00.000Z`)
     .toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
   const content = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #7B2D8E; border-radius: 14px;">
-      <tr>
-        <td style="padding: 28px 24px; text-align: center;">
-          <h2 style="margin: 0; font-size: 22px; font-weight: 700; color: #ffffff;">Ready when you are</h2>
-          <p style="margin: 8px 0 0; font-size: 14px; color: rgba(255,255,255,0.86);">Pick up where you left off \u2014 in just a few taps.</p>
-        </td>
-      </tr>
-    </table>
+    <h1 style="margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.25;">Ready when you are</h1>
+    <p style="margin: 0 0 24px; font-size: 16px; font-weight: 600; color: ${BRAND_COLOR}; line-height: 1.5;">Pick up where you left off \u2014 in just a few taps.</p>
 
     <p style="margin: 0 0 20px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${firstName},<br><br>
@@ -1263,7 +1232,7 @@ export async function sendBookingReminder(data: {
   bookingReference: string
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">See you tomorrow</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">See you tomorrow</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Just a friendly reminder that your appointment with Dermaspace is coming up tomorrow. Here are the details:
@@ -1305,7 +1274,7 @@ export async function sendConsultationReminder(data: {
   time: string
 }): Promise<boolean> {
   const content = `
-    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">Your consultation starts soon</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #1a1a1a;">Your consultation starts soon</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your skincare consultation with Dermaspace is in about an hour. Here are the details so you have everything in one place:
@@ -1331,7 +1300,7 @@ export async function sendConsultationReminder(data: {
     to: data.email,
     subject: 'Heads up: Your Dermaspace consultation is in 1 hour',
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: getEmailTemplate(content, { banner: 'consultation', sender: 'bookings' }),
   })
 }
 
@@ -1348,7 +1317,7 @@ export async function sendVoucherExpiryReminder(data: {
     ? `${data.label} expires tomorrow`
     : `Your voucher expires tomorrow`
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">${headline}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">${headline}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       A heads-up that your Dermaspace voucher is set to expire on <strong>${data.expiresAtFormatted}</strong>. Use it before then to save on your next treatment.
@@ -1376,7 +1345,7 @@ export async function sendVoucherExpiryReminder(data: {
     to: data.email,
     subject: `Your Dermaspace voucher expires tomorrow`,
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: getEmailTemplate(content, { banner: 'voucher', sender: 'bookings' }),
   })
 }
 
@@ -1431,7 +1400,7 @@ export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdmi
   })
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">${data.isPaid ? 'New Paid Gift Card Order' : 'New Gift Card Request'}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">${data.isPaid ? 'New Paid Gift Card Order' : 'New Gift Card Request'}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       ${data.isPaid
         ? `A gift card order has been paid (${displayPaymentMethod}${displayPaymentReference ? ` · Ref: ${displayPaymentReference}` : ''}). Please review the details below and prepare delivery.`
@@ -1474,10 +1443,10 @@ export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdmi
       </tr>
     </table>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px; background-color: #f0f9ff; border-radius: 12px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px; background-color: #f8f5fa; border-radius: 12px;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #0369a1; text-transform: uppercase;">Recipient Information</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E; text-transform: uppercase;">Recipient Information</h3>
           <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Name:</td>
@@ -1496,10 +1465,10 @@ export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdmi
       </tr>
     </table>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px; background-color: #fef3c7; border-radius: 12px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 16px; background-color: #f8f5fa; border-radius: 12px;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #92400e; text-transform: uppercase;">Sender Information</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E; text-transform: uppercase;">Sender Information</h3>
           <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Name:</td>
@@ -1532,7 +1501,7 @@ export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdmi
     </p>
   `
   
-  return getEmailTemplate(content, { sender: 'team' })
+  return getEmailTemplate(content, { banner: 'gift-card', sender: 'team' })
 }
 
 export async function sendGiftCardRequestToAdmin(data: GiftCardRequestToAdminEmailData): Promise<boolean> {
@@ -1577,7 +1546,7 @@ export function buildGiftCardConfirmationEmailHtml(data: GiftCardConfirmationEma
   })
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Gift Card Request Received!</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Gift Card Request Received!</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${displayUserName},<br><br>
       Thank you for your gift card request! We've received your order and our team will process it shortly.
@@ -1625,11 +1594,10 @@ export function buildGiftCardConfirmationEmailHtml(data: GiftCardConfirmationEma
   `
   
   return getEmailTemplate(content, {
+    banner: 'gift-card',
     preheader: `Your gift card request is in. We'll email payment instructions shortly.`,
     eyebrow: 'Gift card request',
     sender: 'bookings',
-    heroImage: `${PUBLIC_ORIGIN}/emails/hero-giftcard.jpg`,
-    heroAlt: 'A purple gift card with a ribbon bow',
   })
 }
 
@@ -1658,7 +1626,7 @@ export async function sendFormConfirmation(data: {
     `).join('')
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Submission Received</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Submission Received</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Thank you for your ${data.formType}. We've received your submission and will get back to you soon.
@@ -1724,7 +1692,7 @@ export function buildGiftCardPaymentReceiptEmailHtml(data: GiftCardPaymentReceip
   })
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Confirmed!</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Payment Confirmed!</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${displayUserName},<br><br>
       Your payment for the gift card has been successfully processed. We are now creating your beautiful gift card!
@@ -1786,7 +1754,7 @@ export function buildGiftCardPaymentReceiptEmailHtml(data: GiftCardPaymentReceip
     </p>
   `
   
-  return getEmailTemplate(content, { sender: 'bookings' })
+  return getEmailTemplate(content, { banner: 'gift-card', sender: 'bookings' })
 }
 
 export async function sendGiftCardPaymentReceipt(data: GiftCardPaymentReceiptEmailData): Promise<boolean> {
@@ -1809,7 +1777,7 @@ export async function sendGiftCardPaymentCancelled(data: {
   const displayRecipientName = escapeHtml(data.recipientName || 'Recipient')
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Payment Cancelled</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Payment Cancelled</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${displayUserName},<br><br>
       Your gift card payment of ${formatGiftCardEmailAmount(data.amount)} for ${displayRecipientName} was cancelled or did not complete.
@@ -1849,7 +1817,7 @@ export async function sendGiftCardPaymentCancelled(data: {
     to: data.userEmail,
     subject: 'Payment Cancelled - Gift Card Order - Dermaspace Bookings',
     sender: 'bookings',
-    html: getEmailTemplate(content, { sender: 'bookings' }),
+    html: getEmailTemplate(content, { banner: 'gift-card', sender: 'bookings' }),
   })
 }
 
@@ -1932,7 +1900,7 @@ export async function sendPaymentCancelledEmail(data: {
       </tr>
     </table>
 
-    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 600; color: #18181b; letter-spacing: -0.3px;">
+    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #18181b; letter-spacing: -0.3px;">
       Hi ${escapeHtml(firstName)}, your payment is cancelled.
     </h2>
     <p style="margin: 0 0 24px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
@@ -2000,6 +1968,7 @@ export async function sendPaymentCancelledEmail(data: {
     subject: `Payment cancelled \u00B7 ${data.reference} \u00B7 Dermaspace Bookings`,
     sender: 'bookings',
     html: getEmailTemplate(content, {
+      banner: 'payment',
       preheader: `Your ${introLabel} of ${formattedAmount} was cancelled before completion. No funds were charged.`,
       eyebrow: 'Payment cancelled',
       sender: 'bookings',
@@ -2010,19 +1979,16 @@ export async function sendPaymentCancelledEmail(data: {
 // Send newsletter welcome email
 export function renderNewsletterWelcomeEmail(): string {
   const content = `
-    ${renderNewsletterFlyer('welcome')}
     <h1 style="margin:0 0 16px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">A warm welcome to your next chapter of care.</h1>
     <p style="margin:0 0 24px;font-size:16px;color:#4a4a4a;line-height:1.7;">
       Thank you for joining the Dermaspace newsletter. We&rsquo;re glad you&rsquo;re here.
       Consider this a little space in your inbox for your skin and your wellbeing.
     </p>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;background-color:#f8f5fa;">
-      <tr><td style="padding:24px;">
-        <h2 style="margin:0 0 16px;font-size:18px;font-weight:600;color:${BRAND_COLOR};">A little something to look forward to</h2>
-        <p style="margin:0 0 12px;font-size:15px;color:#4a4a4a;line-height:1.6;"><strong style="color:#1c1e21;">Skin notes</strong><br />Thoughtful skincare tips and everyday advice.</p>
-        <p style="margin:0 0 12px;font-size:15px;color:#4a4a4a;line-height:1.6;"><strong style="color:#1c1e21;">Inside Dermaspace</strong><br />Treatment news and updates from our team.</p>
-        <p style="margin:0;font-size:15px;color:#4a4a4a;line-height:1.6;"><strong style="color:#1c1e21;">Time for you</strong><br />Beauty and wellness inspiration, at your pace.</p>
-      </td></tr>
+    <h2 style="margin:0 0 4px;font-size:18px;font-weight:700;color:${BRAND_COLOR};">A little something to look forward to</h2>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;">
+      ${renderEmailFeatureRow({ tile: 'skincare', title: 'Skin notes', body: 'Thoughtful skincare tips and everyday advice.' }, PUBLIC_ORIGIN)}
+      ${renderEmailFeatureRow({ tile: 'booking', title: 'Inside Dermaspace', body: 'Treatment news and updates from our team.' }, PUBLIC_ORIGIN)}
+      ${renderEmailFeatureRow({ tile: 'flowers', title: 'Time for you', body: 'Beauty and wellness inspiration, at your pace.', last: true }, PUBLIC_ORIGIN)}
     </table>
     <p style="margin:0 0 24px;font-size:16px;color:#4a4a4a;line-height:1.7;">When you&rsquo;re ready, we&rsquo;d love to welcome you at Victoria Island or Ikoyi.</p>
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px;"><tr>
@@ -2033,6 +1999,7 @@ export function renderNewsletterWelcomeEmail(): string {
     <p style="margin:0;font-size:15px;color:#4a4a4a;line-height:1.7;">With care,<br /><strong style="color:${BRAND_COLOR};">The Dermaspace team</strong></p>
   `
   return getEmailTemplate(content, {
+    banner: 'welcome',
     preheader: 'Welcome to Dermaspace. Skincare notes, treatment news and a little time for you.',
   })
 }
@@ -2057,7 +2024,7 @@ export async function sendStaffInvitation(data: {
   const acceptUrl = `${PUBLIC_ORIGIN}/accept-invite?token=${data.token}`
   
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">You're Invited to Join Dermaspace</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">You're Invited to Join Dermaspace</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       ${data.inviterName} has invited you to join Dermaspace as a <strong>${data.role}</strong>. 
       Click the button below to create your account and get started.
@@ -2191,7 +2158,7 @@ export async function sendReplyNotification(data: {
     : data.requestTitle
 
   const content = `
-    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">You&rsquo;ve got a response</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #1a1a1a;">You&rsquo;ve got a response</h2>
     <p style="margin: 0 0 28px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName}, ${data.responderName} from the Dermaspace team has
       ${data.requestType === 'consultation' ? 'sent a response to' : 'replied to'} your ${typeLabels[data.requestType].toLowerCase()}.
@@ -2313,8 +2280,6 @@ export async function sendReplyNotification(data: {
               : `${data.responderName} replied to your support ticket.`,
             eyebrow: 'New reply',
             sender: 'support',
-            heroImage: `${PUBLIC_ORIGIN}/emails/hero-message.jpg`,
-            heroAlt: 'Illustrated chat bubbles representing a support reply',
           }
         : { sender: 'support' },
     ),
@@ -2334,7 +2299,7 @@ export async function sendCustomerReplyAlert(data: {
   adminLinkId: string | number // numeric support_tickets.id used by /admin/complaints/[id]
 }): Promise<boolean> {
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">New Customer Reply</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">New Customer Reply</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       <strong>${data.customerName}</strong> just replied to ticket
       <strong style="color: #7B2D8E;">${data.ticketCode}</strong>.
@@ -2374,7 +2339,7 @@ export async function sendCustomerReplyAlert(data: {
     to: data.to,
     subject: `New reply on ticket ${data.ticketCode} - Dermaspace Support`,
     sender: 'support',
-    html: getEmailTemplate(content, { sender: 'support' }),
+    html: getEmailTemplate(content, { banner: 'team', sender: 'support' }),
   })
 }
 
@@ -2394,7 +2359,7 @@ export async function sendConsultationCustomerReplyAlert(data: {
   const safeMessage = escapeHtml(data.replyMessage)
 
   const content = `
-    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: #1a1a1a;">New Consultation Response</h2>
+    <h2 class="ds-h1" style="margin: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #1a1a1a;">New Consultation Response</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       <strong>${safeName}</strong>${data.isAnonymous ? ' (via tracking link)' : ''} sent a follow-up response on their consultation${safeLocation ? ` (${safeLocation})` : ''}.
     </p>
@@ -2432,7 +2397,7 @@ export async function sendConsultationCustomerReplyAlert(data: {
     to: data.to,
     subject: `New consultation response from ${data.customerName || 'Customer'} - Dermaspace Support`,
     sender: 'support',
-    html: getEmailTemplate(content, { sender: 'support' }),
+    html: getEmailTemplate(content, { banner: 'team', sender: 'support' }),
   })
 }
 
@@ -2470,7 +2435,7 @@ export async function sendStatusUpdateNotification(data: {
   const newStatusColor = statusColors[data.newStatus] || statusColors.pending
   
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Status Update</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Status Update</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       The status of your ${typeLabels[data.requestType]} has been updated.
@@ -2534,7 +2499,7 @@ export async function sendAdminNewRequestNotification(data: {
   }
   
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">New ${typeLabels[data.requestType]}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">New ${typeLabels[data.requestType]}</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       A new ${typeLabels[data.requestType].toLowerCase()} has been submitted and requires your attention.
     </p>
@@ -2584,7 +2549,7 @@ export async function sendPasswordResetEmail(email: string, firstName: string, t
   const resetUrl = `${PUBLIC_ORIGIN}/reset-password?token=${token}`
   
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Reset Your Password</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Reset Your Password</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${firstName},<br><br>
       We received a request to reset your password for your Dermaspace account. Click the button below to create a new password.
@@ -2635,12 +2600,7 @@ export async function sendSecurityReminderEmail(data: {
         <td style="padding: 16px; background-color: #f8f5fa; border-radius: 12px; margin-bottom: 12px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
             <tr>
-              <td style="width: 48px; vertical-align: top;">
-                <div style="width: 40px; height: 40px; background-color: #7B2D8E; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                  <span style="font-size: 20px;">&#128274;</span>
-                </div>
-              </td>
-              <td style="padding-left: 12px;">
+              <td>
                 <h4 style="margin: 0 0 4px; font-size: 15px; font-weight: 600; color: #1a1a1a;">Add a Passkey</h4>
                 <p style="margin: 0 0 12px; font-size: 13px; color: #666; line-height: 1.5;">
                   Passkeys are the most secure way to sign in. They use your device's biometrics (fingerprint or face) - no password needed!
@@ -2660,20 +2620,15 @@ export async function sendSecurityReminderEmail(data: {
   if (!data.has2FA) {
     tips.push(`
       <tr>
-        <td style="padding: 16px; background-color: #f0f9ff; border-radius: 12px;">
+        <td style="padding: 16px; background-color: #f8f5fa; border-radius: 12px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
             <tr>
-              <td style="width: 48px; vertical-align: top;">
-                <div style="width: 40px; height: 40px; background-color: #0369a1; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                  <span style="font-size: 20px;">&#128241;</span>
-                </div>
-              </td>
-              <td style="padding-left: 12px;">
+              <td>
                 <h4 style="margin: 0 0 4px; font-size: 15px; font-weight: 600; color: #1a1a1a;">Enable Two-Factor Authentication</h4>
                 <p style="margin: 0 0 12px; font-size: 13px; color: #666; line-height: 1.5;">
                   Add an extra layer of security with 2FA. Even if someone knows your password, they won't be able to access your account.
                 </p>
-                <a href="${twoFAUrl}" style="display: inline-block; padding: 8px 16px; background-color: #0369a1; color: #ffffff; font-size: 12px; font-weight: 600; text-decoration: none; border-radius: 6px;">
+                <a href="${twoFAUrl}" style="display: inline-block; padding: 8px 16px; background-color: #7B2D8E; color: #ffffff; font-size: 12px; font-weight: 600; text-decoration: none; border-radius: 6px;">
                   Enable 2FA
                 </a>
               </td>
@@ -2688,15 +2643,10 @@ export async function sendSecurityReminderEmail(data: {
   // Always include general security tips
   tips.push(`
     <tr>
-      <td style="padding: 16px; background-color: #f0fdf4; border-radius: 12px;">
+      <td style="padding: 16px; background-color: #f8f5fa; border-radius: 12px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="width: 48px; vertical-align: top;">
-              <div style="width: 40px; height: 40px; background-color: #166534; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                <span style="font-size: 20px;">&#9989;</span>
-              </div>
-            </td>
-            <td style="padding-left: 12px;">
+            <td>
               <h4 style="margin: 0 0 4px; font-size: 15px; font-weight: 600; color: #1a1a1a;">General Security Tips</h4>
               <ul style="margin: 0; padding-left: 16px; font-size: 13px; color: #666; line-height: 1.6;">
                 <li>Use a unique, strong password for your Dermaspace account</li>
@@ -2712,7 +2662,7 @@ export async function sendSecurityReminderEmail(data: {
   `)
   
   const content = `
-    <h2 style="margin: 0 0 8px; font-size: 24px; font-weight: 600; color: #1a1a1a;">Secure Your Dermaspace Account</h2>
+    <h2 style="margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #1a1a1a;">Secure Your Dermaspace Account</h2>
     <p style="margin: 0 0 24px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName},<br><br>
       Your account security is important to us. Here are some tips to help keep your Dermaspace account safe and protected.
@@ -2789,7 +2739,7 @@ export async function sendTicketConfirmation(data: {
   const ticketUrl = `${PUBLIC_ORIGIN}/dashboard/support/${data.ticketId}`
   
   const content = `
-  <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">We&apos;ve received your support request</h1>
+  <h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.2;">We&apos;ve received your support request</h1>
   
   <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.5;">
   Hi ${data.firstName},
@@ -2853,8 +2803,6 @@ export async function sendTicketConfirmation(data: {
       preheader: `We've logged ticket ${data.ticketId}. Our team will get back to you within 24-48 hours.`,
       eyebrow: 'Ticket received',
       sender: 'support',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-ticket.jpg`,
-      heroAlt: 'Illustrated support ticket with a check badge',
     }),
   })
 }
@@ -2891,19 +2839,8 @@ export async function sendBirthdayEmail(data: {
     : `${PUBLIC_ORIGIN}/birthday`
 
   const content = `
-    <!-- Hero celebratory banner — solid brand colour, no gradients per brand
-         guidelines. Clean editorial typography, no emojis. -->
-    <div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
-      <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
-        Happy Birthday
-      </p>
-      <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #ffffff; line-height: 1.2;">
-        Happy Birthday, ${safeName}!
-      </h1>
-      <p style="margin: 0; font-size: 15px; color: rgba(255,255,255,0.9); line-height: 1.5;">
-        From everyone at Dermaspace &mdash; with love.
-      </p>
-    </div>
+    <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 700; color: #1c1e21; line-height: 1.2;">Happy Birthday, ${safeName}!</h1>
+    <p style="margin: 0 0 24px; font-size: 16px; font-weight: 600; color: ${BRAND_COLOR}; line-height: 1.5;">From everyone at Dermaspace &mdash; with love.</p>
 
     <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
       Hi ${safeName},
@@ -2955,8 +2892,8 @@ export async function sendBirthdayEmail(data: {
     to: data.email,
     subject: `Happy Birthday, ${name}! A little something from Dermaspace`,
     html: getEmailTemplate(content, {
+      banner: 'birthday',
       preheader: `Happy Birthday, ${name}! Your Glow Year recap and birthday treat await at Dermaspace.`,
-      eyebrow: 'Happy Birthday',
     }),
   })
 }
@@ -3000,7 +2937,7 @@ export function renderChristmasEmail(data: {
 }): string {
   const safeName = escapeHtml(data.firstName?.trim() || 'there')
   const content = `
-    ${renderNewsletterFlyer('christmas')}
+    ${renderFestiveFlyer('christmas')}
     <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:${BRAND_COLOR};">Season&rsquo;s greetings &middot; ${escapeHtml(String(data.year))}</p>
     <h1 style="margin:0 0 20px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">Merry Christmas, ${safeName}.</h1>
     <p style="margin:0 0 16px;font-size:16px;color:#4a4a4a;line-height:1.7;">A little stillness. A little warmth. A moment that&rsquo;s entirely yours.</p>
@@ -3047,7 +2984,7 @@ export function renderNewYearEmail(data: {
   const bookingUrl = `${PUBLIC_ORIGIN}/booking`
   // The flyer artwork says 2027, so other years keep the plain banner.
   const greeting = targetYear === 2027
-    ? `${renderNewsletterFlyer('new-year-2027')}
+    ? `${renderFestiveFlyer('new-year-2027')}
     <h1 style="margin:0 0 20px;font-size:28px;line-height:1.25;font-weight:700;color:#1c1e21;">Happy New Year, ${safeName}.</h1>`
     : `<div style="background-color: ${BRAND_COLOR}; border-radius: 12px; padding: 36px 24px; text-align: center; margin: 0 0 24px;">
       <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.85);">
@@ -3153,48 +3090,32 @@ export async function sendWelcomeEmail(data: {
   const bookingUrl = `${PUBLIC_ORIGIN}/booking`
   const dashboardUrl = `${PUBLIC_ORIGIN}/dashboard`
   const content = `
-    <h1 style="margin: 0 0 16px; font-size: 24px; font-weight: 400; color: #1c1e21; line-height: 1.2;">
-      Welcome to Dermaspace, ${data.firstName}.
+    <h1 style="margin: 0 0 12px; font-size: 24px; font-weight: 700; color: #1c1e21; line-height: 1.25;">
+      It&rsquo;s good to have you here, ${escapeHtml(data.firstName)}.
     </h1>
 
-    <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      Your account is ready. We&apos;re thrilled to have you with us.
-      Dermaspace is your home for considered skincare, calm wellness, and
-      a team that genuinely cares about how you feel when you walk back
-      out the door.
+    <p style="margin: 0 0 20px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
+      Your account is ready. Dermaspace is your home for considered skincare, calm
+      wellness, and a team that genuinely cares about how you feel when you walk
+      back out the door.
     </p>
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px;">
-      <tr>
-        <td style="padding: 24px;">
-          <h3 style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: ${BRAND_COLOR}; text-transform: uppercase; letter-spacing: 1px;">
-            What you can do now
-          </h3>
-          <ul style="margin: 0; padding: 0 0 0 20px; color: #1c1e21; font-size: 14px; line-height: 1.8;">
-            <li>Book a treatment at our Victoria Island or Ikoyi spa</li>
-            <li>Chat with Derma AI for personalised skincare guidance</li>
-            <li>Track your bookings, vouchers and gift cards in one place</li>
-            <li>Reach a real Dermaspace representative anytime via live chat</li>
-          </ul>
-        </td>
-      </tr>
+    <h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 700; color: ${BRAND_COLOR}; line-height: 1.3;">What you can do now</h2>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
+      ${renderEmailFeatureRow({ tile: 'booking', title: 'Book a treatment', body: 'Choose our Victoria Island or Ikoyi spa.' }, PUBLIC_ORIGIN)}
+      ${renderEmailFeatureRow({ tile: 'skincare', title: 'Chat with Derma AI', body: 'Get personalised skincare guidance.' }, PUBLIC_ORIGIN)}
+      ${renderEmailFeatureRow({ tile: 'gift', title: 'Keep it all in one place', body: 'Track your bookings, vouchers and gift cards.' }, PUBLIC_ORIGIN)}
+      ${renderEmailFeatureRow({ tile: 'chat', title: 'Talk to a real person', body: 'Reach a Dermaspace representative through live chat.', last: true }, PUBLIC_ORIGIN)}
     </table>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 12px;">
       <tr>
-        <td style="background-color: ${BRAND_COLOR}; border-radius: 6px;">
-          <a href="${bookingUrl}" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none;">
-            Book your first appointment
-          </a>
-        </td>
-        <td style="width: 12px;"></td>
-        <td style="border: 1px solid #e5e5e5; border-radius: 6px;">
-          <a href="${dashboardUrl}" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #1c1e21; text-decoration: none;">
-            Open dashboard
-          </a>
+        <td bgcolor="${BRAND_COLOR}" style="background-color: ${BRAND_COLOR}; border-radius: 6px;">
+          <a href="${bookingUrl}" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; background-color: ${BRAND_COLOR}; border-radius: 6px;">Book your first appointment</a>
         </td>
       </tr>
     </table>
+    <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6;"><a href="${dashboardUrl}" style="color: ${BRAND_COLOR}; font-weight: 600;">Open your dashboard</a></p>
 
     <p style="margin: 0 0 8px; font-size: 14px; color: #65676b; line-height: 1.6;">
       Questions? Email us at <a href="mailto:info@dermaspaceng.com" style="color:${BRAND_COLOR};font-weight:600;">info@dermaspaceng.com</a> or message us through the live
@@ -3210,7 +3131,7 @@ export async function sendWelcomeEmail(data: {
   return sendEmail({
     to: data.email,
     subject: `Welcome to Dermaspace, ${data.firstName}`,
-    html: getEmailTemplate(content),
+    html: getEmailTemplate(content, { banner: 'welcome', preheader: 'Your account is ready. Book a visit, chat with us, and keep everything in one place.' }),
   })
 }
 
@@ -3298,7 +3219,7 @@ export async function sendLiveChatTranscript(data: {
       </p>`
 
   const content = `
-    <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 600; color: #1c1e21; line-height: 1.2;">
+    <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #1c1e21; line-height: 1.2;">
       ${headerLine}
     </h1>
     <p style="margin: 0 0 20px; font-size: 13px; color: #65676b; line-height: 1.5;">
@@ -3394,7 +3315,7 @@ export async function sendTicketTranscript(data: {
     .join('')
 
   const content = `
-    <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 600; color: #1c1e21; line-height: 1.2;">
+    <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #1c1e21; line-height: 1.2;">
       Ticket transcript
     </h1>
     <p style="margin: 0 0 20px; font-size: 13px; color: #65676b; line-height: 1.5;">
@@ -3440,8 +3361,6 @@ export async function sendTicketTranscript(data: {
       preheader: `A copy of your full conversation on ticket ${data.ticketId}.`,
       eyebrow: 'Ticket transcript',
       sender: 'support',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-message.jpg`,
-      heroAlt: 'Illustrated chat bubbles representing a support conversation',
     }),
   })
 }
@@ -3581,8 +3500,6 @@ export async function sendTicketResolvedReview(data: {
       preheader: `Your ticket ${data.ticketId} is resolved. Tap a star to let us know how we did.`,
       eyebrow: 'Ticket resolved',
       sender: 'support',
-      heroImage: `${PUBLIC_ORIGIN}/emails/hero-resolved.jpg`,
-      heroAlt: 'Illustrated support docket with a purple checkmark',
     }),
   })
 }
@@ -3816,7 +3733,7 @@ export async function sendBookingReceipt(data: {
     </table>
 
     <!-- Salute -->
-    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 600; color: #18181b; letter-spacing: -0.3px;">
+    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #18181b; letter-spacing: -0.3px;">
       Hi ${escapeHtml(firstName)}, you&rsquo;re booked.
     </h2>
     <p style="margin: 0 0 24px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
@@ -4001,7 +3918,7 @@ export async function sendBookingCancellation(data: {
     : ''
 
   const content = `
-    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 600; color: #18181b; letter-spacing: -0.3px;">
+    <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #18181b; letter-spacing: -0.3px;">
       Hi ${escapeHtml(firstName)}, your booking is cancelled.
     </h2>
     <p style="margin: 0 0 24px; font-size: 14px; color: #4a4a4a; line-height: 1.6;">
@@ -4098,7 +4015,7 @@ export async function sendApprovalDecisionNotification(data: {
   const accentBg = isApproved ? '#dcfce7' : '#fee2e2'
 
   const content = `
-    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #1a1a1a;">${headline}</h2>
+    <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">${headline}</h2>
     <p style="margin: 0 0 16px; font-size: 15px; color: #4a4a4a; line-height: 1.6;">
       Hi ${data.firstName || 'there'},<br><br>
       Your admin approval request has been <strong style="color: ${accentColor};">${data.decision}</strong>.
@@ -4220,6 +4137,7 @@ export async function sendBookingCompletedEmail(data: {
     subject: `Thank you for visiting Dermaspace \u00B7 ${data.bookingReference}`,
     sender: 'bookings',
     html: getEmailTemplate(content, {
+      banner: 'thank-you',
       preheader: `Your booking ${data.bookingReference} is complete. We hope you loved your visit.`,
       eyebrow: 'Visit completed',
       sender: 'bookings',
@@ -4381,6 +4299,7 @@ export function buildGiftCardToRecipientEmailHtml(data: GiftCardToRecipientEmail
   `
 
   return getEmailTemplate(content, {
+    banner: 'gift-card',
     preheader: `${data.senderName || 'Someone special'} gifted you ${plainAmount} to enjoy at Dermaspace.`,
     eyebrow: 'Your gift card',
     sender: 'general',
