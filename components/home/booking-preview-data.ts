@@ -27,21 +27,3 @@ export function exampleTreatments(catalog: CatalogCategory[], locationId: string
     }]
   }).slice(0, 3)
 }
-
-/** Illustrative times only: never query or claim live slot availability. */
-export function exampleTimes(opensAt: string, closesAt: string, duration: number): string[] {
-  const minutes = (value: string) => {
-    const [hours, mins] = value.split(':').map(Number)
-    return hours * 60 + mins
-  }
-  const open = minutes(opensAt)
-  const close = minutes(closesAt)
-  if (!Number.isFinite(open) || !Number.isFinite(close) || duration <= 0) return []
-  const first = Math.max(Math.ceil(open / 30) * 30, 14 * 60)
-  const start = first + duration <= close ? first : Math.ceil(open / 30) * 30
-  const slots: string[] = []
-  for (let time = start; time + duration <= close && slots.length < 3; time += 30) {
-    slots.push(`${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`)
-  }
-  return slots
-}

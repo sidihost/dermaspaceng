@@ -98,19 +98,6 @@ export const DERMASPACE_SOCIALS = [
   { icon: 'whatsapp', name: 'WhatsApp', handle: '0901 313 4945', url: 'https://wa.me/2349013134945' },
 ] as const
 
-/** Two columns of icon and handle, for the dark footer. */
-export function renderEmailSocials(origin: string): string {
-  const cell = (s: (typeof DERMASPACE_SOCIALS)[number]) => `
-                  <td width="50%" valign="middle" style="width: 50%; padding: 6px 8px 6px 0; font-size: 13px; line-height: 28px;">
-                    <a href="${s.url}" style="color: #ffffff; font-weight: 600; text-decoration: none; white-space: nowrap;"><img src="${origin}/images/email/social-${s.icon}.png" alt="${s.name}" width="28" height="28" style="display: inline-block; width: 28px; height: 28px; border: 0; vertical-align: middle; margin-right: 8px;" />${s.handle}</a>
-                  </td>`
-  const rows = [0, 2, 4].map(i => `
-                <tr>${DERMASPACE_SOCIALS.slice(i, i + 2).map(cell).join('')}
-                </tr>`)
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 18px;">${rows.join('')}
-              </table>`
-}
-
 const DETAIL_ICON_LABELS = {
   service: ['Service', 'Description', 'Plan'],
   location: ['Location'],

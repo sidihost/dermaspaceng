@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Compact, professional notification opt-in banner.
+ * Notification opt-in. `PushPromptCard` draws it; this file decides when.
  *
  * Design rules:
  *   - Strictly flat Dermaspace palette (#FFFFFF surface, hairline
@@ -16,7 +16,6 @@
  */
 
 import * as React from 'react'
-import { Bell, X } from 'lucide-react'
 import {
   isPreviewOrVercelDeploymentHost,
   isServiceWorkerAllowedOrigin,
@@ -29,6 +28,7 @@ import {
   urlBase64ToUint8Array,
 } from '@/lib/push-prompt-helpers'
 import { useNotify } from './notify'
+import { PushPromptCard } from './push-prompt-card'
 
 export function PushSubscribePrompt({
   enabled,
@@ -303,51 +303,7 @@ export function PushSubscribePrompt({
       aria-label="Enable notifications"
       className={`fixed ${mobileBottomClass} ${desktopBottomClass} left-3 right-[84px] md:left-5 md:right-auto md:w-[332px] z-[85] transition-[bottom] duration-200`}
     >
-      <div className="bg-white rounded-xl border border-gray-200 px-3.5 py-3">
-        <div className="flex items-start gap-2.5">
-          <span
-            className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0 mt-0.5"
-            aria-hidden="true"
-          >
-            <Bell className="w-4 h-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[13px] font-semibold text-gray-900 leading-tight">
-                Enable notifications
-              </p>
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className="-mr-1 -mt-1 p-1 text-gray-400 hover:text-gray-600 rounded-md transition-colors flex-shrink-0"
-                aria-label="Dismiss notification prompt"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <p className="mt-0.5 text-[12px] text-gray-600 leading-snug">
-              Booking confirmations, reminders, and therapist replies.
-            </p>
-            <div className="mt-2.5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className="px-3 py-1 text-[12px] font-medium text-gray-600 hover:bg-gray-50 rounded-full border border-gray-200 transition-colors"
-              >
-                Not now
-              </button>
-              <button
-                type="button"
-                onClick={handleEnable}
-                disabled={busy}
-                className="px-3.5 py-1 text-[12px] font-medium bg-[#7B2D8E] text-white rounded-full hover:bg-[#5A1D6A] transition-colors disabled:opacity-60"
-              >
-                {busy ? 'Enabling…' : 'Enable'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PushPromptCard now={new Date()} busy={busy} onEnable={handleEnable} onDismiss={handleDismiss} />
     </div>
   )
 }
