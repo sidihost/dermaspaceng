@@ -111,8 +111,8 @@ export default function LaserPackageDealsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/laser-back.jpg"
-                alt="Woman with smooth skin on her face and shoulders"
+                src="/images/laser/dermaspace-areas.webp"
+                alt="Leg and underarm laser treatments at Dermaspace"
                 fill
                 quality={90}
                 sizes="(max-width: 1024px) 100vw, 480px"

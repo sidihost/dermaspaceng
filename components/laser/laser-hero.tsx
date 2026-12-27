@@ -52,13 +52,13 @@ export function LaserHero({ greeting, subtitle }: { greeting?: string; subtitle:
           <span aria-hidden className="absolute -inset-[5%] rounded-full border-2 border-[#C79BDB]" />
           <div className="relative size-full overflow-hidden rounded-full bg-[#7B2D8E]">
             <Image
-              src="/images/laser/laser-glow-portrait.jpg"
-              alt="Smiling woman with smooth, glowing skin"
+              src="/images/laser/dermaspace-underarm.webp"
+              alt="Underarm laser hair removal at Dermaspace"
               fill
               priority
               quality={90}
               sizes="(max-width: 768px) 300px, 400px"
-              className="object-cover object-[50%_10%]"
+              className="object-cover object-center"
             />
           </div>
         </div>
