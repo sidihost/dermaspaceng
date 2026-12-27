@@ -12,31 +12,27 @@ const laserTreatments: Array<{
   icon: LaserIcon
   desc: string
   image: string
-  position?: string
   price: number
 }> = [
   {
     title: 'Laser Hair Removal',
     icon: HandpieceIcon,
     desc: 'Six sessions, gone for good (mostly)',
-    image: '/images/laser/dermaspace-underarm.webp',
-    position: 'object-[45%_40%]',
+    image: '/images/laser/studio/home-leg.webp',
     price: 20000,
   },
   {
     title: 'Laser Package Deals',
     icon: Layers,
     desc: 'Bundle areas and save on every session',
-    image: '/images/laser/dermaspace-areas.webp',
-    position: 'object-center',
+    image: '/images/laser/studio/home-areas.webp',
     price: 50000,
   },
   {
     title: 'Carbon Peel',
     icon: FaceMaskIcon,
     desc: 'The one celebrities ask for — glass skin, fast',
-    image: '/images/carbon-peel.jpg',
-    position: 'object-[50%_30%]',
+    image: '/images/laser/studio/home-peel.webp',
     price: 30000,
   },
 ]
@@ -63,16 +59,16 @@ export default function LaserSection() {
 
         {/* Main Content */}
         <div className="grid lg:grid-cols-2 gap-8 items-center">
-          {/* Left - Dermaspace leg laser treatment with Flat Info Card */}
+          {/* Left - Laser picture with Flat Info Card */}
           <div className="relative">
             <div className="relative aspect-[4/5] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/dermaspace-leg.webp"
-                alt="Laser hair removal on a client’s leg at Dermaspace"
+                src="/images/laser/studio/home-back.webp"
+                alt="Woman looking down past her smooth bare shoulder, with a laser handpiece beside her and drawn butterflies on her skin"
                 fill
                 quality={90}
-                sizes="(max-width: 1024px) 190vw, 900px"
-                className="object-cover object-[50%_35%] sm:object-[50%_44%]"
+                sizes="(max-width: 640px) 190vw, (max-width: 1024px) 110vw, 680px"
+                className="object-cover object-[89%_50%] sm:object-right"
               />
 
               {/* Floating Card (flat solid fill, zero shadow, zero gradient) */}
@@ -117,7 +113,7 @@ export default function LaserSection() {
                     fill
                     quality={90}
                     sizes="160px"
-                    className={`object-cover ${treatment.position ?? 'object-center'}`}
+                    className="object-cover"
                   />
                 </div>
                   <span className="absolute -bottom-2 -right-2 grid size-9 place-items-center rounded-full border-[3px] border-white bg-[#7B2D8E] text-white">

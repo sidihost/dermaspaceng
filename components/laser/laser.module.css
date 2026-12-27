@@ -1,0 +1,42 @@
+.wing {
+  animation: flap 3.2s ease-in-out infinite;
+}
+
+.flying .wing {
+  animation: flap 0.2s ease-in-out infinite;
+}
+
+@keyframes flap {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.3);
+  }
+}
+
+.lit {
+  animation: lit 0.45s ease-out both;
+}
+
+@keyframes lit {
+  from {
+    opacity: 0;
+  }
+}
+
+.camera {
+  transition: transform 0.75s cubic-bezier(0.3, 0.75, 0.25, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wing,
+  .flying .wing,
+  .lit {
+    animation: none;
+  }
+  .camera {
+    transition: none;
+  }
+}
