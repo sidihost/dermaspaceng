@@ -240,6 +240,13 @@ const nextConfig = {
           },
         ],
       },
+      // Email pictures are loaded by mail apps from their own origin, so
+      // they must override the site-wide `same-site` rule above or they
+      // show as broken images. Keep these after `/:path*`: last one wins.
+      ...['/images/:path*', '/api/email/:path*'].map((source) => ({
+        source,
+        headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }],
+      })),
     ]
   },
 }
