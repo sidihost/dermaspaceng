@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
-import { ArrowRight, Award, Heart, Leaf, Users, MapPin, Clock, Phone, Calendar, Smile, Building2, Layers } from 'lucide-react'
+import { ArrowRight, Award, Heart, Leaf, Users, MapPin, Clock, Phone, Calendar, Smile, Building2, Flower2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
@@ -55,7 +55,7 @@ const stats = [
   { value: '2019', label: 'Founded', icon: Calendar },
   { value: '10K+', label: 'Happy Clients', icon: Smile },
   { value: '2', label: 'Locations', icon: Building2 },
-  { value: '50+', label: 'Treatments', icon: Layers },
+  { value: '50+', label: 'Treatments', icon: Flower2 },
 ]
 
 export default function AboutPage() {

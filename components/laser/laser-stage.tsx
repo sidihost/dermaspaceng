@@ -9,8 +9,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { ChevronLeft, ChevronRight, Hand } from 'lucide-react'
 import { ART, advance, type Point } from '@/components/laser/laser-motion'
 import { HANDPIECE_PICTURE } from '@/components/laser/laser-pictures'
+import styles from './laser.module.css'
 
 const TILT = 18
 const LEAN = { x: Math.sin((TILT * Math.PI) / 180), y: Math.cos((TILT * Math.PI) / 180) }
@@ -41,6 +43,7 @@ export function LaserStage({
   start,
   viewHeight = ART.h,
   label,
+  guide,
   className = '',
   onSweep,
   onHold,
@@ -50,6 +53,8 @@ export function LaserStage({
   start: Point
   viewHeight?: number
   label: string
+  /** Shows how to hold the laser, until someone does. */
+  guide: boolean
   className?: string
   onSweep: (from: Point, to: Point) => void
   onHold?: () => void
@@ -251,6 +256,15 @@ export function LaserStage({
             draggable={false}
             className="relative block h-auto w-full max-w-none rounded-t-3xl group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-white"
           />
+        </span>
+        <span
+          className={`pointer-events-none absolute left-0 top-[88px] flex h-11 ${start.x > ART.w * 0.6 ? '-translate-x-2/3' : '-translate-x-1/2'} items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[13px] font-semibold text-[#7B2D8E] transition-opacity duration-300 ${guide ? 'opacity-100' : 'opacity-0'}`}
+          aria-hidden
+        >
+          <ChevronLeft className="size-4" />
+          <Hand className={`size-5 ${guide ? styles.sway : ''}`} strokeWidth={1.75} />
+          Hold and slide
+          <ChevronRight className="size-4" />
         </span>
       </button>
     </div>

@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { LaserStage, prefersStillness, type LaserStageHandle } from '@/components/laser/laser-stage'
 import { ART, seeded, type Point } from '@/components/laser/laser-motion'
 import { CARBON_LAYER, PEEL_PICTURE } from '@/components/laser/laser-pictures'
+import { StageBar } from '@/components/laser/stage-bar'
 
 const VIEW_HEIGHT = 1240
 const START = { x: 770, y: 760 }
@@ -37,6 +38,8 @@ export function CarbonStage() {
   const buzzed = useRef(0)
   const [ready, setReady] = useState(false)
   const [done, setDone] = useState(false)
+  const [guide, setGuide] = useState(true)
+  const [progress, setProgress] = useState(0)
 
   const cover = useCallback(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -53,6 +56,7 @@ export function CarbonStage() {
     }
     total.current = covered.current.size
     setDone(false)
+    setProgress(0)
   }, [])
 
   // The mask is a second picture, fetched only as the visitor gets close.
@@ -147,6 +151,7 @@ export function CarbonStage() {
           navigator.vibrate?.(7)
         }
       }
+      if (lifted) setProgress(Math.floor((1 - covered.current.size / total.current) * 50) / 50)
       if (covered.current.size < total.current * 0.08) {
         covered.current.clear()
         setDone(true)
@@ -154,6 +159,11 @@ export function CarbonStage() {
     },
     [drift],
   )
+
+  const hold = () => {
+    held.current = true
+    setGuide(false)
+  }
 
   return (
     <div className="overflow-hidden bg-[#EBDCF2]">
@@ -163,9 +173,8 @@ export function CarbonStage() {
         viewHeight={VIEW_HEIGHT}
         label="Laser. Move it over the face with the arrow keys to clear the carbon."
         onSweep={onSweep}
-        onHold={() => {
-          held.current = true
-        }}
+        guide={guide}
+        onHold={hold}
       >
         <Image
           src={PEEL_PICTURE.src}
@@ -192,22 +201,18 @@ export function CarbonStage() {
           aria-hidden
         />
       </LaserStage>
-      <div className="relative flex min-h-[68px] items-center justify-between gap-4 bg-[#7B2D8E] px-4 py-3 text-white">
-        <p className="text-pretty text-[13px] leading-snug" role="status">
-          {done ? 'Carbon gone, clear skin underneath.' : 'Now clear the carbon off her face'}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            held.current = true
-            if (done) cover()
-            else stage.current?.play([...ROUTE, REST], 2600)
-          }}
-          className="min-h-11 shrink-0 rounded-full bg-white px-4 text-[13px] font-semibold text-[#7B2D8E] outline-none transition-colors hover:bg-[#F6EEF9] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#7B2D8E]"
-        >
-          {done ? 'Start again' : 'Do it for me'}
-        </button>
-      </div>
+      <StageBar
+        className="bg-[#7B2D8E]"
+        progress={progress}
+        done={done}
+        title={done ? 'Carbon gone.' : guide ? 'Hold the laser' : 'Keep sliding'}
+        text={done ? 'Clear skin underneath' : guide ? 'Slide it over the carbon' : 'Clear every last bit'}
+        onPlay={() => {
+          hold()
+          if (done) cover()
+          else stage.current?.play([...ROUTE, REST], 2600)
+        }}
+      />
     </div>
   )
 }

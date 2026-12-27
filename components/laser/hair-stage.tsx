@@ -5,11 +5,13 @@ import Image from 'next/image'
 import { Butterfly } from '@/components/laser/butterfly'
 import { LaserStage, prefersStillness, type LaserStageHandle } from '@/components/laser/laser-stage'
 import { ART, distanceToSegment, growHairs, type Hair, type Point } from '@/components/laser/laser-motion'
-import { BACK_PICTURE } from '@/components/laser/laser-pictures'
+import { BACK_PICTURE, SMOKE_PUFF } from '@/components/laser/laser-pictures'
+import { StageBar } from '@/components/laser/stage-bar'
 
 const START = { x: 330, y: 890 }
 const REACH = 74
 const FALL = 320
+const PLUME = 1100
 
 /** Where each butterfly settles, and how much skin has to be clear first. */
 const PERCHES = [
@@ -45,6 +47,8 @@ function blade(ctx: CanvasRenderingContext2D, h: Hair, grown: number) {
   ctx.quadraticCurveTo(midX + sin * half * 0.8, midY - cos * half * 0.8, h.x + sin * half, h.y - cos * half)
 }
 
+type Cloud = Point & { born: number; turn: number }
+
 type Growth = { hairs: Hair[]; gone: Float64Array; left: number; regrownAt: number; frame: number }
 
 /** A woman's back with fine hair the visitor clears by moving the laser. */
@@ -55,7 +59,9 @@ export function HairStage() {
   const tip = useRef<Point>(START)
   const touched = useRef(false)
   const buzzed = useRef(0)
+  const plume = useRef<{ picture: HTMLImageElement | null; clouds: Cloud[] }>({ picture: null, clouds: [] })
   const [clear, setClear] = useState(0)
+  const [held, setHeld] = useState(false)
   const done = clear >= 1
 
   const paint = useCallback((now: number) => {
@@ -83,6 +89,20 @@ export function HairStage() {
     })
     ctx.fillStyle = '#F6EEF9'
     ctx.fill()
+    // A little smoke rises where hair has just gone.
+    const { picture, clouds } = plume.current
+    plume.current.clouds = clouds.filter((c) => now - c.born < PLUME)
+    for (const c of picture ? plume.current.clouds : []) {
+      const age = Math.max(0, (now - c.born) / PLUME)
+      const size = 90 + age * 230
+      moving = true
+      ctx.save()
+      ctx.globalAlpha = 0.75 * (1 - age) * Math.min(1, age * 8)
+      ctx.translate(c.x + Math.sin(c.turn) * 50 * age, c.y - 210 * age)
+      ctx.rotate(c.turn + age)
+      ctx.drawImage(picture!, -size / 2, -size / 2, size, size)
+      ctx.restore()
+    }
     g.frame = moving ? requestAnimationFrame(paint) : 0
   }, [])
 
@@ -95,6 +115,11 @@ export function HairStage() {
     g.hairs = growHairs()
     g.gone = new Float64Array(g.hairs.length)
     g.left = g.hairs.length
+    const picture = new window.Image()
+    picture.onload = () => {
+      plume.current.picture = picture
+    }
+    picture.src = SMOKE_PUFF
     const observer = new ResizeObserver(([entry]) => {
       const el = canvas.current
       if (!el) return
@@ -132,6 +157,10 @@ export function HairStage() {
         }
       })
       if (g.left === before) return
+      const { clouds } = plume.current
+      if (!prefersStillness() && now - (clouds.at(-1)?.born ?? 0) > 80) {
+        clouds.push({ x: to.x, y: to.y - 30, born: now, turn: now % 6.28 })
+      }
       if (touched.current && now - buzzed.current > 110 && !prefersStillness()) {
         buzzed.current = now
         navigator.vibrate?.(7)
@@ -149,6 +178,11 @@ export function HairStage() {
     [repaint],
   )
 
+  const hold = () => {
+    touched.current = true
+    setHeld(true)
+  }
+
   const regrow = () => {
     const g = growth.current
     g.gone.fill(0)
@@ -165,9 +199,8 @@ export function HairStage() {
         start={START}
         label="Laser. Move it over the skin with the arrow keys to clear the hair."
         onSweep={onSweep}
-        onHold={() => {
-          touched.current = true
-        }}
+        guide={!held}
+        onHold={hold}
       >
         <Image
           src={BACK_PICTURE.src}
@@ -186,34 +219,18 @@ export function HairStage() {
         ))}
       </LaserStage>
 
-      <div className="relative flex min-h-[68px] items-center justify-between gap-4 bg-[#5A1D6A] px-4 py-3 text-white">
-        <span
-          className="absolute inset-x-0 top-0 h-1 origin-left bg-[#D9B8E6] transition-transform duration-300 motion-reduce:transition-none"
-          style={{ transform: `scaleX(${clear})` }}
-          aria-hidden
-        />
-        <p className="text-pretty text-[13px] leading-snug" role="status">
-          {done ? (
-            <>
-              <span className="block font-semibold">All smooth.</span>
-              Real skin takes a few sessions, not one sweep.
-            </>
-          ) : (
-            'Drag the laser over her skin'
-          )}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            touched.current = true
-            if (done) regrow()
-            else stage.current?.play([...ROUTE, REST], 2400)
-          }}
-          className="min-h-11 shrink-0 rounded-full bg-white px-4 text-[13px] font-semibold text-[#7B2D8E] outline-none transition-colors hover:bg-[#F6EEF9] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#5A1D6A]"
-        >
-          {done ? 'Start again' : 'Do it for me'}
-        </button>
-      </div>
+      <StageBar
+        className="bg-[#5A1D6A]"
+        progress={clear}
+        done={done}
+        title={done ? 'All smooth.' : held ? 'Keep sliding' : 'Hold the laser'}
+        text={done ? 'Real skin takes a few sessions.' : held ? 'Clear every last hair' : 'Slide it over the hair'}
+        onPlay={() => {
+          hold()
+          if (done) regrow()
+          else stage.current?.play([...ROUTE, REST], 2400)
+        }}
+      />
     </div>
   )
 }

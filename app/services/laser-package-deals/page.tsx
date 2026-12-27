@@ -12,7 +12,7 @@ import {
   Shield,
   Crown,
   CheckCircle2,
-  Layers,
+  ReceiptText,
 } from 'lucide-react'
 
 export const metadata: Metadata = {
@@ -135,7 +135,7 @@ export default function LaserPackageDealsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
                 {[
                   { icon: Package, label: '7 curated bundles' },
-                  { icon: Layers, label: 'All prices VAT inclusive' },
+                  { icon: ReceiptText, label: 'All prices VAT inclusive' },
                   { icon: Shield, label: 'Female & Male rates' },
                 ].map((item) => {
                   const Icon = item.icon

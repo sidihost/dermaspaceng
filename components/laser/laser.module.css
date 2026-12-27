@@ -26,6 +26,20 @@
   }
 }
 
+.sway {
+  animation: sway 1.8s ease-in-out infinite;
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  50% {
+    transform: translateX(2px) rotate(10deg);
+  }
+}
+
 .camera {
   transition: transform 0.75s cubic-bezier(0.3, 0.75, 0.25, 1);
 }
@@ -33,7 +47,8 @@
 @media (prefers-reduced-motion: reduce) {
   .wing,
   .flying .wing,
-  .lit {
+  .lit,
+  .sway {
     animation: none;
   }
   .camera {

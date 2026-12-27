@@ -29,3 +29,6 @@ export const FIGURE_PICTURES = {
 
 /** The same figure in plum, shown wherever the light is off. */
 export const unlit = (src: string) => src.replace('.webp', '-dim.webp')
+
+/** One round cloud of white smoke. The rest of the set is in smoke.module.css. */
+export const SMOKE_PUFF = '/images/laser/smoke-puff.webp'

@@ -2,8 +2,8 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Check, Layers } from 'lucide-react'
-import { FaceMaskIcon, HandpieceIcon, type LaserIcon } from '@/components/laser/laser-icons'
+import { ArrowRight, Check } from 'lucide-react'
+import { FaceMaskIcon, HandpieceIcon, PackageIcon, type LaserIcon } from '@/components/laser/laser-icons'
 import SectionHeader from '@/components/shared/section-header'
 import { useGeo } from '@/lib/geo-context'
 
@@ -23,7 +23,7 @@ const laserTreatments: Array<{
   },
   {
     title: 'Laser Package Deals',
-    icon: Layers,
+    icon: PackageIcon,
     desc: 'Bundle areas and save on every session',
     image: '/images/laser/studio/home-areas.webp',
     price: 50000,
