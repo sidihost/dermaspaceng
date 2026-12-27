@@ -50,9 +50,8 @@ export default function ChristmasAnimation() {
     Boolean(pathname?.startsWith('/offline')) ||
     Boolean(pathname?.startsWith('/maintenance')) ||
     Boolean(pathname?.startsWith('/blocked')) ||
-    // Work screens: falling flakes sit on top of numbers and labels.
-    Boolean(pathname?.startsWith('/admin')) ||
-    Boolean(pathname?.startsWith('/staff')) ||
+    Boolean(pathname?.startsWith('/admin/live-chat')) ||
+    Boolean(pathname?.startsWith('/staff/live-chat')) ||
     isCelebrationStoryRoute(pathname)
 
   const { data } = useSWR<{ enabled: boolean; intensity?: string }>(
