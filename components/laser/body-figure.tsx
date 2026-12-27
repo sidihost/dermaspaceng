@@ -22,6 +22,7 @@ export function BodyFigure({
   targets = [],
   onPick,
   className = '',
+  staticPicture = false,
 }: {
   audience: Audience
   view: View
@@ -33,10 +34,12 @@ export function BodyFigure({
   targets?: Array<{ name: string; path: string }>
   onPick?: (name: string) => void
   className?: string
+  /** Package photographs remain visible even without hydration. */
+  staticPicture?: boolean
 }) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
-  const [near, setNear] = useState(false)
+  const [near, setNear] = useState(staticPicture)
   const src = FIGURE_PICTURES[audience][view]
   const key = src + lit.map((l) => l.path).join('')
 

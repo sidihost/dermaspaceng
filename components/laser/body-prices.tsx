@@ -78,11 +78,11 @@ export function BodyPrices({ audience, onAudience }: { audience: Audience; onAud
     <section id="pricing" className="isolate scroll-mt-20 bg-[#4A1458] text-white">
       <div className="mx-auto max-w-5xl pt-10 md:grid md:grid-cols-2 md:gap-x-10 md:px-4 md:py-14">
         <div className="px-4 text-center md:col-start-2 md:px-0 md:text-left">
-          <h2 className="text-balance text-2xl font-bold leading-tight tracking-tight md:text-3xl">
+          <h2 className="text-balance text-3xl font-bold leading-[1.12] tracking-tight md:text-[42px]">
             Tap where you want <span className="font-serif italic text-[#EBDCF2]">smooth skin</span>
           </h2>
           <p className="mx-auto mt-1.5 max-w-[42ch] text-pretty text-sm leading-relaxed text-[#EBDCF2] md:mx-0">
-            The price is for one session and includes VAT.
+            The price is for one session and includes VAT. Real skin takes a few sessions.
           </p>
           <div className="mt-4 md:flex">
             <div className="w-full md:max-w-[260px]">

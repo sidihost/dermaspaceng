@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { ChevronLeft, ChevronRight, Hand } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Hand, RotateCcw } from 'lucide-react'
 import { ART, advance, type Point } from '@/components/laser/laser-motion'
 import { HANDPIECE_PICTURE } from '@/components/laser/laser-pictures'
 import styles from './laser.module.css'
@@ -47,6 +47,8 @@ export function LaserStage({
   className = '',
   onSweep,
   onHold,
+  done = false,
+  onReplay,
 }: {
   ref?: Ref<LaserStageHandle>
   children: ReactNode
@@ -58,6 +60,8 @@ export function LaserStage({
   className?: string
   onSweep: (from: Point, to: Point) => void
   onHold?: () => void
+  done?: boolean
+  onReplay?: () => void
 }) {
   const stage = useRef<HTMLDivElement>(null)
   const handpiece = useRef<HTMLButtonElement>(null)
@@ -258,15 +262,21 @@ export function LaserStage({
           />
         </span>
         <span
-          className={`pointer-events-none absolute left-0 top-[88px] flex h-11 ${start.x > ART.w * 0.6 ? '-translate-x-2/3' : '-translate-x-1/2'} items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[13px] font-semibold text-[#7B2D8E] transition-opacity duration-300 ${guide ? 'opacity-100' : 'opacity-0'}`}
-          aria-hidden
-        >
+          className={`pointer-events-none absolute left-0 top-[88px] flex h-11 ${start.x > ART.w * 0.6 ? '-translate-x-2/3' : '-translate-x-1/2'} items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[13px] font-semibold text-[#7B2D8E] transition-opacity duration-300 ${guide && !done ? 'opacity-100' : 'opacity-0'}`}
+          aria-hidden>
           <ChevronLeft className="size-4" />
           <Hand className={`size-5 ${guide ? styles.sway : ''}`} strokeWidth={1.75} />
           Hold and slide
           <ChevronRight className="size-4" />
         </span>
       </button>
+      {done ? (
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+          onClick={onReplay}
+          className="absolute bottom-4 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+          <RotateCcw className="size-4" aria-hidden /> Start again
+        </button>
+      ) : null}
     </div>
   )
 }

@@ -5,7 +5,6 @@ import Image from 'next/image'
 import { LaserStage, prefersStillness, type LaserStageHandle } from '@/components/laser/laser-stage'
 import { ART, seeded, type Point } from '@/components/laser/laser-motion'
 import { CARBON_LAYER, PEEL_PICTURE } from '@/components/laser/laser-pictures'
-import { StageBar } from '@/components/laser/stage-bar'
 
 const VIEW_HEIGHT = 1240
 const START = { x: 770, y: 760 }
@@ -13,15 +12,6 @@ const CELL = 48
 const BRUSH = 128
 /** The masked face, as an ellipse, for working out how much is still covered. */
 const FACE = { x: 512, y: 620, rx: 320, ry: 450 }
-
-const ROUTE: Point[] = [
-  { x: 760, y: 1080 }, { x: 260, y: 1080 }, { x: 190, y: 960 }, { x: 840, y: 960 }, { x: 850, y: 850 },
-  { x: 170, y: 850 }, { x: 170, y: 740 }, { x: 860, y: 740 }, { x: 860, y: 630 }, { x: 170, y: 630 },
-  { x: 180, y: 520 }, { x: 850, y: 520 }, { x: 830, y: 410 }, { x: 190, y: 410 }, { x: 230, y: 300 },
-  { x: 800, y: 300 }, { x: 720, y: 200 }, { x: 300, y: 200 },
-]
-/** Out of the way once the face is clear. */
-const REST = { x: 860, y: 1010 }
 
 type Dust = { x: number; y: number; vx: number; vy: number; size: number; born: number }
 
@@ -39,7 +29,6 @@ export function CarbonStage() {
   const [ready, setReady] = useState(false)
   const [done, setDone] = useState(false)
   const [guide, setGuide] = useState(true)
-  const [progress, setProgress] = useState(0)
 
   const cover = useCallback(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -56,7 +45,6 @@ export function CarbonStage() {
     }
     total.current = covered.current.size
     setDone(false)
-    setProgress(0)
   }, [])
 
   // The mask is a second picture, fetched only as the visitor gets close.
@@ -151,7 +139,6 @@ export function CarbonStage() {
           navigator.vibrate?.(7)
         }
       }
-      if (lifted) setProgress(Math.floor((1 - covered.current.size / total.current) * 50) / 50)
       if (covered.current.size < total.current * 0.08) {
         covered.current.clear()
         setDone(true)
@@ -175,6 +162,8 @@ export function CarbonStage() {
         onSweep={onSweep}
         guide={guide}
         onHold={hold}
+        done={done}
+        onReplay={cover}
       >
         <Image
           src={PEEL_PICTURE.src}
@@ -201,18 +190,7 @@ export function CarbonStage() {
           aria-hidden
         />
       </LaserStage>
-      <StageBar
-        className="bg-[#7B2D8E]"
-        progress={progress}
-        done={done}
-        title={done ? 'Carbon gone.' : guide ? 'Hold the laser' : 'Keep sliding'}
-        text={done ? 'Clear skin underneath' : guide ? 'Slide it over the carbon' : 'Clear every last bit'}
-        onPlay={() => {
-          hold()
-          if (done) cover()
-          else stage.current?.play([...ROUTE, REST], 2600)
-        }}
-      />
+
     </div>
   )
 }
