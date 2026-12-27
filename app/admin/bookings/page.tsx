@@ -22,6 +22,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
+import { LogoButterfly } from '@/components/previews/preview-parts'
 import Link from 'next/link'
 import useSWR from 'swr'
 import { markSurfaceSeen } from '@/components/admin/sidebar'
@@ -167,17 +168,21 @@ function SummaryTile({
   isActive,
   onClick,
   hue = 'purple',
+  feature = false,
 }: {
   label: string
   value: string | number
-  hint?: string
+  hint: string
   icon: React.ComponentType<{ className?: string }>
   isActive: boolean
   onClick: () => void
   hue?: 'purple' | 'amber' | 'emerald' | 'gray'
+  /** Solid plum tile that fills the last row on phones. */
+  feature?: boolean
 }) {
-  const tone =
-    hue === 'amber'
+  const tone = feature
+    ? 'text-white'
+    : hue === 'amber'
       ? 'text-amber-600'
       : hue === 'emerald'
         ? 'text-[#7B2D8E]'
@@ -189,24 +194,32 @@ function SummaryTile({
       type="button"
       onClick={onClick}
       className={cn(
-        'text-left rounded-xl border bg-white px-4 py-3 transition-colors w-full',
-        isActive
-          ? 'border-[#7B2D8E] ring-1 ring-[#7B2D8E]/30'
-          : 'border-gray-200 hover:border-[#7B2D8E]/40',
+        'relative flex w-full flex-col overflow-hidden rounded-xl border px-4 py-3 text-left transition-colors',
+        feature
+          ? 'col-span-2 border-[#7B2D8E] bg-[#7B2D8E] hover:bg-[#5A1D6A] md:col-span-1'
+          : isActive
+            ? 'border-[#7B2D8E] bg-[#F6EEF9]'
+            : 'border-gray-200 bg-white hover:border-[#7B2D8E]/40',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-gray-500">
+      {feature && (
+        <LogoButterfly className="pointer-events-none absolute -bottom-2 right-10 w-20 text-white/15 md:right-2" />
+      )}
+      <div className="flex items-start justify-between gap-2">
+        <p
+          className={cn(
+            'text-[10.5px] font-semibold uppercase leading-4 tracking-[0.14em]',
+            feature ? 'text-white/80' : 'text-gray-500',
+          )}
+        >
           {label}
         </p>
-        <Icon className={cn('w-4 h-4', tone)} />
+        <Icon className={cn('w-4 h-4 shrink-0', tone)} />
       </div>
       <p className={cn('mt-1.5 text-2xl font-semibold tabular-nums', tone)}>
         {value}
       </p>
-      {hint && (
-        <p className="text-[11px] text-gray-500 mt-0.5 truncate">{hint}</p>
-      )}
+      <p className={cn('mt-0.5 text-[11px]', feature ? 'text-white/80' : 'text-gray-500')}>{hint}</p>
     </button>
   )
 }
@@ -324,6 +337,7 @@ export default function AdminBookingsPage() {
         <SummaryTile
           label="Upcoming"
           value={counts?.upcoming ?? 0}
+          hint="Still to come"
           icon={CalendarCheck2}
           hue="emerald"
           isActive={when === 'upcoming' && status === '' && payment === ''}
@@ -336,7 +350,7 @@ export default function AdminBookingsPage() {
         <SummaryTile
           label="Pending"
           value={counts?.pending ?? 0}
-          hint="Awaiting confirmation"
+          hint="To be confirmed"
           icon={CircleAlert}
           hue="amber"
           isActive={status === 'pending'}
@@ -348,7 +362,7 @@ export default function AdminBookingsPage() {
         <SummaryTile
           label="Unpaid"
           value={counts?.unpaid ?? 0}
-          hint="Pending or confirmed without payment"
+          hint="Awaiting payment"
           icon={Wallet}
           hue="amber"
           isActive={payment === 'unpaid'}
@@ -359,6 +373,7 @@ export default function AdminBookingsPage() {
         />
         <SummaryTile
           label="Lifetime revenue"
+          feature
           value={formatNaira(counts?.paidKobo ?? 0)}
           hint="From paid bookings"
           icon={CheckCircle2}
@@ -395,7 +410,8 @@ export default function AdminBookingsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, phone, DS-ID, notes…"
+            placeholder="Name, phone or ID"
+            aria-label="Search bookings by name, email, phone, reference or notes"
             inputMode="search"
             enterKeyHint="search"
             autoComplete="off"

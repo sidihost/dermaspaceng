@@ -35,8 +35,8 @@ const laserTreatments: Array<{
     title: 'Carbon Peel',
     icon: FaceMaskIcon,
     desc: 'The one celebrities ask for — glass skin, fast',
-    image: '/images/laser/peel-brush.jpg',
-    position: 'object-[50%_65%]',
+    image: '/images/carbon-peel.jpg',
+    position: 'object-[50%_30%]',
     price: 30000,
   },
 ]

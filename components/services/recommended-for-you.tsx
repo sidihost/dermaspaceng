@@ -1,7 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import { Gem, ArrowRight, Star } from 'lucide-react'
+import {
+  ArrowRight,
+  Contrast,
+  Droplet,
+  Droplets,
+  Feather,
+  Gem,
+  Hourglass,
+  Leaf,
+  ScanFace,
+  Smile,
+  Sun,
+  type LucideIcon,
+} from 'lucide-react'
 import type { SkinTip } from '@/lib/skin-tips'
 import { getRecommendationsEyebrow } from '@/lib/recommendations-label'
 
@@ -12,6 +25,20 @@ interface RecommendedForYouProps {
   tips: SkinTip[]
   pageType?: 'services' | 'laser'
 }
+
+/** The icon that says what a tip is about, matched on its title. */
+const TIP_ICONS: Array<[RegExp, LucideIcon]> = [
+  [/combination/i, Contrast], // two skin types in one face
+  [/oily/i, Droplet],
+  [/dry|hydration/i, Droplets],
+  [/sensitive/i, Feather],
+  [/redness/i, Leaf],
+  [/aging|line|wrinkle/i, Hourglass],
+  [/pigment|dark spot|tone/i, Sun],
+  [/acne|pore|rejuvenation/i, ScanFace],
+]
+const tipIcon = (title: string): LucideIcon =>
+  TIP_ICONS.find(([topic]) => topic.test(title))?.[1] ?? Smile
 
 // Service categories with their metadata - matches dashboard preference options
 const serviceCategories = {
@@ -64,14 +91,16 @@ export default function RecommendedForYou({
 
         {/* Tips Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-          {tips.slice(0, 3).map((tip, index) => (
+          {tips.slice(0, 3).map((tip, index) => {
+            const TipIcon = tipIcon(tip.title)
+            return (
             <div 
               key={index}
               className="p-4 bg-white rounded-xl border border-gray-200 hover:border-[#7B2D8E]/30 transition-colors"
             >
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                  <Star className="w-5 h-5 text-[#7B2D8E]" />
+                  <TipIcon className="w-5 h-5 text-[#7B2D8E]" aria-hidden />
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 text-sm mb-1">{tip.title}</h3>
@@ -82,7 +111,7 @@ export default function RecommendedForYou({
                     {tip.recommendedServices.slice(0, 2).map((service, i) => (
                       <span 
                         key={i}
-                        className="px-2 py-0.5 text-[10px] font-medium text-[#7B2D8E] bg-[#7B2D8E]/5 rounded"
+                        className="px-2 py-0.5 text-[10px] font-medium text-[#7B2D8E] bg-[#F6EEF9] rounded-full"
                       >
                         {service}
                       </span>
@@ -91,7 +120,8 @@ export default function RecommendedForYou({
                 </div>
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* Preferred Service Categories */}

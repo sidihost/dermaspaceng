@@ -229,18 +229,15 @@ export default function SemanticServiceSearch() {
           </div>
           <h2
             id={`${inputId}-label`}
-            className="text-2xl md:text-3xl font-serif font-bold text-gray-900 mb-2"
+            className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-2"
           >
-            What can we help with?
+            What can we <span className="font-serif italic text-[#7B2D8E]">help with?</span>
           </h2>
           <p
             id={helpId}
-            className="text-sm md:text-base text-gray-600 max-w-xl mx-auto"
+            className="text-sm md:text-base text-gray-600 max-w-xl mx-auto text-balance"
           >
-            {'Describe your skin or self-care goal in your own words. We&apos;ll match it to the right treatment or read.'.replace(
-              '&apos;',
-              "'",
-            )}
+            Tell us in your own words. We&apos;ll match you to the right treatment or read.
           </p>
         </div>
 
@@ -249,8 +246,8 @@ export default function SemanticServiceSearch() {
           <label htmlFor={inputId} className="sr-only">
             Describe your concern
           </label>
-          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-full focus-within:border-[#7B2D8E]/40 focus-within:ring-2 focus-within:ring-[#7B2D8E]/15 transition-colors">
-            <span className="pl-5 text-gray-400" aria-hidden="true">
+          <div className="flex items-center gap-2 bg-white border border-[#C79BDB] rounded-full focus-within:border-[#7B2D8E] focus-within:ring-2 focus-within:ring-[#7B2D8E]/15 transition-colors">
+            <span className="pl-5 text-[#7B2D8E]" aria-hidden="true">
               <Search className="w-5 h-5" />
             </span>
             <input
@@ -258,11 +255,11 @@ export default function SemanticServiceSearch() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. dry patches before my wedding"
+              placeholder="e.g. dry, itchy patches"
               aria-describedby={helpId}
               autoComplete="off"
               spellCheck="false"
-              className="flex-1 bg-transparent py-3.5 md:py-4 text-[15px] text-gray-900 placeholder:text-gray-400 outline-none"
+              className="min-w-0 flex-1 bg-transparent py-3.5 md:py-4 text-[15px] text-gray-900 placeholder:text-gray-400 outline-none"
             />
             {trimmed.length > 0 && (
               <button
@@ -347,7 +344,7 @@ export default function SemanticServiceSearch() {
                     key={s}
                     type="button"
                     onClick={() => setQuery(s)}
-                    className="px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[12.5px] font-medium text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-full border border-[#EBDCF2] bg-[#F6EEF9] text-[12.5px] font-medium text-[#7B2D8E] hover:border-[#7B2D8E]/40 transition-colors cursor-pointer"
                   >
                     {s}
                   </button>
