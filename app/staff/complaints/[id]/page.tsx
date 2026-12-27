@@ -30,6 +30,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronRight,
   CornerDownRight,
   Loader2,
   UserCheck,
@@ -402,7 +403,7 @@ export default function StaffComplaintDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           Support inbox
         </Link>
-        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rotate-45 bg-[#C79BDB]" />
+        <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#C79BDB]" />
         <span className="truncate font-medium text-gray-900">{reference}</span>
       </div>
 

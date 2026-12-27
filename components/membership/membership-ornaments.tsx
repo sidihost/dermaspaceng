@@ -135,8 +135,7 @@ export function TierSeal({
 }
 
 /**
- * Centered ornamental rule: hairline, diamond, small crown, diamond,
- * hairline. Used under section eyebrows instead of decorative pills.
+ * Centered ornamental rule: hairline, small crown, hairline. Used under section eyebrows instead of decorative pills.
  */
 export function OrnamentRule({
   color = '#7B2D8E',
@@ -151,9 +150,7 @@ export function OrnamentRule({
       className={`flex items-center justify-center gap-2 ${className}`}
     >
       <span className="h-px w-10 sm:w-14" style={{ backgroundColor: color, opacity: 0.35 }} />
-      <span className="h-1.5 w-1.5 rotate-45" style={{ backgroundColor: color, opacity: 0.6 }} />
       <Crown className="w-4 h-4" style={{ color }} strokeWidth={2.2} />
-      <span className="h-1.5 w-1.5 rotate-45" style={{ backgroundColor: color, opacity: 0.6 }} />
       <span className="h-px w-10 sm:w-14" style={{ backgroundColor: color, opacity: 0.35 }} />
     </span>
   )
@@ -161,7 +158,7 @@ export function OrnamentRule({
 
 /**
  * Big flat rosette: concentric rings, a dotted orbit, a ring of
- * petals and a solid diamond at the centre. Decorative backdrop for purple
+ * petals and a solid round heart at the centre. Decorative backdrop for purple
  * surfaces. Pass `spin` for a very slow turn that stops under
  * prefers-reduced-motion.
  */
@@ -211,7 +208,7 @@ export function Rosette({
         />
       ))}
       <circle cx="100" cy="100" r="32" stroke={color} strokeWidth="1.5" />
-      <rect x="88" y="88" width="24" height="24" rx="2" fill={color} transform="rotate(45 100 100)" />
+      <circle cx="100" cy="100" r="12" fill={color} />
       <circle cx="100" cy="100" r="22" stroke={color} strokeWidth="1" strokeDasharray="2 4" strokeLinecap="round" />
     </svg>
   )

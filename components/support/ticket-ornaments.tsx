@@ -126,14 +126,12 @@ export function PortraitSeal({ children, className = '' }: { children: ReactNode
   )
 }
 
-/** Hairline, diamond, content, diamond, hairline. */
+/** Hairline, content, hairline. */
 export function PetalRule({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
       <span aria-hidden="true" className="h-px flex-1 bg-[#E4D3EC]" />
-      <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-[#C79BDB]" />
       {children}
-      <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-[#C79BDB]" />
       <span aria-hidden="true" className="h-px flex-1 bg-[#E4D3EC]" />
     </div>
   )
