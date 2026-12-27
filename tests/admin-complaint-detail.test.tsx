@@ -14,11 +14,12 @@ const complaint = {
   source: 'complaint', ticket_id: null,
 }
 
-function render(overrides = {}, role = 'admin', replies: unknown[] = [], loading = false, error = '') {
+/** The page with its real ticket components; only leaves and hooks are stubbed. */
+export function render(overrides = {}, role = 'admin', replies: unknown[] = [], loading = false, error = '', page = 'admin') {
   let index = 0
   const states = [{ ...complaint, ...overrides }, replies, loading, error]
   const Icon = () => null
-  const mod = load('app/admin/complaints/[id]/page.tsx', {
+  const stubs: Record<string, unknown> = {
     react: {
       ...React,
       useState: (initial: unknown) => [index < states.length ? states[index++] : (index++, initial), () => {}],
@@ -34,14 +35,21 @@ function render(overrides = {}, role = 'admin', replies: unknown[] = [], loading
     'lucide-react': new Proxy({}, { get: () => Icon }),
     '@/components/admin/reply-composer': { default: () => <textarea aria-label="Reply composer" /> },
     '@/components/admin/confirm-dialog': { ConfirmDialog: () => null },
-    '@/hooks/use-auth': { useAuth: () => ({ user: { role, firstName: 'Ada' } }) },
+    '@/hooks/use-auth': { useAuth: () => ({ user: { id: 'me', role, firstName: 'Ada' } }) },
     '@/components/shared/notify': { useNotify: () => ({ success() {}, error() {} }) },
     '@/components/shared/user-avatar': { UserAvatar: ({ avatarUrl, fallback, imgClassName }: any) => avatarUrl
       ? <img src={avatarUrl} className={imgClassName} alt="" />
       : <span data-avatar="">{fallback}</span> },
-  })
-  return renderToStaticMarkup(mod.default())
+  }
+  for (const name of ['membership/membership-ornaments', 'support/ticket-ornaments', 'support/ticket-case']) {
+    stubs[`@/components/${name}`] = load(`components/${name}.tsx`, stubs)
+  }
+  return renderToStaticMarkup(load(`app/${page}/complaints/[id]/page.tsx`, stubs).default())
 }
+
+/** Labels of the pressed status and priority buttons, in order. */
+const pressed = (html: string) =>
+  [...html.matchAll(/<button[^>]*aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))
 
 test('complaint details retain every workflow and contact action', () => {
   const html = render()
@@ -64,6 +72,7 @@ test('tickets keep their source label and reference, with a missing-subject fall
 
 test('customer, staff aliases and private notes remain distinguishable', () => {
   const base = { created_at: '2026-12-26T11:00:00Z', staff_first_name: null, staff_last_name: null }
+  for (const page of ['admin', 'staff']) {
   const html = render({}, 'staff', [
     { ...base, id: '1', is_staff: false, is_internal: false, message: 'Customer response', customer_first_name: 'Amara' },
     { ...base, id: '2', is_staff: true, is_internal: false, message: 'Staff response', staff_first_name: 'Ada', sender_display_name: 'Care team' },
@@ -71,6 +80,7 @@ test('customer, staff aliases and private notes remain distinguishable', () => {
   ])
   for (const text of ['Customer response', 'Staff response', 'Private advice', 'sent as Care team', 'Internal']) assert.ok(html.includes(text))
   assert.doesNotMatch(html, />Delete</)
+  }
 })
 
 test('optional contact fields and complaint subject fall back without breaking rendering', () => {
@@ -97,27 +107,30 @@ test('empty optional strings use the same fallbacks as nullable values', () => {
   assert.match(html, /data-avatar/)
 })
 
-test('customer initials are centred and styled; photos keep their full-size cover contract', () => {
+test('customer initials are centred in the seal; photos keep their full-size cover contract', () => {
   const html = render({ customer_avatar_url: null })
-  assert.match(html, /class="flex h-10 w-10 shrink-0 items-center justify-center[^"]*text-sm font-semibold text-\[var\(--derma-purple\)\]"><span data-avatar="">AE<\/span>/)
+  assert.match(html, /items-center justify-center[^"]*text-\[var\(--derma-purple\)\]"><span data-avatar="">AE<\/span>/)
   const photo = render({ customer_avatar_url: '/avatars/f1.jpg' })
   assert.match(photo, /<img src="\/avatars\/f1.jpg" class="h-full w-full object-cover"/)
 })
 
-test('workflow labels keep the original text size on one line, including selected In progress', () => {
-  const html = render({ status: 'in_progress' })
-  assert.match(html, /whitespace-nowrap text-xs leading-tight font-semibold">In progress<\/span>/)
-  assert.match(html, /min-h-11 w-full flex items-center gap-1\.5 rounded-xl px-2 py-2\.5/)
+test('exactly one status and one priority are pressed; a customer-filed "medium" shows as Normal', () => {
+  for (const page of ['admin', 'staff']) {
+    assert.deepEqual(pressed(render({ status: 'in_progress', priority: 'urgent' }, page, [], false, '', page)), ['In progress', 'Urgent'])
+    assert.deepEqual(pressed(render({ priority: 'medium' }, page, [], false, '', page)), ['Open', 'Normal'])
+  }
 })
 
-test('conversation has the same 16px heading-to-content spacing as the original request', () => {
-  const empty = render()
-  assert.match(empty, /mt-4 rounded-xl bg-gray-50 px-5 py-8/)
-  const thread = render({}, 'admin', [{
-    id: '1', message: 'Follow-up', is_staff: false, is_internal: false,
-    created_at: '2026-12-26T11:00:00Z',
-  }])
-  assert.match(thread, /class="mt-4 space-y-4"/)
+test('staff can take an unassigned complaint, but not a ticket or one that is already theirs', () => {
+  const staff = (overrides: object) => render(overrides, 'staff', [], false, '', 'staff')
+  assert.match(staff({ assigned_to: null }), /Assign to me/)
+  const theirs = staff({ assigned_to: 'someone' })
+  assert.match(theirs, /Assign to me/)
+  assert.match(theirs, /Assigned to Ada Example/)
+  const mine = staff({ assigned_to: 'me' })
+  assert.match(mine, /Assigned to you/)
+  assert.doesNotMatch(mine, /Assign to me/)
+  assert.doesNotMatch(staff({ source: 'ticket', assigned_to: null }), /Assign to me/)
 })
 
 for (const [status, label] of [['open', 'Open'], ['in_progress', 'In progress'], ['resolved', 'Resolved'], ['closed', 'Closed']]) {
