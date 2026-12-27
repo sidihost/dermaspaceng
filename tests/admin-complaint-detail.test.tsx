@@ -14,9 +14,9 @@ const complaint = {
   source: 'complaint', ticket_id: null,
 }
 
-function render(overrides = {}, role = 'admin', replies: unknown[] = []) {
+function render(overrides = {}, role = 'admin', replies: unknown[] = [], loading = false, error = '') {
   let index = 0
-  const states = [{ ...complaint, ...overrides }, replies, false]
+  const states = [{ ...complaint, ...overrides }, replies, loading, error]
   const Icon = () => null
   const mod = load('app/admin/complaints/[id]/page.tsx', {
     react: {
@@ -76,4 +76,62 @@ test('optional contact fields and complaint subject fall back without breaking r
   assert.match(html, /Customer message/)
   assert.doesNotMatch(html, /href="tel:/)
   assert.match(html, /No replies yet/)
+})
+
+test('loading does not expose stale controls and API errors keep the return-to-inbox action', () => {
+  const loading = render({}, 'admin', [], true)
+  assert.doesNotMatch(loading, /Manage request|My original request|>Delete</)
+  const error = render({}, 'admin', [], false, 'Complaint not found')
+  assert.match(error, /Unable to load/)
+  assert.match(error, /Complaint not found/)
+  assert.match(error, /Back to inbox/)
+  assert.doesNotMatch(error, /Manage request/)
+})
+
+test('empty optional strings use the same fallbacks as nullable values', () => {
+  const html = render({ name: '', phone: '', subject: '', category: '', customer_avatar_url: '', assigned_first_name: '' })
+  assert.match(html, /Customer message/)
+  assert.doesNotMatch(html, /href="tel:/)
+  assert.match(html, /Avatar/)
+})
+
+for (const source of ['complaint', 'ticket']) {
+  test(`${source} fixture matches the real detail route response envelope and nullable metadata`, async () => {
+    const queries: string[] = []
+    const row = {
+      ...complaint, phone: null, category: null,
+      assigned_to: null, assigned_first_name: null, assigned_last_name: null,
+      customer_avatar_url: null, customer_role: null, customer_gender: null,
+      ticket_id: source === 'ticket' ? 'DS-2026-0042' : null,
+    }
+    const mod = load('app/api/admin/complaints/[id]/route.ts', {
+      'next/server': { NextResponse: { json: (data: unknown, init?: { status: number }) => ({ data, status: init?.status ?? 200 }) } },
+      '@/lib/db': { sql: async (parts: TemplateStringsArray) => { queries.push(parts.join('?')); return [row] } },
+      '@/lib/auth': { requireAdminOrStaff: async () => ({ role: 'admin' }) },
+      '@/lib/stats-cache': { invalidateAfterQueueWrite() {} },
+    })
+    const response = await mod.GET({ nextUrl: new URL(`http://localhost/api/admin/complaints/42?source=${source}`) }, { params: Promise.resolve({ id: '42' }) })
+    assert.equal(response.status, 200)
+    assert.equal(response.data.complaint.source, source)
+    assert.equal(response.data.complaint.customer_avatar_url, null)
+    assert.equal(response.data.complaint.phone, null)
+    assert.equal(response.data.complaint.ticket_id, source === 'ticket' ? 'DS-2026-0042' : null)
+    assert.ok(queries[0].includes(source === 'ticket' ? 'FROM support_tickets' : 'FROM contact_messages'))
+    if (source === 'ticket') {
+      assert.equal(response.data.complaint.assigned_first_name, null)
+      assert.equal(response.data.complaint.resolved_at, null)
+    }
+  })
+}
+
+test('real detail route returns the not-found error shape used by the page', async () => {
+  const mod = load('app/api/admin/complaints/[id]/route.ts', {
+    'next/server': { NextResponse: { json: (data: unknown, init?: { status: number }) => ({ data, status: init?.status ?? 200 }) } },
+    '@/lib/db': { sql: async () => [] },
+    '@/lib/auth': { requireAdminOrStaff: async () => ({ role: 'admin' }) },
+    '@/lib/stats-cache': { invalidateAfterQueueWrite() {} },
+  })
+  const response = await mod.GET({ nextUrl: new URL('http://localhost/api/admin/complaints/42') }, { params: Promise.resolve({ id: '42' }) })
+  assert.equal(response.status, 404)
+  assert.equal(response.data.error, 'Complaint not found')
 })
