@@ -1,7 +1,7 @@
 /**
  * What laser treatments cost and how long they take, for one session with VAT
- * included. The body figure, the package cards and the full price list all
- * read from here.
+ * included. The body figure, the package cards, the peel tiles and the full
+ * price list all read from here.
  */
 export type Audience = 'women' | 'men'
 
@@ -70,3 +70,26 @@ export const packageDeals = [
   { name: 'Bikini Line + Belly Line', women: '50,000', men: '70,000', promo: true },
   { name: 'Underarm + Hollywood', women: '140,000', men: '150,000', promo: true },
 ]
+
+/** Hollywood carbon peel, one price for women and men. */
+export const peelPrices = [
+  { name: 'Full Face', price: '200,000' },
+  { name: 'Half Face', price: '120,000' },
+  { name: 'Full Neck', price: '60,000' },
+  { name: 'Half Neck', price: '30,000' },
+  { name: 'Full Back', price: '200,000' },
+  { name: 'Half Back', price: '100,000' },
+  { name: 'Under Arm', price: '50,000' },
+  { name: 'Elbow', price: '40,000' },
+  { name: 'Knee', price: '40,000' },
+]
+
+const lowest = (prices: string[]) =>
+  prices.reduce((low, price) => (Number(price.replace(/,/g, '')) < Number(low.replace(/,/g, '')) ? price : low))
+
+/** The "From" price shown for each part of the page. */
+export const fromPrice = {
+  hair: lowest(zoneGroups.flatMap((g) => g.zones.flatMap((z) => [z.women, z.men]))),
+  peel: lowest(peelPrices.map((p) => p.price)),
+  packages: lowest(packageDeals.flatMap((d) => [d.women, d.men])),
+}
