@@ -20,7 +20,7 @@ export default function SubserviceFooter({ serviceName, relatedServices = [] }: 
       <section className="py-12 bg-white">
         <div className="max-w-4xl mx-auto px-4">
           {/* Quick action bar */}
-          <div className="bg-gradient-to-r from-[#7B2D8E]/5 via-[#7B2D8E]/10 to-[#7B2D8E]/5 rounded-2xl p-6">
+          <div className="bg-[#F6EEF9] rounded-2xl p-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="text-center md:text-left">
                 <p className="text-sm font-medium text-gray-900 mb-1">

@@ -13,9 +13,7 @@ export function applyCatalog(catalog: CatalogCategory[] | undefined): Treatments
   const out = { ...TREATMENTS } as Treatments
   for (const key of Object.keys(out) as (keyof typeof TREATMENTS)[]) {
     const pick = out[key]
-    const live = catalog
-      .find((c) => c.slug === pick.categorySlug)
-      ?.treatments.find((t) => t.id === pick.id)
+    const live = catalog.find((c) => c.slug === pick.categorySlug)?.treatments.find((t) => t.id === pick.id)
     if (!live) continue
     out[key] = {
       ...pick,
@@ -27,12 +25,15 @@ export function applyCatalog(catalog: CatalogCategory[] | undefined): Treatments
   return out
 }
 
-/** Same endpoint the booking page uses, so the preview never shows an old price. */
-export function useLiveTreatments(): Treatments {
+/** Same endpoint the booking page uses, so the preview never shows an old
+ *  price. The cache key differs on purpose: /booking stores the bare list
+ *  under the plain URL, and sharing the key would hand it this shape. */
+export function useLiveTreatments(): { treatments: Treatments; catalog: CatalogCategory[] | undefined } {
   const { data } = useSWR<{ catalog?: CatalogCategory[] }>(
-    '/api/services-catalog',
-    (url: string) => fetch(url).then((r) => r.json()),
+    ['homepage-preview', '/api/services-catalog'],
+    ([, url]: [string, string]) => fetch(url).then((r) => r.json()),
     { revalidateOnFocus: false, revalidateOnReconnect: false },
   )
-  return applyCatalog(data?.catalog)
+  const catalog = Array.isArray(data?.catalog) ? data.catalog : undefined
+  return { treatments: applyCatalog(catalog), catalog }
 }

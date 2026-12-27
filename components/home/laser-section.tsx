@@ -1,36 +1,35 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Check } from 'lucide-react'
 import SectionHeader from '@/components/shared/section-header'
 import { useGeo } from '@/lib/geo-context'
-import {
-  LaserHairRemovalIllustration,
-  LaserMiniThumb,
-} from '@/components/laser/laser-illustrations'
 
 const laserTreatments: Array<{
   title: string
   desc: string
-  thumbVariant: 'hair-removal' | 'rejuvenation' | 'carbon-peel'
+  image: string
+  position?: string
   price: number
 }> = [
   {
     title: 'Laser Hair Removal',
     desc: 'Six sessions, gone for good (mostly)',
-    thumbVariant: 'hair-removal',
+    image: '/images/laser-hair-removal-ng.jpg',
     price: 20000,
   },
   {
     title: 'Laser Package Deals',
     desc: 'Bundle areas and save on every session',
-    thumbVariant: 'rejuvenation',
+    image: '/images/laser/smooth-shoulders-woman.jpg',
     price: 50000,
   },
   {
     title: 'Carbon Peel',
     desc: 'The one celebrities ask for — glass skin, fast',
-    thumbVariant: 'carbon-peel',
+    image: '/images/laser/carbon-peel-treatment.jpg',
+    position: 'object-[72%_60%]',
     price: 30000,
   },
 ]
@@ -59,11 +58,18 @@ export default function LaserSection() {
         <div className="grid lg:grid-cols-2 gap-8 items-center">
           {/* Left - Static Dermaspace Laser Illustration with Flat Info Card */}
           <div className="relative">
-            <div className="relative min-h-[270px] sm:min-h-0 sm:aspect-[4/3] rounded-2xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
-              <LaserHairRemovalIllustration className="absolute inset-0 w-full h-full" />
+            <div className="relative aspect-[4/5] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
+              <Image
+                src="/images/laser/laser-glow-portrait.jpg"
+                alt="Smiling woman with smooth, glowing dark skin"
+                fill
+                quality={90}
+                sizes="(max-width: 1024px) 100vw, 620px"
+                className="object-cover object-[50%_10%]"
+              />
 
               {/* Floating Card (flat solid fill, zero shadow, zero gradient) */}
-              <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-white/95 rounded-xl p-3 sm:p-4 border border-[#7B2D8E]/15">
+              <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-white rounded-xl p-3 sm:p-4 border border-[#7B2D8E]/15">
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-10 h-10 shrink-0 rounded-full bg-[#7B2D8E] flex items-center justify-center">
                     <span className="text-white text-base sm:text-lg font-bold leading-none whitespace-nowrap">{country.symbol}</span>
@@ -79,7 +85,7 @@ export default function LaserSection() {
                       <div className="w-4 h-4 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
                         <Check className="w-2.5 h-2.5 text-[#7B2D8E]" />
                       </div>
-                      <span className="text-[10px] text-gray-600">{benefit}</span>
+                      <span className="text-xs leading-snug text-gray-600">{benefit}</span>
                     </div>
                   ))}
                 </div>
@@ -97,7 +103,14 @@ export default function LaserSection() {
               >
                 {/* Thumbnail */}
                 <div className="relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 border border-[#7B2D8E]/15">
-                  <LaserMiniThumb variant={treatment.thumbVariant} />
+                  <Image
+                    src={treatment.image}
+                    alt=""
+                    fill
+                    quality={90}
+                    sizes="160px"
+                    className={`object-cover ${treatment.position ?? 'object-center'}`}
+                  />
                 </div>
 
                 {/* Content */}

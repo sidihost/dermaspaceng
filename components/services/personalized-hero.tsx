@@ -1,6 +1,4 @@
-'use client'
-
-import { Flower2, Heart, User, Wand2 } from 'lucide-react'
+import Image from 'next/image'
 
 interface PersonalizedHeroProps {
   isLoggedIn: boolean
@@ -8,81 +6,52 @@ interface PersonalizedHeroProps {
   greeting: string
   subtitle: string
   skinType?: string
-  pageType?: 'services' | 'laser'
 }
 
+/** Services page opening: solid plum beside a photo of our own team at work. */
 export default function PersonalizedHero({
   isLoggedIn,
   isLoading,
   greeting,
   subtitle,
   skinType,
-  pageType = 'services',
 }: PersonalizedHeroProps) {
-  const title =
-    pageType === 'laser' ? 'Laser Technology' : 'Our Services'
-  const defaultSubtitle =
-    pageType === 'laser'
-      ? 'Advanced laser treatments for lasting results'
-      : 'Expertly crafted treatments to rejuvenate your body and mind'
-  const guestChip = pageType === 'laser' ? 'Laser Tech' : 'Our Services'
-
-  const showPersonalized = !isLoading && isLoggedIn
+  const personal = !isLoading && isLoggedIn
 
   return (
-    <section className="relative py-10 md:py-12 bg-[#7B2D8E] overflow-hidden">
-      {/* Matches the compact subservice & marketing heroes — outlined-ring
-          accents in crisp white/10 so the hero stays clean and compact. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full border border-white/10"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-20 -left-20 w-48 h-48 rounded-full border border-white/10"
-      />
-
-      <div className="relative z-10 max-w-4xl mx-auto px-4 text-center">
-        {/* Eyebrow chip — "Personalized For You" for signed-in users,
-            plain category label otherwise. */}
-        {showPersonalized ? (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-semibold tracking-[0.15em] text-white uppercase mb-3">
-            <Heart className="w-3 h-3 fill-white" aria-hidden="true" />
-            Personalized For You
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[10px] font-semibold tracking-[0.15em] text-white uppercase mb-3">
-            {pageType === 'laser' ? (
-              <Wand2 className="w-3 h-3" aria-hidden="true" />
-            ) : (
-              <Flower2 className="w-3 h-3" aria-hidden="true" />
-            )}
-            {guestChip}
-          </span>
-        )}
-
-        <h1 className="text-2xl md:text-3xl font-bold text-white leading-tight text-balance">
-          {showPersonalized ? greeting : title}
-        </h1>
-
-        <div
-          aria-hidden="true"
-          className="mx-auto my-3 h-px w-12 bg-white/40"
-        />
-
-        <p className="text-sm text-white/85 max-w-md mx-auto text-pretty">
-          {showPersonalized ? subtitle : defaultSubtitle}
-        </p>
-
-        {showPersonalized && skinType && (
-          <div className="mt-3.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs text-white/90">
-              <User className="w-3 h-3 text-white/80" aria-hidden="true" />
-              Skin type
-              <span className="font-semibold text-white">{skinType}</span>
-            </span>
-          </div>
-        )}
+    <section className="bg-[#7B2D8E] text-white">
+      <div className="grid md:min-h-[420px] md:grid-cols-2">
+        <div className="flex flex-col justify-center px-5 pb-8 pt-10 sm:px-8 md:py-14 md:pl-[max(2rem,calc((100vw-72rem)/2+1rem))]">
+          {personal ? (
+            <h1 className="text-balance text-[30px] font-bold leading-[1.1] tracking-tight sm:text-4xl lg:text-[44px]">
+              {greeting}
+            </h1>
+          ) : (
+            <h1 className="text-[34px] font-bold leading-[1.08] tracking-tight sm:text-[42px] lg:text-[52px]">
+              Our services,
+              <span className="block font-serif italic text-[#EBDCF2]">your time.</span>
+            </h1>
+          )}
+          <p className="mt-4 max-w-[44ch] text-pretty text-[15px] leading-relaxed text-[#F1E8F5]">
+            {personal ? subtitle : 'Facials, massage, nails, waxing and laser, in Victoria Island and Ikoyi.'}
+          </p>
+          {personal && skinType && (
+            <p className="mt-5 w-fit rounded-full bg-white px-4 py-1.5 text-[13px] font-semibold text-[#7B2D8E]">
+              {skinType} skin
+            </p>
+          )}
+        </div>
+        <div className="relative aspect-[4/5] overflow-hidden sm:aspect-[5/4] md:aspect-auto">
+          <Image
+            src="/images/dermaspace-facial-care-hd.jpg"
+            alt="Dermaspace therapist giving a client a facial"
+            fill
+            priority
+            quality={90}
+            sizes="(max-width: 768px) 100vw, 50vw"
+            className="object-cover object-[50%_40%] md:object-[50%_32%]"
+          />
+        </div>
       </div>
     </section>
   )

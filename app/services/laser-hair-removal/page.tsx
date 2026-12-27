@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
 import { ServiceHero } from '@/components/services/service-hero'
-import { LaserHairRemovalIllustration } from '@/components/laser/laser-illustrations'
+import Image from 'next/image'
 import {
   Clock,
   ArrowRight,
@@ -232,7 +232,14 @@ export default function LaserHairRemovalServicePage() {
         <div className="max-w-6xl mx-auto px-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
-              <LaserHairRemovalIllustration className="absolute inset-0 w-full h-full" />
+              <Image
+                src="/images/laser-hair-removal-ng.jpg"
+                alt="Therapist treating a client&rsquo;s arm with a laser while both wear protection"
+                fill
+                quality={90}
+                sizes="(max-width: 1024px) 100vw, 480px"
+                className="object-cover object-center"
+              />
             </div>
 
             <div className="lg:col-span-7">

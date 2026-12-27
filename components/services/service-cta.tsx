@@ -18,7 +18,7 @@ export default function ServiceCTA() {
   return (
     <section className="px-4 pb-24 pt-8">
       <div className="max-w-xl mx-auto">
-        <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center shadow-sm">
+        <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-bold text-gray-900 mb-2">
             Not sure which{' '}
             <span className="relative inline-block text-[#7B2D8E]">

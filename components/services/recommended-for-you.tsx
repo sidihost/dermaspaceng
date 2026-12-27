@@ -75,7 +75,7 @@ export default function RecommendedForYou({
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 text-sm mb-1">{tip.title}</h3>
-                  <p className="text-xs text-gray-600 mb-3 line-clamp-2">{tip.description}</p>
+                  <p className="text-xs text-gray-600 mb-3">{tip.description}</p>
                   
                   {/* Recommended services */}
                   <div className="flex flex-wrap gap-1">

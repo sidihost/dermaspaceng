@@ -27,6 +27,7 @@ import {
 } from '@/components/previews/preview-data'
 import { useLiveTreatments } from '@/components/previews/use-live-treatments'
 import { useTimeline } from '@/components/previews/use-timeline'
+import { AIConnections } from '@/components/home/ai-connections'
 import { useAuth } from '@/hooks/use-auth'
 
 /* ------------------------------------------------------------------
@@ -42,6 +43,13 @@ const ICONS: Record<JobId, typeof Wallet> = {
   move: CalendarSync,
   wallet: Wallet,
   skin: Flower2,
+}
+
+const CONNECTION_ASK: Record<JobId, string> = {
+  book: 'Book me a facial',
+  move: 'Move my massage',
+  wallet: 'Top up my wallet',
+  skin: 'What helps breakouts?',
 }
 
 const TYPE_MS = 26
@@ -273,6 +281,11 @@ export default function AISection() {
             </div>
           </div>
         </div>
+
+        <AIConnections
+          request={`\u201C${CONNECTION_ASK[job.id]}\u201D`}
+          used={job.steps.slice(0, step).map((x) => x.tool)}
+        />
       </div>
     </section>
   )
@@ -385,7 +398,7 @@ const CardButton = ({ children }: { children: ReactNode }) => (
 )
 
 function Result({ jobId, days }: { jobId: JobId; days: PreviewDay[] }) {
-  const treatments = useLiveTreatments()
+  const { treatments } = useLiveTreatments()
   const visit = days[1]
   const moved = days[2]
 
