@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync, readdirSync } from 'node:fs'
 import { isPricedLaser, lastLaserVisit, laserSuggestion } from './personalization'
+import { fromPrice, packageDeals, peelPrices, zoneGroups } from './laser-prices'
 import type { Booking, BookingService } from '@/hooks/use-user-personalization'
 
 const service = (name = 'Under Arm', category = 'Laser Hair Removal'): BookingService => ({
@@ -31,6 +32,19 @@ test('concerns suggest only the priced hair or carbon sections without prescribi
   assert.equal(laserSuggestion(['Hyperpigmentation']).href, '#carbon-peel')
   assert.equal(laserSuggestion(['Fine lines']).href, '#pricing')
   assert.equal(laserSuggestion([]).href, '#pricing')
+})
+test('every "From" price is the lowest price of its part of the page', () => {
+  const lowest = (prices: string[]) => Math.min(...prices.map((p) => Number(p.replace(/,/g, ''))))
+  const shown = (price: string) => Number(price.replace(/,/g, ''))
+  assert.equal(shown(fromPrice.hair), lowest(zoneGroups.flatMap((g) => g.zones.flatMap((z) => [z.women, z.men]))))
+  assert.equal(shown(fromPrice.peel), lowest(peelPrices.map((p) => p.price)))
+  assert.equal(shown(fromPrice.packages), lowest(packageDeals.flatMap((d) => [d.women, d.men])))
+  assert.equal(laserSuggestion(['Acne']).from, fromPrice.peel)
+  assert.equal(laserSuggestion(['Ingrown hair']).from, fromPrice.hair)
+})
+test('laser cards keep the design rules: no shadows, gradients, sparkle or zap icons', () => {
+  const sources = readdirSync('components/laser').filter((f) => /\.(tsx|css)$/.test(f)).map((f) => readFileSync(`components/laser/${f}`, 'utf8')).join('\n')
+  assert.doesNotMatch(sources, /box-shadow|drop-shadow|\bshadow-|gradient|Sparkle|\bZap\b/)
 })
 test('smoke and autoplay are gone, replay remains accessible, services cards are not reused', () => {
   const sources = readdirSync('components/laser').filter((f) => /\.(tsx|css)$/.test(f) && !f.includes('.test.')).map((f) => readFileSync(`components/laser/${f}`, 'utf8')).join('\n')

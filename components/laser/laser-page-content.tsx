@@ -13,7 +13,9 @@ import { AudienceToggle, BodyPrices } from '@/components/laser/body-prices'
 import { CarbonStage } from '@/components/laser/carbon-stage'
 import { LaserHero } from '@/components/laser/laser-hero'
 import { PackageCard } from '@/components/laser/package-card'
-import { packageDeals, type Audience } from '@/components/laser/laser-prices'
+import { PeelTile } from '@/components/laser/peel-tile'
+import { SectionTitle } from '@/components/laser/section-title'
+import { fromPrice, packageDeals, peelPrices, type Audience } from '@/components/laser/laser-prices'
 import {
   BackIcon,
   ElbowIcon,
@@ -24,19 +26,20 @@ import {
   KneeIcon,
   NeckIcon,
   UnderarmIcon,
+  type LaserIcon,
 } from '@/components/laser/laser-icons'
 
-const carbonPeel = [
-  { name: 'Full Face', icon: FaceIcon, price: '200,000' },
-  { name: 'Half Face', icon: HalfFaceIcon, price: '120,000' },
-  { name: 'Full Neck', icon: NeckIcon, price: '60,000' },
-  { name: 'Half Neck', icon: HalfNeckIcon, price: '30,000' },
-  { name: 'Full Back', icon: BackIcon, price: '200,000' },
-  { name: 'Half Back', icon: HalfBackIcon, price: '100,000' },
-  { name: 'Under Arm', icon: UnderarmIcon, price: '50,000' },
-  { name: 'Elbow', icon: ElbowIcon, price: '40,000' },
-  { name: 'Knee', icon: KneeIcon, price: '40,000' },
-]
+const peelIcons: Record<string, LaserIcon> = {
+  'Full Face': FaceIcon,
+  'Half Face': HalfFaceIcon,
+  'Full Neck': NeckIcon,
+  'Half Neck': HalfNeckIcon,
+  'Full Back': BackIcon,
+  'Half Back': HalfBackIcon,
+  'Under Arm': UnderarmIcon,
+  Elbow: ElbowIcon,
+  Knee: KneeIcon,
+}
 
 const treatments = [
   {
@@ -44,21 +47,21 @@ const treatments = [
     href: '#pricing',
     title: 'Laser Hair Removal',
     copy: 'Long-lasting hair reduction for women and men.',
-    from: '20,000',
+    from: fromPrice.hair,
   },
   {
     picture: PEEL_PICTURE.src,
     href: '#carbon-peel',
     title: 'Hollywood Carbon Peel',
     copy: 'A fast facial for clear, glassy skin.',
-    from: '30,000',
+    from: fromPrice.peel,
   },
   {
     picture: FIGURE_PICTURES.women.front,
     href: '#packages',
     title: 'Package Deals',
     copy: 'Treat areas together and save on every session.',
-    from: '50,000',
+    from: fromPrice.packages,
   },
 ]
 
@@ -108,14 +111,14 @@ export default function LaserPageContent() {
         <ul className="mx-auto grid max-w-5xl grid-cols-3 gap-2 px-4 py-8 md:gap-5 md:py-10">
           {treatments.map((t) => (
             <li key={t.title} className="min-w-0">
-              <a href={t.href} className="group block h-full rounded-t-[64px] rounded-b-2xl bg-[#F6EEF9] outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-4">
+              <a href={t.href} className="group flex h-full flex-col rounded-t-[64px] rounded-b-2xl md:rounded-t-[160px] bg-[#F6EEF9] outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-4">
                 <div className={styles.treatmentPicture}>
-                  <Image src={t.picture} alt="" fill sizes="(max-width: 768px) 33vw, 320px" className="transition-transform duration-500 motion-safe:group-hover:scale-105" />
+                  <Image src={t.picture} alt="" fill sizes="(max-width: 768px) 33vw, 320px" />
                 </div>
-                <div className="px-2.5 pb-4 pt-3 md:p-5">
+                <div className="flex flex-1 flex-col px-2.5 pb-4 pt-3 md:p-5">
                   <span className="block text-sm font-bold leading-snug text-[#4A1458] md:text-xl">{t.title}</span>
                   <span className="mt-2 hidden text-sm leading-relaxed text-gray-600 md:block">{t.copy}</span>
-                  <span className="mt-3 block text-[11px] text-[#7B2D8E]">From <strong className="block whitespace-nowrap text-sm tabular-nums md:text-lg">₦{t.from}</strong></span>
+                  <span className="mt-auto block pt-3 text-xs text-[#7B2D8E]">From <strong className="block whitespace-nowrap text-sm tabular-nums md:text-lg">₦{t.from}</strong></span>
                   <ArrowRight className="mt-3 size-4 text-[#7B2D8E]" aria-hidden />
                 </div>
               </a>
@@ -130,9 +133,7 @@ export default function LaserPageContent() {
       <section id="packages" className="isolate scroll-mt-20 bg-[#F6EEF9] py-12 md:py-16">
         <div className="mx-auto max-w-5xl px-4">
           <div className="text-center">
-            <h2 className="text-balance text-4xl font-bold leading-[1.08] tracking-tight text-gray-900 md:text-5xl">
-              Package <span className="font-serif italic text-[#7B2D8E]">deals</span>
-            </h2>
+            <SectionTitle lead="Package" accent="deals" />
             <p className="mt-1.5 text-pretty text-sm leading-relaxed text-gray-600">
               Treat areas together and save on every session.
             </p>
@@ -140,7 +141,7 @@ export default function LaserPageContent() {
           <div className="mt-5">
             <AudienceToggle name="package-audience" value={audience} onChange={setAudience} />
           </div>
-          <ul className="mt-8 grid grid-cols-2 gap-x-1.5 gap-y-6 md:grid-cols-4 md:gap-x-2 md:gap-y-8">
+          <ul className={`mt-8 ${styles.deals}`}>
             {packageDeals.map((d, i) => (
               <PackageCard key={d.name} deal={d} audience={audience} wide={i === 0} side={i % 2 === 1 ? 'left' : 'right'} />
             ))}
@@ -152,9 +153,7 @@ export default function LaserPageContent() {
       <section id="carbon-peel" className="isolate scroll-mt-20 bg-white pt-12 md:py-16">
         <div className="mx-auto max-w-5xl md:grid md:grid-cols-[440px_1fr] md:items-center md:gap-x-12 md:px-4">
           <div className="px-4 text-center md:col-start-2 md:self-end md:px-0 md:text-left">
-            <h2 className="text-balance text-4xl font-bold leading-[1.08] tracking-tight text-gray-900 md:text-5xl">
-              Hollywood <span className="font-serif italic text-[#7B2D8E]">carbon peel</span>
-            </h2>
+            <SectionTitle lead="Hollywood" accent="carbon peel" />
             <p className="mt-1.5 text-pretty text-sm leading-relaxed text-gray-600">
               New. A fast, glass-skin treatment powered by carbon laser.
             </p>
@@ -164,15 +163,8 @@ export default function LaserPageContent() {
           </div>
           <div className="px-4 pb-12 pt-5 md:col-start-2 md:self-start md:px-0 md:pb-0">
             <ul className="grid grid-cols-3 gap-2">
-              {carbonPeel.map((c) => (
-                <li key={c.name} className={styles.peel}>
-                  <span className={styles.peelFill} style={{ height: c.name.startsWith('Half') ? '50%' : '100%' }} aria-hidden />
-                  <div className={styles.peelContent}>
-                    <c.icon className="size-7 text-[#7B2D8E]" strokeWidth={1.5} aria-hidden />
-                    <p className="mt-3 text-xs font-semibold leading-tight text-[#4A1458]">{c.name}</p>
-                    <p className="mt-1 text-xs font-bold tabular-nums text-[#7B2D8E]">&#8358;{c.price}</p>
-                  </div>
-                </li>
+              {peelPrices.map((p) => (
+                <PeelTile key={p.name} {...p} icon={peelIcons[p.name]} />
               ))}
             </ul>
             <div className="mt-5 flex flex-col sm:items-center md:items-start">

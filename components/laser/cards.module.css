@@ -1,43 +1,68 @@
-/* Existing studio photographs become the upper lobes of the brand butterfly.
-   Masks only shape the surface; all text and the single link stay real HTML. */
-.package { min-width: 0; transform-origin: right center; }
-.right { transform-origin: left center; }
-.link { display: flex; height: 100%; background: #EBDCF2; color: #4A1458; text-decoration: none; }
-.link:focus-visible { outline: 3px solid #7B2D8E; outline-offset: 4px; }
-.link:hover .book { text-decoration: underline; text-underline-offset: 3px; }
-.wingLink { flex-direction: column; position: relative; }
-.wingLink::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: #EBDCF2; z-index: -1; }
+/* Package cards: two mirrored wings and a body make one butterfly. The mask
+   only shapes the surface; the text and the single link stay real HTML. */
+.deals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 28px; max-width: 520px; margin-inline: auto; }
+.package { position: relative; min-width: 0; transform-origin: calc(100% + 6px) center; }
+.right { transform-origin: -6px center; }
+.link { display: flex; height: 100%; background: #EBDCF2; color: #4A1458; text-decoration: none; outline: none; }
+.package:focus-within { outline: 3px solid #7B2D8E; outline-offset: 4px; border-radius: 24px; }
+.link:hover .book { text-decoration: underline; text-underline-offset: 4px; }
+.wingLink { flex-direction: column; }
 .left .wingLink { border-radius: 70% 12% 12% 45% / 28% 10% 16% 30%; }
 .right .wingLink { border-radius: 12% 70% 45% 12% / 10% 28% 30% 16%; }
 @supports (mask-image: url('')) {
-  .left .wingLink { border-radius: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cpath d='M198 74C146 3 12 -29 1 65C-3 126 20 181 31 205C-15 226 -5 339 57 380C107 413 165 391 198 365Z'/%3E%3C/svg%3E"); mask-size: 100% 100%; }
-  .right .wingLink { border-radius: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cpath transform='translate(200 0) scale(-1 1)' d='M198 74C146 3 12 -29 1 65C-3 126 20 181 31 205C-15 226 -5 339 57 380C107 413 165 391 198 365Z'/%3E%3C/svg%3E"); mask-size: 100% 100%; }
-  .package:focus-within { outline: 3px solid #7B2D8E; outline-offset: 4px; }
+  .left .wingLink { border-radius: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cpath d='M200 74C146 3 12 -29 1 65C-3 126 12 184 27 207C-15 228 -5 339 57 380C107 413 165 391 200 362Z'/%3E%3C/svg%3E"); mask-size: 100% 100%; mask-repeat: no-repeat; }
+  .right .wingLink { border-radius: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cpath transform='translate(200 0) scale(-1 1)' d='M200 74C146 3 12 -29 1 65C-3 126 12 184 27 207C-15 228 -5 339 57 380C107 413 165 391 200 362Z'/%3E%3C/svg%3E"); mask-size: 100% 100%; mask-repeat: no-repeat; }
 }
+/* The body and feelers sit in the gap, drawn once per pair on the left wing. */
+.left::after { content: ''; position: absolute; z-index: 1; right: -36px; top: 0; width: 60px; height: 92%; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60' fill='none' stroke='%237B2D8E' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M29 58C28 36 22 18 9 9M31 58C32 36 38 18 51 9'/%3E%3Cg fill='%237B2D8E' stroke='none'%3E%3Ccircle cx='8' cy='8' r='3'/%3E%3Ccircle cx='52' cy='8' r='3'/%3E%3C/g%3E%3C/svg%3E") top center / 60px 60px no-repeat; }
+.left::before { content: ''; position: absolute; z-index: 1; right: -10px; top: 50px; bottom: 9%; width: 8px; border-radius: 8px / 8px 8px 60px 60px; background: #7B2D8E; }
 .figure { display: block; overflow: hidden; background: #4A1458; }
 .figure > * { width: 100%; }
-.label { display: flex; flex-direction: column; flex: 1; padding: 14px 18px 46px; background: #EBDCF2; }
-.left .label { padding-left: 28px; }
-.left .book { align-self: center; }
-.right .label { padding-right: 28px; }
-.name { font-size: 13px; font-weight: 700; line-height: 1.4; min-height: 3.9em; }
-.detail { font-size: 11px; margin-top: 6px; }
-.price { font-size: clamp(17px, 4.6vw, 23px); font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px; white-space: nowrap; }
-.book { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; margin-top: 8px; }
+.label { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center; padding: 14px 16px 40px; background: #EBDCF2; }
+.left .label { padding-left: 22px; }
+.right .label { padding-right: 22px; }
+.name { font-size: 14px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.detail { font-size: 12px; margin-top: 4px; }
+.price { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 6px; white-space: nowrap; color: #7B2D8E; }
+.book { display: flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; margin-top: 8px; }
 .full { grid-column: 1 / -1; }
-.fullLink { overflow: hidden; border-radius: 120px 24px 120px 24px; }
-.full .figure { width: 48%; flex-shrink: 0; }
-.full .label { justify-content: center; padding: 28px 18px 34px; }
-.full .name { min-height: 0; font-size: 24px; font-family: Georgia, serif; font-style: italic; }
-.full .price { font-size: 25px; }
-@media(min-width: 768px) {
-  .full { grid-column: span 2; align-self: center; }
-  .fullLink { border-radius: 120px 24px 100px 24px; }
-  .full .figure { width: 48%; }
-  .full .label { padding: 24px 24px 34px; }
+.fullLink { overflow: hidden; border-radius: 64px 20px 64px 20px; }
+.full .figure { display: flex; align-items: flex-end; width: 46%; flex-shrink: 0; }
+.full .label { align-items: flex-start; text-align: left; padding: 24px 16px 24px 22px; }
+.full .name { font-size: 28px; white-space: nowrap; line-height: 1.1; font-family: var(--font-serif); font-style: italic; font-weight: 700; }
+.full .detail { font-size: 13px; margin-top: 8px; }
+.full .price { font-size: 27px; }
+@media (min-width: 1024px) {
+  .deals { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: none; row-gap: 40px; }
+  .left { margin-left: 12px; }
+  .right { margin-right: 12px; }
+  .fullLink { border-radius: 120px 28px 120px 28px; }
+  .full .figure { width: 34%; }
+  .full .label { padding: 32px 56px; }
+  .full .name { font-size: 64px; }
+  .full .detail { font-size: 16px; }
+  .full .price { font-size: 44px; }
+  .full .book { font-size: 16px; margin-top: 14px; }
 }
-.treatmentPicture { background: #4A1458; height: 132px; position: relative; overflow: hidden; border-radius: 64px 64px 0 0; }
-.treatmentPicture img { width: 100%; height: 100%; object-fit: contain; object-position: center 24%; }
-.peel { position: relative; overflow: hidden; background: #F6EEF9; border-radius: 48px 48px 14px 14px; min-height: 142px; }
-.peelFill { position: absolute; inset: auto 0 0; background: #EBDCF2; }
-.peelContent { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px 4px; }
+
+/* Treatment shortcuts: a photo in an arch. */
+.treatmentPicture { position: relative; height: 148px; overflow: hidden; border-radius: 64px 64px 0 0; background: #7B2D8E; }
+.treatmentPicture img { object-fit: cover; object-position: center top; }
+@media (min-width: 768px) { .treatmentPicture { height: 300px; border-radius: 160px 160px 0 0; } }
+
+/* Carbon peel prices: plum rises to show how much of the area is treated. The
+   plum layer carries a white copy of the words, clipped at the same line. */
+.peel { position: relative; overflow: hidden; height: 148px; border-radius: 52px 52px 16px 16px; background: #EBDCF2; color: #4A1458; }
+.peelContent { display: grid; grid-template-rows: 1fr 1fr; height: 100%; text-align: center; }
+.peelTop { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 4px 8px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.peelPrice { align-self: center; padding-bottom: 6px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.peelFill { position: absolute; inset: 0; background: #7B2D8E; color: #fff; }
+.half { clip-path: inset(50% 0 0 0); }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .peelTop { font-size: 12px; }
+  .peelPrice { font-size: 13px; }
+}
+@media (min-width: 1024px) {
+  .peelTop { font-size: 14px; }
+  .peelPrice { font-size: 17px; }
+}
