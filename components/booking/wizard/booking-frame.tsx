@@ -4,6 +4,7 @@ import type { ReactNode, Ref } from 'react'
 import useSWR from 'swr'
 import { ArrowLeft, ArrowRight, CalendarDays } from 'lucide-react'
 import type { WizardLocation } from './types'
+import { APP_VERSION } from '@/lib/app-version'
 import {
   latticePattern,
   Rosette,
@@ -144,4 +145,8 @@ export function WizardActions({
       {children}
     </div>
   )
+}
+
+export function BookingVersion() {
+  return <p className="mt-3 text-center text-xs text-gray-500">v{APP_VERSION}</p>
 }

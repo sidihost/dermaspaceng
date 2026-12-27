@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/use-auth'
 import {
   BookingTitle,
+  BookingVersion,
   WizardActions,
   WizardCard,
   useBookingLocations,
@@ -51,11 +51,7 @@ export default function BookingSection() {
           </div>
           <WizardActions onContinue={selected ? goToServices : undefined} />
         </WizardCard>
-        <div className="mt-2 flex justify-center text-sm font-semibold text-[#7B2D8E]">
-          <Link href="/contact" className="inline-flex min-h-11 items-center hover:underline">
-            Contact us
-          </Link>
-        </div>
+        <BookingVersion />
       </div>
     </section>
   )
