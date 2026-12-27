@@ -104,6 +104,22 @@ test('customer initials are centred and styled; photos keep their full-size cove
   assert.match(photo, /<img src="\/avatars\/f1.jpg" class="h-full w-full object-cover"/)
 })
 
+test('workflow labels keep the original text size on one line, including selected In progress', () => {
+  const html = render({ status: 'in_progress' })
+  assert.match(html, /whitespace-nowrap text-xs leading-tight font-semibold">In progress<\/span>/)
+  assert.match(html, /min-h-11 w-full flex items-center gap-1\.5 rounded-xl px-2 py-2\.5/)
+})
+
+test('conversation has the same 16px heading-to-content spacing as the original request', () => {
+  const empty = render()
+  assert.match(empty, /mt-4 rounded-xl bg-gray-50 px-5 py-8/)
+  const thread = render({}, 'admin', [{
+    id: '1', message: 'Follow-up', is_staff: false, is_internal: false,
+    created_at: '2026-12-26T11:00:00Z',
+  }])
+  assert.match(thread, /class="mt-4 space-y-4"/)
+})
+
 for (const [status, label] of [['open', 'Open'], ['in_progress', 'In progress'], ['resolved', 'Resolved'], ['closed', 'Closed']]) {
   test(`header uses the same ${label} label as the workflow controls`, () => {
     const html = render({ status })
