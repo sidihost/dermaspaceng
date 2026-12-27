@@ -129,7 +129,6 @@ export default function MembershipPlansInteractive({
                       plan.siteWideOnly ? 'text-[#5A1D6A]' : 'text-white'
                     }`}
                   >
-                    <span className="w-1.5 h-1.5 rotate-45 bg-current" />
                     Most popular
                   </span>
                 )}

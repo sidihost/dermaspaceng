@@ -17,8 +17,8 @@ import { cn } from '@/lib/utils'
  * Zero CSS gradients, zero shadows, zero custom SVG icon elements.
  */
 
-const DIAMOND_CROWN_SVG = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="10" viewBox="0 0 14 10" fill="none"><path d="M7 1L13 5L7 9L1 5Z" stroke="#7B2D8E" stroke-opacity="0.28" stroke-width="1"/></svg>`,
+const CROWN_BEAD_SVG = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="10" viewBox="0 0 14 10" fill="none"><circle cx="7" cy="5" r="1.8" fill="#7B2D8E" fill-opacity="0.3"/></svg>`,
 )
 
 const MASTHEAD_DOT_MATRIX_SVG = encodeURIComponent(
@@ -30,7 +30,7 @@ const TOTAL_LATTICE_SVG = encodeURIComponent(
 )
 
 export const RECEIPT_CROWN_BAND_STYLE: React.CSSProperties = {
-  backgroundImage: `url("data:image/svg+xml,${DIAMOND_CROWN_SVG}")`,
+  backgroundImage: `url("data:image/svg+xml,${CROWN_BEAD_SVG}")`,
   backgroundRepeat: 'repeat-x',
   backgroundPosition: 'center',
 }
@@ -46,7 +46,7 @@ export const RECEIPT_TOTAL_PATTERN_STYLE: React.CSSProperties = {
 }
 
 /**
- * Top geometric diamond trellis crown band shared across all Dermaspace receipts.
+ * Top beaded crown band shared across all Dermaspace receipts.
  */
 export function ReceiptCrownBand({ className }: { className?: string }) {
   return (
@@ -68,8 +68,7 @@ export function ReceiptCornerMarks(_props: { inset?: string }) {
 }
 
 /**
- * Tactile perforated tear-line divider with semicircular ticket notches and
- * centered #7B2D8E geometric diamond seal.
+ * Tactile perforated tear-line divider with semicircular ticket notches.
  */
 export function ReceiptTearDivider({
   notchBgClass = 'bg-[#F7F5F9]',
@@ -89,8 +88,6 @@ export function ReceiptTearDivider({
           notchBgClass,
         )}
       />
-      <div className="w-full border-t border-dashed border-[#7B2D8E]/25" />
-      <span className="mx-2.5 h-2 w-2 flex-shrink-0 rotate-45 bg-[#7B2D8E]" />
       <div className="w-full border-t border-dashed border-[#7B2D8E]/25" />
       <span
         className={cn(

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { ChevronLeft, ChevronRight, Calendar as CalIcon, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Calendar as CalIcon, AlertCircle, Clock } from 'lucide-react'
 import type { WizardLocation, WizardServiceChoice } from './types'
 
 interface DateTimeStepProps {
@@ -197,7 +197,7 @@ export function DateTimeStep({
       <div className="rounded-2xl border border-gray-200 bg-white p-4">
         <div className="mb-3 flex items-center justify-between">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]" />
+            <Clock aria-hidden="true" className="h-3.5 w-3.5 text-[#7B2D8E]" />
             Available times
           </p>
           {selectedDate ? (

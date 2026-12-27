@@ -659,7 +659,6 @@ export default function ConsultationPage() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-[10px] font-medium text-white/80 uppercase tracking-widest leading-none">
-              <span aria-hidden className="w-1 h-1 rotate-45 bg-white/80" />
               Free Consultation
             </p>
             <h1 className="text-sm font-semibold text-white mt-0.5">
@@ -979,7 +978,7 @@ export default function ConsultationPage() {
             {/* Time slots */}
             <div className="bg-white rounded-2xl p-4 border border-gray-200">
               <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
-                <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-[#7B2D8E]" />
+                <Clock aria-hidden="true" className="h-3.5 w-3.5 text-[#7B2D8E]" />
                 Available times
               </h3>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">

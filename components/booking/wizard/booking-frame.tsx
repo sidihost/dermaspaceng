@@ -59,7 +59,6 @@ export function BookingTitle({ as: Title = 'h1' }: { as?: 'h1' | 'h2' }) {
       />
       <div className="relative mx-auto flex max-w-3xl items-center justify-center gap-2 px-4 py-2.5 sm:gap-2.5 sm:py-3">
         <span aria-hidden className="h-px w-5 bg-white/40 sm:w-16" />
-        <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-white/70" />
         {/* Glyph disc — solid white with a purple glyph so it reads
             as a seal. Same 20px size, so the bar height never
             changes. */}
@@ -79,7 +78,6 @@ export function BookingTitle({ as: Title = 'h1' }: { as?: 'h1' | 'h2' }) {
         >
           Book an appointment
         </Title>
-        <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-white/70" />
         <span aria-hidden className="h-px w-5 bg-white/40 sm:w-16" />
       </div>
     </section>

@@ -224,13 +224,6 @@ export function ServicesStep({ locationId, selected, onChange, onContinue }: Ser
                   isOpen ? 'bg-[#7B2D8E]/[0.04]' : 'hover:bg-gray-50',
                 ].join(' ')}
               >
-                <span
-                  aria-hidden="true"
-                  className={[
-                    'h-1.5 w-1.5 shrink-0 rotate-45 transition-colors',
-                    isOpen || countSelected > 0 ? 'bg-[#7B2D8E]' : 'bg-gray-300',
-                  ].join(' ')}
-                />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-gray-900">
                     {category.title}

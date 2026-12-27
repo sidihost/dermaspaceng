@@ -31,6 +31,7 @@ import {
   ArrowRight,
   Loader2,
   AlertCircle,
+  MapPin,
   RotateCcw,
   X,
 } from 'lucide-react'
@@ -703,7 +704,7 @@ export default function BookingClient() {
                 {selectedLocation &&
                 !STEPS.some((s) => s.key === 'location') ? (
                   <div className="mb-3 flex items-center gap-2 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] px-3 py-2 text-[12px] text-gray-700">
-                    <span className="inline-flex h-1.5 w-1.5 rotate-45 bg-[#7B2D8E]" />
+                    <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#7B2D8E]" />
                     <span className="min-w-0 flex-1 truncate">
                       Booking at <strong className="font-semibold text-gray-900">{selectedLocation.name}</strong>
                     </span>

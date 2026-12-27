@@ -63,7 +63,7 @@ export function CaseTicket({
         <div className="flex h-full flex-col px-5 pb-8 pt-5 sm:px-7 sm:pt-6 xl:pb-6">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
             <span>{kind}</span>
-            <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-white/70" />
+            <span aria-hidden="true" className="h-3 w-px bg-white/50" />
             <span className="min-w-0 break-all">{code}</span>
             <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white py-1 pl-2 pr-3 font-semibold text-[var(--derma-purple)]">
               <Lotus status={status} className="w-5" />
