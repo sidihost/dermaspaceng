@@ -38,20 +38,22 @@ import {
   Receipt,
   CreditCard,
   History,
-  ShieldCheck,
   UserCog,
   Tag,
-  Percent,
   Send,
   Copy,
   Check,
   AlertTriangle,
+  CalendarCheck,
+  CalendarPlus,
+  ChevronDown,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useNotify } from '@/components/shared/notify'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { BookingSummaryCard } from '@/components/admin/booking-summary-card'
+import { BookingAction, BookingEvent, BookingPanel } from '@/components/admin/booking-panel'
 
 interface AdminBookingDetail {
   id: string
@@ -161,6 +163,9 @@ function formatLongDate(iso: string): string {
     return iso
   }
 }
+
+const CONTACT =
+  'flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl bg-[#F6EEF9] px-1 text-[12px] font-semibold text-[#7B2D8E] outline-none transition-colors hover:bg-[#EBDCF2] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2'
 
 export default function AdminBookingDetailPage() {
   const params = useParams<{ id: string }>()
@@ -421,202 +426,122 @@ export default function AdminBookingDetailPage() {
       />
 
       {/* Two-column body. On mobile they stack. */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Left: details */}
-        <div className="lg:col-span-2 space-y-5">
-          {/* Services — styled as an itemized receipt.
-              Each row gets a numbered chip on the left so admins
-              can quickly count line items without losing place. The
-              footer subtotals total minutes and total price as a
-              proper receipt summary, and the full card sits inside
-              a soft brand-tinted container that subtly evokes a
-              till receipt. */}
-          <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <header className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-100 bg-[#7B2D8E]/[0.04]">
-              <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[#7B2D8E]" />
-                Services
-              </h2>
-              <span className="text-[11px] font-medium text-gray-500">
-                {booking.services.length} item{booking.services.length === 1 ? '' : 's'}
-              </span>
-            </header>
-            <ul className="divide-y divide-gray-100">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <BookingPanel
+            icon={Receipt}
+            title="Services"
+            aside={`${booking.services.length} item${booking.services.length === 1 ? '' : 's'}`}
+          >
+            <ul className="divide-y divide-[#7B2D8E]/10">
               {booking.services.map((s, idx) => (
-                <li
-                  key={`${s.treatmentName}-${idx}`}
-                  className="flex items-start gap-3 px-5 py-3 hover:bg-[#7B2D8E]/[0.02] transition-colors"
-                >
-                  <span className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-lg bg-[#7B2D8E]/10 text-[11px] font-semibold text-[#7B2D8E] tabular-nums">
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-gray-900 truncate">
-                      {s.treatmentName}
-                    </p>
-                    <p className="text-[11.5px] text-gray-500 mt-0.5 inline-flex items-center gap-1.5">
-                      <span>{s.categoryName}</span>
-                      <span className="text-gray-300">·</span>
-                      <Clock className="w-3 h-3" />
-                      <span>{s.duration} min</span>
+                <li key={`${s.treatmentName}-${idx}`} className="flex items-start justify-between gap-4 py-3 first:pt-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-snug text-gray-900">{s.treatmentName}</p>
+                    <p className="mt-1 text-[12px] leading-snug text-gray-600">
+                      {s.categoryName} · <span className="whitespace-nowrap">{s.duration} min</span>
                     </p>
                   </div>
-                  <p className="text-sm font-semibold text-gray-900 tabular-nums whitespace-nowrap">
+                  <p className="shrink-0 text-sm font-semibold leading-snug tabular-nums text-gray-900">
                     {formatNaira(s.priceKobo)}
                   </p>
                 </li>
               ))}
             </ul>
-            <footer className="border-t border-dashed border-gray-200 bg-gray-50/60 px-5 py-3 flex items-center justify-between text-sm">
-              <span className="text-gray-600 inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#7B2D8E]" />
-                <span className="font-medium">{booking.total_duration} min</span> total
+            <div className="mt-1 flex items-center justify-between gap-3 rounded-xl bg-[#F6EEF9] px-3.5 py-3 text-sm">
+              <span className="inline-flex items-center gap-1.5 text-gray-700">
+                <Clock className="h-4 w-4 text-[#7B2D8E]" />
+                {booking.total_duration} min total
               </span>
-              <span className="font-semibold text-gray-900 tabular-nums">
-                {formatNaira(
-                  booking.services.reduce((sum, s) => sum + s.priceKobo, 0),
-                )}
+              <span className="font-semibold tabular-nums text-[#7B2D8E]">
+                {formatNaira(booking.services.reduce((sum, s) => sum + s.priceKobo, 0))}
               </span>
-            </footer>
-          </section>
+            </div>
+          </BookingPanel>
 
-          {/* Customer card — premium redesign.
-              The avatar grows to 56px and gets a brand-purple ring
-              so the human comes first. Email + phone are now
-              tap-targets (mailto:/tel:) styled as outlined chips
-              that the admin can drag to a different app — much
-              faster than copy/paste. The three meta ribbons (role,
-              previous bookings, lifetime spend) sit below as
-              tinted pills, and the "Open full profile" CTA is
-              promoted to a full-width row at the bottom so it's
-              hard to miss on small screens. */}
-          <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <header className="flex items-center gap-2 px-5 py-3.5 border-b border-gray-100 bg-[#7B2D8E]/[0.04]">
-              <User className="w-4 h-4 text-[#7B2D8E]" />
-              <h2 className="text-sm font-semibold text-gray-900">Client</h2>
-            </header>
-            <div className="p-5 sm:p-6">
-              <div className="flex items-start gap-4">
-                {/* Customer avatar — uses the uploaded portrait when
-                    available, falls back to a flat brand-purple
-                    initials tile. The drop-shadow was removed so
-                    every card on the page reads with the same
-                    weight (we lean on the hairline border + brand
-                    strip for separation, not a hovering effect). */}
-                <div className="w-14 h-14 rounded-2xl bg-[#7B2D8E] text-white text-lg font-semibold flex items-center justify-center flex-shrink-0 overflow-hidden ring-1 ring-[#7B2D8E]/15">
-                  <UserAvatar
-                    avatarUrl={booking.user.avatar_url}
-                    role={booking.user.role}
-                    gender={booking.user.gender}
-                    firstName={booking.user.first_name}
-                    lastName={booking.user.last_name}
-                    sizePx={112}
-                    fallback={(booking.customer_name || 'U').charAt(0).toUpperCase()}
-                    imgClassName="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-base font-semibold text-gray-900 truncate">
-                    {booking.customer_name}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <a
-                      href={`mailto:${booking.customer_email}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors max-w-full"
-                    >
-                      <Mail className="w-3 h-3 flex-shrink-0" />
-                      <span className="truncate">{booking.customer_email}</span>
-                    </a>
-                    <a
-                      href={`tel:${booking.customer_phone}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
-                    >
-                      <Phone className="w-3 h-3 flex-shrink-0" />
-                      {booking.customer_phone}
-                    </a>
-                    {booking.customer_phone && (
-                      <a
-                        href={`https://wa.me/${booking.customer_phone.replace(/[^\d]/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#7B2D8E]/20 bg-[#7B2D8E]/10 px-2.5 py-1 text-[11.5px] font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/15 transition-colors"
-                      >
-                        {/* Real WhatsApp glyph (phone in chat
-                            bubble), inline so we don't add an icon
-                            dependency. Brand purple — see the user
-                            detail page for the same treatment. */}
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="w-3 h-3 flex-shrink-0"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.149-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.077 4.487.71.306 1.262.489 1.694.626.712.226 1.36.194 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12.057 21.785h-.005a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.889-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884zm8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.82 11.82 0 0 0-3.473-8.413z"/>
-                        </svg>
-                        WhatsApp
-                      </a>
-                    )}
-                  </div>
-                </div>
+          {/* Client: who they are, then how to reach them in one tap. */}
+          <section className="overflow-hidden rounded-2xl border border-[#7B2D8E]/15 bg-white">
+            <div className="flex items-center gap-4 bg-[#F6EEF9] p-5">
+              <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#7B2D8E] text-lg font-semibold text-white">
+                <UserAvatar
+                  avatarUrl={booking.user.avatar_url}
+                  role={booking.user.role}
+                  gender={booking.user.gender}
+                  firstName={booking.user.first_name}
+                  lastName={booking.user.last_name}
+                  sizePx={112}
+                  fallback={(booking.customer_name || 'U').charAt(0).toUpperCase()}
+                  imgClassName="h-full w-full object-cover"
+                />
               </div>
-
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-gray-100 bg-gray-50/60 px-3 py-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
-                    Role
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] font-semibold text-gray-900 capitalize inline-flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-[#7B2D8E]" />
-                    {booking.user.role || 'customer'}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#7B2D8E]/15 bg-[#7B2D8E]/[0.04] px-3 py-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E]/80">
-                    Past visits
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] font-semibold text-gray-900 inline-flex items-center gap-1">
-                    <History className="w-3 h-3 text-[#7B2D8E]" />
-                    {booking.user.bookings_count}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#7B2D8E]/25 bg-[#7B2D8E]/[0.08] px-3 py-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E]/80">
-                    Lifetime
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] font-semibold text-[#5A1D6A] inline-flex items-center gap-1 tabular-nums">
-                    <Wallet className="w-3 h-3" />
-                    {formatNaira(booking.user.total_spent_kobo)}
-                  </p>
-                </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words text-base font-semibold leading-snug text-gray-900">
+                  {booking.customer_name}
+                </h2>
+                <p className="mt-0.5 text-[12px] capitalize text-gray-600">{booking.user.role || 'customer'}</p>
               </div>
             </div>
 
-            {booking.user_id && (
-              <Link
-                href={`/admin/users/${booking.user_id}`}
-                className="group flex items-center justify-between gap-2 px-5 py-3 border-t border-gray-100 bg-gray-50/60 hover:bg-[#7B2D8E]/5 transition-colors"
-              >
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#7B2D8E]">
-                  <User className="w-3.5 h-3.5" />
-                  Open full client profile
-                </span>
-                <ArrowLeft className="w-3.5 h-3.5 rotate-180 text-[#7B2D8E] group-hover:translate-x-0.5 transition-transform" />
-              </Link>
-            )}
-          </section>
+            <dl className="grid grid-cols-2 divide-x divide-[#7B2D8E]/10 border-b border-[#7B2D8E]/10">
+              <div className="px-5 py-3.5">
+                <dt className="text-[12px] text-gray-600">Past visits</dt>
+                <dd className="mt-0.5 text-base font-semibold tabular-nums text-gray-900">
+                  {booking.user.bookings_count}
+                </dd>
+              </div>
+              <div className="px-5 py-3.5">
+                <dt className="text-[12px] text-gray-600">Lifetime spend</dt>
+                <dd className="mt-0.5 text-base font-semibold tabular-nums text-[#7B2D8E]">
+                  {formatNaira(booking.user.total_spent_kobo)}
+                </dd>
+              </div>
+            </dl>
 
-          {/* Notes */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                <StickyNote className="w-4 h-4 text-[#7B2D8E]" />
-                Internal notes
-              </h2>
-              {notesDirty && (
-                <span className="text-[11px] text-gray-500">Unsaved changes</span>
+            <div className="p-5">
+              <div className={cn('grid gap-2', booking.customer_phone ? 'grid-cols-3' : 'grid-cols-1')}>
+                {booking.customer_phone && (
+                  <>
+                    <a href={`tel:${booking.customer_phone}`} className={CONTACT}>
+                      <Phone className="h-[18px] w-[18px]" />
+                      Call
+                    </a>
+                    <a
+                      href={`https://wa.me/${booking.customer_phone.replace(/[^\d]/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={CONTACT}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.149-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.077 4.487.71.306 1.262.489 1.694.626.712.226 1.36.194 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12.057 21.785h-.005a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.889-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884zm8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.82 11.82 0 0 0-3.473-8.413z"/>
+                      </svg>
+                      WhatsApp
+                    </a>
+                  </>
+                )}
+                <a href={`mailto:${booking.customer_email}`} className={CONTACT}>
+                  <Mail className="h-[18px] w-[18px]" />
+                  Email
+                </a>
+              </div>
+              <div className="mt-3.5 space-y-1 text-[13px] leading-relaxed text-gray-700">
+                {booking.customer_phone && <p className="tabular-nums">{booking.customer_phone}</p>}
+                <p className="[overflow-wrap:anywhere]">{booking.customer_email}</p>
+              </div>
+              {booking.user_id && (
+                <Link
+                  href={`/admin/users/${booking.user_id}`}
+                  className="group mt-4 flex items-center justify-between gap-2 border-t border-[#7B2D8E]/10 pt-4 text-[13px] font-semibold text-[#7B2D8E]"
+                >
+                  Open full client profile
+                  <ArrowLeft className="h-4 w-4 rotate-180 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                </Link>
               )}
             </div>
+          </section>
+
+          <BookingPanel icon={StickyNote} title="Internal notes" aside={notesDirty ? 'Unsaved changes' : undefined}>
             <textarea
+              aria-label="Internal notes"
               value={notes}
               onChange={(e) => {
                 setNotes(e.target.value)
@@ -624,43 +549,43 @@ export default function AdminBookingDetailPage() {
               }}
               rows={4}
               placeholder="Allergies, special requests, follow-up needed…"
-              className="w-full text-sm px-3 py-2.5 rounded-lg border border-gray-200 focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/20 outline-none resize-none"
+              className="w-full resize-none rounded-xl border border-transparent bg-[#FAF6FC] px-3.5 py-3 text-sm leading-relaxed text-gray-900 placeholder:text-gray-500 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20 outline-none"
             />
-            <div className="mt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={!notesDirty || updating}
-                onClick={() => {
-                  setNotes(booking.notes || '')
-                  setNotesDirty(false)
-                }}
-                className="text-xs font-medium text-gray-600 hover:text-gray-900 px-3 py-1.5 disabled:opacity-40"
-              >
-                Discard
-              </button>
-              <button
-                type="button"
-                disabled={!notesDirty || updating}
-                onClick={() =>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="text-[11.5px] text-gray-500">Only staff can see this</p>
+              <div className="flex gap-1">
+                {notesDirty && (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() => {
+                      setNotes(booking.notes || '')
+                      setNotesDirty(false)
+                    }}
+                    className="min-h-9 rounded-full px-3 text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40"
+                  >
+                    Discard
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!notesDirty || updating}
+                  onClick={() =>
                   patch(
                     { action: 'set_notes', notes },
                     'Notes saved',
                     'Visible only to staff and admins.',
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] disabled:opacity-50"
-              >
-                {updating ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  'Save notes'
-                )}
-              </button>
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-[#7B2D8E] px-4 text-xs font-semibold text-white outline-none transition-colors hover:bg-[#6B2278] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-50"
+                >
+                  {updating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save notes'}
+                </button>
+              </div>
             </div>
-
             {booking.cancellation_reason && (
-              <div className="mt-4 rounded-lg border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.05] border-l-4 border-l-[#5A1D6A] px-3 py-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A1D6A]">
+              <div className="mt-4 rounded-xl bg-[#F6EEF9] px-3 py-2.5">
+                <p className="text-[12px] font-semibold text-[#5A1D6A]">
                   Cancellation reason
                 </p>
                 <p className="text-sm text-gray-900 mt-0.5">
@@ -674,20 +599,13 @@ export default function AdminBookingDetailPage() {
               </div>
             )}
 
-            {/* Payment failure card — shown when the latest payment
-                attempt failed (Paystack webhook stamps these). Gives
-                admins the verbatim gateway response so they don't
-                have to log in to Paystack just to find out "card
-                declined: insufficient funds". Uses brand purple
-                throughout (deeper #5A1D6A as the attention accent
-                instead of the old amber) to stay on-palette. */}
             {booking.payment_failure_reason && booking.payment_status !== 'paid' && (
-              <div className="mt-4 rounded-lg border border-[#7B2D8E]/25 bg-[#7B2D8E]/[0.06] border-l-4 border-l-[#5A1D6A] px-3 py-3 flex items-start gap-2.5">
+              <div className="mt-4 rounded-xl bg-[#F6EEF9] px-3 py-3 flex items-start gap-2.5">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#5A1D6A] text-white">
                   <AlertTriangle className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A1D6A]">
+                  <p className="text-[12px] font-semibold text-[#5A1D6A]">
                     Why payment didn&apos;t go through
                   </p>
                   <p className="text-sm text-gray-900 mt-0.5 break-words">
@@ -707,56 +625,47 @@ export default function AdminBookingDetailPage() {
                 </div>
               </div>
             )}
-          </section>
+          </BookingPanel>
         </div>
 
-        {/* Right: actions */}
         <aside className="space-y-5">
-          {/* Status actions — the "command centre".
-              Header carries a brand accent dot so primary ops cards
-              read distinct from informational cards (Timeline,
-              Payment, etc.) below. */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <span className="inline-block h-2 w-2 rounded-full bg-[#7B2D8E]" aria-hidden="true" />
-              Manage booking
-            </h2>
-            <div className="space-y-2">
-              {booking.status === 'pending' && (
-                <ActionButton
-                  icon={CheckCircle2}
-                  label="Confirm booking"
-                  hint="Locks the slot and notifies the customer"
-                  hue="emerald"
-                  disabled={updating}
-                  onClick={() =>
+          <BookingPanel icon={CalendarCheck} title="Manage booking">
+            {booking.status === 'pending' && (
+              <BookingAction
+                icon={CheckCircle2}
+                label="Confirm booking"
+                hint="Holds the time and tells the customer"
+                kind="main"
+                disabled={updating}
+                onClick={() =>
                     patch(
                       { action: 'set_status', status: 'confirmed' },
                       'Booking confirmed',
                     )
                   }
-                />
-              )}
-              {(booking.status === 'pending' || booking.status === 'confirmed') && (
-                <>
-                  <ActionButton
-                    icon={CheckCircle2}
-                    label="Mark completed"
-                    hint="Service rendered — counts toward lifetime spend"
-                    hue="purple"
-                    disabled={updating}
-                    onClick={() =>
+              />
+            )}
+            {(booking.status === 'pending' || booking.status === 'confirmed') && (
+              <div className={booking.status === 'pending' ? 'mt-2' : undefined}>
+                <BookingAction
+                  icon={CheckCircle2}
+                  label="Mark completed"
+                  hint="Adds to lifetime spend"
+                  kind={booking.status === 'confirmed' ? 'main' : 'side'}
+                  disabled={updating}
+                  onClick={() =>
                       patch(
                         { action: 'set_status', status: 'completed' },
                         'Booking marked as completed',
                       )
                     }
-                  />
-                  <ActionButton
+                />
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <BookingAction
                     icon={XCircle}
                     label="Mark no-show"
-                    hint="Customer didn't arrive"
-                    hue="gray"
+                    hint="They didn't arrive"
+                    kind="side"
                     disabled={updating}
                     onClick={() => {
                       if (
@@ -771,68 +680,46 @@ export default function AdminBookingDetailPage() {
                       }
                     }}
                   />
-                  <ActionButton
+                  <BookingAction
                     icon={Ban}
                     label="Cancel booking"
-                    hint="Frees the slot — captures reason"
-                    hue="rose"
+                    hint="Frees the time"
+                    kind="side"
                     disabled={updating}
                     onClick={() => {
                       setCancelReason('')
                       setShowCancelSheet(true)
                     }}
                   />
-                  {/*
-                    Hard-delete is intentionally separated from cancel:
-                    cancel preserves the row for customer history; delete
-                    is for bad data only (test rows, duplicates, accidental
-                    bookings). Disabled for paid bookings — the API
-                    requires force=true + a reason for those, which we
-                    don't expose from the UI to avoid mistakes.
-                  */}
-                  <ActionButton
+                </div>
+                {/* Delete is for duplicates and test rows only. Cancel keeps the
+                    record. Paid bookings can't be deleted from here. */}
+                <div className="mt-4 border-t border-[#7B2D8E]/10 pt-3.5">
+                  <BookingAction
                     icon={Trash2}
                     label="Delete booking"
                     hint={
                       booking.payment_status === 'paid'
-                        ? 'Refund first — paid bookings cannot be deleted from here'
-                        : 'Removes the row entirely. For duplicates / test rows.'
+                        ? 'Paid bookings must be refunded first'
+                        : 'For duplicates and test bookings'
                     }
-                    hue="gray"
-                    disabled={
-                      updating ||
-                      deleting ||
-                      booking.payment_status === 'paid'
-                    }
+                    kind="quiet"
+                    disabled={updating || deleting || booking.payment_status === 'paid'}
                     onClick={() => {
                       setDeleteReason('')
                       setShowDeleteSheet(true)
                     }}
                   />
-                </>
-              )}
-
-              {isTerminal && (
-                <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-[12.5px] text-gray-600">
-                  This booking is in a terminal state and can no longer be
-                  modified. Need a new appointment? Reach out to the customer
-                  to rebook.
                 </div>
-              )}
-            </div>
-          </section>
+              </div>
+            )}
+            {isTerminal && (
+              <p className="rounded-xl bg-[#F6EEF9] px-3.5 py-3 text-[12.5px] leading-relaxed text-gray-700">
+                This booking is closed and can&apos;t be changed. If they need another visit, make a new booking.
+              </p>
+            )}
+          </BookingPanel>
 
-          {/* Customer outreach — recovery + rebook nudges.
-              Surfaces the right CTA based on the booking state:
-                * unpaid/failed/abandoned → "Send recovery link"
-                  (mints a magic link straight back into Paystack
-                  with the same line items).
-                * cancelled / no-show → "Send rebook nudge"
-                  (deep-links into the booking wizard with the
-                  customer's services pre-populated).
-              When neither applies (booking is paid + active or
-              already completed) we hide this card entirely so the
-              right column stays focused. */}
           {(() => {
             const canSendRecovery =
               !isTerminal && booking.payment_status !== 'paid'
@@ -840,41 +727,40 @@ export default function AdminBookingDetailPage() {
               booking.status === 'cancelled' || booking.status === 'no_show'
             if (!canSendRecovery && !canSendRebook) return null
             return (
-              <section className="rounded-2xl border border-gray-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-gray-900 mb-1 flex items-center gap-2">
-                  <Send className="w-4 h-4 text-[#7B2D8E]" />
-                  Customer outreach
-                </h2>
-                <p className="text-[11.5px] text-gray-500 mb-3 leading-relaxed">
-                  {canSendRecovery
-                    ? 'Send a one-tap link that resumes payment without re-picking the slot or services.'
-                    : 'Cancelled? Nudge the customer with a deep-link straight into the booking wizard.'}
-                </p>
+              <BookingPanel
+                icon={Send}
+                title="Customer outreach"
+                note={
+                  canSendRecovery
+                    ? 'Send a link that takes them straight back to payment. No need to pick again.'
+                    : 'Invite them back with their treatments already chosen.'
+                }
+              >
                 <div className="space-y-2">
                   {canSendRecovery && (
-                    <ActionButton
+                    <BookingAction
                       icon={Send}
                       label={
                         sendingReminder === 'recovery'
                           ? 'Sending…'
                           : 'Send recovery link'
                       }
-                      hint="Email + in-app notification with a magic link"
-                      hue="purple"
+                      hint="By email and in the app"
+                      kind="main"
                       disabled={sendingReminder !== null}
                       onClick={() => sendReminder('recovery')}
                     />
                   )}
                   {canSendRebook && (
-                    <ActionButton
+                    <BookingAction
                       icon={Send}
                       label={
                         sendingReminder === 'rebook'
                           ? 'Sending…'
                           : 'Send rebook nudge'
                       }
-                      hint="Pre-fills the wizard with their services"
-                      hue="emerald"
+                      hint="Opens booking with their treatments"
+                      kind="main"
                       disabled={sendingReminder !== null}
                       onClick={() => {
                         setRebookMessage('')
@@ -888,12 +774,12 @@ export default function AdminBookingDetailPage() {
                     WhatsApp / SMS so they're not locked into email
                     delivery. */}
                 {lastReminderUrl && (
-                  <div className="mt-3 rounded-lg border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] px-3 py-2.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
+                  <div className="mt-3 rounded-xl bg-[#F6EEF9] px-3 py-2.5">
+                    <p className="text-[12px] font-semibold text-[#4A1458]">
                       Shareable link
                     </p>
                     <div className="mt-1.5 flex items-center gap-2">
-                      <code className="block flex-1 truncate rounded bg-white px-2 py-1.5 text-[11.5px] font-mono text-gray-700 ring-1 ring-gray-200">
+                      <code className="block min-w-0 flex-1 break-all rounded-lg bg-white px-2 py-1.5 text-[11.5px] font-mono text-gray-700">
                         {lastReminderUrl}
                       </code>
                       <button
@@ -916,27 +802,23 @@ export default function AdminBookingDetailPage() {
                     </div>
                   </div>
                 )}
-              </section>
+              </BookingPanel>
             )
           })()}
 
-          {/* Payment override */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-[#7B2D8E]" />
-              Payment
-            </h2>
-            <p className="text-[11.5px] text-gray-500 mb-3 leading-relaxed">
-              Use this to record offline payments or mark a refund. Online
-              payments are reconciled automatically by the Paystack webhook.
-            </p>
-            <div className="grid grid-cols-2 gap-2">
+          <BookingPanel
+            icon={CreditCard}
+            title="Payment"
+            note="Record a cash payment or a refund here. Paystack payments update by themselves."
+          >
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F6EEF9] p-1 min-[350px]:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
               {(['unpaid', 'paid', 'refunded', 'failed'] as const).map((p) => {
                 const active = booking.payment_status === p
                 return (
                   <button
                     key={p}
                     type="button"
+                    aria-pressed={active}
                     disabled={updating || active}
                     onClick={() => {
                       if (
@@ -951,10 +833,8 @@ export default function AdminBookingDetailPage() {
                       }
                     }}
                     className={cn(
-                      'rounded-md px-2.5 py-1.5 text-xs font-semibold capitalize transition-colors border',
-                      active
-                        ? 'border-transparent bg-[#7B2D8E] text-white'
-                        : 'border-gray-200 text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 disabled:opacity-50',
+                      'min-h-10 rounded-lg px-1 text-xs font-semibold capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#7B2D8E]',
+                      active ? 'bg-[#7B2D8E] text-white' : 'text-[#4A1458] hover:bg-white disabled:opacity-50',
                     )}
                   >
                     {p}
@@ -963,28 +843,46 @@ export default function AdminBookingDetailPage() {
               })}
             </div>
             {booking.payment_reference && (
-              <p className="mt-3 text-[11px] font-mono text-gray-500 truncate">
-                Ref: {booking.payment_reference}
+              <p className="mt-3 text-[11.5px] text-gray-600">
+                Reference <span className="break-all font-mono text-gray-900">{booking.payment_reference}</span>
               </p>
             )}
-          </section>
+          </BookingPanel>
 
-          {/* Staff assignment — primary operator + extra view/edit
-              access for collaborators. Picking a staff also auto-
-              grants edit access via the staff_booking_access mirror
-              and pings them so they see the booking on /staff. */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <UserCog className="w-4 h-4 text-[#7B2D8E]" />
-              Assigned staff
-            </h2>
-            <p className="text-[11.5px] text-gray-500 mb-3 leading-relaxed">
-              Pick the operator responsible. They&apos;ll see the booking
-              under <span className="font-mono">/staff</span> and receive a
-              real-time notification.
-            </p>
-            <div className="flex items-center gap-2">
+          <BookingPanel
+            icon={UserCog}
+            title="Assigned staff"
+            note="They get a notification and see this booking in their staff area."
+          >
+            <div className="relative flex items-center gap-3 rounded-xl border border-[#7B2D8E]/20 p-2.5 focus-within:border-[#7B2D8E] focus-within:ring-2 focus-within:ring-[#7B2D8E]/20">
+              <span
+                className={cn(
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold',
+                  booking.assigned_staff
+                    ? 'bg-[#7B2D8E] text-white'
+                    : 'border border-dashed border-[#7B2D8E]/50 text-[#7B2D8E]',
+                )}
+              >
+                {booking.assigned_staff ? (
+                  (booking.assigned_staff.first_name || '?').charAt(0).toUpperCase()
+                ) : (
+                  <User className="h-4 w-4" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sm font-semibold leading-snug text-gray-900">
+                  {booking.assigned_staff
+                    ? `${booking.assigned_staff.first_name ?? ''} ${booking.assigned_staff.last_name ?? ''}`.trim() || 'Assigned'
+                    : 'Nobody yet'}
+                </span>
+                <span className="block text-[11.5px] leading-snug text-gray-600 [overflow-wrap:anywhere]">
+                  {booking.assigned_staff?.email ?? (isTerminal ? 'Booking closed' : 'Tap to choose')}
+                </span>
+              </span>
+              {!isTerminal && <ChevronDown className="h-4 w-4 shrink-0 text-[#7B2D8E]" />}
+              {/* The phone's own picker, over the whole row. */}
               <select
+                aria-label="Assigned staff"
                 value={booking.assigned_staff_id ?? ''}
                 disabled={updating || isTerminal}
                 onChange={(e) => {
@@ -998,9 +896,9 @@ export default function AdminBookingDetailPage() {
                       : undefined,
                   )
                 }}
-                className="flex-1 text-sm px-3 py-2 rounded-lg border border-gray-200 bg-white focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/20 outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-base opacity-0 disabled:cursor-not-allowed"
               >
-                <option value="">— Unassigned —</option>
+                <option value="">Nobody</option>
                 {staffList.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.first_name} {s.last_name}
@@ -1009,69 +907,42 @@ export default function AdminBookingDetailPage() {
                 ))}
               </select>
             </div>
-            {booking.assigned_staff && (
-              <div className="mt-3 flex items-center gap-2.5 rounded-lg bg-[#7B2D8E]/5 border border-[#7B2D8E]/15 px-3 py-2">
-                <div className="w-7 h-7 rounded-full bg-[#7B2D8E] text-white text-[11px] font-semibold flex items-center justify-center">
-                  {(booking.assigned_staff.first_name || '?')
-                    .charAt(0)
-                    .toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-semibold text-gray-900 truncate">
-                    {booking.assigned_staff.first_name}{' '}
-                    {booking.assigned_staff.last_name}
-                  </p>
-                  <p className="text-[11px] text-gray-500 truncate">
-                    {booking.assigned_staff.email}
-                  </p>
-                </div>
-              </div>
-            )}
-          </section>
+          </BookingPanel>
 
-          {/* Price override — admins set a flat total when comping a
-              service or applying a manual discount. Cleared by
-              flipping the toggle off. */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <Tag className="w-4 h-4 text-[#7B2D8E]" />
-              Price &amp; discount
-            </h2>
-            <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2.5 mb-3 text-[11.5px] text-gray-600">
-              <p className="flex items-center justify-between">
-                <span>Sum of services</span>
-                <span className="font-semibold tabular-nums text-gray-900">
-                  {formatNaira(
-                    booking.services.reduce((s, x) => s + x.priceKobo, 0),
-                  )}
-                </span>
-              </p>
-              <p className="flex items-center justify-between mt-1">
-                <span>Charged total</span>
-                <span className="font-semibold tabular-nums text-[#7B2D8E]">
+          <BookingPanel icon={Tag} title="Price and discount">
+            <dl className="space-y-2 text-[13px]">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-gray-600">Sum of services</dt>
+                <dd className="font-semibold tabular-nums text-gray-900">
+                  {formatNaira(booking.services.reduce((s, x) => s + x.priceKobo, 0))}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="font-semibold text-gray-900">Charged total</dt>
+                <dd className="text-lg font-semibold tabular-nums text-[#7B2D8E]">
                   {formatNaira(booking.total_price_kobo)}
-                </span>
-              </p>
-            </div>
-            <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="text-[12.5px] font-medium text-gray-700 inline-flex items-center gap-1.5">
-                <Percent className="w-3.5 h-3.5 text-[#7B2D8E]" />
-                Override the total
-              </span>
+                </dd>
+              </div>
+            </dl>
+            <label className="mt-3.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-[#7B2D8E]/10 pt-3.5 text-[13px] font-medium text-gray-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+              Set a different total
               <input
                 type="checkbox"
+                role="switch"
                 checked={overrideEnabled}
                 disabled={updating || isTerminal}
                 onChange={(e) => setOverrideEnabled(e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-[#7B2D8E] focus:ring-[#7B2D8E]/30"
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#D9B8E6] p-0.5 transition-colors after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#7B2D8E] peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-[#7B2D8E] peer-focus-visible:ring-offset-2"
               />
             </label>
             {overrideEnabled && (
-              <div className="mt-3 space-y-2.5">
-                <label className="block">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                    New total (₦)
-                  </span>
+              <div className="mt-3 space-y-3">
+                <label className="block text-[12px] font-medium text-gray-700">
+                  New total (₦)
                   <input
                     type="number"
                     inputMode="numeric"
@@ -1079,31 +950,28 @@ export default function AdminBookingDetailPage() {
                     step={100}
                     value={overridePrice}
                     onChange={(e) => setOverridePrice(e.target.value)}
-                    placeholder="e.g. 25000"
-                    className="mt-1 w-full text-sm px-3 py-2 rounded-lg border border-gray-200 focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/20 outline-none"
+                    placeholder="25000"
+                    className="mt-1 w-full rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20 outline-none"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                    Reason (logged)
-                  </span>
+                <label className="block text-[12px] font-medium text-gray-700">
+                  Reason, kept in the log
                   <input
                     type="text"
                     value={overrideReason}
                     onChange={(e) => setOverrideReason(e.target.value)}
-                    placeholder="e.g. VIP discount · Service comp"
+                    placeholder="VIP discount"
                     maxLength={500}
-                    className="mt-1 w-full text-sm px-3 py-2 rounded-lg border border-gray-200 focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/20 outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20 outline-none"
                   />
                 </label>
               </div>
             )}
-            <div className="mt-3 flex justify-end gap-2">
-              {(booking.price_override_kobo !== null || overrideEnabled) && (
-                <button
-                  type="button"
-                  disabled={updating || isTerminal}
-                  onClick={() => {
+            {(booking.price_override_kobo !== null || overrideEnabled) && (
+              <button
+                type="button"
+                disabled={updating || isTerminal}
+                onClick={() => {
                     if (!confirm('Save this price change?')) return
                     if (!overrideEnabled) {
                       patch(
@@ -1134,58 +1002,38 @@ export default function AdminBookingDetailPage() {
                       'Customer was notified.',
                     )
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] disabled:opacity-50"
-                >
-                  {updating ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    'Save price'
-                  )}
-                </button>
-              )}
-            </div>
-            {booking.price_override_reason && (
-              <p className="mt-2 text-[11px] text-gray-500 italic">
-                {booking.price_override_reason}
-              </p>
+                className="mt-3 w-full inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-[#7B2D8E] px-4 text-xs font-semibold text-white outline-none transition-colors hover:bg-[#6B2278] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                {updating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save price'}
+              </button>
             )}
-          </section>
+            {booking.price_override_reason && (
+              <p className="mt-2.5 text-[12px] leading-relaxed text-gray-600">{booking.price_override_reason}</p>
+            )}
+          </BookingPanel>
 
-          {/* Timeline */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <History className="w-4 h-4 text-[#7B2D8E]" />
-              Timeline
-            </h2>
-            <ol className="relative ml-3 border-l border-gray-200 space-y-3">
-              <TimelineItem
-                label="Booking created"
-                time={booking.created_at}
-                tone="purple"
-              />
+          <BookingPanel icon={History} title="Timeline">
+            <ol>
+              <BookingEvent icon={CalendarPlus} label="Booking created" time={formatDateTime(booking.created_at)} />
               {booking.payment_status === 'paid' && (
-                <TimelineItem
-                  label={`Payment received via ${booking.payment_method ?? 'unknown'}`}
-                  time={booking.created_at}
-                  tone="emerald"
+                <BookingEvent
+                  icon={Wallet}
+                  label={
+                    booking.payment_method
+                      ? `Payment received by ${booking.payment_method === 'paystack' ? 'Paystack' : 'wallet'}`
+                      : 'Payment received'
+                  }
+                  time={formatDateTime(booking.created_at)}
                 />
               )}
               {booking.completed_at && (
-                <TimelineItem
-                  label="Marked completed"
-                  time={booking.completed_at}
-                  tone="emerald"
-                />
+                <BookingEvent icon={Check} label="Completed" time={formatDateTime(booking.completed_at)} />
               )}
               {booking.cancelled_at && (
-                <TimelineItem
-                  label="Cancelled"
-                  time={booking.cancelled_at}
-                  tone="rose"
-                />
+                <BookingEvent icon={Ban} label="Cancelled" time={formatDateTime(booking.cancelled_at)} ended />
               )}
             </ol>
-          </section>
+          </BookingPanel>
         </aside>
       </div>
 
@@ -1239,7 +1087,7 @@ export default function AdminBookingDetailPage() {
                   )
                   setShowCancelSheet(false)
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#5A1D6A] text-white text-xs font-semibold hover:bg-[#451551] disabled:opacity-50"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-[#7B2D8E] px-4 text-xs font-semibold text-white outline-none transition-colors hover:bg-[#6B2278] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 {updating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Confirm cancellation'}
               </button>
@@ -1307,101 +1155,5 @@ export default function AdminBookingDetailPage() {
         }}
       />
     </div>
-  )
-}
-
-/**
- * Monochrome action button.
- *
- * The `hue` prop is preserved as a public API so call sites stay
- * unchanged, but every variant now maps onto the brand palette
- * (#7B2D8E + #5A1D6A + neutral grays):
- *
- *   emerald  → solid brand fill   (primary "happy path" — Confirm,
- *              Send recovery, Send rebook)
- *   purple   → soft brand outline (secondary primary action)
- *   rose     → ghost on neutral with brand-deep #5A1D6A accent
- *              (destructive: Cancel)
- *   gray     → neutral outline (no-op / "soft destructive": no-show)
- *
- * Hierarchy is now communicated by fill intensity, not by hue.
- */
-function ActionButton({
-  icon: Icon,
-  label,
-  hint,
-  hue,
-  onClick,
-  disabled,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  hint?: string
-  hue: 'emerald' | 'purple' | 'rose' | 'gray'
-  onClick: () => void
-  disabled?: boolean
-}) {
-  const colorClasses =
-    hue === 'emerald'
-      ? 'border-[#7B2D8E] bg-[#7B2D8E] hover:bg-[#5A1D6A] hover:border-[#5A1D6A] text-white [&_p:last-child]:text-white/80'
-      : hue === 'rose'
-        ? 'border-[#5A1D6A]/30 hover:border-[#5A1D6A] hover:bg-[#5A1D6A]/[0.06] text-[#5A1D6A]'
-        : hue === 'gray'
-          ? 'border-gray-200 hover:border-gray-400 hover:bg-gray-50 text-gray-700'
-          : 'border-[#7B2D8E]/25 hover:border-[#7B2D8E]/60 hover:bg-[#7B2D8E]/[0.06] text-[#7B2D8E]'
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        'group flex items-start gap-3 w-full text-left rounded-lg border bg-white px-3 py-2.5 transition-colors disabled:opacity-50',
-        colorClasses,
-      )}
-    >
-      <Icon className="w-4 h-4 mt-0.5 flex-shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold">{label}</p>
-        {hint && (
-          <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
-            {hint}
-          </p>
-        )}
-      </div>
-    </button>
-  )
-}
-
-function TimelineItem({
-  label,
-  time,
-  tone,
-}: {
-  label: string
-  time: string
-  tone: 'purple' | 'emerald' | 'rose'
-}) {
-  // Timeline dots stay on-brand: every event renders in brand
-  // purple, with `rose` (destructive) rendering as an outlined dot
-  // anchored in the deeper brand shade so cancellations still pop
-  // visually without leaving the palette.
-  const dotColor =
-    tone === 'rose'
-      ? 'bg-white border-2 border-[#5A1D6A]'
-      : tone === 'emerald'
-        ? 'bg-[#7B2D8E]'
-        : 'bg-[#5A1D6A]'
-  return (
-    <li className="ml-4">
-      <span
-        className={cn(
-          'absolute -left-[5px] mt-1 w-2.5 h-2.5 rounded-full ring-2 ring-white',
-          dotColor,
-        )}
-      />
-      <p className="text-sm text-gray-900">{label}</p>
-      <p className="text-[11px] text-gray-500">{formatDateTime(time)}</p>
-    </li>
   )
 }
