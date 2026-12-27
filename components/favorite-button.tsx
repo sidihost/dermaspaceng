@@ -66,7 +66,7 @@ export default function FavoriteButton({
 
   const baseClasses =
     variant === 'overlay'
-      ? `rounded-full bg-white hover:bg-white transition-colors`
+      ? `rounded-full bg-white/90 backdrop-blur-sm shadow-sm hover:bg-white transition-colors`
       : `rounded-full bg-[#7B2D8E]/5 hover:bg-[#7B2D8E]/10 transition-colors`
 
   const onClick = async (e: React.MouseEvent) => {

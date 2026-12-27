@@ -31,7 +31,7 @@ export default function SkinCareTips({
   const secondaryTips = tips.slice(1, 3)
 
   return (
-    <section className="py-8 bg-[#FAF6FC]">
+    <section className="py-8 bg-gradient-to-b from-white to-gray-50">
       <div className="max-w-6xl mx-auto px-4">
         {/* Section Header */}
         <div className="text-center mb-6">
@@ -53,7 +53,7 @@ export default function SkinCareTips({
 
         {/* Main Tip Card */}
         <div className="mb-5">
-          <div className="relative overflow-hidden bg-white rounded-2xl border border-gray-100 p-4 md:p-6">
+          <div className="relative overflow-hidden bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-6">
             <div className="absolute top-0 right-0 w-24 h-24 bg-[#7B2D8E]/5 rounded-full -translate-y-1/2 translate-x-1/2" />
 
             <div className="flex flex-col md:flex-row md:items-start gap-4 relative z-10">
@@ -102,10 +102,10 @@ export default function SkinCareTips({
             {secondaryTips.map((tip, index) => (
               <div 
                 key={index}
-                className="p-5 bg-white rounded-xl border border-gray-100 hover:border-[#7B2D8E]/20 transition-colors"
+                className="p-5 bg-white rounded-xl border border-gray-100 hover:border-[#7B2D8E]/20 hover:shadow-sm transition-all"
               >
                 <h4 className="font-semibold text-gray-900 text-sm mb-2">{tip.title}</h4>
-                <p className="text-xs text-gray-600 mb-3">{tip.description}</p>
+                <p className="text-xs text-gray-600 mb-3 line-clamp-2">{tip.description}</p>
                 
                 <div className="flex flex-wrap gap-1.5">
                   {tip.recommendedServices.slice(0, 3).map((service) => (
