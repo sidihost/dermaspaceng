@@ -22,6 +22,7 @@ import {
   Stethoscope,
 } from 'lucide-react'
 import HCaptcha, { type HCaptchaRef } from '@/components/shared/hcaptcha'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   latticePattern,
   Rosette,
@@ -727,8 +728,14 @@ export default function ConsultationPage() {
           <div className="mb-4 overflow-hidden rounded-xl border border-[#7B2D8E]/20 bg-white">
             {user && (
               <div className="flex items-start gap-3 bg-[#F6EEF9] px-4 py-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
-                  <User className="h-4 w-4" aria-hidden="true" />
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E] text-xs font-semibold text-white">
+                  <UserAvatar
+                    avatarUrl={user.avatarUrl}
+                    firstName={user.firstName}
+                    lastName={user.lastName}
+                    sizePx={64}
+                    priority
+                  />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] text-[#7B2D8E]">Booking as</p>
