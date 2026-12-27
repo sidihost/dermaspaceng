@@ -22,6 +22,7 @@ const SUPPRESSED_PREFIXES = [
   '/signup',
   '/forgot-password',
   '/reset-password',
+  '/appeal',
   '/verify-email',
   '/accept-invite',
   '/complete-profile',

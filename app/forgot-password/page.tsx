@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Mail, ArrowLeft, Check } from 'lucide-react'
+import { Mail } from 'lucide-react'
+import { AuthAlert, AuthField, AuthLead, AuthLinkButton, AuthPage } from '@/components/auth/auth-page'
+import { AuthButton } from '@/components/auth/auth-shell'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -30,6 +32,7 @@ export default function ForgotPasswordPage() {
       }
 
       setIsSuccess(true)
+      window.scrollTo({ top: 0, behavior: 'instant' })
     } catch {
       setError('Something went wrong. Please try again.')
     } finally {
@@ -39,120 +42,67 @@ export default function ForgotPasswordPage() {
 
   if (isSuccess) {
     return (
-      <div className="bg-white lg:min-h-screen lg:flex lg:flex-row">
-        <div className="hidden lg:flex lg:w-1/2 relative bg-[#7B2D8E] items-center justify-center">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#7B2D8E] to-[#5A1D6A]" />
-          <div className="relative text-center text-white p-8">
-            <h2 className="text-3xl font-bold mb-4">Check Your Email</h2>
-            <p className="text-white/80 max-w-md">
-              We&apos;ve sent you a link to reset your password.
-            </p>
-          </div>
-        </div>
-
-        <div className="px-6 py-16 lg:flex-1 lg:flex lg:items-center lg:justify-center lg:p-8">
-          <div className="w-full max-w-md text-center mx-auto">
-            <div className="w-14 h-14 bg-[#7B2D8E]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Check className="w-7 h-7 text-[#7B2D8E]" />
-            </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-1">Check Your Email</h1>
-            <p className="text-sm text-gray-600 mb-4">
-              If an account exists for <span className="font-medium">{email}</span>, you&apos;ll receive a password reset link shortly.
-            </p>
-            <div className="space-y-3">
-              <Link
-                href="/signin"
-                className="block w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
-              >
-                Back to Sign In
-              </Link>
-              <button
-                onClick={() => {
-                  setIsSuccess(false)
-                  setEmail('')
-                }}
-                className="text-sm text-[#7B2D8E] hover:underline"
-              >
-                Try a different email
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AuthPage
+        scene="sent"
+        picture="tall"
+        plain="Email"
+        accentText="sent"
+        line="Open the link in the email to choose a new password."
+      >
+        <AuthLead>
+          If <strong className="break-words font-semibold text-gray-900">{email}</strong> has an account, a link to
+          choose a new password is on its way. It works for one hour.
+        </AuthLead>
+        <AuthLinkButton href="/signin">Back to sign in</AuthLinkButton>
+        <p className="mt-3 text-center text-sm text-gray-600">
+          Nothing yet? Check your spam folder, or{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setIsSuccess(false)
+              setEmail('')
+            }}
+            className="min-h-[44px] font-semibold text-[#7B2D8E] hover:underline"
+          >
+            try a different email
+          </button>
+        </p>
+      </AuthPage>
     )
   }
 
   return (
-    <div className="bg-white lg:min-h-screen lg:flex lg:flex-row">
-      <div className="hidden lg:flex lg:w-1/2 relative bg-[#7B2D8E] items-center justify-center">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#7B2D8E] to-[#5A1D6A]" />
-        <div className="relative text-center text-white p-8">
-          <h2 className="text-3xl font-bold mb-4">Forgot Password?</h2>
-          <p className="text-white/80 max-w-md">
-            No worries! Enter your email and we&apos;ll send you a link to reset your password.
-          </p>
-        </div>
-      </div>
-
-      <div className="px-6 py-8 lg:flex-1 lg:flex lg:items-center lg:justify-center lg:p-8">
-        <div className="w-full max-w-md mx-auto">
-          <Link href="/signin" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900 mb-4">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Sign In
-          </Link>
-
-          <Link href="/" className="block mb-5">
-            <img
-              src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
-              alt="Dermaspace"
-              className="h-9 w-auto"
-            />
-          </Link>
-
-          <h1 className="text-xl font-bold text-gray-900 mb-1">Reset Password</h1>
-          <p className="text-sm text-gray-600 mb-4">
-            Enter your email address and we&apos;ll send you a link to reset your password.
-          </p>
-
-          {error && (
-            <div className="mb-4 p-3 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E]">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Email Address</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
-                  placeholder="you@email.com"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50"
-            >
-              {isLoading ? 'Sending...' : 'Send Reset Link'}
-            </button>
-          </form>
-
-          <p className="mt-4 text-center text-sm text-gray-600">
-            Remember your password?{' '}
-            <Link href="/signin" className="text-[#7B2D8E] font-medium hover:underline">
-              Sign In
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+    <AuthPage
+      scene="forgot"
+      picture="tall"
+      plain="Forgot"
+      accentText="password?"
+      line="It happens. A new one takes about a minute."
+    >
+      <AuthLead>Enter your email and we&apos;ll send you a link to choose a new one.</AuthLead>
+      {error && <AuthAlert>{error}</AuthAlert>}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthField
+          id="forgot-email"
+          label="Email address"
+          icon={Mail}
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@email.com"
+        />
+        <AuthButton type="submit" disabled={isLoading} busy={isLoading}>
+          {isLoading ? 'Sending…' : 'Send reset link'}
+        </AuthButton>
+      </form>
+      <p className="mt-5 hidden text-center text-sm text-gray-600 lg:block">
+        Remember it?{' '}
+        <Link href="/signin" className="font-semibold text-[#7B2D8E] hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthPage>
   )
 }

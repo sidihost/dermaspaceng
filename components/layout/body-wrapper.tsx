@@ -20,6 +20,7 @@ export default function BodyWrapper({ children }: { children: React.ReactNode })
     '/signup',
     '/forgot-password',
     '/reset-password',
+    '/appeal',
     '/complete-profile',
     '/verify-email',
     '/offline',

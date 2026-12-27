@@ -299,6 +299,7 @@ export default function MobileNav() {
     '/logout',
     '/forgot-password',
     '/reset-password',
+    '/appeal',
     '/complete-profile',
     '/verify-email',
     '/offline',

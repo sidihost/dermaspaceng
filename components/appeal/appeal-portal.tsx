@@ -1,19 +1,17 @@
 'use client'
 
 import { Suspense, useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { Check, Loader2, Mail, Plus } from 'lucide-react'
 import {
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  LogOut,
-  Mail,
-  ShieldAlert,
-  UserCheck,
-} from 'lucide-react'
+  AuthAlert,
+  AuthField,
+  AuthLead,
+  AuthLinkButton,
+  AuthPage,
+  AuthTextArea,
+} from '@/components/auth/auth-page'
+import { AuthButton } from '@/components/auth/auth-shell'
 import {
   APPEAL_MAX_LENGTH,
   APPEAL_MIN_LENGTH,
@@ -50,8 +48,13 @@ type VerifyResponse = {
   }
 }
 
-const DERMASPACE_LOGO =
-  'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp'
+const FORM_PAGE = {
+  scene: 'appeal',
+  plain: 'Appeal your',
+  accentText: 'suspension',
+  picture: 'slim',
+  line: 'Your bookings and history stay safe while our team reads every appeal.',
+} as const
 
 function getSubmittedAppealStorageKey(emailAddress: string): string {
   return `ds.appeal.submitted:${emailAddress.trim().toLowerCase()}`
@@ -95,39 +98,62 @@ function writeLocalSubmittedAppeal(
   }
 }
 
-function BrandSidePanel({
-  eyebrow,
-  title,
-  description,
-  points,
-}: {
-  eyebrow: string
-  title: string
-  description: string
-  points: string[]
-}) {
+function AppealReference({ id, createdAt }: { id: string; createdAt?: string }) {
   return (
-    <div className="hidden lg:flex lg:w-1/2 items-center justify-center p-10 bg-[#7B2D8E]">
-      <div className="text-white max-w-md w-full">
-        <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/15 flex items-center justify-center mb-6">
-          <ShieldAlert className="w-6 h-6 text-white" />
-        </div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75 mb-2">
-          {eyebrow}
-        </p>
-        <h2 className="text-3xl font-bold mb-3 tracking-tight">{title}</h2>
-        <p className="text-white/85 text-sm leading-relaxed mb-6">{description}</p>
-
-        <ul className="space-y-2.5 border-t border-white/15 pt-5">
-          {points.map((point) => (
-            <li key={point} className="flex items-start gap-2.5 text-xs text-white/85 leading-relaxed">
-              <CheckCircle2 className="w-4 h-4 text-white/90 shrink-0 mt-0.5" />
-              <span>{point}</span>
-            </li>
-          ))}
-        </ul>
+    <dl className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-[#F6EEF9] px-4 py-3">
+      <div className="min-w-0">
+        <dt className="text-xs text-gray-600">Your reference</dt>
+        <dd className="mt-0.5 break-all text-[15px] font-semibold tabular-nums text-[#7B2D8E]">{id}</dd>
       </div>
-    </div>
+      {createdAt && (
+        <div className="shrink-0 text-right">
+          <dt className="text-xs text-gray-600">Sent</dt>
+          <dd className="mt-0.5 text-[15px] font-semibold text-gray-900">
+            {new Date(createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
+          </dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+/** Where the appeal is now: sent, being read, then answered by email. */
+function AppealProgress() {
+  const steps = [
+    { title: 'Appeal sent', line: 'We have it safely.' },
+    { title: 'Our team reads it', line: 'Together with your account history.' },
+    { title: 'You get an email', line: 'If it’s approved, you can sign in straight away.' },
+  ]
+  return (
+    <ol className="mb-5">
+      {steps.map((step, i) => (
+        <li key={step.title} className="relative flex gap-3 pb-3.5 last:pb-0">
+          {i < 2 && (
+            <span
+              aria-hidden="true"
+              className={`absolute bottom-0 left-[11px] top-6 w-0.5 ${i === 0 ? 'bg-[#7B2D8E]' : 'bg-[#EFE6F2]'}`}
+            />
+          )}
+          <span
+            aria-hidden="true"
+            className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
+              i === 0
+                ? 'bg-[#7B2D8E] text-white'
+                : i === 1
+                  ? 'border-2 border-[#7B2D8E] bg-white'
+                  : 'bg-[#EFE6F2]'
+            }`}
+          >
+            {i === 0 && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+            {i === 1 && <span className="h-2 w-2 rounded-full bg-[#7B2D8E]" />}
+          </span>
+          <div className="min-w-0 pt-0.5">
+            <p className="text-sm font-semibold leading-snug text-gray-900">{step.title}</p>
+            <p className="text-[13px] leading-snug text-gray-600">{step.line}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -152,6 +178,7 @@ function AppealPortalContent({
   const [email, setEmail] = useState(fallbackEmail)
   const [appealMessage, setAppealMessage] = useState('')
   const [contactEmail, setContactEmail] = useState('')
+  const [addContact, setAddContact] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [submittedAppealId, setSubmittedAppealId] = useState<string | null>(null)
@@ -270,16 +297,14 @@ function AppealPortalContent({
     hasValidToken && (tokenInfo?.role === 'staff' || tokenInfo?.role === 'admin'),
   )
 
-  const eyebrow = 'Dermaspace Account Security'
-  const sidePoints = [
-    'Your account details, history, and records remain safely preserved during review.',
-    'Every reinstatement request is reviewed directly by our Dermaspace team.',
-    'An email update is sent to your address on file as soon as a decision is made.',
-  ]
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    // The browser's own length check counts spaces; the server doesn't.
+    if (appealMessage.trim().length < APPEAL_MIN_LENGTH) {
+      setError(`Please write at least ${APPEAL_MIN_LENGTH} characters so we can understand what happened.`)
+      return
+    }
     setSubmitting(true)
     const activeEmail = (isEmailLocked ? lockedEmailValue : email).trim().toLowerCase()
     try {
@@ -316,17 +341,9 @@ function AppealPortalContent({
               status: data?.appealStatus,
             },
           }))
-          notify.info(
-            nextStatus === 'already_decided'
-              ? 'Appeal already reviewed'
-              : 'Appeal already under review',
-            `Reference ${record.id} is already recorded for this account.`,
-          )
           return
         }
-        const message = data?.error || 'Could not submit your appeal.'
-        setError(message)
-        notify.error('Could not submit appeal', message)
+        setError(data?.error || 'Could not submit your appeal.')
         return
       }
 
@@ -339,191 +356,88 @@ function AppealPortalContent({
         })
       }
       setSubmittedAppealId(refId)
-      notify.success(
-        'Appeal received',
-        `Reference ${refId} has been queued for our review team.`,
-      )
     } catch {
       setError('Something went wrong. Please try again.')
-      notify.error('Network error', 'Could not reach Dermaspace. Please try again.')
     } finally {
       setSubmitting(false)
     }
   }
 
   if (signedInUser && !token) {
-    const dashboardHref = resolveActiveAccountDashboardHref(signedInUser.role)
-    const dashboardLabel = resolveActiveAccountDashboardLabel(signedInUser.role)
     return (
-      <div className="min-h-screen bg-white lg:flex lg:flex-row">
-        <BrandSidePanel
-          eyebrow={eyebrow}
-          title="Account Active"
-          description="You are already signed in to an active Dermaspace account, so you do not need to submit a suspension appeal."
-          points={sidePoints}
-        />
-        <div className="flex-1 flex items-center justify-center px-6 pt-12 pb-24 lg:p-8">
-          <div className="w-full max-w-md text-center mx-auto">
-            <Link href="/" className="inline-block mb-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={DERMASPACE_LOGO}
-                alt="Dermaspace"
-                className="h-9 w-auto mx-auto"
-              />
-            </Link>
-            <div className="w-14 h-14 bg-[#7B2D8E]/10 border border-[#7B2D8E]/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <UserCheck className="w-7 h-7 text-[#7B2D8E]" />
-            </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-2">
-              Your Account Is Active
-            </h1>
-            <p className="text-sm text-gray-600 mb-5 leading-relaxed">
-              You are currently signed in{signedInUser.firstName ? ` as ${signedInUser.firstName}` : ''} and your Dermaspace account is in good standing. No suspension appeal is needed.
-            </p>
-            {signedInUser.email && (
-              <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] px-4 py-3 mb-6 text-left">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Signed-in account
-                </p>
-                <p className="mt-0.5 text-sm font-medium text-gray-900 break-all">
-                  {signedInUser.email}
-                </p>
-              </div>
-            )}
-            <div className="space-y-2.5">
-              <Link
-                href={dashboardHref}
-                className="block w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
-              >
-                {dashboardLabel}
-              </Link>
-              <button
-                type="button"
-                disabled={signingOut}
-                onClick={handleSignOutToAppeal}
-                className="w-full py-2.5 px-4 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-[#FAF6FB] hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E] transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                {signingOut ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <LogOut className="w-4 h-4" />
-                )}
-                Sign out to appeal another account
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AuthPage
+        scene="welcomeIn"
+        picture="tall"
+        plain="Account"
+        accentText="active"
+        line="Nothing to appeal. Everything is right where you left it."
+        showSignIn={false}
+      >
+        <AuthLead>
+          You&apos;re signed in as{' '}
+          <strong className="break-words font-semibold text-gray-900">
+            {signedInUser.email || signedInUser.firstName || 'a Dermaspace member'}
+          </strong>
+          , and this account isn&apos;t suspended.
+        </AuthLead>
+        <AuthLinkButton href={resolveActiveAccountDashboardHref(signedInUser.role)}>
+          {resolveActiveAccountDashboardLabel(signedInUser.role)}
+        </AuthLinkButton>
+        <button
+          type="button"
+          disabled={signingOut}
+          onClick={handleSignOutToAppeal}
+          className="ds-btn-plain mt-3 text-sm font-semibold text-gray-700"
+        >
+          {signingOut && <Loader2 className="h-4 w-4 animate-spin" />}
+          Sign out to appeal another account
+        </button>
+      </AuthPage>
     )
   }
 
   if (verifying) {
     return (
-      <div className="min-h-screen bg-white lg:flex lg:flex-row">
-        <BrandSidePanel
-          eyebrow={eyebrow}
-          title="Account Appeal"
-          description="We are checking your account appeal status before loading your form."
-          points={sidePoints}
-        />
-        <div className="flex-1 flex items-center justify-center px-6 py-16">
-          <div className="text-center">
-            <Loader2 className="w-7 h-7 animate-spin text-[#7B2D8E] mx-auto mb-3" />
-            <p className="text-sm text-gray-600">Checking your account status...</p>
-          </div>
-        </div>
-      </div>
+      <AuthPage {...FORM_PAGE}>
+        <p role="status" className="flex items-center justify-center gap-2.5 py-16 text-sm text-gray-600">
+          <Loader2 className="h-5 w-5 animate-spin text-[#7B2D8E]" />
+          Checking your account…
+        </p>
+      </AuthPage>
     )
   }
 
   if (submittedAppealId) {
     return (
-      <div className="min-h-screen bg-white lg:flex lg:flex-row">
-        <BrandSidePanel
-          eyebrow={eyebrow}
-          title="Appeal Received"
-          description="Our team reviews every reinstatement request personally and will send an email update once your review is complete."
-          points={sidePoints}
-        />
-        <div className="flex-1 flex items-center justify-center px-6 pt-12 pb-24 lg:p-8">
-          <div className="w-full max-w-md text-center mx-auto">
-            <Link href="/" className="inline-block mb-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={DERMASPACE_LOGO}
-                alt="Dermaspace"
-                className="h-9 w-auto mx-auto"
-              />
-            </Link>
-            <div className="w-14 h-14 bg-[#7B2D8E]/10 border border-[#7B2D8E]/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Check className="w-7 h-7 text-[#7B2D8E]" />
-            </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-2">
-              Appeal Received
-            </h1>
-            <p className="text-sm text-gray-600 mb-5 leading-relaxed">
-              Thank you for submitting your appeal. Our review team has received your request and is looking into your account. We&apos;ll send an email update to your address on file as soon as a decision is made.
-            </p>
-            <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] p-4 mb-4 text-left">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                Appeal Reference
-              </p>
-              <p className="mt-1 font-mono text-sm font-semibold text-[#7B2D8E] break-all tabular-nums">
-                {submittedAppealId}
-              </p>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-4 mb-6 text-left space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                What happens next
-              </p>
-              <ul className="space-y-1.5 text-xs text-gray-600 leading-relaxed">
-                <li>1. Our review team carefully checks your explanation and account history.</li>
-                <li>2. As soon as a decision is reached, we&apos;ll email you directly with the outcome.</li>
-                <li>3. If approved, your access is restored immediately and you can sign right back in.</li>
-              </ul>
-            </div>
-            <Link
-              href="/signin"
-              className="block w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
-            >
-              Back to Sign In
-            </Link>
-          </div>
-        </div>
-      </div>
+      <AuthPage
+        scene="sent"
+        plain="Appeal"
+        accentText="received"
+        line="Someone from our team will read it and email you the answer."
+      >
+        <AppealReference id={submittedAppealId} />
+        <AppealProgress />
+        <AuthLinkButton href="/signin">Back to sign in</AuthLinkButton>
+      </AuthPage>
     )
   }
 
   if (tokenInfo?.status === 'reinstated') {
     return (
-      <div className="min-h-screen bg-white lg:flex lg:flex-row">
-        <BrandSidePanel
-          eyebrow={eyebrow}
-          title="Account Active"
-          description="Your Dermaspace access is active and ready for sign in."
-          points={sidePoints}
-        />
-        <div className="flex-1 flex items-center justify-center px-6 pt-12 pb-24 lg:p-8">
-          <div className="w-full max-w-md text-center mx-auto">
-            <div className="w-14 h-14 bg-[#7B2D8E]/10 border border-[#7B2D8E]/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <UserCheck className="w-7 h-7 text-[#7B2D8E]" />
-            </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-2">
-              Your Account Is Active
-            </h1>
-            <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-              Good news — {tokenInfo.maskedEmail ? `${tokenInfo.maskedEmail} has` : 'your account has'} already been reinstated. You can sign back in now.
-            </p>
-            <Link
-              href="/signin"
-              className="block w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
-            >
-              Sign In to Dermaspace
-            </Link>
-          </div>
-        </div>
-      </div>
+      <AuthPage
+        scene="welcomeIn"
+        picture="tall"
+        plain="Account"
+        accentText="active"
+        line="Good to have you back."
+        showSignIn={false}
+      >
+        <AuthLead>
+          Good news: {tokenInfo.maskedEmail || 'this account'} isn&apos;t suspended, so there is nothing to appeal. You
+          can sign in now.
+        </AuthLead>
+        <AuthLinkButton href="/signin">Sign in</AuthLinkButton>
+      </AuthPage>
     )
   }
 
@@ -531,235 +445,128 @@ function AppealPortalContent({
     (tokenInfo?.status === 'already_pending' || tokenInfo?.status === 'already_decided') &&
     tokenInfo.appeal
   ) {
-    const isDecided = tokenInfo.status === 'already_decided'
+    const { id, createdAt } = tokenInfo.appeal
+    if (tokenInfo.status === 'already_decided') {
+      return (
+        <AuthPage
+          scene="reviewed"
+          picture="tall"
+          plain="Appeal"
+          accentText="reviewed"
+          line="Our answer is in your inbox."
+        >
+          <AppealReference id={id} createdAt={createdAt} />
+          <AuthLead>
+            We emailed you our decision. Each suspension can be appealed once. If you have something new to tell us,
+            send us your reference.
+          </AuthLead>
+          <AuthLinkButton href="/contact">Contact us</AuthLinkButton>
+        </AuthPage>
+      )
+    }
     return (
-      <div className="min-h-screen bg-white lg:flex lg:flex-row">
-        <BrandSidePanel
-          eyebrow={eyebrow}
-          title={isDecided ? 'Appeal Reviewed' : 'Under Review'}
-          description={
-            isDecided
-              ? 'An appeal has already been submitted and reviewed for this suspension. Our decision has been sent to your email address.'
-              : 'Your reinstatement appeal is already in our queue. We will email you as soon as a decision is made.'
-          }
-          points={sidePoints}
-        />
-        <div className="flex-1 flex items-center justify-center px-6 pt-12 pb-24 lg:p-8">
-          <div className="w-full max-w-md text-center mx-auto">
-            <Link href="/" className="inline-block mb-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={DERMASPACE_LOGO}
-                alt="Dermaspace"
-                className="h-9 w-auto mx-auto"
-              />
-            </Link>
-            <div className="w-14 h-14 bg-[#7B2D8E]/10 border border-[#7B2D8E]/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              {isDecided ? (
-                <ShieldAlert className="w-7 h-7 text-[#7B2D8E]" />
-              ) : (
-                <Clock className="w-7 h-7 text-[#7B2D8E]" />
-              )}
-            </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-2">
-              {isDecided ? 'Appeal Already Submitted' : 'Appeal Already Under Review'}
-            </h1>
-            <p className="text-sm text-gray-600 mb-5 leading-relaxed">
-              {isDecided
-                ? 'An appeal for this suspension has already been submitted and reviewed by our team. Duplicate submissions are not permitted.'
-                : 'You have already submitted an appeal for this account. Our team is currently reviewing it and will notify you by email once a decision is made.'}
-            </p>
-            <div className="rounded-xl border border-gray-200 bg-[#FAF6FB] p-4 mb-4 text-left space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                Reference ID
-              </p>
-              <p className="font-mono text-sm font-semibold text-[#7B2D8E] break-all tabular-nums">
-                {tokenInfo.appeal.id}
-              </p>
-              <p className="text-xs text-gray-500">
-                Submitted{' '}
-                {new Date(tokenInfo.appeal.createdAt).toLocaleDateString('en-NG', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </p>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-4 mb-6 text-left space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                {isDecided ? 'Need further assistance?' : 'What happens next'}
-              </p>
-              {isDecided ? (
-                <p className="text-xs text-gray-600 leading-relaxed">
-                  Please check your inbox for our review decision email. If you have new supporting information, contact Dermaspace support directly using your reference ID.
-                </p>
-              ) : (
-                <ul className="space-y-1.5 text-xs text-gray-600 leading-relaxed">
-                  <li>1. Only one appeal can be submitted per suspension — your request is already in our review queue.</li>
-                  <li>2. As soon as an admin makes a decision, we&apos;ll email you automatically.</li>
-                  <li>3. If approved, your access is restored immediately and you can sign back in.</li>
-                </ul>
-              )}
-            </div>
-            <Link
-              href="/signin"
-              className="block w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors"
-            >
-              Back to Sign In
-            </Link>
-          </div>
-        </div>
-      </div>
+      <AuthPage
+        scene="sent"
+        plain="Appeal"
+        accentText="in review"
+        line="Someone from our team will read it and email you the answer."
+      >
+        <AppealReference id={id} createdAt={createdAt} />
+        <AppealProgress />
+        <AuthLinkButton href="/signin">Back to sign in</AuthLinkButton>
+      </AuthPage>
     )
   }
 
+  const written = appealMessage.trim().length
+
   return (
-    <div className="min-h-screen bg-white lg:flex lg:flex-row">
-      <BrandSidePanel
-        eyebrow={eyebrow}
-        title="Account Appeal"
-        description="If your Dermaspace account was suspended by mistake or you have resolved the issue, submit an appeal below for review."
-        points={sidePoints}
-      />
+    <AuthPage {...FORM_PAGE}>
+      {hasValidToken && tokenInfo?.reason ? (
+        <p className="mb-4 break-words rounded-xl bg-[#F6EEF9] px-3.5 py-3 text-[13px] leading-relaxed text-gray-700">
+          <span className="font-semibold text-[#7B2D8E]">{isStaff ? 'Note from the team: ' : 'Why it was suspended: '}</span>
+          {tokenInfo.reason}
+        </p>
+      ) : (
+        <p className="mb-4 text-pretty text-[15px] leading-relaxed text-gray-600">
+          Suspended by mistake? Tell us what happened and we&apos;ll take another look.
+        </p>
+      )}
 
-      <div className="px-6 pt-8 pb-24 lg:flex-1 lg:flex lg:items-center lg:justify-center lg:p-8">
-        <div className="w-full max-w-md mx-auto">
-          <Link
-            href="/signin"
-            className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#7B2D8E] mb-4 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Sign In
-          </Link>
+      {error && <AuthAlert>{error}</AuthAlert>}
 
-          <Link href="/" className="block mb-5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={DERMASPACE_LOGO}
-              alt="Dermaspace"
-              className="h-9 w-auto"
-            />
-          </Link>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthField
+          id="appeal-email"
+          label="Suspended account"
+          icon={Mail}
+          type="email"
+          required
+          autoComplete="email"
+          readOnly={isEmailLocked}
+          aria-readonly={isEmailLocked}
+          tabIndex={isEmailLocked ? -1 : undefined}
+          value={isEmailLocked ? lockedEmailValue : email}
+          onChange={(e) => {
+            if (!isEmailLocked) setEmail(e.target.value)
+          }}
+          placeholder="you@email.com"
+        />
 
-          <h1 className="text-xl font-bold text-gray-900 mb-1">
-            Appeal Account Suspension
-          </h1>
-          <p className="text-sm text-gray-600 mb-4 leading-relaxed">
-            Tell our team why your account should be reinstated. Every appeal is reviewed personally.
-          </p>
-
-          {hasValidToken && tokenInfo?.reason && (
-            <div className="mb-4 rounded-xl border border-gray-200 bg-[#FAF6FB] p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
-                {isStaff ? 'Administrative Note' : 'Suspension Note'}
-              </p>
-              <p className="mt-0.5 text-xs text-gray-700 leading-relaxed break-words">
-                {tokenInfo.reason}
-              </p>
-            </div>
-          )}
-
-          {error && (
-            <div className="mb-4 p-3 bg-[#FAF6FB] border border-[#7B2D8E]/25 rounded-xl text-sm text-[#5A1D6A]">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="appeal-email"
-                className="block text-xs font-medium text-gray-700 mb-1"
-              >
-                Suspended Account Email
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  id="appeal-email"
-                  type={isEmailLocked ? 'text' : 'email'}
-                  required={!isEmailLocked}
-                  readOnly={isEmailLocked}
-                  aria-readonly={isEmailLocked}
-                  tabIndex={isEmailLocked ? -1 : undefined}
-                  value={isEmailLocked ? lockedEmailValue : email}
-                  onChange={(e) => {
-                    if (!isEmailLocked) setEmail(e.target.value)
-                  }}
-                  placeholder="you@email.com"
-                  className={`w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-base sm:text-sm focus:outline-none ${
-                    isEmailLocked
-                      ? 'bg-[#FAF6FB] text-gray-700 cursor-not-allowed select-none'
-                      : 'bg-white text-gray-900 focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]'
-                  }`}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label
-                  htmlFor="appeal-message"
-                  className="block text-xs font-medium text-gray-700"
-                >
-                  Why should your account be reinstated?
-                </label>
-                <span className="text-[11px] text-gray-400 tabular-nums shrink-0">
-                  {appealMessage.trim().length}/{APPEAL_MAX_LENGTH}
-                </span>
-              </div>
-              <textarea
-                id="appeal-message"
-                required
-                rows={5}
-                minLength={APPEAL_MIN_LENGTH}
-                maxLength={APPEAL_MAX_LENGTH}
-                value={appealMessage}
-                onChange={(e) => setAppealMessage(e.target.value)}
-                placeholder="Explain what happened or share any context that helps us review your account..."
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E] resize-y"
-              />
-              <p className="mt-1 text-[11px] text-gray-500">
-                Minimum {APPEAL_MIN_LENGTH} characters.
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="appeal-contact-email"
-                className="block text-xs font-medium text-gray-700 mb-1"
-              >
-                Preferred Notification Email{' '}
-                <span className="text-gray-400 font-normal">(optional)</span>
-              </label>
-              <input
-                id="appeal-contact-email"
-                type="email"
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="Defaults to your account email"
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20 focus:border-[#7B2D8E]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting || appealMessage.trim().length < APPEAL_MIN_LENGTH}
-              className="w-full py-2.5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Submitting appeal...
-                </>
-              ) : (
-                'Submit Account Appeal'
-              )}
-            </button>
-          </form>
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+            <label htmlFor="appeal-message" className="text-xs font-medium text-gray-700">
+              What happened?
+            </label>
+            <span id="appeal-count" className="shrink-0 text-xs tabular-nums text-gray-500">
+              {written < APPEAL_MIN_LENGTH
+                ? `At least ${APPEAL_MIN_LENGTH} characters`
+                : `${written}/${APPEAL_MAX_LENGTH}`}
+            </span>
+          </div>
+          <AuthTextArea
+            id="appeal-message"
+            aria-describedby="appeal-count"
+            required
+            rows={4}
+            minLength={APPEAL_MIN_LENGTH}
+            maxLength={APPEAL_MAX_LENGTH}
+            value={appealMessage}
+            onChange={(e) => {
+              setError('')
+              setAppealMessage(e.target.value)
+            }}
+            placeholder="Anything that helps us understand"
+          />
         </div>
-      </div>
-    </div>
+
+        {addContact ? (
+          <AuthField
+            id="appeal-contact-email"
+            label="Another email we can reach you on (optional)"
+            icon={Mail}
+            type="email"
+            autoFocus
+            value={contactEmail}
+            onChange={(e) => setContactEmail(e.target.value)}
+            placeholder="you@email.com"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddContact(true)}
+            className="!-mb-1.5 !mt-1 flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-[#7B2D8E] hover:underline"
+          >
+            <Plus className="h-4 w-4" />
+            Add another email
+          </button>
+        )}
+
+        <AuthButton type="submit" disabled={submitting} busy={submitting}>
+          {submitting ? 'Sending…' : 'Send my appeal'}
+        </AuthButton>
+      </form>
+    </AuthPage>
   )
 }
 

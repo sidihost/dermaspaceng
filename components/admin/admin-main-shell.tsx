@@ -30,7 +30,7 @@ export function AdminMainShell({
 
   return (
     <main className="lg:pl-72 min-h-screen transition-all duration-300">
-      <div className="p-4 sm:p-5 lg:p-6 xl:p-8 pt-16 sm:pt-5 lg:pt-6">
+      <div className="p-4 sm:p-5 lg:p-6 xl:p-8 pt-16 sm:pt-[76px] lg:pt-6">
         <div className="mx-auto w-full max-w-[1400px]">
           {maintenanceBanner}
           {children}
