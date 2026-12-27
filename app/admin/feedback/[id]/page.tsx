@@ -72,7 +72,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const EXPERIENCE_META = {
   positive: { Icon: ThumbsUp, label: 'Positive', cls: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20' },
   neutral: { Icon: Meh, label: 'Neutral', cls: 'bg-gray-50 text-gray-700 border-gray-200' },
-  negative: { Icon: ThumbsDown, label: 'Negative', cls: 'bg-derma-50 text-derma-700 border-derma-200' },
+  negative: { Icon: ThumbsDown, label: 'Negative', cls: 'bg-derma-200 text-derma-950 border-derma-500 font-semibold' },
 } as const
 
 const STATUS_FLOW: Array<{ value: Feedback['status']; label: string; description: string }> = [

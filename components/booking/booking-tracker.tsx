@@ -303,7 +303,7 @@ export function BookingJourneyTracker({
             isCompleted
               ? 'bg-gray-50 text-gray-700 ring-1 ring-gray-100'
               : isVisitDayOrLater
-                ? 'bg-derma-50 text-derma-800 ring-1 ring-derma-100'
+                ? 'bg-derma-100 text-derma-900 ring-1 ring-derma-400 font-semibold'
                 : 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/15'
           }`}
         >

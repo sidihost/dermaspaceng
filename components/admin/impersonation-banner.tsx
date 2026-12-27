@@ -88,7 +88,7 @@ export default function ImpersonationBanner() {
     status.target?.name?.trim() || status.target?.email || 'this user'
 
   return (
-    <div className="fixed top-0 inset-x-0 z-[60] bg-derma-600 text-white shadow-md">
+    <div className="fixed top-0 inset-x-0 z-[60] bg-derma-900 text-white shadow-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 h-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <Eye className="w-4 h-4 flex-shrink-0" />
@@ -104,7 +104,7 @@ export default function ImpersonationBanner() {
         <button
           onClick={handleStop}
           disabled={stopping}
-          className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-white text-derma-700 text-[11.5px] font-semibold hover:bg-derma-50 transition-colors disabled:opacity-60 flex-shrink-0"
+          className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-white text-derma-950 text-[11.5px] font-semibold hover:bg-derma-200 transition-colors disabled:opacity-60 flex-shrink-0"
         >
           {stopping ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

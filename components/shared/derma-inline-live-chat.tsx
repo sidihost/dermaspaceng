@@ -2495,7 +2495,7 @@ export function InlineLiveFeed({
 
       {/* Error banner */}
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-derma-50/70 border border-[#5A1D6A]/25 px-3 py-2 text-[12px] text-[#5A1D6A]">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-derma-200/70 border border-[#2C0D34]/25 px-3 py-2 text-[12px] text-[#2C0D34]">
           <span>{error}</span>
           <button
             type="button"
@@ -2797,7 +2797,7 @@ function GuestHandoffCard({
       </div>
 
       {error && (
-        <p className="text-[12px] text-[#5A1D6A] bg-derma-50/70 border border-[#5A1D6A]/20 rounded-xl px-2.5 py-1.5">
+        <p className="text-[12px] text-[#2C0D34] bg-derma-200/70 border border-[#2C0D34]/20 rounded-xl px-2.5 py-1.5">
           {error}
         </p>
       )}

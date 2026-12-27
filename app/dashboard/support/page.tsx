@@ -51,7 +51,7 @@ const TICKET_CATEGORIES = [
 
 const STATUS_CONFIG = {
   open: { label: 'Open', color: 'bg-[#7B2D8E]/10 text-[#7B2D8E]' },
-  in_progress: { label: 'In Progress', color: 'bg-derma-100 text-derma-700' },
+  in_progress: { label: 'In Progress', color: 'bg-derma-200 text-derma-900 font-semibold' },
   // Resolved keeps the brand purple (no green) so the list reads as
   // one coherent Dermaspace state set instead of importing a
   // generic "success green" from another product.
@@ -66,8 +66,8 @@ const STATUS_CONFIG = {
 const PRIORITY_CONFIG = {
   low: { label: 'Low', color: 'text-gray-600 bg-gray-100' },
   medium: { label: 'Medium', color: 'text-[#7B2D8E] bg-[#7B2D8E]/10' },
-  high: { label: 'High', color: 'text-derma-700 bg-derma-100' },
-  urgent: { label: 'Urgent', color: 'text-derma-700 bg-derma-100' }
+  high: { label: 'High', color: 'text-derma-900 bg-derma-200 font-semibold' },
+  urgent: { label: 'Urgent', color: 'text-derma-950 bg-derma-200 font-semibold' }
 }
 
 export default function SupportPage() {

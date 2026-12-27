@@ -54,7 +54,7 @@ const fetcher = (u: string) =>
 
 const STATUS: Record<string, { cls: string; label: string; Icon: typeof Clock }> = {
   pending: {
-    cls: "bg-derma-50 text-derma-700 ring-derma-200",
+    cls: "bg-derma-100 text-derma-900 ring-derma-400 font-semibold",
     label: "Pending review",
     Icon: Clock,
   },
@@ -69,7 +69,7 @@ const STATUS: Record<string, { cls: string; label: string; Icon: typeof Clock }>
     Icon: CheckCircle2,
   },
   cancelled: {
-    cls: "bg-derma-50 text-derma-700 ring-derma-200",
+    cls: "bg-derma-200 text-derma-950 ring-derma-500 font-semibold",
     label: "Cancelled",
     Icon: XCircle,
   },
@@ -149,19 +149,19 @@ export default function DashboardConsultationsPage() {
       </div>
 
       {error && !data ? (
-        <div className="flex items-start gap-2 rounded-2xl border border-derma-100 bg-derma-50 px-4 py-3">
-          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-derma-700" />
+        <div className="flex items-start gap-2 rounded-2xl border border-derma-500 bg-derma-200 px-4 py-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-derma-950 font-semibold" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-derma-900">
+            <p className="text-sm font-semibold text-derma-950">
               Could not load your consultations
             </p>
-            <p className="text-xs text-derma-700">
+            <p className="text-xs text-derma-950 font-semibold">
               Please check your connection and try again.
             </p>
           </div>
           <button
             onClick={() => mutate()}
-            className="flex-shrink-0 text-xs font-semibold text-derma-900 hover:underline"
+            className="flex-shrink-0 text-xs font-semibold text-derma-950 hover:underline"
           >
             Retry
           </button>

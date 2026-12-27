@@ -84,7 +84,7 @@ function statusMeta(s: Room['status']) {
   if (s === 'maintenance') {
     return {
       label: 'Maintenance',
-      pill: 'bg-derma-50 text-derma-800 border border-derma-200',
+      pill: 'bg-derma-100 text-derma-900 border border-derma-400 font-semibold',
       icon: Wrench,
     }
   }
@@ -188,13 +188,13 @@ export default function AdminRoomsPage() {
       </header>
 
       {migrationRequired && (
-        <div className="rounded-xl border border-derma-200 bg-derma-50 p-4 flex items-start gap-3">
-          <CircleAlert className="w-4 h-4 text-derma-700 flex-shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-derma-400 bg-derma-100 p-4 flex items-start gap-3">
+          <CircleAlert className="w-4 h-4 text-derma-900 flex-shrink-0 mt-0.5 font-semibold" />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-derma-900">
               Migration required
             </p>
-            <p className="text-xs text-derma-800 mt-0.5">
+            <p className="text-xs text-derma-900 mt-0.5 font-semibold">
               Run <code className="font-mono text-[11px]">scripts/600-treatment-rooms.sql</code>{' '}
               against the database to enable room management.
             </p>
@@ -385,7 +385,7 @@ function RoomCard({
             type="button"
             onClick={remove}
             disabled={busy}
-            className="p-1.5 rounded-md text-gray-500 hover:text-derma-600 hover:bg-derma-50 transition-colors disabled:opacity-50"
+            className="p-1.5 rounded-md text-gray-500 hover:text-derma-950 hover:bg-derma-200 transition-colors disabled:opacity-50 font-semibold"
             aria-label="Delete room"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -607,7 +607,7 @@ function RoomDialog({
           </Field>
 
           {error && (
-            <p className="text-xs text-derma-600 bg-derma-50 rounded-md px-2.5 py-1.5">
+            <p className="text-xs text-derma-950 bg-derma-200 rounded-md px-2.5 py-1.5 font-semibold">
               {error}
             </p>
           )}

@@ -129,7 +129,7 @@ export function AttachmentComposer({
                 onClick={() => removeAt(i)}
                 disabled={disabled}
                 aria-label={`Remove ${a.name}`}
-                className="grid h-5 w-5 place-items-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-derma-50 hover:text-derma-500"
+                className="grid h-5 w-5 place-items-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-derma-200 hover:text-derma-500"
               >
                 <X className="h-3 w-3" />
               </button>

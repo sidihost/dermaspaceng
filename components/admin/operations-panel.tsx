@@ -329,8 +329,8 @@ function PlatformHealth({
             (h?.server_status === 'operational'
               ? 'bg-[#7B2D8E]'
               : h?.server_status === 'degraded'
-              ? 'bg-derma-500'
-              : 'bg-derma-500')
+              ? 'bg-derma-1000'
+              : 'bg-derma-2000')
           }
           aria-hidden="true"
         />

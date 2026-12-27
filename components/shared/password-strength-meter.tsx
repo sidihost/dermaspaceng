@@ -54,7 +54,7 @@ interface Props {
 // emerald-green checklist.
 const LEVEL_TO_BAR: Record<StrengthLevel, { fill: number; color: string; track: string }> = {
   'too-short': { fill: 0, color: 'bg-gray-200', track: 'bg-gray-100' },
-  weak: { fill: 1, color: 'bg-derma-500', track: 'bg-gray-100' },
+  weak: { fill: 1, color: 'bg-derma-2000', track: 'bg-gray-100' },
   fair: { fill: 2, color: 'bg-[#C9A6D4]', track: 'bg-gray-100' },
   good: { fill: 3, color: 'bg-[#9B5BA8]', track: 'bg-gray-100' },
   strong: { fill: 4, color: 'bg-[#7B2D8E]', track: 'bg-gray-100' },
@@ -62,7 +62,7 @@ const LEVEL_TO_BAR: Record<StrengthLevel, { fill: number; color: string; track: 
 
 const LEVEL_TO_TEXT: Record<StrengthLevel, string> = {
   'too-short': 'text-gray-500',
-  weak: 'text-derma-600',
+  weak: 'text-derma-950 font-semibold',
   fair: 'text-[#7B2D8E]/70',
   good: 'text-[#7B2D8E]',
   strong: 'text-[#7B2D8E]',
@@ -122,7 +122,7 @@ export default function PasswordStrengthMeter({
 
       {/* HIBP breach or personal-term warning */}
       {(breachWarning || personalWarning) && (
-        <p className="mt-2 text-[12px] leading-snug text-derma-600 bg-derma-50 border border-derma-100 rounded-lg px-3 py-2">
+        <p className="mt-2 text-[12px] leading-snug text-derma-950 bg-derma-200 border border-derma-500 rounded-lg px-3 py-2 font-semibold">
           {breachWarning || personalWarning}
         </p>
       )}

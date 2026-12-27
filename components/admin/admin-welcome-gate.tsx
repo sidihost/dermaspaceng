@@ -240,7 +240,7 @@ export function AdminWelcomeGate() {
               </div>
 
               {pwdError && (
-                <div className="mt-3 px-3 py-2 rounded-lg bg-derma-50 text-[12px] font-medium text-derma-700 border border-derma-100">
+                <div className="mt-3 px-3 py-2 rounded-lg bg-derma-200 text-[12px] font-semibold text-derma-950 border border-derma-500">
                   {pwdError}
                 </div>
               )}
@@ -310,7 +310,7 @@ export function AdminWelcomeGate() {
               </div>
 
               {emailError && (
-                <div className="mt-3 px-3 py-2 rounded-lg bg-derma-50 text-[12px] font-medium text-derma-700 border border-derma-100">
+                <div className="mt-3 px-3 py-2 rounded-lg bg-derma-200 text-[12px] font-semibold text-derma-950 border border-derma-500">
                   {emailError}
                 </div>
               )}

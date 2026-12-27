@@ -317,7 +317,7 @@ export default function AdminSettingsPage() {
               actually rejected the save. Replaces the previous fake
               "Saved" tick that lit up regardless of outcome. */}
           {saveError && (
-            <span className="text-[11px] text-derma-700 bg-derma-50 border border-derma-100 rounded-full px-2.5 py-1 max-w-[220px] truncate">
+            <span className="text-[11px] text-derma-950 bg-derma-200 border border-derma-500 rounded-full px-2.5 py-1 max-w-[220px] truncate font-semibold">
               {saveError}
             </span>
           )}
@@ -448,7 +448,7 @@ export default function AdminSettingsPage() {
                     </p>
                     <div className="flex items-center gap-2">
                       {profileError && (
-                        <span className="text-[11px] text-derma-700 bg-derma-50 border border-derma-100 rounded-full px-2.5 py-1 max-w-[220px] truncate">
+                        <span className="text-[11px] text-derma-950 bg-derma-200 border border-derma-500 rounded-full px-2.5 py-1 max-w-[220px] truncate font-semibold">
                           {profileError}
                         </span>
                       )}
@@ -882,16 +882,16 @@ function StatusSummary({ services }: { services: Service[] }) {
     degraded: {
       title: "Partial degradation",
       subtitle: "One or more services are running below normal.",
-      accent: "text-derma-700",
-      ring: "bg-derma-50 border-derma-100",
-      dot: "bg-derma-500",
+      accent: "text-derma-900 font-semibold",
+      ring: "bg-derma-100 border-derma-400",
+      dot: "bg-derma-1000",
     },
     outage: {
       title: "Major outage",
       subtitle: "One or more services are unavailable.",
-      accent: "text-derma-700",
-      ring: "bg-derma-50 border-derma-100",
-      dot: "bg-derma-500",
+      accent: "text-derma-950 font-semibold",
+      ring: "bg-derma-200 border-derma-500",
+      dot: "bg-derma-2000",
     },
     maintenance: {
       title: "Scheduled maintenance",
@@ -932,8 +932,8 @@ function StatusDot({ status }: { status: ServiceStatus }) {
   const map: Record<ServiceStatus, string> = {
     // Operational now uses brand purple — keeps the page monochrome.
     operational: "bg-[#7B2D8E] ring-[#7B2D8E]/20",
-    degraded: "bg-derma-500 ring-derma-500/20",
-    outage: "bg-derma-500 ring-derma-500/20",
+    degraded: "bg-derma-1000 ring-derma-4000/20",
+    outage: "bg-derma-2000 ring-derma-5000/20",
     maintenance: "bg-[#7B2D8E] ring-[#7B2D8E]/20",
   }
   return <span className={`w-2.5 h-2.5 rounded-full ring-4 ${map[status]}`} aria-hidden />
@@ -942,8 +942,8 @@ function StatusDot({ status }: { status: ServiceStatus }) {
 function StatusPill({ status }: { status: ServiceStatus }) {
   const map: Record<ServiceStatus, { label: string; cls: string }> = {
     operational: { label: "Operational", cls: "bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/15" },
-    degraded: { label: "Degraded", cls: "bg-derma-50 text-derma-700 border-derma-100" },
-    outage: { label: "Outage", cls: "bg-derma-50 text-derma-700 border-derma-100" },
+    degraded: { label: "Degraded", cls: "bg-derma-100 text-derma-900 border-derma-400 font-semibold" },
+    outage: { label: "Outage", cls: "bg-derma-200 text-derma-950 border-derma-500 font-semibold" },
     maintenance: { label: "Maintenance", cls: "bg-[#7B2D8E]/5 text-[#7B2D8E] border-[#7B2D8E]/15" },
   }
   const { label, cls } = map[status]
@@ -1165,7 +1165,7 @@ function MaintenancePanel() {
         </Field>
 
         {error && (
-          <p className="text-xs text-derma-700 bg-derma-50 border border-derma-100 rounded-lg px-3 py-2">
+          <p className="text-xs text-derma-950 bg-derma-200 border border-derma-500 rounded-lg px-3 py-2 font-semibold">
             {error}
           </p>
         )}
@@ -1287,7 +1287,7 @@ function ModerationPanel() {
       description="Users auto-suspended for posting external links. Reinstate when satisfied."
     >
       {error && (
-        <p className="text-xs text-derma-700 bg-derma-50 border border-derma-100 rounded-lg px-3 py-2">
+        <p className="text-xs text-derma-950 bg-derma-200 border border-derma-500 rounded-lg px-3 py-2 font-semibold">
           {error}
         </p>
       )}
@@ -1327,7 +1327,7 @@ function ModerationPanel() {
                         className={`text-[10.5px] font-bold uppercase tracking-wide rounded-full px-2 py-0.5 ${
                           e.isActive
                             ? "bg-[#7B2D8E]/[0.08] text-[#5A1D6A] border border-[#7B2D8E]/15"
-                            : "bg-derma-50 text-derma-700 border border-derma-100"
+                            : "bg-derma-200 text-derma-950 border border-derma-500 font-semibold"
                         }`}
                       >
                         {e.isActive ? "Active" : "Suspended"}
@@ -1340,7 +1340,7 @@ function ModerationPanel() {
                       {e.body}
                     </p>
                     {e.urls.length > 0 && (
-                      <p className="mt-1.5 text-[11px] text-derma-700 flex flex-wrap gap-x-2 gap-y-0.5">
+                      <p className="mt-1.5 text-[11px] text-derma-950 flex flex-wrap gap-x-2 gap-y-0.5 font-semibold">
                         <span className="font-semibold uppercase tracking-wide">Links:</span>
                         {e.urls.map((u) => (
                           <span key={u} className="font-mono break-all">

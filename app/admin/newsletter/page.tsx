@@ -271,7 +271,7 @@ function SubscribersTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
           value={counts?.unsubscribed ?? 0}
         />
         <StatTile
-          icon={<AlertTriangle className="w-4 h-4 text-derma-600" />}
+          icon={<AlertTriangle className="w-4 h-4 text-derma-900 font-semibold" />}
           label="Bounced"
           value={counts?.bounced ?? 0}
         />
@@ -317,7 +317,7 @@ function SubscribersTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
           </div>
         )}
         {error && !isLoading && (
-          <div className="p-10 text-center text-[13px] text-derma-600">
+          <div className="p-10 text-center text-[13px] text-derma-950 font-semibold">
             Failed to load subscribers. {(error as Error).message}
           </div>
         )}
@@ -378,7 +378,7 @@ function SubscribersTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
                   <button
                     type="button"
                     onClick={() => deleteSubscriber(sub.id, sub.email)}
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-derma-600 hover:bg-derma-50"
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-derma-950 hover:bg-derma-200 font-semibold"
                     aria-label={`Delete ${sub.email}`}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -502,7 +502,7 @@ function CampaignsTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
           </div>
         )}
         {error && !isLoading && (
-          <div className="p-10 text-center text-[13px] text-derma-600">
+          <div className="p-10 text-center text-[13px] text-derma-950 font-semibold">
             Failed to load campaigns. {(error as Error).message}
           </div>
         )}
@@ -538,7 +538,7 @@ function CampaignsTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
                         <span className="mx-1.5">·</span>
                         {c.sentCount}/{c.recipientCount} delivered
                         {c.failedCount > 0 && (
-                          <span className="ml-1.5 text-derma-600 font-medium">
+                          <span className="ml-1.5 text-derma-900 font-semibold">
                             · {c.failedCount} failed
                           </span>
                         )}
@@ -575,7 +575,7 @@ function CampaignsTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
                     <button
                       type="button"
                       onClick={() => deleteCampaign(c.id, c.subject)}
-                      className="p-1.5 rounded-lg text-gray-400 hover:text-derma-600 hover:bg-derma-50"
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-derma-950 hover:bg-derma-200 font-semibold"
                       aria-label="Delete draft"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1029,7 +1029,7 @@ function CampaignComposer({ campaignId, onClose, notify }: ComposerProps) {
         ) : (
           <div className="flex-1 px-4 sm:px-5 py-4 space-y-4">
             {isReadOnly && (
-              <div className="rounded-xl border border-derma-200 bg-derma-50 px-3 py-2 text-[12.5px] text-derma-800 flex items-start gap-2">
+              <div className="rounded-xl border border-derma-400 bg-derma-100 px-3 py-2 text-[12.5px] text-derma-900 flex items-start gap-2 font-semibold">
                 <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 <p>
                   This campaign has already been{' '}
@@ -1203,7 +1203,7 @@ function CampaignComposer({ campaignId, onClose, notify }: ComposerProps) {
                   <p className="font-semibold tabular-nums">{campaign.failedCount}</p>
                 </div>
                 {campaign.lastError && (
-                  <p className="col-span-3 text-[11.5px] text-derma-700">
+                  <p className="col-span-3 text-[11.5px] text-derma-900 font-semibold">
                     Last error: {campaign.lastError}
                   </p>
                 )}
@@ -1389,7 +1389,7 @@ function StatusPill({ status }: { status: Subscriber['status'] }) {
       ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20'
       : status === 'unsubscribed'
         ? 'bg-gray-100 text-gray-600 border-gray-200'
-        : 'bg-derma-50 text-derma-700 border-derma-200'
+        : 'bg-derma-100 text-derma-900 border-derma-400 font-semibold'
   return (
     <span
       className={cn(
@@ -1405,9 +1405,9 @@ function StatusPill({ status }: { status: Subscriber['status'] }) {
 function CampaignStatusPill({ status }: { status: CampaignSummary['status'] }) {
   const map = {
     draft: 'bg-gray-100 text-gray-700 border-gray-200',
-    sending: 'bg-derma-50 text-derma-700 border-derma-200',
+    sending: 'bg-derma-100 text-derma-900 border-derma-400 font-semibold',
     sent: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20',
-    failed: 'bg-derma-50 text-derma-700 border-derma-200',
+    failed: 'bg-derma-900 text-white border-derma-900 font-semibold',
   } as const
   return (
     <span

@@ -270,7 +270,7 @@ function PaymentOption({
       </span>
       <span className="block text-[12px] leading-snug tracking-tight text-gray-600">{detail}</span>
       {warning ? (
-        <span className="block text-[12px] font-medium leading-snug text-derma-700">{warning}</span>
+        <span className="block text-[12px] font-semibold leading-snug text-derma-950">{warning}</span>
       ) : null}
     </label>
   )

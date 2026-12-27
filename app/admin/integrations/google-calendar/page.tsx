@@ -282,7 +282,7 @@ export default function GoogleCalendarAdminPage() {
                   Last sync {formatRelative(data.lastSyncedAt)}
                 </p>
                 {data.lastError && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-derma-200 bg-derma-50 px-2.5 py-1 text-[11.5px] font-medium text-derma-800">
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-derma-400 bg-derma-100 px-2.5 py-1 text-[11.5px] font-semibold text-derma-900">
                     <AlertTriangle className="h-3 w-3" />
                     {data.lastError}
                   </p>
@@ -302,7 +302,7 @@ export default function GoogleCalendarAdminPage() {
                 type="button"
                 onClick={handleDisconnect}
                 disabled={disconnecting}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:border-derma-300 hover:text-derma-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:border-derma-500 hover:text-derma-950 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {disconnecting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

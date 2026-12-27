@@ -54,7 +54,7 @@ interface Pagination {
 // completed and in-progress states, soft emerald for approved, amber for
 // pending, and neutral gray for rejected.
 const statusColors: Record<string, string> = {
-  pending: 'bg-derma-50 text-derma-700 border-derma-200',
+  pending: 'bg-derma-100 text-derma-900 border-derma-400 font-semibold',
   processing: 'bg-[#7B2D8E]/8 text-[#7B2D8E] border-[#7B2D8E]/20',
   approved: 'bg-gray-50 text-gray-700 border-gray-200',
   rejected: 'bg-gray-100 text-gray-600 border-gray-200',

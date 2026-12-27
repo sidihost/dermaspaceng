@@ -183,7 +183,7 @@ export default function StaffAppointmentDetailPage({
           <ArrowLeft className="h-4 w-4" />
           Back to appointments
         </Link>
-        <div className="rounded-2xl border border-derma-100 bg-derma-50 p-5 text-sm text-derma-900">
+        <div className="rounded-2xl border border-derma-500 bg-derma-200 p-5 text-sm text-derma-950 font-semibold">
           We couldn&apos;t load this booking. It may have been moved or
           you might not have access.
         </div>
@@ -269,8 +269,8 @@ export default function StaffAppointmentDetailPage({
                     : booking.status === "completed"
                       ? "bg-[#7B2D8E] text-white ring-[#7B2D8E]"
                       : booking.status === "cancelled" || booking.status === "no_show"
-                        ? "bg-derma-50 text-derma-700 ring-derma-200"
-                        : "bg-derma-50 text-derma-700 ring-derma-200"
+                        ? "bg-derma-200 text-derma-950 ring-derma-500 font-semibold"
+                        : "bg-derma-100 text-derma-900 ring-derma-400 font-semibold"
                 }`}
               >
                 <span
@@ -514,7 +514,7 @@ export default function StaffAppointmentDetailPage({
                   onClick={() => setNoShowOpen(true)}
                   disabled={updating}
                   variant="outline"
-                  className="w-full justify-start gap-2 border-derma-300 text-derma-800 hover:bg-derma-50"
+                  className="w-full justify-start gap-2 border-derma-400 text-derma-900 hover:bg-derma-100 font-semibold"
                 >
                   <Ban className="w-4 h-4" />
                   Mark no-show
@@ -526,7 +526,7 @@ export default function StaffAppointmentDetailPage({
                   }}
                   disabled={updating}
                   variant="outline"
-                  className="w-full justify-start gap-2 border-derma-300 text-derma-800 hover:bg-derma-50"
+                  className="w-full justify-start gap-2 border-derma-500 text-derma-950 hover:bg-derma-200 font-semibold"
                 >
                   <XCircle className="w-4 h-4" />
                   Cancel booking
@@ -779,8 +779,8 @@ function CustomerReviewCard({ review }: { review: StaffReview }) {
             </>
           ) : (
             <>
-              <ThumbsDown className="h-3.5 w-3.5 text-derma-600" />
-              <span className="text-derma-700">Would not recommend</span>
+              <ThumbsDown className="h-3.5 w-3.5 text-derma-950 font-semibold" />
+              <span className="text-derma-950 font-semibold">Would not recommend</span>
             </>
           )}
         </p>

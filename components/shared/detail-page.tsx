@@ -61,7 +61,7 @@ export function DetailSteps({ steps, label }: { steps: DetailStep[]; label: stri
                 <span aria-hidden className={`absolute left-7 right-0 top-[13px] hidden h-0.5 lg:block ${line}`} />
               </>
             )}
-            <span aria-hidden className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${step.state === 'done' ? 'bg-primary text-white' : step.state === 'stopped' ? 'bg-derma-600 text-white' : 'border-2 border-gray-200 bg-white'}`}>
+            <span aria-hidden className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${step.state === 'done' ? 'bg-primary text-white' : step.state === 'stopped' ? 'bg-derma-900 text-white' : 'border-2 border-gray-200 bg-white'}`}>
               {step.state === 'done' ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : step.state === 'stopped' ? <X className="h-3.5 w-3.5" strokeWidth={3} /> : <span className="h-1.5 w-1.5 rounded-full bg-gray-300" />}
             </span>
             <div className="min-w-0 lg:mt-2">

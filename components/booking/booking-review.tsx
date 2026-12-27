@@ -168,7 +168,7 @@ export function BookingReviewSection({
               </>
             ) : (
               <>
-                <ThumbsDown className="h-3.5 w-3.5 text-derma-600" />
+                <ThumbsDown className="h-3.5 w-3.5 text-derma-950 font-semibold" />
                 You wouldn&apos;t recommend us yet — we hear you.
               </>
             )}
@@ -341,7 +341,7 @@ function ReviewForm({
         </fieldset>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-xl bg-derma-50 p-3 text-[12px] text-derma-700">
+          <div className="flex items-start gap-2 rounded-xl bg-derma-200 p-3 text-[12px] text-derma-950 font-semibold">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -499,7 +499,7 @@ function RecBtn({
   const activeCls =
     tone === 'positive'
       ? 'bg-gray-50 border-gray-200 text-gray-800'
-      : 'bg-derma-50 border-derma-200 text-derma-800'
+      : 'bg-derma-200 border-derma-500 text-derma-950 font-semibold'
   return (
     <button
       type="button"

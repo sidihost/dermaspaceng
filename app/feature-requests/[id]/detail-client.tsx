@@ -68,9 +68,9 @@ const STATUS_META: Record<
   open: { label: 'Open', dot: 'bg-gray-400', text: 'text-gray-600', bg: 'bg-gray-100' },
   under_review: { label: 'Under review', dot: 'bg-[#7B2D8E]', text: 'text-[#7B2D8E]', bg: 'bg-[#7B2D8E]/10' },
   planned: { label: 'Planned', dot: 'bg-derma-500', text: 'text-derma-700', bg: 'bg-derma-50' },
-  in_progress: { label: 'In progress', dot: 'bg-derma-500', text: 'text-derma-700', bg: 'bg-derma-50' },
+  in_progress: { label: 'In progress', dot: 'bg-derma-1000', text: 'text-derma-900 font-semibold', bg: 'bg-derma-100' },
   shipped: { label: 'Shipped', dot: 'bg-gray-500', text: 'text-gray-700', bg: 'bg-gray-50' },
-  declined: { label: 'Declined', dot: 'bg-derma-400', text: 'text-derma-700', bg: 'bg-derma-50' },
+  declined: { label: 'Declined', dot: 'bg-derma-600', text: 'text-derma-950 font-semibold', bg: 'bg-derma-200' },
 }
 
 // The happy-path pipeline (declined is a terminal off-ramp handled
@@ -362,9 +362,9 @@ function Timeline({ status }: { status: string }) {
   // Declined ideas get their own single-line treatment.
   if (status === 'declined') {
     return (
-      <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-derma-100 bg-derma-50 px-3.5 py-3">
-        <span className="w-2 h-2 rounded-full bg-derma-400" aria-hidden />
-        <p className="text-[13px] font-medium text-derma-700">
+      <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-derma-500 bg-derma-200 px-3.5 py-3">
+        <span className="w-2 h-2 rounded-full bg-derma-600" aria-hidden />
+        <p className="text-[13px] font-semibold text-derma-950">
           Not planned right now
         </p>
       </div>

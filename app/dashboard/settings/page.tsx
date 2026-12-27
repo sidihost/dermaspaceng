@@ -2029,7 +2029,7 @@ function SettingsPageContent() {
                             </div>
                             <button
                               onClick={() => setPasskeyToDelete({ id: passkey.id, name: passkey.name })}
-                              className="p-1.5 sm:p-2 text-gray-400 hover:text-derma-600 transition-colors flex-shrink-0"
+                              className="p-1.5 sm:p-2 text-gray-400 hover:text-derma-950 transition-colors flex-shrink-0 font-semibold"
                               aria-label={`Delete passkey ${passkey.name}`}
                             >
                               <Trash2 className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -2138,7 +2138,7 @@ function SettingsPageContent() {
                           </div>
                           <button
                             onClick={() => setShowDisable2FA(true)}
-                            className="text-xs sm:text-sm text-derma-600 hover:text-derma-700 font-medium"
+                            className="text-xs sm:text-sm text-derma-950 hover:text-derma-950 font-semibold"
                           >
                             Disable
                           </button>
@@ -2292,7 +2292,7 @@ function SettingsPageContent() {
                             <button
                               onClick={handleDisable2FA}
                               disabled={twoFALoading || disableCode.length !== 6}
-                              className="flex-1 py-3 bg-derma-600 text-white text-sm font-medium rounded-xl hover:bg-derma-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                              className="flex-1 py-3 bg-derma-900 text-white text-sm font-medium rounded-xl hover:bg-derma-950 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                             >
                               {twoFALoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                               {twoFALoading ? 'Disabling...' : 'Disable 2FA'}

@@ -63,7 +63,7 @@ const feedbackCategories = [
 const experienceOptions = [
   { id: 'positive', label: 'Positive', icon: ThumbsUp, color: 'text-gray-600 bg-gray-50 border-gray-200' },
   { id: 'neutral', label: 'Neutral', icon: Meh, color: 'text-gray-600 bg-gray-50 border-gray-200' },
-  { id: 'negative', label: 'Negative', icon: ThumbsDown, color: 'text-derma-500 bg-derma-50 border-derma-200' },
+  { id: 'negative', label: 'Negative', icon: ThumbsDown, color: 'text-derma-500 bg-derma-200 border-derma-500' },
 ]
 
 // Suspense wrapper — `useSearchParams` requires it during static
@@ -469,7 +469,7 @@ function FeedbackPageInner() {
               {submitError && (
                 <p
                   role="status"
-                  className="mt-5 text-sm text-derma-600 bg-derma-50 border border-derma-100 rounded-lg px-3 py-2.5"
+                  className="mt-5 text-sm text-derma-950 bg-derma-200 border border-derma-500 rounded-lg px-3 py-2.5 font-semibold"
                 >
                   {submitError}
                 </p>

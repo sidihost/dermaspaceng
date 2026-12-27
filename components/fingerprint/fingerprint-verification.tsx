@@ -36,7 +36,7 @@ function StatusPill({ state }: { state: CheckState }) {
   const styles: Record<CheckState, string> = {
     loading: 'border-[#7B2D8E]/20 bg-[#7B2D8E]/10 text-[#7B2D8E]',
     ready: 'border-[#5A1D6A]/25 bg-[#5A1D6A]/10 text-[#5A1D6A]',
-    error: 'border-derma-200 bg-derma-50 text-derma-700',
+    error: 'border-derma-500 bg-derma-200 text-derma-950 font-semibold',
   }
   const labels: Record<CheckState, string> = {
     loading: 'Identifying visitor',
@@ -193,13 +193,13 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
             </div>
 
             {error ? (
-              <div className="mt-6 rounded-xl border border-derma-200 bg-derma-50 p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold text-derma-700">
+              <div className="mt-6 rounded-xl border border-derma-500 bg-derma-200 p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-derma-950">
                   <AlertCircle className="h-4 w-4" aria-hidden="true" />
                   The agent could not identify this browser
                 </p>
-                <p className="mt-2 break-words text-sm leading-6 text-derma-700">{error.message}</p>
-                <p className="mt-2 text-sm leading-6 text-derma-700">
+                <p className="mt-2 break-words text-sm leading-6 text-derma-950 font-semibold">{error.message}</p>
+                <p className="mt-2 text-sm leading-6 text-derma-950 font-semibold">
                   Check that {hostname} is reachable, the public API key is active, and the custom
                   subdomain is configured for the {regionLabel} region.
                 </p>

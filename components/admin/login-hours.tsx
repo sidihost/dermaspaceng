@@ -75,7 +75,7 @@ export function LoginHours({ hours, stats }: { hours: LoginHour[]; stats: LoginS
                 )}
                 style={{ '--i': i, height: total ? `${8 + (92 * total) / peak}%` : '4px' } as CSSProperties}
               >
-                {b.failed > 0 && <span className="bg-[#7B2D8E]" style={{ flexGrow: b.failed }} />}
+                {b.failed > 0 && <span className="bg-[#2C0D34]" style={{ flexGrow: b.failed }} />}
                 {b.signins > 0 && <span className="bg-[#7B2D8E]" style={{ flexGrow: b.signins }} />}
                 {total === 0 && <span className="flex-1 bg-[#EFE6F2]" />}
               </span>

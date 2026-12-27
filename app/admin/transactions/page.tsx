@@ -258,9 +258,9 @@ export default function AdminTransactionsPage() {
       case 'completed':
         return 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20'
       case 'pending':
-        return 'bg-derma-50 text-derma-700 border-derma-200'
+        return 'bg-derma-100 text-derma-900 border-derma-400 font-semibold'
       case 'failed':
-        return 'bg-derma-50 text-derma-700 border-derma-200'
+        return 'bg-derma-200 text-derma-950 border-derma-500 font-semibold'
       case 'cancelled':
         return 'bg-gray-50 text-gray-700 border-gray-200'
       default:
@@ -397,14 +397,14 @@ export default function AdminTransactionsPage() {
             label="Pending"
             value={stats.formattedPendingAmount}
             icon={Clock}
-            tint="bg-derma-100 text-derma-600"
+            tint="bg-derma-200 text-derma-900 font-semibold"
             delay={0.1}
           />
           <KpiTile
             label="Failed"
             value={String(stats.failedCount)}
             icon={XCircle}
-            tint="bg-derma-100 text-derma-600"
+            tint="bg-derma-200 text-derma-950 font-semibold"
             delay={0.15}
           />
         </div>

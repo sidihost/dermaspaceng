@@ -151,7 +151,7 @@ export default function SavedPage() {
                               onClick={() => handleRemove(fav)}
                               disabled={busyKey === key}
                               aria-label={`Remove ${fav.label || 'item'} from saved`}
-                              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 transition-colors hover:border-derma-200 hover:bg-derma-50 hover:text-derma-600 disabled:opacity-60"
+                              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 transition-colors hover:border-derma-500 hover:bg-derma-200 hover:text-derma-950 disabled:opacity-60 font-semibold"
                             >
                               {busyKey === key ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -94,7 +94,7 @@ function ExpiredScreen() {
   return (
     <main className="min-h-[80vh] grid place-items-center px-4 py-12 bg-[#FBF9FC]">
       <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-7 sm:p-8 text-center">
-        <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full bg-derma-50 text-derma-600">
+        <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full bg-derma-100 text-derma-900 font-semibold">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
         </div>
         <h1 className="text-[19px] font-semibold tracking-tight text-gray-900">

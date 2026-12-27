@@ -161,7 +161,7 @@ export default function FeatureFlagsPage() {
 
   const statusMeta: Record<Visibility, { label: string; className: string }> = {
     on: { label: 'Everyone', className: 'text-[#7B2D8E]' },
-    preview: { label: 'Admins only', className: 'text-derma-600' },
+    preview: { label: 'Admins only', className: 'text-derma-900 font-semibold' },
     off: { label: 'Off', className: 'text-gray-400' },
   }
 
@@ -187,7 +187,7 @@ export default function FeatureFlagsPage() {
             {previewCount > 0 && (
               <>
                 {' · '}
-                <span className="text-derma-600 font-semibold">{previewCount}</span> in preview
+                <span className="text-derma-900 font-semibold">{previewCount}</span> in preview
               </>
             )}
           </span>
@@ -195,15 +195,15 @@ export default function FeatureFlagsPage() {
       </header>
 
       {/* Explainer for the "Admin only" state so the team knows what it does. */}
-      <div className="flex items-start gap-3 rounded-2xl border border-derma-200 bg-derma-50/60 px-4 py-3">
-        <span className="w-9 h-9 rounded-lg bg-derma-100 flex items-center justify-center flex-shrink-0">
-          <Users className="w-4 h-4 text-derma-600" aria-hidden />
+      <div className="flex items-start gap-3 rounded-2xl border border-derma-400 bg-derma-100/60 px-4 py-3">
+        <span className="w-9 h-9 rounded-lg bg-derma-200 flex items-center justify-center flex-shrink-0">
+          <Users className="w-4 h-4 text-derma-900 font-semibold" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-derma-900 leading-tight">
             &ldquo;Admin only&rdquo; is your testing mode
           </p>
-          <p className="text-[12px] text-derma-800/90 mt-0.5 leading-relaxed">
+          <p className="text-[12px] text-derma-900/90 mt-0.5 leading-relaxed font-semibold">
             Set a feature to <span className="font-medium">Admin only</span> to test it end-to-end
             while regular users still see the &ldquo;unavailable&rdquo; screen. Flip it to{' '}
             <span className="font-medium">Everyone</span> when you&apos;re ready to launch.
@@ -350,7 +350,7 @@ export default function FeatureFlagsPage() {
                               ? opt.value === 'off'
                                 ? 'bg-white text-gray-700'
                                 : opt.value === 'preview'
-                                  ? 'bg-white text-derma-600'
+                                  ? 'bg-white text-derma-900 font-semibold'
                                   : 'bg-white text-[#7B2D8E]'
                               : 'text-gray-500 hover:text-gray-900'
                           }`}

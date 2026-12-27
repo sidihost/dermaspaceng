@@ -37,3 +37,10 @@ Run `npx --yes tsx@4.21.0 --test tests/brand-palette.test.ts` to check interface
 utilities, the brand anchors, lightness ordering, common AA text/background
 pairings, destructive foreground tokens and first-party email alert colours.
 The narrow parallel-work exclusions can be removed after the other PRs land.
+
+## Non-colour severity cues
+
+Negative/error surfaces use a stronger plum tint, deep text and semibold weight;
+destructive filled actions use deep plum. Existing alert/delete icons remain.
+Failed/overdue payment chips use solid deep plum with white semibold text,
+paid stays pale, and cancelled/refunded outcomes are struck through.

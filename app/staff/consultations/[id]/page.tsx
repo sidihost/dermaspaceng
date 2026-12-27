@@ -173,7 +173,7 @@ export default function StaffConsultationDetailPage({
           <ArrowLeft className="h-4 w-4" />
           Back to consultations
         </Link>
-        <div className="rounded-2xl border border-derma-100 bg-derma-50 p-5 text-sm text-derma-900">
+        <div className="rounded-2xl border border-derma-500 bg-derma-200 p-5 text-sm text-derma-950 font-semibold">
           We couldn&apos;t load this consultation. It may have been removed
           or you may not have access.
         </div>

@@ -268,7 +268,7 @@ export default function UsersPage() {
           className={
             resendFeedback.kind === 'success'
               ? 'flex items-start gap-3 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/5 p-3.5 text-sm text-[#5A1D6A]'
-              : 'flex items-start gap-3 rounded-xl border border-derma-200 bg-derma-50 p-3.5 text-sm text-derma-700'
+              : 'flex items-start gap-3 rounded-xl border border-derma-500 bg-derma-200 p-3.5 text-sm text-derma-950 font-semibold'
           }
         >
           {resendFeedback.kind === 'success' ? (
@@ -407,7 +407,7 @@ export default function UsersPage() {
                             {user.email_verified ? (
                               <MailCheck className="w-3 h-3 text-[#7B2D8E]" />
                             ) : (
-                              <MailWarning className="w-3 h-3 text-derma-600" />
+                              <MailWarning className="w-3 h-3 text-derma-900 font-semibold" />
                             )}
                             <span>{user.email_verified ? 'Email verified' : 'Email unverified'}</span>
                           </div>

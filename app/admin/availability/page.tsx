@@ -319,7 +319,7 @@ function LocationEditor({
             Slot preview
           </p>
           {slotPreview.length === 0 ? (
-            <p className="text-xs text-derma-600 inline-flex items-center gap-1">
+            <p className="text-xs text-derma-950 inline-flex items-center gap-1 font-semibold">
               <AlertCircle className="h-3.5 w-3.5" />
               Closing time must be after opening time.
             </p>
@@ -343,7 +343,7 @@ function LocationEditor({
         </div>
 
         {error && (
-          <p className="text-xs text-derma-600 inline-flex items-center gap-1">
+          <p className="text-xs text-derma-950 inline-flex items-center gap-1 font-semibold">
             <AlertCircle className="h-3.5 w-3.5" /> {error}
           </p>
         )}

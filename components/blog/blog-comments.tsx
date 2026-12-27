@@ -517,15 +517,15 @@ function ComposeBox({
         {/* Suspension banner — shown when the spam detector has just
             taken action against this account. */}
         {suspended ? (
-          <div className="mt-2 rounded-xl border border-derma-200 bg-derma-50 px-3 py-2.5 flex items-start gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-derma-100 flex items-center justify-center flex-shrink-0">
-              <ShieldAlert className="w-4 h-4 text-derma-700" aria-hidden />
+          <div className="mt-2 rounded-xl border border-derma-500 bg-derma-200 px-3 py-2.5 flex items-start gap-2.5">
+            <span className="w-7 h-7 rounded-lg bg-derma-200 flex items-center justify-center flex-shrink-0">
+              <ShieldAlert className="w-4 h-4 text-derma-950 font-semibold" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] font-semibold text-derma-900 leading-tight">
+              <p className="text-[12.5px] font-semibold text-derma-950 leading-tight">
                 Account suspended
               </p>
-              <p className="text-[11.5px] text-derma-800 mt-0.5 leading-relaxed">
+              <p className="text-[11.5px] text-derma-950 mt-0.5 leading-relaxed font-semibold">
                 External links aren&apos;t allowed in comments. Your account has been
                 suspended pending review. Contact{' '}
                 <a
@@ -539,7 +539,7 @@ function ComposeBox({
             </div>
           </div>
         ) : error ? (
-          <p className="mt-1.5 text-[11.5px] text-derma-600">{error}</p>
+          <p className="mt-1.5 text-[11.5px] text-derma-950 font-semibold">{error}</p>
         ) : null}
       </div>
     </div>
@@ -812,7 +812,7 @@ function CommentRow({
                 type="button"
                 onClick={() => setConfirmOpen(true)}
                 disabled={deleting}
-                className="inline-flex items-center gap-1 text-gray-400 hover:text-derma-600 transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-gray-400 hover:text-derma-950 transition-colors disabled:opacity-50 font-semibold"
               >
                 <Trash2 className="w-3 h-3" aria-hidden />
                 {deleting ? 'Deleting…' : 'Delete'}

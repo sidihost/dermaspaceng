@@ -245,7 +245,7 @@ export default function ConfigurePluginPage() {
         </div>
       ) : error && !catalogEntry ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-8 space-y-4">
-          <div className="flex items-center gap-2.5 text-derma-700 text-sm font-semibold">
+          <div className="flex items-center gap-2.5 text-derma-950 text-sm font-semibold">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>Plugin not found</span>
           </div>
@@ -360,7 +360,7 @@ export default function ConfigurePluginPage() {
                 {formError && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-derma-200 bg-derma-50 px-4 py-3 text-xs text-derma-700 flex items-center gap-2"
+                    className="rounded-xl border border-derma-500 bg-derma-200 px-4 py-3 text-xs text-derma-950 flex items-center gap-2 font-semibold"
                   >
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     <span>{formError}</span>
@@ -556,7 +556,7 @@ export default function ConfigurePluginPage() {
 
           {/* ── Inline Danger Zone (Zero Popups) ───────────────────── */}
           {plugin && (
-            <section className="rounded-2xl border border-derma-200 bg-white p-6 space-y-4">
+            <section className="rounded-2xl border border-derma-500 bg-white p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-sm font-semibold text-gray-900">
@@ -571,7 +571,7 @@ export default function ConfigurePluginPage() {
                   <button
                     type="button"
                     onClick={() => setConfirmUninstall(true)}
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-derma-200 bg-derma-50 text-derma-700 text-xs font-semibold hover:bg-derma-100 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-derma-500 bg-derma-200 text-derma-950 text-xs font-semibold hover:bg-derma-200 transition-colors whitespace-nowrap"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden />
                     Uninstall Plugin
@@ -590,7 +590,7 @@ export default function ConfigurePluginPage() {
                       type="button"
                       disabled={uninstalling}
                       onClick={handleUninstall}
-                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-derma-600 text-white text-xs font-semibold hover:bg-derma-700 disabled:opacity-60 transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-derma-900 text-white text-xs font-semibold hover:bg-derma-950 disabled:opacity-60 transition-colors whitespace-nowrap"
                     >
                       {uninstalling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       Confirm Uninstall

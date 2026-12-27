@@ -49,8 +49,8 @@ const variantTheme: Record<Banner['variant'], { bg: string; text: string; border
   info:    { bg: 'bg-[#7B2D8E]/5',  text: 'text-[#7B2D8E]', border: 'border-[#7B2D8E]/20', label: 'Info' },
   promo:   { bg: 'bg-[#7B2D8E]',    text: 'text-white',     border: 'border-[#7B2D8E]',    label: 'Promo' },
   success: { bg: 'bg-gray-50',   text: 'text-gray-700', border: 'border-gray-100', label: 'Success' },
-  warning: { bg: 'bg-derma-50',     text: 'text-derma-800', border: 'border-derma-100',   label: 'Warning' },
-  danger:  { bg: 'bg-derma-50',      text: 'text-derma-700',  border: 'border-derma-100',    label: 'Danger' },
+  warning: { bg: 'bg-derma-100',     text: 'text-derma-900 font-semibold', border: 'border-derma-400',   label: 'Warning' },
+  danger:  { bg: 'bg-derma-200',      text: 'text-derma-950 font-semibold',  border: 'border-derma-500',    label: 'Danger' },
 }
 
 export default function BannersPage() {
@@ -212,7 +212,7 @@ function BannerRow({
           </button>
           <button
             onClick={onDelete}
-            className="h-8 w-8 rounded-md text-gray-500 hover:bg-derma-50 hover:text-derma-600 inline-flex items-center justify-center"
+            className="h-8 w-8 rounded-md text-gray-500 hover:bg-derma-200 hover:text-derma-950 inline-flex items-center justify-center font-semibold"
             aria-label="Delete"
           >
             <Trash2 className="w-4 h-4" />

@@ -127,14 +127,14 @@ export function TransactionList({
       case 'pending':
         return {
           label: 'Pending',
-          icon: <Clock className="h-3.5 w-3.5 text-derma-600" />,
-          textColor: 'text-derma-700',
+          icon: <Clock className="h-3.5 w-3.5 text-derma-900 font-semibold" />,
+          textColor: 'text-derma-900 font-semibold',
         }
       case 'failed':
         return {
           label: 'Failed',
-          icon: <XCircle className="h-3.5 w-3.5 text-derma-600" />,
-          textColor: 'text-derma-600',
+          icon: <XCircle className="h-3.5 w-3.5 text-derma-950 font-semibold" />,
+          textColor: 'text-derma-950 font-semibold',
         }
       case 'cancelled':
         return {

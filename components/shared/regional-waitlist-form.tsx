@@ -121,7 +121,7 @@ export function RegionalWaitlistForm({
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-derma-200 bg-derma-50 px-3 py-2 text-xs text-derma-700 flex items-center gap-2"
+          className="rounded-lg border border-derma-500 bg-derma-200 px-3 py-2 text-xs text-derma-950 flex items-center gap-2 font-semibold"
         >
           <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           <span>{error}</span>

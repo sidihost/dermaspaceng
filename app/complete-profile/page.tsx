@@ -451,7 +451,7 @@ export default function CompleteProfilePage() {
           ) : null}
 
           {submitError ? (
-            <p className="mt-3 rounded-xl bg-derma-50 px-3 py-2 text-[12px] text-derma-700">
+            <p className="mt-3 rounded-xl bg-derma-200 px-3 py-2 text-[12px] text-derma-950 font-semibold">
               {submitError}
             </p>
           ) : null}
@@ -826,7 +826,7 @@ function UsernameStep({
               available === true
                 ? 'font-medium text-[#7B2D8E]'
                 : available === false
-                ? 'text-derma-600'
+                ? 'text-derma-950 font-semibold'
                 : 'text-gray-500',
             ].join(' ')}
           >

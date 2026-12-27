@@ -326,7 +326,7 @@ export default function TransactionsContent() {
           {/* List */}
           <div className="mt-6">
             {error ? (
-              <div className="rounded-2xl border border-derma-100 bg-derma-50/40 p-5 text-sm text-derma-700">
+              <div className="rounded-2xl border border-derma-500 bg-derma-200/40 p-5 text-sm text-derma-950 font-semibold">
                 We couldn&apos;t load your transactions. Refresh the page or
                 try again in a moment.
               </div>

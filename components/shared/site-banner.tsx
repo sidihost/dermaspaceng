@@ -81,8 +81,8 @@ const VARIANT_STYLES: Record<string, string> = {
   info:    'bg-[#7B2D8E] text-white',
   promo:   'bg-[#7B2D8E] text-white',
   success: 'bg-gray-600 text-white',
-  warning: 'bg-derma-500 text-gray-900',
-  danger:  'bg-derma-600 text-white',
+  warning: 'bg-derma-1000 text-gray-900',
+  danger:  'bg-derma-900 text-white',
 }
 
 export function SiteBanner({ scope = 'site' }: { scope?: 'site' | 'dashboard' | 'admin' }) {

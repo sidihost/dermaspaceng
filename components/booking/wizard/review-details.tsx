@@ -118,7 +118,7 @@ export function ReviewDetails({
             />
           </div>
           {emailWrong ? (
-            <p id={`${ids}-email-error`} role="alert" className="mt-1.5 text-[12px] font-medium text-derma-700">
+            <p id={`${ids}-email-error`} role="alert" className="mt-1.5 text-[12px] font-semibold text-derma-950">
               Please check the email address.
             </p>
           ) : null}
