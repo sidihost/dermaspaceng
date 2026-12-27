@@ -29,11 +29,9 @@ import SignInModal from '@/components/auth/signin-modal'
 // old tall hero or its "Choose your perfect time" subtitle — the
 // wizard progress directly below already labels the user's step.
 import {
-  ArrowLeft,
   ArrowRight,
   Loader2,
   AlertCircle,
-  CalendarDays,
   RotateCcw,
   X,
 } from 'lucide-react'
@@ -41,12 +39,12 @@ import {
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
 import {
-  latticePattern,
-  Rosette,
-  scallopEdge,
-} from '@/components/membership/membership-ornaments'
-
-import { WizardProgress } from '@/components/booking/wizard/progress'
+  ALL_STEPS,
+  BookingTitle,
+  WizardCard,
+  WizardActions,
+  useBookingLocations,
+} from '@/components/booking/wizard/booking-frame'
 import { bookingToolsRef } from '@/components/booking/booking-tools'
 import { contactIsReady } from '@/components/booking/wizard/review-details'
 import { LocationStep } from '@/components/booking/wizard/location-step'
@@ -58,7 +56,6 @@ import {
   type BookingRecurrence,
 } from '@/components/booking/wizard/review-step'
 import type {
-  WizardLocation,
   WizardServiceChoice,
 } from '@/components/booking/wizard/types'
 import {
@@ -72,13 +69,6 @@ import { SERVICES_CATALOG, type CatalogCategory } from '@/lib/services-catalog'
 import { resolvePreferredLocationId } from '@/lib/location-pref'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
-
-const ALL_STEPS = [
-  { key: 'location', label: 'Location' },
-  { key: 'services', label: 'Services' },
-  { key: 'datetime', label: 'Date & Time' },
-  { key: 'review', label: 'Review' },
-] as const
 
 type StepKey = (typeof ALL_STEPS)[number]['key']
 
@@ -124,13 +114,7 @@ export default function BookingClient() {
   // `?initiate=fail` re-renders won't re-fetch. We revalidate on
   // focus/reconnect so admin edits to clinic hours or new locations
   // surface the next time the customer brings the tab forward.
-  const { data: locationsData, isLoading: locationsLoading } = useSWR<{
-    locations: WizardLocation[]
-  }>('/api/bookings/locations', fetcher, {
-    revalidateOnFocus: true,
-    revalidateOnReconnect: true,
-  })
-  const locations = locationsData?.locations ?? []
+  const { locations, locationsLoading } = useBookingLocations()
 
   // Subscribe to the catalog in the orchestrator (separate from the
   // copy ServicesStep renders against) so we can reconcile saved
@@ -464,7 +448,7 @@ export default function BookingClient() {
   // (no preference saved, or saved clinic disappeared in admin) or
   // (b) the user explicitly tapped "change" on the chip.
   const [forceLocationStep, setForceLocationStep] = useState(false)
-  const STEPS = useMemo(() => {
+  const STEPS = useMemo<ReadonlyArray<(typeof ALL_STEPS)[number]>>(() => {
     const skip =
       !forceLocationStep &&
       Boolean(preferredLocationId) &&
@@ -472,7 +456,7 @@ export default function BookingClient() {
       locationId === preferredLocationId
     return skip
       ? ALL_STEPS.filter((s) => s.key !== 'location')
-      : (ALL_STEPS as unknown as Array<{ key: StepKey; label: string }>)
+      : ALL_STEPS
   }, [forceLocationStep, preferredLocationId, locationId])
 
   const stepIndex = STEPS.findIndex((s) => s.key === step)
@@ -626,68 +610,7 @@ export default function BookingClient() {
     <main className="bg-gray-50">
       <Header />
 
-      {/* ----------------------------------------------------------
-          Booking hero — same slim height (`py-2.5 sm:py-3`) and the
-          same 15px / 16px title as before. Decoration only, flat and
-          on the brand palette, reusing the membership ornaments the
-          owner already approved:
-
-          • Diamond lattice tiled across the purple bar.
-          • Two big rosettes cropped at the left and right edges.
-          • Diamond-and-hairline rule either side of the title (now on
-            phones too, shorter).
-          • Scalloped bottom edge in the page grey so the bar melts
-            into the wizard below.
-
-          No gradients, no shadows, no sparkle / zap shapes. */}
-      <section
-        className="relative overflow-hidden bg-[#7B2D8E] text-white"
-        style={latticePattern('#FFFFFF', 0.16, 24)}
-        aria-labelledby="booking-hero-title"
-      >
-        <Rosette
-          opacity={0.3}
-          className="pointer-events-none absolute -left-16 top-1/2 h-32 w-32 -translate-y-1/2 sm:left-[6%] sm:h-40 sm:w-40"
-        />
-        <Rosette
-          opacity={0.3}
-          className="pointer-events-none absolute -right-16 top-1/2 h-32 w-32 -translate-y-1/2 sm:right-[6%] sm:h-40 sm:w-40"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/15"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5"
-          style={scallopEdge('#F9FAFB', 12)}
-        />
-        <div className="relative mx-auto flex max-w-3xl items-center justify-center gap-2 px-4 py-2.5 sm:gap-2.5 sm:py-3">
-          <span aria-hidden className="h-px w-5 bg-white/40 sm:w-16" />
-          <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-white/70" />
-          {/* Glyph disc — solid white with a purple glyph so it reads
-              as a seal. Same 20px size, so the bar height never
-              changes. */}
-          <span
-            aria-hidden
-            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#7B2D8E] ring-1 ring-white/40 ring-offset-1 ring-offset-[#7B2D8E]"
-          >
-            <CalendarDays
-              aria-hidden
-              className="h-3 w-3"
-              strokeWidth={2.5}
-            />
-          </span>
-          <h1
-            id="booking-hero-title"
-            className="text-[15px] font-semibold leading-tight tracking-[0.02em] text-balance sm:text-base"
-          >
-            Book an appointment
-          </h1>
-          <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-white/70" />
-          <span aria-hidden className="h-px w-5 bg-white/40 sm:w-16" />
-        </div>
-      </section>
+      <BookingTitle />
 
       <section className="mx-auto max-w-3xl px-3 pt-3 pb-4 sm:px-4 sm:pt-4">
         {/* Resume banner — confirms to the customer that we restored
@@ -702,7 +625,7 @@ export default function BookingClient() {
             className="mb-2 flex items-center gap-2 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.06] px-3 py-2 text-[12.5px] text-[#5A1D6A]"
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">{resumeNotice}</span>
+            <span className="min-w-0 flex-1 break-words">{resumeNotice}</span>
             <button
               type="button"
               onClick={startFresh}
@@ -744,23 +667,11 @@ export default function BookingClient() {
           </div>
         ) : null}
 
-        {/* Flat card — no shadow. The bordered white block on a
-            gray-50 page already gives enough separation from the
-            background; adding `shadow-sm` on top made the card look
-            like it was hovering above the page (which felt
-            "stickered on" against the otherwise calm chrome). Apps
-            like Google's booking flows and the Vercel dashboard
-            keep their step cards completely flat for the same
-            reason — depth comes from the border, not a drop. */}
-        <div
-          ref={cardRef}
-          className="scroll-mt-20 rounded-2xl border border-gray-100 bg-white p-3 sm:rounded-3xl sm:p-5 lg:scroll-mt-28"
+        <WizardCard
+          cardRef={cardRef}
+          steps={STEPS}
+          current={stepIndex < 0 ? 0 : stepIndex}
         >
-          <WizardProgress
-            steps={STEPS as unknown as { key: string; label: string }[]}
-            current={stepIndex < 0 ? 0 : stepIndex}
-          />
-
           {/* Step body: ~16px gap from progress (down from 20). The
               wizard child components handle their own internal
               spacing, so we only own the gap to the progress bar. */}
@@ -770,6 +681,7 @@ export default function BookingClient() {
                 locations={locations}
                 loading={locationsLoading}
                 selectedId={locationId}
+                preferredId={preferredLocationId}
                 onSelect={(id) => {
                   setLocationId(id)
                   // Reset downstream state when location changes — slot
@@ -869,29 +781,12 @@ export default function BookingClient() {
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={goBack}
-              disabled={stepIndex === 0 || submitting}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </button>
-            <span className="ml-auto" />
-            {/* With services selected, Continue travels with the running total. */}
-            {step === 'services' && canAdvance ? null : step !== 'review' ? (
-              <button
-                type="button"
-                onClick={goNext}
-                disabled={!canAdvance}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-40"
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            ) : (
+          <WizardActions
+            onBack={stepIndex <= 0 || submitting ? undefined : goBack}
+            onContinue={canAdvance ? goNext : undefined}
+            showContinue={step !== 'review' && !(step === 'services' && canAdvance)}
+          >
+            {step === 'review' && (
               <button
                 type="button"
                 onClick={onSubmit}
@@ -906,8 +801,8 @@ export default function BookingClient() {
                 {paymentMethod === 'wallet' ? 'Pay with wallet' : 'Pay & confirm'}
               </button>
             )}
-          </div>
-        </div>
+          </WizardActions>
+        </WizardCard>
 
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm font-semibold text-[#7B2D8E]">
           <Link href="/contact" className="inline-flex min-h-11 items-center hover:underline">

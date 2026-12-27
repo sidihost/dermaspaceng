@@ -17,7 +17,7 @@ import { Check } from 'lucide-react'
 // (see screenshot dated 2026-05-04) and lets the user actually read
 // the step they're on.
 export interface WizardProgressProps {
-  steps: { key: string; label: string }[]
+  steps: readonly { key: string; label: string }[]
   current: number // 0-indexed
 }
 

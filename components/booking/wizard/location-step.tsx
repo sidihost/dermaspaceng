@@ -7,6 +7,7 @@ interface LocationStepProps {
   locations: WizardLocation[]
   loading: boolean
   selectedId: string | null
+  preferredId: string | null
   onSelect: (id: string) => void
 }
 
@@ -39,6 +40,7 @@ export function LocationStep({
   locations,
   loading,
   selectedId,
+  preferredId,
   onSelect,
 }: LocationStepProps) {
   if (loading) {
@@ -69,7 +71,7 @@ export function LocationStep({
     // density as the Google Pay merchant picker / Vercel project
     // selector list.
     <div className="space-y-2">
-      {selectedId && (
+      {selectedId && selectedId === preferredId && (
         <div className="rounded-lg bg-[#7B2D8E]/5 border border-[#7B2D8E]/15 px-3 py-2">
           <p className="text-xs font-medium text-[#7B2D8E]">
             ✓ Based on your preference
@@ -82,6 +84,7 @@ export function LocationStep({
           <button
             key={loc.id}
             type="button"
+            aria-pressed={isSelected}
             onClick={() => onSelect(loc.id)}
             className={[
               'group relative flex w-full gap-3 rounded-2xl border p-3 text-left transition-all',
@@ -101,7 +104,7 @@ export function LocationStep({
             </span>
             <div className="min-w-0 flex-1">
               <p className="pr-7 text-sm font-semibold text-gray-900">{loc.name}</p>
-              <p className="mt-0.5 text-[12px] text-gray-500 line-clamp-2">{loc.address}</p>
+              <p className="mt-0.5 text-[12px] text-gray-500 break-words">{loc.address}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" aria-hidden="true" />

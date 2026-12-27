@@ -121,9 +121,9 @@ const treatments = [
     title: 'Laser Hair Removal',
     copy: 'Long-lasting hair reduction for women and men.',
     from: '20,000',
-    image: '/images/laser/hair-removal-arm.jpg',
-    alt: 'Therapist treating a client\u2019s arm with a laser',
-    position: 'object-center',
+    image: '/images/laser/dermaspace-therapist.webp',
+    alt: 'Dermaspace therapist performing underarm laser hair removal',
+    position: 'object-[50%_82%]',
   },
   {
     href: '#carbon-peel',
@@ -141,9 +141,9 @@ const treatments = [
     title: 'Package Deals',
     copy: 'Treat areas together and save on every session.',
     from: '50,000',
-    image: '/images/laser/laser-back.jpg',
-    alt: 'Laser treatment across a client\u2019s back',
-    position: 'object-[60%_40%]',
+    image: '/images/laser/dermaspace-areas.webp',
+    alt: 'Leg and underarm laser treatments at Dermaspace',
+    position: 'object-center',
   },
 ]
 
@@ -353,15 +353,15 @@ export default function LaserPageContent() {
                 [
                   [
                     'women',
-                    '/images/laser/purple-portrait.jpg',
-                    'Woman with smooth, glowing skin and shoulders',
+                    '/images/laser/dermaspace-underarm-session.webp',
+                    'Underarm laser treatment at Dermaspace',
                     'object-[50%_30%]',
                   ],
                   [
                     'men',
-                    '/images/laser/smooth-back-man.jpg',
-                    'Man with a smooth back and shoulders',
-                    'object-[50%_55%]',
+                    '/images/laser/dermaspace-leg-session.webp',
+                    'Lower leg laser treatment at Dermaspace',
+                    'object-[50%_25%]',
                   ],
                 ] as const
               ).map(([key, src, alt, position]) => (
