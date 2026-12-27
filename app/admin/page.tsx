@@ -11,8 +11,7 @@ import {
   ArrowUpRight, ArrowDownRight, UserCog,
   ChevronRight, Activity, Inbox, LayoutGrid,
   TrendingUp, Clock, CheckCircle2,
-  Wallet, Mail, Cake, CreditCard,
-  Ticket, CircleDashed, CircleDot, Archive,
+  Wallet, Mail, Cake, Ticket, CircleDashed, CircleDot, Archive,
   ThumbsUp, ThumbsDown,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -318,51 +317,41 @@ export default function AdminDashboard() {
   if ((stats?.liveChat?.waiting ?? 0) > 0) {
     attention.push({
       label: 'Live chats waiting',
-      action: 'Join the chats',
       count: stats!.liveChat!.waiting,
       href: '/admin/live-chat',
       sub: 'Customers waiting in queue right now',
-      icon: Inbox,
     })
   }
   if ((stats?.pendingTransactions?.count ?? 0) > 0) {
     attention.push({
       label: 'Pending payments',
-      action: 'Check payments',
       count: stats!.pendingTransactions!.count,
       href: '/admin/transactions?status=pending',
       sub: `${formatNaira(stats!.pendingTransactions!.totalAmount)} awaiting verification or cancel`,
-      icon: CreditCard,
     })
   }
   if ((stats?.complaints.open ?? 0) > 0) {
     attention.push({
       label: 'Open support tickets',
-      action: 'Reply to tickets',
       count: stats!.complaints.open,
       href: '/admin/complaints',
       sub: 'Customers waiting on a reply',
-      icon: Inbox,
     })
   }
   if ((stats?.consultations.pending ?? 0) > 0) {
     attention.push({
       label: 'Consultations to review',
-      action: 'Review consultations',
       count: stats!.consultations.pending,
       href: '/admin/consultations',
       sub: 'AI handovers and bookings',
-      icon: Calendar,
     })
   }
   if ((stats?.giftCards.pending ?? 0) > 0) {
     attention.push({
       label: 'Gift card requests',
-      action: 'Review requests',
       count: stats!.giftCards.pending,
       href: '/admin/gift-cards',
       sub: 'Approve or decline',
-      icon: Gift,
     })
   }
 
