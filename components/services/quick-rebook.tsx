@@ -105,7 +105,7 @@ export default function QuickRebook({
 
         {/* Recent Full Bookings Summary */}
         {recentBookings.length > 0 && recentBookings[0].services.length > 1 && (
-          <div className="mt-6 p-4 bg-gradient-to-r from-[#7B2D8E]/5 to-transparent rounded-xl border border-[#7B2D8E]/10">
+          <div className="mt-6 p-4 bg-[#F6EEF9] rounded-xl border border-[#7B2D8E]/10">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-900">
