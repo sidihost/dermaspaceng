@@ -35,7 +35,7 @@ const services = [
     title: 'Waxing',
     desc: 'Full body, Brazilian and face',
     tag: 'Smooth finish',
-    image: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/beautiful-young-girl-beauty-salon-1024x681.jpg-oxGrqVSRoD400FZKPP5mLOdN42EJvX.webp',
+    image: '/images/services/waxing-pot.jpg',
     imagePosition: 'object-center',
     href: '/services/waxing',
   },

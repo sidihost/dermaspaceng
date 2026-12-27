@@ -40,7 +40,7 @@ const packageDeals = [
     badge: 'Best Value',
     description:
       'Choose upper or lower half-body coverage to target multiple zones seamlessly in one visit.',
-    highlights: ['Flexible upper or lower split', 'Faster multi-zone glide', 'Melanin-safe diode laser'],
+    highlights: ['Flexible upper or lower split', 'Faster multi-zone glide', 'FDA-cleared diode laser'],
   },
   {
     name: 'Chin + Neck Laser',
@@ -111,7 +111,7 @@ export default function LaserPackageDealsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/smooth-shoulders-woman.jpg"
+                src="/images/laser/laser-back.jpg"
                 alt="Woman with smooth skin on her face and shoulders"
                 fill
                 quality={90}
@@ -129,7 +129,7 @@ export default function LaserPackageDealsPage() {
                 Pair zones in one appointment and save more
               </h2>
               <p className="text-sm text-gray-600 leading-relaxed mb-5">
-                Treating complementary areas together reduces total spa visits and lowers your per-area cost. All bundles use our melanin-safe diode laser systems across Victoria Island and Ikoyi.
+                Treating complementary areas together reduces total spa visits and lowers your per-area cost. All bundles use our FDA-cleared diode laser systems across Victoria Island and Ikoyi.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">

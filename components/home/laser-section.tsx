@@ -2,12 +2,14 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, Layers } from 'lucide-react'
+import { FaceMaskIcon, HandpieceIcon, type LaserIcon } from '@/components/laser/laser-icons'
 import SectionHeader from '@/components/shared/section-header'
 import { useGeo } from '@/lib/geo-context'
 
 const laserTreatments: Array<{
   title: string
+  icon: LaserIcon
   desc: string
   image: string
   position?: string
@@ -15,28 +17,33 @@ const laserTreatments: Array<{
 }> = [
   {
     title: 'Laser Hair Removal',
+    icon: HandpieceIcon,
     desc: 'Six sessions, gone for good (mostly)',
-    image: '/images/laser-hair-removal-ng.jpg',
+    image: '/images/laser/laser-leg.jpg',
+    position: 'object-[45%_40%]',
     price: 20000,
   },
   {
     title: 'Laser Package Deals',
+    icon: Layers,
     desc: 'Bundle areas and save on every session',
-    image: '/images/laser/smooth-shoulders-woman.jpg',
+    image: '/images/laser/laser-back.jpg',
+    position: 'object-[62%_40%]',
     price: 50000,
   },
   {
     title: 'Carbon Peel',
+    icon: FaceMaskIcon,
     desc: 'The one celebrities ask for — glass skin, fast',
-    image: '/images/laser/carbon-peel-treatment.jpg',
-    position: 'object-[72%_60%]',
+    image: '/images/laser/peel-brush.jpg',
+    position: 'object-[50%_65%]',
     price: 30000,
   },
 ]
 
 const benefits = [
   'FDA-cleared machines',
-  'Works on darker skin tones',
+  'For women and men',
   'Results hold for months',
   'Run by certified therapists',
 ]
@@ -60,12 +67,12 @@ export default function LaserSection() {
           <div className="relative">
             <div className="relative aspect-[4/5] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/laser-glow-portrait.jpg"
-                alt="Smiling woman with smooth, glowing dark skin"
+                src="/images/laser/laser-therapist.jpg"
+                alt="Therapist treating a client's arm with a laser"
                 fill
                 quality={90}
-                sizes="(max-width: 1024px) 100vw, 620px"
-                className="object-cover object-[50%_10%]"
+                sizes="(max-width: 1024px) 190vw, 900px"
+                className="object-cover object-[32%_50%]"
               />
 
               {/* Floating Card (flat solid fill, zero shadow, zero gradient) */}
@@ -95,14 +102,15 @@ export default function LaserSection() {
 
           {/* Right - Treatment Cards */}
           <div className="space-y-4">
-            {laserTreatments.map((treatment, index) => (
+            {laserTreatments.map((treatment) => (
               <Link
                 key={treatment.title}
                 href="/laser-tech"
                 className="group flex items-center gap-4 bg-white rounded-xl p-4 border border-gray-100 hover:border-[#7B2D8E]/40 hover:bg-[#F5ECF8]/25 transition-colors duration-300"
               >
                 {/* Thumbnail */}
-                <div className="relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 border border-[#7B2D8E]/15">
+                <div className="relative flex-shrink-0">
+                <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#EBDCF2]">
                   <Image
                     src={treatment.image}
                     alt=""
@@ -112,14 +120,13 @@ export default function LaserSection() {
                     className={`object-cover ${treatment.position ?? 'object-center'}`}
                   />
                 </div>
+                  <span className="absolute -bottom-2 -right-2 grid size-9 place-items-center rounded-full border-[3px] border-white bg-[#7B2D8E] text-white">
+                    <treatment.icon className="size-[18px]" aria-hidden />
+                  </span>
+                </div>
 
                 {/* Content */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-medium text-[#7B2D8E] bg-[#7B2D8E]/10 px-2 py-0.5 rounded-full">
-                      {index === 2 ? 'Popular' : 'Advanced'}
-                    </span>
-                  </div>
                   <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#7B2D8E] transition-colors mb-0.5">
                     {treatment.title}
                   </h3>

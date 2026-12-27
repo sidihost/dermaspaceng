@@ -50,6 +50,7 @@ export const TREATMENTS = {
 
 /** Ikoyi opens Tuesday to Saturday (0 = Sunday). */
 export const IKOYI_OPEN_DAYS = [2, 3, 4, 5, 6]
+export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 export const PREVIEW_SLOTS = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30']
 export const PREVIEW_TIME = '14:30'
 
@@ -69,16 +70,16 @@ export interface PreviewDay {
 const fmt = (d: Date, options: Intl.DateTimeFormatOptions) =>
   d.toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' })
 
-/** The next Ikoyi open days in Lagos, from tomorrow, skipping Christmas,
+/** The next days a branch opens in Lagos (Ikoyi unless told otherwise), from tomorrow, skipping Christmas,
  *  Boxing Day and New Year's Day. Keeps the preview's dates from going stale. */
-export function nextOpenDays(now: Date, count = 5): PreviewDay[] {
+export function nextOpenDays(now: Date, count = 5, openDays = IKOYI_OPEN_DAYS): PreviewDay[] {
   const cursor = new Date(now.getTime() + 60 * 60 * 1000) // Lagos is UTC+1, no DST
   cursor.setUTCHours(0, 0, 0, 0)
   const days: PreviewDay[] = []
   while (days.length < count) {
     cursor.setUTCDate(cursor.getUTCDate() + 1)
     const iso = cursor.toISOString().slice(0, 10)
-    if (!IKOYI_OPEN_DAYS.includes(cursor.getUTCDay())) continue
+    if (!openDays.includes(cursor.getUTCDay())) continue
     if (['12-25', '12-26', '01-01'].includes(iso.slice(5))) continue
     days.push({
       iso,

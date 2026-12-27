@@ -6,13 +6,14 @@ type NewDraft = Omit<BookingDraft, 'savedAt'>
 
 /** Turns what someone picked on the homepage into a booking draft, so
  *  /booking opens on the next unanswered step. Contact details from an
- *  earlier draft are kept; its date, time and voucher belonged to another
+ *  earlier draft are kept; its time and voucher belonged to another
  *  visit, so they are not. */
 export function visitDraft(
   locationId: string,
   pick: Pick<PreviewTreatment, 'categorySlug' | 'id'>,
   catalog: CatalogCategory[] | undefined,
   saved: BookingDraft | null,
+  day: string | null = null,
 ): NewDraft {
   const category = catalog?.find((c) => c.slug === pick.categorySlug)
   const treatment = category?.treatments.find((t) => t.id === pick.id)
@@ -38,7 +39,7 @@ export function visitDraft(
             },
           ]
         : [],
-    date: null,
+    date: day,
     time: null,
     customerName: saved?.customerName ?? '',
     customerEmail: saved?.customerEmail ?? '',

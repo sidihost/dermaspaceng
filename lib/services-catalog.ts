@@ -276,7 +276,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Advanced Pigmentation Correction",
     description:
       "Professional-grade chemical peels for pigmentation, melasma and deep tone correction. Performed by trained therapists with full consultation.",
-    image: "/images/dermaspace-peels.png",
+    image: "/images/services/treatment-mask.jpg",
     treatments: [
       {
         id: "depigmentation-peel",
@@ -744,7 +744,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     description:
       "Achieve smooth, hair-free skin with our professional waxing services. We use premium wax for comfortable, long-lasting results. Female pricing shown — male pricing available at the spa.",
     image:
-      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/beautiful-young-girl-beauty-salon-1024x681.jpg-oxGrqVSRoD400FZKPP5mLOdN42EJvX.webp",
+      "/images/services/waxing-pot.jpg",
     treatments: [
       {
         id: "eyebrow-wax",
@@ -897,8 +897,8 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     title: "Laser Hair Removal",
     tagline: "Permanent Reduction, Safely Delivered",
     description:
-      "FDA-cleared diode and Nd:YAG laser hair removal, safe on deeper skin tones. Female pricing shown — male pricing available at the spa.",
-    image: "/images/laser-hero-ng.jpg",
+      "FDA-cleared diode and Nd:YAG laser hair removal for women and men. Female pricing shown — male pricing available at the spa.",
+    image: "/images/laser/hair-removal-arm.jpg",
     treatments: [
       {
         id: "laser-chin-cheeks",
@@ -1089,7 +1089,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Bigger Areas, Bigger Savings",
     description:
       "Pre-bundled laser hair removal packages covering multiple areas in one session at a discounted rate.",
-    image: "/images/laser-rejuvenation-ng.jpg",
+    image: "/images/laser/laser-back.jpg",
     treatments: [
       {
         id: "laser-full-body",
@@ -1156,7 +1156,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Red-Carpet Glow",
     description:
       "Carbon laser peels for instant glow, refined pores and clearer skin — the favourite red-carpet treatment.",
-    image: "/images/carbon-laser-peel.jpg",
+    image: "/images/laser/peel-brush.jpg",
     treatments: [
       {
         id: "full-face-carbon-peel",
@@ -1308,7 +1308,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Save With a Curated Day",
     description:
       "Pre-bundled multi-treatment experiences — Bronze, Silver and Gold — available as single or couple bookings.",
-    image: "/images/experience-packages.png",
+    image: "/images/services/couple-massage.jpg",
     treatments: [
       {
         id: "bronze-experience-single",

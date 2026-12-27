@@ -18,7 +18,7 @@ import {
 export const metadata: Metadata = {
   title: 'Laser Hair Removal',
   description:
-    'Permanent laser hair removal in Lagos for women and men at Dermaspace. FDA-cleared technology safe for melanin-rich skin tones across 22 treatment zones.',
+    'Permanent laser hair removal in Lagos for women and men at Dermaspace. FDA-cleared technology across 22 treatment zones.',
 }
 
 interface LaserZone {
@@ -157,7 +157,7 @@ const intimateAndLegZones: LaserZone[] = [
     female: '₦90,000',
     male: '₦105,000',
     duration: '45 mins',
-    description: 'Thorough intimate hair reduction calibrated safely for deeper skin tones.',
+    description: 'Thorough intimate hair reduction with settings matched to your skin.',
     popular: true,
   },
   {
@@ -211,7 +211,7 @@ const zoneGroups = [
   },
   {
     title: 'Bikini, Intimate & Legs',
-    subtitle: 'Safe, hygienic grooming calibrated for melanin-rich skin',
+    subtitle: 'Safe, hygienic grooming matched to your skin',
     zones: intimateAndLegZones,
   },
 ]
@@ -224,7 +224,7 @@ export default function LaserHairRemovalServicePage() {
       <ServiceHero
         category="Laser Tech"
         title="Laser Hair Removal"
-        subtitle="Permanent hair reduction calibrated for deeper skin tones across 22 treatment zones"
+        subtitle="Permanent hair reduction for women and men across 22 treatment zones"
       />
 
       {/* Editorial Feature Overview */}
@@ -233,7 +233,7 @@ export default function LaserHairRemovalServicePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser-hair-removal-ng.jpg"
+                src="/images/laser/hair-removal-arm.jpg"
                 alt="Therapist treating a client&rsquo;s arm with a laser while both wear protection"
                 fill
                 quality={90}
@@ -245,18 +245,18 @@ export default function LaserHairRemovalServicePage() {
             <div className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] text-[11px] font-semibold uppercase tracking-wider mb-3">
                 <Shield className="w-3.5 h-3.5" />
-                Safe on Darker Skin Tones
+                Matched to Your Skin
               </span>
               <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">
                 Smooth skin without ingrown hairs or irritation
               </h2>
               <p className="text-sm text-gray-600 leading-relaxed mb-5">
-                Every session uses FDA-cleared diode and Nd:YAG wavelengths selected for Nigerian and melanin-rich skin, delivered by certified therapists at our Victoria Island and Ikoyi branches.
+                Every session uses FDA-cleared diode and Nd:YAG wavelengths selected for your skin, delivered by certified therapists at our Victoria Island and Ikoyi branches.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
                 {[
-                  { icon: CheckCircle2, label: 'Melanin-safe settings' },
+                  { icon: CheckCircle2, label: 'Settings for your skin' },
                   { icon: Droplets, label: 'Cooling tip comfort' },
                   { icon: Timer, label: '20 to 60 min sessions' },
                 ].map((item) => {
