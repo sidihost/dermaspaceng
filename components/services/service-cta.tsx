@@ -1,55 +1,43 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Phone } from 'lucide-react'
+import { LogoButterfly } from '@/components/previews/preview-parts'
 import { useAuth } from '@/hooks/use-auth'
 
 export default function ServiceCTA() {
   const { user, isLoading } = useAuth()
 
-  if (isLoading) return null
+  // Signed-in visitors already have personalised sections above.
+  if (isLoading || user) return null
 
-  // Don't show CTA for logged-in users - they have personalized sections above
-  if (user) {
-    return null
-  }
-
-  // Default CTA for guests with card design
   return (
-    <section className="px-4 pb-24 pt-8">
-      <div className="max-w-xl mx-auto">
-        <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-bold text-gray-900 mb-2">
-            Not sure which{' '}
-            <span className="relative inline-block text-[#7B2D8E]">
-              service
-              <svg 
-                className="absolute -bottom-1 left-0 w-full" 
-                height="6" 
-                viewBox="0 0 55 6" 
-                fill="none" 
-                preserveAspectRatio="none"
-              >
-                <path 
-                  d="M1 4C12 1.5 22 1 28 2.5C34 4 44 4.5 54 2" 
-                  stroke="#7B2D8E" 
-                  strokeWidth="2" 
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>{' '}
-            is right for you?
+    <section className="bg-white px-4 pb-12 pt-10 md:pb-16">
+      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl bg-[#7B2D8E] p-6 text-white md:flex md:items-center md:justify-between md:gap-10 md:p-8">
+        <LogoButterfly className="pointer-events-none absolute -bottom-8 -right-8 w-36 text-[#8A3F9C] md:right-1/3 md:w-44" />
+        <div className="relative">
+          <h2 className="text-balance text-xl font-bold leading-tight md:text-2xl">
+            Not sure which service is <span className="font-serif italic text-[#EBDCF2]">right for you?</span>
           </h2>
-          <p className="text-sm text-gray-600 mb-6">
-            Our expert team is here to help you choose the perfect treatment
+          <p className="mt-2 max-w-[44ch] text-pretty text-sm leading-relaxed text-[#F1E8F5]">
+            Tell us about your skin. Our team will help you choose.
           </p>
+        </div>
+        <div className="relative mt-5 flex shrink-0 gap-3 md:mt-0">
           <Link
             href="/contact"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#7B2D8E] text-white text-sm font-medium rounded-full hover:bg-[#5A1D6A] transition-colors"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#7B2D8E] outline-none transition-colors hover:bg-[#F6EEF9] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#7B2D8E]"
           >
-            Contact Us
-            <ArrowRight className="w-4 h-4" />
+            Contact us
+            <ArrowRight className="size-4" aria-hidden />
           </Link>
+          <a
+            href="tel:+2349061836625"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#D9B8E6] px-5 text-sm font-semibold text-white outline-none transition-colors hover:border-white focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Phone className="size-4" aria-hidden />
+            Call us
+          </a>
         </div>
       </div>
     </section>

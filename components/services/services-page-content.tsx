@@ -2,9 +2,12 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, Clock, Star } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useUserPersonalization } from '@/hooks/use-user-personalization'
 import FavoriteButton from '@/components/favorite-button'
+import { naira } from '@/components/previews/preview-data'
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
+import { SERVICES_CATALOG } from '@/lib/services-catalog'
 import PersonalizedHero from './personalized-hero'
 import RecommendedForYou from './recommended-for-you'
 import QuickRebook from './quick-rebook'
@@ -15,84 +18,76 @@ import ServiceCTA from './service-cta'
 // before they have to commit to one of the four category cards.
 import SemanticServiceSearch from './semantic-service-search'
 
+const BODY_PHOTO =
+  'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/beautiful-african-woman-resting-relaxing-with-sea-salt-back-spa-salon-5-768x512-1.jpg-qzDnc9aVQiTjypUgkMMu2l5wqwyRZG.webp'
+
 // preferenceKeys map to dashboard preference options: 'Facials', 'Body Treatments', 'Massages', 'Manicure & Pedicure', 'Waxing', 'Laser'
+// `show` lists the treatments each card prices; names, times and prices come from the live catalog.
 const serviceCategories = [
   {
-    title: 'Body Treatments',
-    preferenceKeys: ['Body Treatments', 'Massages'], // Matches dashboard preferences
-    description: 'Massages, scrubs and therapy sessions that let your whole body rest.',
-    image:
-      'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/beautiful-african-woman-resting-relaxing-with-sea-salt-back-spa-salon-5-768x512-1.jpg-qzDnc9aVQiTjypUgkMMu2l5wqwyRZG.webp',
-    imagePosition: 'object-center',
-    href: '/services/body-treatments',
-    treatments: [
-      'Hot Stone Massage',
-      'Thai Massage',
-      'Sports Massage',
-      'Detox Body Scrub',
-      'Pregnancy Massage',
-      'Reflexology',
-    ],
-    duration: 'From 60 mins',
-    rating: 4.9,
-  },
-  {
+    id: 'facials',
     title: 'Facial Treatments',
+    short: 'Facials',
     preferenceKeys: ['Facials'], // Matches dashboard preferences
-    description: 'From deep cleansing to chemical peels, matched to your skin.',
-    image: '/images/laser/facial-cleanse.jpg',
-    imagePosition: 'object-center',
+    description: 'From deep cleansing to acne care, matched to your skin.',
+    image: '/images/services/facial-care.jpg',
+    thumb: 'object-[62%_50%]',
+    imagePosition: 'object-[75%_50%]',
     href: '/services/facial-treatments',
-    treatments: [
-      'Deep Cleansing Facial',
-      'Hydra Facial',
-      'Acne Facial',
-      'Microneedling',
-      'Chemical Peels',
-      'Signature Facial',
-    ],
-    duration: 'From 45 mins',
-    rating: 4.8,
+    slugs: ['facial-treatments'],
+    show: ['deep-cleansing-facial', 'acne-facial', 'hydra-facial'],
   },
   {
+    id: 'body',
+    title: 'Body Treatments',
+    short: 'Body',
+    preferenceKeys: ['Body Treatments', 'Massages'], // Matches dashboard preferences
+    description: 'Massages, scrubs and steam that let your whole body rest.',
+    image: BODY_PHOTO,
+    thumb: 'object-[18%_50%]',
+    imagePosition: 'object-[25%_50%]',
+    href: '/services/body-treatments',
+    slugs: ['body-treatments'],
+    show: ['swedish-massage', 'hot-stone-massage', 'detox-body-scrub-steam'],
+  },
+  {
+    id: 'nails',
     title: 'Nail Care',
+    short: 'Nails',
     preferenceKeys: ['Manicure & Pedicure'], // Matches dashboard preferences
-    description: 'Neat manicures and pedicures for healthy, beautiful nails.',
+    description: 'Neat manicures and pedicures, finished by hand.',
     image: '/images/dermaspace-nail-care-hd.jpg',
+    thumb: 'object-[60%_45%]',
     imagePosition: 'object-[center_62%]',
     href: '/services/nail-care',
-    treatments: [
-      'Hot Wax Mani-Pedi',
-      'Jelly Pedicure',
-      'Classic Manicure',
-      'Classic Pedicure',
-      'Gel Polish',
-      'Nail Art',
-    ],
-    duration: 'From 30 mins',
-    rating: 4.7,
+    slugs: ['nail-care'],
+    show: ['classic-manicure', 'jelly-pedicure', 'gel-polish'],
   },
   {
+    id: 'waxing',
     title: 'Waxing',
+    short: 'Waxing',
     preferenceKeys: ['Waxing'], // Matches dashboard preferences
-    description: 'Gentle strip and hot wax that leaves skin smooth.',
-    image: '/images/laser/waxing-smooth-shoulder.jpg',
-    imagePosition: 'object-center',
+    description: 'Warm wax and a gentle hand, from brows to full body.',
+    image: '/images/services/waxing-pot.jpg',
+    thumb: 'object-[60%_50%]',
+    imagePosition: 'object-[70%_50%]',
     href: '/services/waxing',
-    treatments: ['Full Body Wax', 'Brazilian Wax', 'Bikini Wax', 'Arm Wax', 'Leg Wax', 'Underarm Wax'],
-    duration: 'From 15 mins',
-    rating: 4.8,
+    slugs: ['waxing'],
+    show: ['underarm-wax', 'full-leg-wax', 'full-body-wax'],
   },
   {
+    id: 'laser',
     title: 'Laser',
+    short: 'Laser',
     preferenceKeys: ['Laser'], // Matches dashboard preferences
-    description: 'Hair removal and carbon peels, safe on deeper skin tones.',
-    image: '/images/laser-hair-removal-ng.jpg',
-    imagePosition: 'object-center',
+    description: 'Hair removal and carbon peels for women and men.',
+    image: '/images/laser/hair-removal-arm.jpg',
+    thumb: 'object-[38%_50%]',
+    imagePosition: 'object-[35%_50%]',
     href: '/laser-tech',
-    treatments: ['Laser Hair Removal', 'Hollywood Carbon Peel', 'Package Deals'],
-    duration: 'From 20 mins',
-    rating: null,
+    slugs: ['laser-hair-removal', 'laser-package-deals', 'hollywood-peel'],
+    show: ['laser-upper-lip', 'laser-full-body', 'full-face-carbon-peel'],
   },
 ]
 
@@ -108,6 +103,7 @@ export default function ServicesPageContent() {
     getGreetingMessage,
     getPersonalizedSubtitle,
   } = useUserPersonalization()
+  const { catalog = SERVICES_CATALOG } = useLiveTreatments()
 
   return (
     <>
@@ -119,6 +115,35 @@ export default function ServicesPageContent() {
         subtitle={getPersonalizedSubtitle()}
         skinType={preferences?.skinType}
       />
+
+      {/* Jump to a category */}
+      <nav aria-label="Service categories" className="bg-white">
+        <ul className="mx-auto grid max-w-md grid-cols-5 gap-1 px-4 pb-1 pt-5 md:pt-7">
+          {serviceCategories.map((c) => (
+            <li key={c.id}>
+              <a
+                href={`#${c.id}`}
+                className="group flex flex-col items-center gap-1.5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2"
+              >
+                <span className="rounded-full border-2 border-[#D9B8E6] p-[3px] transition-colors group-hover:border-[#7B2D8E]">
+                  <span className="relative block size-11 overflow-hidden rounded-full bg-[#EBDCF2] md:size-12">
+                    <Image
+                      src={c.image}
+                      alt=""
+                      fill
+                      quality={90}
+                      sizes="160px"
+                      referrerPolicy="no-referrer"
+                      className={`object-cover ${c.thumb}`}
+                    />
+                  </span>
+                </span>
+                <span className="text-xs font-semibold text-gray-900">{c.short}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {/* Semantic search — first thing a visitor sees after the hero.
           Concern-first ("I get spots before my period") routes to the
@@ -145,27 +170,36 @@ export default function ServicesPageContent() {
         />
       )}
 
-      {/* Categories: two large, then three. Everything is readable in full. */}
-      <section className="bg-white pb-14 pt-8 md:pb-20">
-        <div className="mx-auto max-w-6xl px-4">
-          <h2 className="text-2xl font-bold leading-tight tracking-tight text-gray-900 md:text-3xl">
-            {isLoggedIn && !isLoading ? 'All services' : 'Choose your treatment'}
+      {/* Categories: a wide photo with its price card resting on it, side to side */}
+      <section className="bg-[#FAF6FC] py-10 md:py-14">
+        <div className="mx-auto max-w-4xl px-4">
+          <h2 className="text-center text-2xl font-bold leading-tight tracking-tight text-gray-900 md:text-3xl">
+            {isLoggedIn && !isLoading ? 'All' : 'Choose your'}{' '}
+            <span className="font-serif italic text-[#7B2D8E]">
+              {isLoggedIn && !isLoading ? 'services' : 'treatment'}
+            </span>
           </h2>
-          <div className="mt-6 grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="mt-6 space-y-6 md:mt-8 md:space-y-8">
             {serviceCategories.map((category, i) => {
               const favourite =
                 isLoggedIn &&
                 preferences?.preferredServices?.some((pref) => category.preferenceKeys.includes(pref))
+              const all = catalog
+                .filter((c) => category.slugs.includes(c.slug))
+                .flatMap((c) => c.treatments)
+              const listed = category.show
+                .map((id) => all.find((t) => t.id === id))
+                .filter((t) => t !== undefined)
+              const flip = i % 2 === 1
               return (
                 <article
-                  key={category.title}
-                  className={`group relative flex flex-col ${i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'} ${
-                    i === 4 ? 'sm:col-span-2' : ''
-                  }`}
+                  key={category.id}
+                  id={category.id}
+                  className="group relative scroll-mt-24 md:grid md:grid-cols-12 md:items-center"
                 >
                   <div
-                    className={`relative aspect-[4/3] overflow-hidden rounded-3xl bg-[#EBDCF2] ${
-                      i < 2 ? 'lg:aspect-[16/11]' : i === 4 ? 'sm:aspect-[16/8] lg:aspect-[4/3]' : ''
+                    className={`relative aspect-[16/11] overflow-hidden rounded-2xl bg-[#EBDCF2] md:row-start-1 md:aspect-[16/10] ${
+                      flip ? 'md:col-span-8 md:col-start-5' : 'md:col-span-8 md:col-start-1'
                     }`}
                   >
                     <Image
@@ -173,8 +207,7 @@ export default function ServicesPageContent() {
                       alt=""
                       fill
                       quality={90}
-                      priority={i === 0}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 570px"
+                      sizes="(max-width: 768px) 120vw, 600px"
                       referrerPolicy="no-referrer"
                       className={`object-cover ${category.imagePosition} transition-transform duration-700 motion-safe:group-hover:scale-[1.03]`}
                     />
@@ -183,7 +216,7 @@ export default function ServicesPageContent() {
                         Your favourite
                       </span>
                     )}
-                    <div className="absolute right-3 top-3 z-20">
+                    <div className={`absolute top-3 z-20 ${flip ? 'right-3' : 'right-3 md:left-3 md:right-auto'}`}>
                       <FavoriteButton
                         itemType="category"
                         itemId={category.href}
@@ -194,39 +227,46 @@ export default function ServicesPageContent() {
                     </div>
                   </div>
 
-                  <div className="flex items-start justify-between gap-4 pt-4">
-                    <h3 className="text-xl font-bold leading-tight text-gray-900">
+                  <div
+                    className={`relative mx-3 -mt-10 rounded-2xl bg-white p-4 md:row-start-1 md:mx-0 md:mt-0 md:p-5 ${
+                      flip ? 'md:col-span-5 md:col-start-1' : 'md:col-span-5 md:col-start-8'
+                    }`}
+                  >
+                    <h3 className="text-lg font-bold leading-tight text-gray-900">
                       {/* The whole card is the link; the heart sits above it. */}
                       <Link
                         href={category.href}
-                        className="outline-none after:absolute after:inset-0 after:z-10 after:rounded-3xl focus-visible:after:ring-2 focus-visible:after:ring-[#7B2D8E] focus-visible:after:ring-offset-2"
+                        className="outline-none after:absolute after:inset-0 after:z-10 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[#7B2D8E] focus-visible:after:ring-offset-2"
                       >
                         {category.title}
                       </Link>
                     </h3>
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#F6EEF9] text-[#7B2D8E] transition-colors group-hover:bg-[#7B2D8E] group-hover:text-white">
-                      <ArrowRight className="h-5 w-5" aria-hidden />
-                    </span>
-                  </div>
-                  <p className="mt-1 text-pretty text-sm leading-relaxed text-gray-600">
-                    {category.description}
-                  </p>
-                  <p className="mt-2.5 text-pretty text-sm leading-relaxed text-gray-900">
-                    {category.treatments.join(', ')}
-                  </p>
-                  <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold text-[#7B2D8E]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-4 w-4" aria-hidden />
-                      {category.duration}
-                    </span>
-                    {category.rating && (
-                      <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <Star className="h-4 w-4 fill-current" aria-hidden />
-                        {category.rating}
-                        <span className="sr-only">out of 5</span>
+                    <p className="mt-1 text-pretty text-[13px] leading-snug text-gray-600">
+                      {category.description}
+                    </p>
+                    <ul className="mt-3 divide-y divide-[#F1E8F5] border-y border-[#F1E8F5]">
+                      {listed.map((t) => (
+                        <li key={t.id} className="flex items-center justify-between gap-4 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-[13px] font-semibold leading-snug text-gray-900">{t.name}</span>
+                            <span className="block text-[11px] text-gray-600">{t.duration}</span>
+                          </span>
+                          <span className="shrink-0 text-[13px] font-semibold tabular-nums text-[#7B2D8E]">
+                            {naira(t.priceFrom)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 flex items-center justify-between gap-3 text-[13px] font-semibold text-[#7B2D8E]">
+                      See all {all.length} treatments
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#7B2D8E] text-white transition-colors group-hover:bg-[#4A1458]">
+                        <ArrowRight
+                          className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5"
+                          aria-hidden
+                        />
                       </span>
-                    )}
-                  </p>
+                    </p>
+                  </div>
                 </article>
               )
             })}
