@@ -1,64 +1,54 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SERVICES_CATALOG } from '@/lib/services-catalog'
 import type { BookingDraft } from '@/components/booking/wizard/use-booking-draft'
-import { EVERY_DAY, nextOpenDays, TREATMENTS } from './preview-data'
+import { EVERY_DAY, nextOpenDays } from './preview-data'
 import { visitDraft } from './start-visit'
 
-test('a homepage pick opens booking on the time step with the live price', () => {
-  for (const pick of [TREATMENTS.facial, TREATMENTS.massage, TREATMENTS.pedicure]) {
-    for (const branch of ['vi', 'ikoyi']) {
-      const draft = visitDraft(branch, pick, SERVICES_CATALOG, null)
-      assert.equal(draft.step, 'datetime')
-      assert.equal(draft.locationId, branch)
-      assert.equal(draft.services[0].treatmentId, pick.id)
-      assert.equal(draft.services[0].priceKobo, pick.naira * 100)
-      assert.equal(draft.services[0].duration, pick.minutes)
-    }
+test('the selected live branch leads to Services with no invented treatment or slot', () => {
+  const draft = visitDraft('new-branch', null)!
+  assert.equal(draft.locationId, 'new-branch')
+  assert.equal(draft.step, 'services')
+  assert.deepEqual(draft.services, [])
+  assert.equal(draft.date, null)
+  assert.equal(draft.time, null)
+})
+
+const saved: BookingDraft = {
+  ...visitDraft('ikoyi', null)!,
+  step: 'review',
+  services: [{ categoryId: 'cat', categoryName: 'Body', treatmentId: 'test',
+    treatmentName: 'Massage', priceKobo: 100000, duration: 60 }],
+  customerName: 'Ada',
+  date: '2027-01-05',
+  time: '14:30',
+  savedAt: 1,
+}
+
+test('continuing at the same branch does not overwrite an advanced draft', () => {
+  for (const step of ['review', 'datetime', 'services'] as const) {
+    assert.equal(visitDraft('ikoyi', { ...saved, step }), null)
   }
 })
 
-test('a treatment with session lengths carries the chosen length', () => {
-  const [service] = visitDraft('vi', TREATMENTS.massage, SERVICES_CATALOG, null).services
-  assert.ok(service.variantId)
-  assert.ok(service.variantLabel)
+test('a draft at Location advances exactly one step', () => {
+  const draft = visitDraft('ikoyi', { ...saved, step: 'location' })
+  assert.deepEqual(draft, { ...saved, step: 'services' })
 })
 
-test('a treatment that is missing or not at the branch goes to the treatment step', () => {
-  assert.equal(visitDraft('vi', TREATMENTS.facial, undefined, null).step, 'services')
-  const catalog = structuredClone(SERVICES_CATALOG)
-  const facial = catalog
-    .find((c) => c.slug === TREATMENTS.facial.categorySlug)!
-    .treatments.find((t) => t.id === TREATMENTS.facial.id)!
-  facial.availableLocations = ['ikoyi']
-  const draft = visitDraft('vi', TREATMENTS.facial, catalog, null)
+test('changing branch clears incompatible choices, not contact details', () => {
+  const draft = visitDraft('vi', saved)!
   assert.equal(draft.step, 'services')
-  assert.deepEqual(draft.services, [])
-})
-
-test('contact details survive, the old date and voucher do not', () => {
-  const saved = {
-    ...visitDraft('ikoyi', TREATMENTS.facial, SERVICES_CATALOG, null),
-    customerName: 'Ada',
-    date: '2027-01-05',
-    time: '14:30',
-    savedAt: 1,
-  } as BookingDraft
-  const draft = visitDraft('vi', TREATMENTS.pedicure, SERVICES_CATALOG, saved)
+  assert.equal(draft.locationId, 'vi')
   assert.equal(draft.customerName, 'Ada')
+  assert.deepEqual(draft.services, [])
   assert.equal(draft.date, null)
   assert.equal(draft.time, null)
   assert.equal(draft.voucher, null)
 })
 
-test('the day picked on the homepage reaches the booking', () => {
-  const [day] = nextOpenDays(new Date('2027-02-05T12:00:00Z'), 5, EVERY_DAY)
-  assert.equal(day.iso, '2027-02-06')
-  assert.equal(visitDraft('vi', TREATMENTS.facial, SERVICES_CATALOG, null, day.iso).date, '2027-02-06')
-  assert.equal(visitDraft('vi', TREATMENTS.facial, SERVICES_CATALOG, null).date, null)
-})
-
-test('Ikoyi offers only the days it opens', () => {
+test('preview dates skip New Year and other closed days', () => {
+  const [day] = nextOpenDays(new Date('2026-12-31T12:00:00Z'), 5, EVERY_DAY)
+  assert.equal(day.iso, '2027-01-02')
   const days = nextOpenDays(new Date('2027-02-06T12:00:00Z'), 5)
   assert.equal(days[0].long, 'Tuesday')
   assert.ok(days.every((d) => !['Sunday', 'Monday'].includes(d.long)))

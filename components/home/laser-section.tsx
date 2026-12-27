@@ -19,7 +19,7 @@ const laserTreatments: Array<{
     title: 'Laser Hair Removal',
     icon: HandpieceIcon,
     desc: 'Six sessions, gone for good (mostly)',
-    image: '/images/laser/laser-leg.jpg',
+    image: '/images/laser/dermaspace-underarm.webp',
     position: 'object-[45%_40%]',
     price: 20000,
   },
@@ -27,8 +27,8 @@ const laserTreatments: Array<{
     title: 'Laser Package Deals',
     icon: Layers,
     desc: 'Bundle areas and save on every session',
-    image: '/images/laser/laser-back.jpg',
-    position: 'object-[62%_40%]',
+    image: '/images/laser/dermaspace-areas.webp',
+    position: 'object-center',
     price: 50000,
   },
   {
@@ -63,16 +63,16 @@ export default function LaserSection() {
 
         {/* Main Content */}
         <div className="grid lg:grid-cols-2 gap-8 items-center">
-          {/* Left - Static Dermaspace Laser Illustration with Flat Info Card */}
+          {/* Left - Dermaspace leg laser treatment with Flat Info Card */}
           <div className="relative">
             <div className="relative aspect-[4/5] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/laser-therapist.jpg"
-                alt="Therapist treating a client's arm with a laser"
+                src="/images/laser/dermaspace-leg.webp"
+                alt="Laser hair removal on a client’s leg at Dermaspace"
                 fill
                 quality={90}
                 sizes="(max-width: 1024px) 190vw, 900px"
-                className="object-cover object-[32%_50%]"
+                className="object-cover object-[50%_35%] sm:object-[50%_44%]"
               />
 
               {/* Floating Card (flat solid fill, zero shadow, zero gradient) */}

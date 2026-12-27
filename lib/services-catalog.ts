@@ -898,7 +898,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Permanent Reduction, Safely Delivered",
     description:
       "FDA-cleared diode and Nd:YAG laser hair removal for women and men. Female pricing shown — male pricing available at the spa.",
-    image: "/images/laser/hair-removal-arm.jpg",
+    image: "/images/laser/dermaspace-therapist.webp",
     treatments: [
       {
         id: "laser-chin-cheeks",
@@ -1089,7 +1089,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Bigger Areas, Bigger Savings",
     description:
       "Pre-bundled laser hair removal packages covering multiple areas in one session at a discounted rate.",
-    image: "/images/laser/laser-back.jpg",
+    image: "/images/laser/dermaspace-areas.webp",
     treatments: [
       {
         id: "laser-full-body",

@@ -43,9 +43,9 @@ export const metadata: Metadata = {
     url: 'https://dermaspaceng.com/laser-tech',
     images: [
       {
-        url: '/images/laser/hair-removal-arm.jpg',
-        width: 1200,
-        height: 630,
+        url: '/images/laser/dermaspace-laser-share.jpg',
+        width: 720,
+        height: 378,
         alt: 'Laser Hair Removal Treatment at Dermaspace Lagos',
       },
     ],
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     title: 'Laser Hair Removal & Skin Treatments | Dermaspace Lagos',
     description:
       'Advanced laser treatments including permanent hair removal, skin rejuvenation & Hollywood peel at Dermaspace Lagos.',
-    images: ['/images/laser/hair-removal-arm.jpg'],
+    images: ['/images/laser/dermaspace-laser-share.jpg'],
   },
   alternates: {
     canonical: 'https://dermaspaceng.com/laser-tech',

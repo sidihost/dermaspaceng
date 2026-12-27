@@ -34,6 +34,8 @@ test('laser categories use distinct real clinical laser photography', () => {
   const peel = getCategoryBySlug('hollywood-peel')
 
   assert.ok(removal && deals && peel)
+  assert.equal(removal.image, '/images/laser/dermaspace-therapist.webp')
+  assert.equal(deals.image, '/images/laser/dermaspace-areas.webp')
   assert.notEqual(removal.image, '/images/laser-hair-removal-ng.jpg')
   assert.notEqual(deals.image, '/images/laser-hair-removal-ng.jpg')
   assert.notEqual(removal.image, '/images/laser-hero-ng.jpg')
