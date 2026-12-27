@@ -23,9 +23,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft,
-  Calendar,
   Clock,
-  MapPin,
   User,
   Mail,
   Phone,
@@ -37,7 +35,6 @@ import {
   Trash2,
   Wallet,
   StickyNote,
-  Hash,
   Receipt,
   CreditCard,
   History,
@@ -54,6 +51,7 @@ import { cn } from '@/lib/utils'
 import { useNotify } from '@/components/shared/notify'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { BookingSummaryCard } from '@/components/admin/booking-summary-card'
 
 interface AdminBookingDetail {
   id: string
@@ -162,31 +160,6 @@ function formatLongDate(iso: string): string {
   } catch {
     return iso
   }
-}
-
-// Status + payment pills use a monochrome brand palette only.
-// Hierarchy is conveyed by intensity (light tint → solid fill →
-// outlined ghost) instead of hue:
-//   pending / unpaid → soft brand tint, dimmer text
-//   confirmed / paid → strong brand fill (white text)
-//   completed        → strong brand fill — terminal "good" state
-//   refunded         → mid brand tint
-//   cancelled / failed / no_show → ghost outline on neutral so
-//     destructive states still read distinct without bringing
-//     non-brand reds into the palette.
-const STATUS_TONE: Record<AdminBookingDetail['status'], string> = {
-  pending: 'bg-[#7B2D8E]/8 text-[#7B2D8E] ring-[#7B2D8E]/25',
-  confirmed: 'bg-[#7B2D8E] text-white ring-[#7B2D8E]',
-  completed: 'bg-[#7B2D8E] text-white ring-[#7B2D8E]',
-  cancelled: 'bg-white text-gray-600 ring-gray-300 line-through decoration-[#7B2D8E]/60',
-  no_show: 'bg-gray-50 text-gray-600 ring-gray-300',
-}
-
-const PAYMENT_TONE: Record<AdminBookingDetail['payment_status'], string> = {
-  unpaid: 'bg-[#7B2D8E]/8 text-[#7B2D8E] ring-[#7B2D8E]/25',
-  paid: 'bg-[#7B2D8E] text-white ring-[#7B2D8E]',
-  refunded: 'bg-[#7B2D8E]/15 text-[#7B2D8E] ring-[#7B2D8E]/30',
-  failed: 'bg-white text-[#5A1D6A] ring-[#5A1D6A]/40',
 }
 
 export default function AdminBookingDetailPage() {
@@ -440,127 +413,12 @@ export default function AdminBookingDetailPage() {
         </span>
       </div>
 
-      {/* Hero card — premium redesign.
-          Layout:
-            • A 4px brand-purple top accent strip (the same motif we
-              use on date-picker and voucher cards) so the page is
-              clearly "ours" the moment it loads.
-            • Inside: a 56px icon tile, a 3-line title block (date /
-              time + duration + location), and a right-aligned total
-              that reads as a hero statistic with the payment method
-              just beneath in micro caps.
-            • A bottom meta bar inside the same card that surfaces
-              booking reference, customer name (with avatar bubble),
-              and the assigned therapist as ribbons — admins want
-              these three facts available without scrolling.
-          The card itself sits on a subtle radial wash so it feels
-          elevated without resorting to a heavy gradient or shadow. */}
-      <section className="relative rounded-2xl border border-gray-200 bg-white overflow-hidden">
-        <div className="h-1 bg-gradient-to-r from-[#7B2D8E] via-[#9B3DB0] to-[#7B2D8E]" aria-hidden="true" />
-        <div className="absolute inset-x-0 top-1 h-32 bg-gradient-to-b from-[#7B2D8E]/[0.04] to-transparent pointer-events-none" aria-hidden="true" />
-        <div className="relative px-5 py-5 sm:px-6 sm:py-6">
-          <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-6">
-            <div className="flex items-start gap-4 flex-1 min-w-0">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#7B2D8E] to-[#5A1D6A] flex items-center justify-center flex-shrink-0">
-                <Calendar className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ring-1',
-                      STATUS_TONE[booking.status],
-                    )}
-                  >
-                    {booking.status.replace('_', ' ')}
-                  </span>
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ring-1',
-                      PAYMENT_TONE[booking.payment_status],
-                    )}
-                  >
-                    {booking.payment_status}
-                  </span>
-                </div>
-                <h1 className="mt-2 text-lg sm:text-xl font-semibold text-gray-900 tracking-tight leading-tight text-balance">
-                  {formatLongDate(booking.appointment_date)}
-                </h1>
-                <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-gray-600">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#7B2D8E] flex-shrink-0" />
-                    <span className="font-semibold text-gray-900">{booking.appointment_time}</span>
-                    <span className="text-gray-300">·</span>
-                    <span className="whitespace-nowrap">{booking.total_duration} min</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <MapPin className="w-3.5 h-3.5 text-[#7B2D8E] flex-shrink-0" />
-                    <span className="min-w-0 break-words">{booking.location_name}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="text-left sm:text-right flex-shrink-0 sm:pt-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
-                Total charged
-              </p>
-              <p className="text-2xl sm:text-[26px] font-semibold text-[#7B2D8E] tabular-nums leading-tight mt-1">
-                {formatNaira(booking.total_price_kobo)}
-              </p>
-              {booking.payment_method && (
-                <p className="text-[10.5px] text-gray-500 mt-1 uppercase tracking-[0.12em] font-medium">
-                  via {booking.payment_method}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Meta strip — three small ribbons (reference, customer,
-              therapist) inside the same card. Wraps gracefully on
-              narrow screens. Each ribbon is its own pill so we can
-              tone them differently if needed later. */}
-          <div className="mt-4 -mx-1 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white/80 px-2.5 py-1 text-[11.5px] text-gray-700">
-              <Hash className="w-3 h-3 text-[#7B2D8E]" />
-              <span className="font-mono font-semibold text-gray-900">
-                {booking.booking_reference}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] py-1 pl-1 pr-2.5 text-[11.5px]">
-              <span className="grid h-5 w-5 place-items-center overflow-hidden rounded-full bg-[#7B2D8E] text-[9px] font-bold text-white ring-1 ring-[#7B2D8E]/20 shrink-0">
-                <UserAvatar
-                  avatarUrl={booking.user.avatar_url}
-                  role={booking.user.role}
-                  gender={booking.user.gender}
-                  firstName={booking.user.first_name}
-                  lastName={booking.user.last_name}
-                  sizePx={40}
-                  fallback={(booking.customer_name || 'U').charAt(0).toUpperCase()}
-                  imgClassName="h-full w-full object-cover"
-                />
-              </span>
-              <span className="font-medium text-gray-900 max-w-[160px] truncate">
-                {booking.customer_name}
-              </span>
-            </span>
-            {booking.assigned_staff && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7B2D8E]/20 bg-[#7B2D8E]/10 px-2.5 py-1 text-[11.5px] text-[#7B2D8E]">
-                <UserCog className="w-3 h-3" />
-                <span className="font-medium">
-                  with {booking.assigned_staff.first_name} {booking.assigned_staff.last_name?.charAt(0)}.
-                </span>
-              </span>
-            )}
-            {!booking.assigned_staff && !isTerminal && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#7B2D8E]/40 bg-[#7B2D8E]/[0.04] px-2.5 py-1 text-[11.5px] text-[#7B2D8E]">
-                <UserCog className="w-3 h-3" />
-                <span className="font-medium">Unassigned</span>
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
+      <BookingSummaryCard
+        booking={booking}
+        longDate={formatLongDate(booking.appointment_date)}
+        total={formatNaira(booking.total_price_kobo)}
+        showUnassigned={!isTerminal}
+      />
 
       {/* Two-column body. On mobile they stack. */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -574,7 +432,7 @@ export default function AdminBookingDetailPage() {
               a soft brand-tinted container that subtly evokes a
               till receipt. */}
           <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <header className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-100 bg-gradient-to-r from-[#7B2D8E]/[0.04] to-transparent">
+            <header className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-100 bg-[#7B2D8E]/[0.04]">
               <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-[#7B2D8E]" />
                 Services
@@ -633,7 +491,7 @@ export default function AdminBookingDetailPage() {
               promoted to a full-width row at the bottom so it's
               hard to miss on small screens. */}
           <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-            <header className="flex items-center gap-2 px-5 py-3.5 border-b border-gray-100 bg-gradient-to-r from-[#7B2D8E]/[0.04] to-transparent">
+            <header className="flex items-center gap-2 px-5 py-3.5 border-b border-gray-100 bg-[#7B2D8E]/[0.04]">
               <User className="w-4 h-4 text-[#7B2D8E]" />
               <h2 className="text-sm font-semibold text-gray-900">Client</h2>
             </header>

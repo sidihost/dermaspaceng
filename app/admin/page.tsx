@@ -10,13 +10,13 @@ import {
   Users, Calendar, LifeBuoy, Gift, Star,
   ArrowUpRight, ArrowDownRight, UserCog,
   ChevronRight, Activity, Inbox, LayoutGrid,
-  TrendingUp, Clock, CheckCircle2, Bell,
-  Wallet, Mail, Cake, CreditCard,
-  Ticket, CircleDashed, CircleDot, Archive,
+  TrendingUp, Clock, CheckCircle2,
+  Wallet, Mail, Cake, Ticket, CircleDashed, CircleDot, Archive,
   ThumbsUp, ThumbsDown,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/use-auth'
+import { AttentionPanel, type AttentionItem } from '@/components/admin/attention-panel'
 import { AdminOpsOverview } from '@/components/admin/ops-overview'
 import { OperationsPanel } from '@/components/admin/operations-panel'
 import {
@@ -312,6 +312,49 @@ export default function AdminDashboard() {
     { label: 'Activity log', sub: 'View all events', href: '/admin/activity', icon: Activity },
   ]
 
+  // Most urgent first: the first entry gets the large card.
+  const attention: AttentionItem[] = []
+  if ((stats?.liveChat?.waiting ?? 0) > 0) {
+    attention.push({
+      label: 'Live chats waiting',
+      count: stats!.liveChat!.waiting,
+      href: '/admin/live-chat',
+      sub: 'Customers waiting in queue right now',
+    })
+  }
+  if ((stats?.pendingTransactions?.count ?? 0) > 0) {
+    attention.push({
+      label: 'Pending payments',
+      count: stats!.pendingTransactions!.count,
+      href: '/admin/transactions?status=pending',
+      sub: `${formatNaira(stats!.pendingTransactions!.totalAmount)} awaiting verification or cancel`,
+    })
+  }
+  if ((stats?.complaints.open ?? 0) > 0) {
+    attention.push({
+      label: 'Open support tickets',
+      count: stats!.complaints.open,
+      href: '/admin/complaints',
+      sub: 'Customers waiting on a reply',
+    })
+  }
+  if ((stats?.consultations.pending ?? 0) > 0) {
+    attention.push({
+      label: 'Consultations to review',
+      count: stats!.consultations.pending,
+      href: '/admin/consultations',
+      sub: 'AI handovers and bookings',
+    })
+  }
+  if ((stats?.giftCards.pending ?? 0) > 0) {
+    attention.push({
+      label: 'Gift card requests',
+      count: stats!.giftCards.pending,
+      href: '/admin/gift-cards',
+      sub: 'Approve or decline',
+    })
+  }
+
   const highlights = [
     {
       label: 'New users this week',
@@ -399,151 +442,7 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      {/* Action Center — surfaces the things that actually need a
-          decision from the admin today (open tickets, pending
-          consultations, gift-card requests, drafts). The card stays
-          out of view entirely when the inbox is clear: in that
-          state we render a calm "all caught up" success card
-          instead, so admins finally get the same positive
-          reinforcement customers see on the user dashboard. Pure
-          brand palette — no green / red / amber — to match the rest
-          of the console. */}
-      <section>
-        <div className="flex items-center justify-between mb-3 sm:mb-4">
-          <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#7B2D8E]" />
-            <h2 className="text-sm font-semibold text-gray-900">
-              Needs your attention
-            </h2>
-          </div>
-        </div>
-        {(() => {
-          const items: {
-            label: string
-            count: number
-            href: string
-            sub: string
-            icon: typeof Inbox
-          }[] = []
-          if ((stats?.liveChat?.waiting ?? 0) > 0) {
-            items.push({
-              label: 'Live chats waiting',
-              count: stats!.liveChat!.waiting,
-              href: '/admin/live-chat',
-              sub: 'Customers waiting in queue right now',
-              icon: Inbox,
-            })
-          }
-          if ((stats?.pendingTransactions?.count ?? 0) > 0) {
-            items.push({
-              label: 'Pending payments',
-              count: stats!.pendingTransactions!.count,
-              href: '/admin/transactions?status=pending',
-              sub: `${formatNaira(stats!.pendingTransactions!.totalAmount)} awaiting verification or cancel`,
-              icon: CreditCard,
-            })
-          }
-          if ((stats?.complaints.open ?? 0) > 0) {
-            items.push({
-              label: 'Open support tickets',
-              count: stats!.complaints.open,
-              href: '/admin/complaints',
-              sub: 'Customers waiting on a reply',
-              icon: Inbox,
-            })
-          }
-          if ((stats?.consultations.pending ?? 0) > 0) {
-            items.push({
-              label: 'Consultations to review',
-              count: stats!.consultations.pending,
-              href: '/admin/consultations',
-              sub: 'AI handovers and bookings',
-              icon: Calendar,
-            })
-          }
-          if ((stats?.giftCards.pending ?? 0) > 0) {
-            items.push({
-              label: 'Gift card requests',
-              count: stats!.giftCards.pending,
-              href: '/admin/gift-cards',
-              sub: 'Approve or decline',
-              icon: Gift,
-            })
-          }
-
-          if (items.length === 0) {
-            return (
-              <div className="relative rounded-2xl border border-[#7B2D8E]/20 bg-white p-3.5 sm:p-4 overflow-hidden">
-                <span
-                  className="absolute inset-y-0 left-0 w-1 bg-[#7B2D8E] rounded-l-2xl"
-                  aria-hidden
-                />
-                <div className="pl-2 flex items-start gap-3">
-                  <span className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-                    <CheckCircle2 className="w-4 h-4" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-semibold text-gray-900 tabular-nums">
-                        0
-                      </span>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
-                        All clear
-                      </span>
-                    </div>
-                    <p className="text-[13px] font-semibold text-gray-900 mt-0.5">
-                      You&apos;re all caught up
-                    </p>
-                    <p className="text-[11.5px] text-gray-500 mt-0.5 leading-relaxed">
-                      No waiting chats, pending payments, consultations, complaints or gift-card
-                      requests. Have a great day.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )
-          }
-
-          return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {items.map((it) => (
-                <Link
-                  key={it.label}
-                  href={it.href}
-                  className="group relative rounded-2xl border border-[#7B2D8E]/20 bg-white p-3.5 sm:p-4 hover:border-[#7B2D8E]/40 transition-colors overflow-hidden"
-                >
-                  <span
-                    className="absolute inset-y-0 left-0 w-1 bg-[#7B2D8E] rounded-l-2xl"
-                    aria-hidden
-                  />
-                  <div className="pl-2 flex items-start gap-3">
-                    <span className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-                      <it.icon className="w-4 h-4" aria-hidden />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-xl font-semibold text-gray-900 tabular-nums">
-                          {it.count}
-                        </span>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
-                          To do
-                        </span>
-                      </div>
-                      <p className="text-[13px] font-semibold text-gray-900 mt-0.5">
-                        {it.label}
-                      </p>
-                      <p className="text-[11.5px] text-gray-500 mt-0.5">
-                        {it.sub}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-[#7B2D8E] group-hover:translate-x-0.5 transition-all flex-shrink-0 mt-1" />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )
-        })()}
-      </section>
+      <AttentionPanel items={attention} />
 
       {/* Today at the spa — operational snapshot */}
       <section>
