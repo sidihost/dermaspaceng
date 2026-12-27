@@ -20,7 +20,6 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import useSWR, { mutate as globalMutate } from 'swr'
 
 import SignInModal from '@/components/auth/signin-modal'
@@ -41,11 +40,12 @@ import Footer from '@/components/layout/footer'
 import {
   ALL_STEPS,
   BookingTitle,
+  BookingVersion,
   WizardCard,
   WizardActions,
   useBookingLocations,
 } from '@/components/booking/wizard/booking-frame'
-import { bookingToolsRef } from '@/components/booking/booking-tools'
+import { bookingWizardRef } from '@/components/booking/wizard-open'
 import { contactIsReady } from '@/components/booking/wizard/review-details'
 import { LocationStep } from '@/components/booking/wizard/location-step'
 import { ServicesStep } from '@/components/booking/wizard/services-step'
@@ -607,7 +607,7 @@ export default function BookingClient() {
     // nothing on a 6.7" device). Letting the page hug its actual
     // content + Footer gives Google/Vercel-style density — content
     // ends where it ends, no padded void below.
-    <main className="bg-gray-50">
+    <main ref={bookingWizardRef} className="bg-gray-50">
       <Header />
 
       <BookingTitle />
@@ -804,12 +804,7 @@ export default function BookingClient() {
           </WizardActions>
         </WizardCard>
 
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm font-semibold text-[#7B2D8E]">
-          <Link href="/contact" className="inline-flex min-h-11 items-center hover:underline">
-            Contact us
-          </Link>
-          <div ref={bookingToolsRef} className="contents" />
-        </div>
+        <BookingVersion />
       </section>
 
       <Footer />
