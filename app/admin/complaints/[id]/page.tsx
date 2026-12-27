@@ -17,7 +17,7 @@ import {
   ArrowLeft, Mail, MailOpen, Send, Phone, Clock, AlertTriangle,
   Ticket, Loader2, AlertCircle, Check,
   CircleDot, CircleDashed, CheckCircle2, XCircle,
-  Flag, Flame, Trash2, ExternalLink, Copy, Info,
+  Flag, Flame, Trash2, Copy, Info,
   CornerDownRight,
 } from 'lucide-react'
 import ReplyComposer from '@/components/admin/reply-composer'
@@ -408,7 +408,7 @@ export default function ComplaintDetailPage() {
           <button
             type="button"
             onClick={() => setShowDelete(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50"
+            className="inline-flex items-center gap-1.5 min-h-11 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-100"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -416,157 +416,98 @@ export default function ComplaintDetailPage() {
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* ─────────────────────────── Main column ─────────────────────────── */}
-        <div className="space-y-4 min-w-0">
-          {/* Hero — thin brand-purple band with identity + reference,
-              mirroring the consultation detail hero. */}
-          <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-            <div className="relative bg-[#7B2D8E] px-5 sm:px-7 py-5 text-white">
-              <div className="flex items-start gap-3 sm:gap-4">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/12 ring-1 ring-white/25 flex items-center justify-center text-base sm:text-lg font-semibold flex-shrink-0 overflow-hidden">
-                  <UserAvatar
-                    avatarUrl={complaint.customer_avatar_url}
-                    role={complaint.customer_role}
-                    gender={complaint.customer_gender}
-                    sizePx={112}
-                    fallback={headerInitials}
-                    imgClassName="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Ticket className="w-3 h-3 flex-shrink-0" />
-                      {isTicket ? 'Support ticket' : 'Complaint'}
-                    </span>
-                    <span className="inline-flex items-center rounded-full bg-white/15 px-2 py-0.5 font-mono text-[10px] normal-case tracking-normal text-white/90 whitespace-nowrap">
-                      {complaint.ticket_id || `#${complaint.id}`}
-                    </span>
-                  </div>
-                  <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-white text-balance leading-tight break-words">
-                    {complaint.name}
-                  </h1>
-                  <p className="mt-2 text-xs text-white/75 flex items-start gap-1.5">
-                    <Clock className="w-3 h-3 flex-shrink-0 mt-0.5" />
-                    <span>Received {submittedDate} at {submittedTime}</span>
-                  </p>
-                </div>
-              </div>
-            </div>
 
-            {/* Contact strip — tappable rows for email + phone. */}
-            <div className="p-5 sm:p-6 space-y-1.5">
-              <ContactRow
-                icon={<Mail className="w-4 h-4" />}
-                label="Email"
-                value={complaint.email}
-                href={`mailto:${complaint.email}`}
-                onCopy={() => copyToClipboard('email', complaint.email)}
-                copied={copied === 'email'}
-              />
-              {complaint.phone && (
-                <ContactRow
-                  icon={<Phone className="w-4 h-4" />}
-                  label="Phone"
-                  value={complaint.phone}
-                  href={`tel:${complaint.phone}`}
-                  onCopy={() => copyToClipboard('phone', complaint.phone || '')}
-                  copied={copied === 'phone'}
-                />
-              )}
+      <section className="overflow-hidden rounded-2xl bg-white">
+        <div className="bg-[var(--derma-purple)] px-5 py-5 text-white sm:px-7 sm:py-6">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-white/85">
+              <Ticket className="h-3.5 w-3.5" />
+              {isTicket ? 'Support ticket' : 'Complaint'}
+            </span>
+            <span className="text-white/50" aria-hidden="true">/</span>
+            <span className="min-w-0 break-all font-mono text-white/85">{complaint.ticket_id || `#${complaint.id}`}</span>
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 font-medium">
+              <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
+              {complaint.status.replace(/_/g, ' ')}
+            </span>
+          </div>
+          <h1 className="mt-4 max-w-3xl break-words text-xl font-semibold leading-snug sm:text-2xl">
+            {complaint.subject || (isTicket ? 'Support enquiry' : 'Customer message')}
+          </h1>
+          <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-white/80">
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            Received {submittedDate} at {submittedTime}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-7">
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--derma-purple)]/10">
+            <UserAvatar avatarUrl={complaint.customer_avatar_url} role={complaint.customer_role}
+              gender={complaint.customer_gender} sizePx={80} fallback={headerInitials} imgClassName="h-full w-full object-cover" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-sm font-semibold text-gray-900">{complaint.name}</p>
+            <p className="mt-0.5 text-xs text-gray-500">Customer{complaint.category ? ` · ${complaint.category}` : ''}</p>
+          </div>
+          <button type="button" onClick={scrollToComposer}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--derma-purple)]/10 px-4 text-xs font-semibold text-[var(--derma-purple)] transition-colors hover:bg-[var(--derma-purple)]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--derma-purple)]">
+            <CornerDownRight className="h-4 w-4" /> Reply
+          </button>
+        </div>
+      </section>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <aside aria-label="Manage request" className="space-y-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
+          <section className="rounded-2xl bg-white p-5">
+            <div className="mb-4 space-y-1">
+              <h2 className="text-sm font-semibold text-gray-900">Manage request</h2>
+              <span className="block text-xs text-gray-500" role="status">{updating ? 'Saving…' : 'Changes save automatically'}</span>
             </div>
+            <div className="space-y-5">
+              <SegmentedPicker label="Status" value={complaint.status} disabled={updating}
+                onChange={(v) => handleUpdate('update_status', v)} options={STATUS_TILES} />
+              <SegmentedPicker label="Priority" value={complaint.priority} disabled={updating}
+                onChange={(v) => handleUpdate('update_priority', v)} options={PRIORITY_TILES} />
+            </div>
+            <p className="mt-4 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">
+              Status changes may notify the customer by email. Internal notes stay with your team.
+            </p>
           </section>
+          <section className="hidden rounded-2xl bg-white p-5 lg:block">
+            <CustomerDetails complaint={complaint} reference={reference} submittedDate={submittedDate}
+              submittedTime={submittedTime} copied={copied} onCopy={copyToClipboard} />
+          </section>
+        </aside>
 
-          {/* Original request */}
-          <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-            <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-gray-100 bg-[#FBF9FC] px-5 py-3.5">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E] flex-shrink-0">
-                  <Ticket className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7B2D8E]">
-                  Client request
-                </span>
-                {complaint.category && (
-                  <span className="inline-flex items-center rounded-full border border-[#7B2D8E]/20 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#7B2D8E]">
-                    {complaint.category}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard('message', complaint.message)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]"
-                  aria-label="Copy request message"
-                >
-                  {copied === 'message' ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#7B2D8E]" />
-                      <span className="text-[#7B2D8E]">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>Copy</span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={scrollToComposer}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#7B2D8E]/10 px-2.5 py-1 text-xs font-semibold text-[#7B2D8E] transition-colors hover:bg-[#7B2D8E]/15"
-                >
-                  <CornerDownRight className="h-3.5 w-3.5" />
-                  <span>Reply</span>
-                </button>
-              </div>
+        <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
+          <section className="rounded-2xl bg-white p-5 sm:p-6">
+            <header className="flex items-center justify-between gap-3">
+              <SectionHeader icon={<Ticket className="h-4 w-4" />} label="Original request" />
+              <button type="button" onClick={() => copyToClipboard('message', complaint.message)}
+                aria-label="Copy request message"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--derma-purple)]">
+                {copied === 'message' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied === 'message' ? 'Copied' : 'Copy'}
+              </button>
             </header>
-
-            <div className="p-5 sm:p-6 space-y-4">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400">
-                  Subject
-                </p>
-                <h2 className="mt-1 text-base sm:text-lg font-semibold text-gray-900 leading-snug break-words">
-                  {complaint.subject || (isTicket ? 'Support enquiry' : 'Customer message')}
-                </h2>
-              </div>
-
-              <div className="rounded-xl border border-[#7B2D8E]/15 border-l-[3px] border-l-[#7B2D8E] bg-[#FBF9FC] p-4 sm:p-5">
-                <p className="text-[14px] sm:text-[15px] text-gray-800 whitespace-pre-wrap leading-relaxed break-words">
-                  {complaint.message}
-                </p>
-              </div>
-
-              <footer className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100 text-xs text-gray-500">
-                <span>
-                  Submitted by{' '}
-                  <span className="font-medium text-gray-700">{complaint.name}</span>
-                  {' · '}
-                  {submittedDate} at {submittedTime}
-                </span>
-                <span className="font-mono text-[11px] text-gray-500">
-                  {reference}
-                </span>
-              </footer>
-            </div>
+            <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-gray-800 sm:text-[15px]">{complaint.message}</p>
+            <footer className="mt-5 flex items-center gap-2 border-t border-gray-100 pt-4 text-xs text-gray-500">
+              <Mail className="h-3.5 w-3.5 shrink-0" />
+              <span className="break-words">Submitted by {complaint.name}</span>
+            </footer>
           </section>
-
           {/* Conversation — two-sided thread. Staff replies sit on the
               right in brand purple, customer replies on the left in
               neutral gray, internal notes in amber. The composer lives
               in the same card so the admin's reply lands in the stream
               they were just reading. */}
-          <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+          <section className="rounded-2xl bg-white p-5 sm:p-6">
             <SectionHeader
               icon={<MailOpen className="w-3.5 h-3.5" />}
               label="Conversation"
               count={replies.length}
             />
             {replies.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50/60 px-5 py-8 text-center">
+              <div className="rounded-xl bg-gray-50 px-5 py-8 text-center">
                 <div className="w-11 h-11 rounded-2xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center mx-auto mb-2.5">
                   <Send className="w-5 h-5" />
                 </div>
@@ -611,9 +552,9 @@ export default function ComplaintDetailPage() {
                 >
                   <div
                     aria-hidden="true"
-                    className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-[11px] font-semibold overflow-hidden ${
+                    className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold overflow-hidden ${
                       reply.is_internal
-                        ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'
+                        ? 'bg-gray-100 text-gray-700'
                         : isStaffReply
                           ? 'bg-[#7B2D8E] text-white ring-2 ring-[#7B2D8E]/15'
                           : 'bg-gray-100 text-gray-700 ring-1 ring-gray-200'
@@ -633,12 +574,12 @@ export default function ComplaintDetailPage() {
                     />
                   </div>
                   <div
-                    className={`max-w-[80%] min-w-0 flex flex-col ${
+                    className={`max-w-[calc(100%-44px)] sm:max-w-[85%] min-w-0 flex flex-col ${
                       isStaffReply ? 'items-end text-right' : 'items-start'
                     }`}
                   >
                     <div
-                      className={`flex items-center gap-2 text-[11px] text-gray-500 mb-1 ${
+                      className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 mb-2 ${
                         isStaffReply ? 'flex-row-reverse' : 'flex-row'
                       }`}
                     >
@@ -646,12 +587,12 @@ export default function ComplaintDetailPage() {
                         {name}
                       </span>
                       {aliased && (
-                        <span className="text-[10px] font-medium text-[#7B2D8E]">
+                        <span className="text-xs font-medium text-[#7B2D8E]">
                           sent as {displayed}
                         </span>
                       )}
                       {reply.is_internal && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 ring-1 ring-amber-200 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-1.5 py-0.5 text-xs font-medium">
                           <AlertTriangle className="w-2.5 h-2.5" />
                           Internal
                         </span>
@@ -663,10 +604,10 @@ export default function ComplaintDetailPage() {
                     <div
                       className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                         reply.is_internal
-                          ? 'bg-amber-50 text-amber-950 ring-1 ring-amber-200 rounded-tl-sm'
+                          ? 'bg-gray-100 text-gray-900 rounded-tl-sm'
                           : isStaffReply
                             ? 'bg-[#7B2D8E] text-white rounded-tr-sm'
-                            : 'bg-gray-50 text-gray-900 ring-1 ring-gray-200 rounded-tl-sm'
+                            : 'bg-gray-100 text-gray-900 rounded-tl-sm'
                       }`}
                     >
                       {reply.message}
@@ -699,74 +640,11 @@ export default function ComplaintDetailPage() {
               />
             </section>
           </section>
-        </div>
-
-        {/* ──────────────────────────── Right rail ─────────────────────────── */}
-        <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-          {/* Details — surfaced first so the key facts (reference, when,
-              category) sit at the top of the rail instead of buried at
-              the bottom. */}
-          <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-            <header className="flex items-center gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-3">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#7B2D8E]/10 text-[#7B2D8E]">
-                <Info className="h-3.5 w-3.5" />
-              </span>
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-gray-500">
-                Details
-              </h2>
-            </header>
-            <div className="p-5 space-y-3 text-sm">
-              <MetaRow
-                label="Received"
-                value={`${submittedDate} · ${submittedTime}`}
-              />
-              <MetaRow
-                label="Reference"
-                value={
-                  <span className="font-mono text-xs text-gray-700">
-                    {reference}
-                  </span>
-                }
-              />
-              {complaint.category && (
-                <MetaRow label="Category" value={complaint.category} />
-              )}
-              {complaint.assigned_first_name && (
-                <MetaRow
-                  label="Assigned to"
-                  value={`${complaint.assigned_first_name} ${complaint.assigned_last_name || ''}`.trim()}
-                />
-              )}
-              {complaint.resolved_at && (
-                <MetaRow
-                  label="Resolved"
-                  value={new Date(complaint.resolved_at).toLocaleDateString(
-                    undefined,
-                    { month: 'short', day: 'numeric', year: 'numeric' },
-                  )}
-                />
-              )}
-            </div>
+          <section className="rounded-2xl bg-white p-5 lg:hidden">
+            <CustomerDetails complaint={complaint} reference={reference} submittedDate={submittedDate}
+              submittedTime={submittedTime} copied={copied} onCopy={copyToClipboard} />
           </section>
-
-          {/* Status workflow */}
-          <SegmentedPicker
-            label="Status"
-            value={complaint.status}
-            disabled={updating}
-            onChange={(v) => handleUpdate('update_status', v)}
-            options={STATUS_TILES}
-          />
-
-          {/* Priority workflow */}
-          <SegmentedPicker
-            label="Priority"
-            value={complaint.priority}
-            disabled={updating}
-            onChange={(v) => handleUpdate('update_priority', v)}
-            options={PRIORITY_TILES}
-          />
-        </aside>
+        </div>
       </div>
 
       <ConfirmDialog
@@ -810,11 +688,11 @@ function SectionHeader({
   count?: number
 }) {
   return (
-    <div className="flex items-center gap-2 mb-3">
+    <div className="flex items-center gap-2">
       <span className="w-5 h-5 rounded-md bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
         {icon}
       </span>
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-600 truncate">
+      <h2 className="text-sm font-semibold text-gray-900">
         {label}
       </h2>
       {typeof count === 'number' && (
@@ -839,53 +717,51 @@ function ContactRow({
   onCopy?: () => void
   copied?: boolean
 }) {
-  const content = (
-    <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:border-[#7B2D8E]/20 hover:bg-[#7B2D8E]/[0.03] transition-colors">
-      <span className="w-9 h-9 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0">
-        {icon}
-      </span>
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <span className="text-gray-400">{icon}</span>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">
-          {label}
-        </p>
-        <p
-          className="text-sm font-medium text-gray-900 truncate"
-          title={value}
-        >
+        <p className="text-xs text-gray-500">{label}</p>
+        <a href={href} className="mt-1 block break-all text-sm font-medium text-gray-900 hover:text-[var(--derma-purple)] focus-visible:outline-2 focus-visible:outline-[var(--derma-purple)]">
           {value || '—'}
-        </p>
+        </a>
       </div>
-      {href && (
-        <ExternalLink className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-      )}
       {onCopy && value && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            onCopy()
-          }}
-          aria-label={`Copy ${label.toLowerCase()}`}
-          className="w-8 h-8 rounded-lg text-gray-400 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/8 flex items-center justify-center flex-shrink-0 transition-colors"
-        >
-          {copied ? (
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#7B2D8E]" />
-          ) : (
-            <Copy className="w-3.5 h-3.5" />
-          )}
+        <button type="button" onClick={onCopy} aria-label={`Copy ${label.toLowerCase()}`}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--derma-purple)]">
+          {copied ? <Check className="h-4 w-4 text-[var(--derma-purple)]" /> : <Copy className="h-4 w-4" />}
         </button>
       )}
     </div>
   )
-  if (href) {
-    return (
-      <a href={href} className="block">
-        {content}
-      </a>
-    )
-  }
-  return content
+}
+
+function CustomerDetails({ complaint, reference, submittedDate, submittedTime, copied, onCopy }: {
+  complaint: Complaint
+  reference: string
+  submittedDate: string
+  submittedTime: string
+  copied: 'email' | 'phone' | 'message' | null
+  onCopy: (kind: 'email' | 'phone' | 'message', value: string) => void
+}) {
+  return (
+    <>
+      <SectionHeader icon={<Info className="h-4 w-4" />} label="Customer & details" />
+      <div className="mt-3 divide-y divide-gray-100">
+        <ContactRow icon={<Mail className="h-4 w-4" />} label="Email" value={complaint.email}
+          href={`mailto:${complaint.email}`} onCopy={() => onCopy('email', complaint.email)} copied={copied === 'email'} />
+        {complaint.phone && <ContactRow icon={<Phone className="h-4 w-4" />} label="Phone" value={complaint.phone}
+          href={`tel:${complaint.phone}`} onCopy={() => onCopy('phone', complaint.phone || '')} copied={copied === 'phone'} />}
+      </div>
+      <div className="mt-3 space-y-4 border-t border-gray-100 pt-4">
+        <MetaRow label="Reference" value={<span className="font-mono text-xs">{reference}</span>} />
+        <MetaRow label="Received" value={`${submittedDate} · ${submittedTime}`} />
+        {complaint.category && <MetaRow label="Category" value={complaint.category} />}
+        {complaint.assigned_first_name && <MetaRow label="Assigned to" value={`${complaint.assigned_first_name} ${complaint.assigned_last_name || ''}`.trim()} />}
+        {complaint.resolved_at && <MetaRow label="Resolved" value={new Date(complaint.resolved_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} />}
+      </div>
+    </>
+  )
 }
 
 function MetaRow({
@@ -897,33 +773,16 @@ function MetaRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
+      <span className="text-xs text-gray-500 shrink-0">
         {label}
       </span>
-      <span className="text-sm text-gray-900 text-right truncate">
+      <span className="min-w-0 break-words text-xs text-gray-900 text-right">
         {value || '—'}
       </span>
     </div>
   )
 }
 
-/* ──────────────────────────────────────────────────────────────
-   Status & Priority pickers — clean segmented list
-   ───────────────────────────────��──────────────────────────────
-   Re-implemented as a quiet vertical list of options. The previous
-   2x2 grid leant on a heavy purple gradient + drop-shadow that
-   read as garish next to the rest of the admin (which uses flat
-   white cards with hairline borders and a single brand accent).
-   The new design:
-     - flat white card with a hairline border and a small uppercase label
-     - one row per option: icon chip · label · radio dot
-     - active row gets a subtle brand-tinted background, a brand-
-       coloured icon chip, and a filled brand-purple radio dot
-     - no gradients, no shadows, no extra colours
-   Both Status and Priority share the same component (SegmentedPicker)
-   so the two controls feel like a matched pair without the
-   duplication that used to live here.
-*/
 type PickerOption = {
   value: string
   label: string
@@ -958,11 +817,11 @@ function SegmentedPicker({
   options: PickerOption[]
 }) {
   return (
-    <fieldset className="rounded-2xl border border-gray-200 bg-white p-1.5">
-      <legend className="px-2 pt-1 text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-xs font-medium text-gray-600">
         {label}
       </legend>
-      <ul className="mt-1 flex flex-col">
+      <ul className="grid grid-cols-2 gap-2">
         {options.map(({ value: v, label: optionLabel, Icon }) => {
           const active = value === v
           return (
@@ -972,11 +831,11 @@ function SegmentedPicker({
                 onClick={() => onChange(v)}
                 disabled={disabled || active}
                 aria-pressed={active}
-                className={`w-full flex items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors
+                className={`min-h-11 w-full flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-left transition-colors
                   ${
                     active
-                      ? 'bg-[#7B2D8E]/[0.06] text-gray-900'
-                      : 'text-gray-700 hover:bg-gray-50 disabled:hover:bg-transparent'
+                      ? 'bg-[var(--derma-purple)] text-white'
+                      : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
                   }
                   disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30`}
               >
@@ -985,13 +844,13 @@ function SegmentedPicker({
                     gray for inactive rows. */}
                 <span
                   aria-hidden="true"
-                  className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-colors
-                    ${active ? 'bg-[#7B2D8E]/15 text-[#7B2D8E]' : 'bg-gray-100 text-gray-500'}`}
+                  className={`flex-shrink-0 w-4 h-4 flex items-center justify-center transition-colors
+                    ${active ? 'text-white' : 'text-gray-500'}`}
                 >
                   <Icon className="w-3.5 h-3.5" />
                 </span>
                 <span
-                  className={`flex-1 text-sm leading-tight ${
+                  className={`flex-1 text-xs leading-tight ${
                     active ? 'font-semibold' : 'font-medium'
                   }`}
                 >
@@ -1003,9 +862,7 @@ function SegmentedPicker({
                   aria-hidden="true"
                   className={`flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center transition-colors
                     ${
-                      active
-                        ? 'bg-[#7B2D8E] text-white'
-                        : 'border border-gray-300 bg-white'
+                      active ? 'text-white' : 'text-gray-300'
                     }`}
                 >
                   {active && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
