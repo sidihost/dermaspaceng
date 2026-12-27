@@ -156,11 +156,11 @@ export function TicketReviewPrompt({
     return (
       <div
         id="review"
-        className="rounded-2xl border border-[#7B2D8E]/15 bg-gradient-to-br from-[#7B2D8E]/[0.05] to-white p-4 sm:p-5 scroll-mt-24"
+        className="rounded-2xl bg-[#F7F1FA] p-5 scroll-mt-24"
         data-testid="ticket-review-thanks"
       >
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#7B2D8E] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#7B2D8E]/20">
+          <div className="w-9 h-9 rounded-full bg-[#7B2D8E] text-white flex items-center justify-center shrink-0">
             <Heart className="w-4 h-4" fill="currentColor" />
           </div>
           <div className="flex-1 min-w-0">
@@ -201,8 +201,8 @@ export function TicketReviewPrompt({
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-gray-100 bg-gray-50/40 p-5 flex items-center justify-center">
-        <Loader2 className="w-5 h-5 text-gray-400 animate-spin" />
+      <div className="rounded-2xl bg-[#F7F1FA] p-5 flex items-center justify-center">
+        <Loader2 className="w-5 h-5 text-[#7B2D8E] animate-spin" />
       </div>
     )
   }
@@ -242,26 +242,16 @@ export function TicketReviewPrompt({
     <form
       id="review"
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-[#7B2D8E]/15 bg-gradient-to-br from-[#7B2D8E]/[0.04] via-white to-white p-4 sm:p-5 scroll-mt-24"
+      className="rounded-2xl bg-[#F7F1FA] p-5 scroll-mt-24"
       data-testid="ticket-review-prompt"
     >
-      <div className="flex items-start gap-3 mb-3">
-        <div className="w-9 h-9 rounded-full bg-[#7B2D8E] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#7B2D8E]/20">
-          <Star className="w-4 h-4" fill="currentColor" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="text-sm sm:text-base font-semibold text-gray-900 leading-tight">
-            {headline}
-          </h3>
-          <p className="text-xs sm:text-sm text-gray-600 mt-1">{subhead}</p>
-        </div>
+      <div className="mb-4 text-center">
+        <h3 className="text-base font-semibold leading-tight text-gray-900">{headline}</h3>
+        <p className="mt-1 text-sm text-gray-600">{subhead}</p>
       </div>
 
-      {/* Star strip — keep it tappable but no longer a billboard.
-          Sized to sit comfortably under the headline without
-          dominating the ticket thread on mobile. */}
       <div
-        className="flex items-center justify-center gap-1 sm:gap-1.5 mb-4 select-none"
+        className="flex items-center justify-center gap-2 mb-5 select-none"
         onMouseLeave={() => setHovered(0)}
       >
         {[1, 2, 3, 4, 5].map((n) => {
@@ -275,16 +265,12 @@ export function TicketReviewPrompt({
               onFocus={() => setHovered(n)}
               onBlur={() => setHovered(0)}
               aria-label={`${n} star${n === 1 ? '' : 's'}`}
-              className={`p-1.5 rounded-full transition-all ${
-                active ? 'scale-110' : 'scale-100 hover:scale-105'
+              className={`flex h-12 w-12 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/40 ${
+                active ? 'border-[#7B2D8E] bg-[#7B2D8E]' : 'border-[#E4D3EC] bg-white hover:border-[#7B2D8E]'
               }`}
             >
               <Star
-                className={`w-5 h-5 sm:w-6 sm:h-6 transition-colors ${
-                  active
-                    ? 'text-[#7B2D8E]'
-                    : 'text-gray-300 hover:text-[#7B2D8E]/60'
-                }`}
+                className={`w-6 h-6 transition-colors ${active ? 'text-white' : 'text-[#9B4DB0]'}`}
                 fill={active ? 'currentColor' : 'none'}
                 strokeWidth={1.6}
               />
@@ -298,17 +284,17 @@ export function TicketReviewPrompt({
           everything at once. Keeps to brand purple so the review
           card reads as one composition instead of a colour mix. */}
       {rating > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5 mb-4">
-          <span className="text-[10px] sm:text-xs uppercase tracking-wider text-gray-500 mr-1">
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+          <span className="w-full text-center text-sm font-medium text-gray-700">
             Was this helpful?
           </span>
           <button
             type="button"
             onClick={() => setHelpful(helpful === true ? null : true)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+            className={`inline-flex items-center min-h-11 gap-1.5 px-4 rounded-full text-sm font-medium border transition-colors ${
               helpful === true
                 ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
-                : 'bg-white text-gray-700 border-gray-200 hover:border-[#7B2D8E]/40'
+                : 'bg-white text-gray-700 border-[#E4D3EC] hover:border-[#7B2D8E]'
             }`}
             aria-pressed={helpful === true}
           >
@@ -318,10 +304,10 @@ export function TicketReviewPrompt({
           <button
             type="button"
             onClick={() => setHelpful(helpful === false ? null : false)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+            className={`inline-flex items-center min-h-11 gap-1.5 px-4 rounded-full text-sm font-medium border transition-colors ${
               helpful === false
-                ? 'bg-gray-800 text-white border-gray-800'
-                : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
+                ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
+                : 'bg-white text-gray-700 border-[#E4D3EC] hover:border-[#7B2D8E]'
             }`}
             aria-pressed={helpful === false}
           >
@@ -337,9 +323,9 @@ export function TicketReviewPrompt({
         <div className="mb-4">
           <label
             htmlFor="ticket-review-body"
-            className="block text-xs font-medium text-gray-500 mb-1.5"
+            className="block text-xs font-medium text-gray-700 mb-1.5"
           >
-            Anything else? <span className="text-gray-400">(optional)</span>
+            Anything else? <span className="text-gray-600">(optional)</span>
           </label>
           <textarea
             id="ticket-review-body"
@@ -352,26 +338,26 @@ export function TicketReviewPrompt({
                 ? 'What did you love about the help you received?'
                 : 'What should we have done differently?'
             }
-            className="w-full px-4 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/30 outline-none transition resize-none bg-white"
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-[#E4D3EC] focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/30 outline-none transition resize-none bg-white"
           />
         </div>
       )}
 
       {error && (
-        <div className="mb-3 flex items-center gap-2 text-sm text-rose-600">
+        <div className="mb-3 flex items-center gap-2 text-sm font-medium text-[#7B2D8E]">
           <AlertCircle className="w-4 h-4" />
           {error}
         </div>
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[10.5px] text-gray-500 hidden sm:block">
+        <p className="text-xs text-gray-600 hidden sm:block">
           Your review is private to the Dermaspace team.
         </p>
         <button
           type="submit"
           disabled={rating < 1 || submitting}
-          className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 bg-[#7B2D8E] text-white text-xs font-medium rounded-lg hover:bg-[#6B2278] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="ml-auto inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-1.5 px-5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {submitting ? (
             <>

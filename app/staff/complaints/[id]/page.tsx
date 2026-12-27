@@ -28,28 +28,26 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
-  ArrowLeft,
-  Mail,
-  Phone,
-  Clock,
-  AlertTriangle,
-  Ticket,
-  Loader2,
   AlertCircle,
-  Check,
-  CircleDot,
-  CircleDashed,
-  CheckCircle2,
-  XCircle,
-  Flag,
-  Flame,
+  ArrowLeft,
+  CornerDownRight,
+  Loader2,
   UserCheck,
 } from "lucide-react"
 import ReplyComposer from "@/components/admin/reply-composer"
 import { useAuth } from "@/hooks/use-auth"
 import { useNotify } from "@/components/shared/notify"
 import { UserAvatar } from "@/components/shared/user-avatar"
-import { cn } from "@/lib/utils"
+import {
+  CaseTicket,
+  ConversationThread,
+  CountHeading,
+  CustomerDetails,
+  CustomerLetter,
+  formatDay,
+  formatTime,
+  ticketButton,
+} from "@/components/support/ticket-case"
 
 interface Complaint {
   id: number
@@ -108,15 +106,6 @@ const initialsFor = (name: string) => {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
-
-const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-NG", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
 
 export default function StaffComplaintDetailPage() {
   const params = useParams()
@@ -386,441 +375,189 @@ export default function StaffComplaintDetailPage() {
     currentUser?.id && complaint.assigned_to === currentUser.id
   const canAssign = complaint.source === "complaint"
 
+  const isTicket = complaint.source === "ticket"
+  const reference = isTicket
+    ? complaint.ticket_id || `Ticket #${complaint.id}`
+    : `Complaint #${complaint.id}`
+  const assignee =
+    [complaint.assigned_first_name, complaint.assigned_last_name]
+      .filter(Boolean)
+      .join(" ") || "a teammate"
+
+  const scrollToComposer = () => {
+    const el = document.getElementById("reply-composer-section")
+    el?.scrollIntoView({ behavior: "smooth", block: "center" })
+    window.setTimeout(() => el?.querySelector("textarea")?.focus(), 200)
+  }
+
   return (
-    <div className="space-y-5">
-      {/* Breadcrumb — kept inside /staff so the operator stays in their
-          own console (admin layout would redirect them out). */}
-      <div className="flex items-center gap-2 text-sm">
+    <div className="space-y-4 pb-12">
+      {/* Breadcrumb stays inside /staff: the admin layout would redirect
+          a staff member out. */}
+      <div className="flex min-h-11 items-center gap-2 text-sm">
         <Link
           href="/staff/complaints"
-          className="inline-flex items-center gap-1 text-gray-500 hover:text-[#7B2D8E] transition-colors"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-gray-600 transition-colors hover:text-[var(--derma-purple)]"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="h-4 w-4" />
           Support inbox
         </Link>
-        <span className="text-gray-300">/</span>
-        <span className="text-gray-900 font-medium truncate">
-          {complaint.source === "ticket"
-            ? complaint.ticket_id || `Ticket #${complaint.id}`
-            : `Complaint #${complaint.id}`}
-        </span>
+        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rotate-45 bg-[#C79BDB]" />
+        <span className="truncate font-medium text-gray-900">{reference}</span>
       </div>
 
-      {/* Customer header card. Initials avatar (no Sparkles, no
-          decorative imagery) on the brand-tinted disc, name + source
-          badge + assignment chip, and contact line beneath. */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
-        <div className="flex items-start gap-4">
-          <div
-            aria-hidden="true"
-            className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 text-lg font-semibold text-[#7B2D8E] flex items-center justify-center flex-shrink-0 overflow-hidden"
-          >
-            <UserAvatar
-              avatarUrl={complaint.customer_avatar_url}
-              role={complaint.customer_role}
-              gender={complaint.customer_gender}
-              sizePx={96}
-              fallback={initialsFor(complaint.name)}
-              imgClassName="h-full w-full object-cover"
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-semibold text-gray-900 truncate">
-                {complaint.name || "Anonymous"}
-              </h1>
-              {complaint.source === "ticket" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 px-2 py-0.5 text-[11px] font-semibold text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20">
-                  <Ticket className="w-3 h-3" />
-                  {complaint.ticket_id || "Ticket"}
-                </span>
-              )}
-              {complaint.assigned_to && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 ring-1 ring-gray-200">
-                  <UserCheck className="w-3 h-3" />
-                  {assignedToMe
-                    ? "Assigned to you"
-                    : `Assigned to ${
-                        [
-                          complaint.assigned_first_name,
-                          complaint.assigned_last_name,
-                        ]
-                          .filter(Boolean)
-                          .join(" ") || "a teammate"
-                      }`}
-                </span>
-              )}
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
-              {complaint.email && (
-                <a
-                  href={`mailto:${complaint.email}`}
-                  className="inline-flex items-center gap-1.5 hover:text-[#7B2D8E] transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  {complaint.email}
-                </a>
-              )}
-              {complaint.phone && (
-                <a
-                  href={`tel:${complaint.phone}`}
-                  className="inline-flex items-center gap-1.5 hover:text-[#7B2D8E] transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  {complaint.phone}
-                </a>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                {formatDateTime(complaint.created_at)}
-              </span>
-            </div>
-          </div>
-          {canAssign && !assignedToMe && (
-            <button
-              onClick={handleAssignToMe}
-              disabled={assigning}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#7B2D8E] text-white text-xs font-semibold px-3 py-1.5 hover:bg-[#7B2D8E]/90 disabled:opacity-60 transition-colors"
-            >
-              {assigning ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <UserCheck className="w-3 h-3" />
-              )}
-              Assign to me
+      <CaseTicket
+        kind={isTicket ? "Support ticket" : "Complaint"}
+        code={complaint.ticket_id || `#${complaint.id}`}
+        subject={complaint.subject || (isTicket ? "Support enquiry" : "Customer message")}
+        name={complaint.name || "Anonymous"}
+        category={complaint.category}
+        createdAt={complaint.created_at}
+        status={complaint.status}
+        priority={complaint.priority}
+        updating={updating}
+        onStatusChange={(v) => handleUpdate("update_status", v)}
+        onPriorityChange={(v) => handleUpdate("update_priority", v)}
+        pageClassName="bg-[#FBF9FC]"
+        avatar={
+          <UserAvatar
+            avatarUrl={complaint.customer_avatar_url}
+            role={complaint.customer_role}
+            gender={complaint.customer_gender}
+            sizePx={176}
+            fallback={initialsFor(complaint.name || "")}
+            imgClassName="h-full w-full object-cover"
+          />
+        }
+        actions={
+          <>
+            <button type="button" onClick={scrollToComposer} className={ticketButton.solid}>
+              <CornerDownRight className="h-4 w-4" />
+              Reply
             </button>
-          )}
-        </div>
-
-        {/* Status + Priority pickers — same flat segmented control used
-            on the admin detail page. Brand purple radio dot, no
-            gradients, hairline borders. */}
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <SegmentedPicker
-            label="Status"
-            value={complaint.status}
-            disabled={updating}
-            onChange={(v) => handleUpdate("update_status", v)}
-            options={STATUS_TILES}
-          />
-          <SegmentedPicker
-            label="Priority"
-            value={complaint.priority}
-            disabled={updating}
-            onChange={(v) => handleUpdate("update_priority", v)}
-            options={PRIORITY_TILES}
-          />
-        </div>
-
-        {canAssign && !assignedToMe && (
-          <button
-            onClick={handleAssignToMe}
-            disabled={assigning}
-            className="sm:hidden mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] text-white text-sm font-semibold px-4 py-2.5 hover:bg-[#7B2D8E]/90 disabled:opacity-60 transition-colors"
-          >
-            {assigning ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <UserCheck className="w-4 h-4" />
-            )}
-            Assign to me
-          </button>
-        )}
-      </section>
-
-      {/* Original message — rendered as the first bubble in the
-          conversation timeline so the operator reads top-down without
-          context-switching. */}
-      <section className="rounded-2xl border border-gray-200 bg-white">
-        <header className="border-b border-gray-100 px-5 sm:px-6 py-3 flex items-center gap-2">
-          <Ticket className="w-4 h-4 text-[#7B2D8E]" />
-          <h2 className="text-sm font-semibold text-gray-900">
-            {complaint.subject || "Conversation"}
-          </h2>
-          <span className="ml-auto text-[11px] text-gray-500">
-            {replies.length}{" "}
-            {replies.length === 1 ? "reply" : "replies"}
-          </span>
-        </header>
-        <div className="p-5 sm:p-6 space-y-3">
-          {/* Customer's original message — gray bubble, left-aligned */}
-          <ConversationBubble
-            side="left"
-            initials={initialsFor(complaint.name)}
-            name={complaint.name || "Customer"}
-            timestamp={complaint.created_at}
-            message={complaint.message}
-            variant="customer"
-          />
-
-          {/* Replies — staff replies right-aligned (brand-tinted),
-              internal notes amber-tinted, customer responses left
-              -aligned in neutral gray. */}
-          {replies.map((reply) => {
-            // Use the explicit `is_staff` flag from the API. The
-            // previous heuristic ("does it have a staff_first_name?")
-            // misclassified every customer reply as a staff reply
-            // because the SELECT used to project the customer's own
-            // name into staff_first_name — that's why customer
-            // responses never showed up in the thread.
-            const isStaffReply = reply.is_staff !== false &&
-              (reply.is_staff === true ||
-                !!(reply.staff_first_name || reply.staff_last_name))
-            const staffName =
-              [reply.staff_first_name, reply.staff_last_name]
-                .filter(Boolean)
-                .join(" ") || "Support"
-            const customerName =
-              [reply.customer_first_name, reply.customer_last_name]
-                .filter(Boolean)
-                .join(" ") || complaint.name || "Customer"
-            const name = isStaffReply ? staffName : customerName
-            return (
-              <ConversationBubble
-                key={reply.id}
-                side={isStaffReply ? "right" : "left"}
-                initials={initialsFor(name)}
-                avatarUrl={
-                  isStaffReply
-                    ? (reply.author_avatar_url ?? null)
-                    : (reply.author_avatar_url || complaint.customer_avatar_url || null)
-                }
-                accountRole={isStaffReply ? "staff" : complaint.customer_role}
-                gender={!isStaffReply ? complaint.customer_gender : undefined}
-                name={name}
-                timestamp={reply.created_at}
-                message={reply.message}
-                variant={
-                  reply.is_internal
-                    ? "internal"
-                    : isStaffReply
-                      ? "staff"
-                      : "customer"
-                }
-                badge={reply.is_internal ? "Internal note" : undefined}
-              />
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Reply composer — shared component. Sender alias picker hidden
-          on the staff console (staff sign as themselves); internal
-          note toggle still available so a staff member can drop a
-          private note for the next operator on shift. */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
-        <ReplyComposer
-          value={replyMessage}
-          onChange={setReplyMessage}
-          isInternal={isInternal}
-          onIsInternalChange={setIsInternal}
-          senderName={defaultSenderName}
-          onSenderNameChange={() => {
-            /* alias picker disabled on staff console */
-          }}
-          defaultSenderName={defaultSenderName}
-          sending={sending}
-          onSend={handleSendReply}
-          aiContext={`Replying to ${complaint.subject || "a customer enquiry"}.`}
-          allowSenderPicker={false}
-        />
-      </section>
-    </div>
-  )
-}
-
-/* ──────────────────────────────────────────────────────────────
-   Conversation bubble — Intercom-style left/right alignment
-   ────────────────────────────────────────────────────────────── */
-function ConversationBubble({
-  side,
-  initials,
-  avatarUrl,
-  accountRole,
-  gender,
-  name,
-  timestamp,
-  message,
-  variant,
-  badge,
-}: {
-  side: "left" | "right"
-  initials: string
-  avatarUrl?: string | null
-  accountRole?: string | null
-  gender?: string | null
-  name: string
-  timestamp: string
-  message: string
-  variant: "customer" | "staff" | "internal"
-  badge?: string
-}) {
-  const isStaff = variant === "staff"
-  const isInternal = variant === "internal"
-  return (
-    <div
-      className={cn(
-        "flex gap-3",
-        side === "right" ? "flex-row-reverse" : "flex-row",
-      )}
-    >
-      <div
-        aria-hidden="true"
-        className={cn(
-          "w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-[11px] font-semibold overflow-hidden",
-          isStaff
-            ? "bg-[#7B2D8E] text-white ring-2 ring-[#7B2D8E]/15"
-            : isInternal
-              ? "bg-amber-100 text-amber-800 ring-1 ring-amber-200"
-              : "bg-gray-100 text-gray-700 ring-1 ring-gray-200",
-        )}
-      >
-        <UserAvatar
-          avatarUrl={avatarUrl}
-          role={accountRole}
-          gender={gender}
-          sizePx={64}
-          fallback={initials}
-          imgClassName="h-full w-full object-cover"
-        />
-      </div>
-      <div
-        className={cn(
-          "max-w-[80%] min-w-0",
-          side === "right" ? "items-end text-right" : "items-start",
-          "flex flex-col",
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-center gap-2 text-[11px] text-gray-500 mb-1",
-            side === "right" ? "flex-row-reverse" : "flex-row",
-          )}
-        >
-          <span className="font-semibold text-gray-700 truncate max-w-[160px]">
-            {name}
-          </span>
-          {badge && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 ring-1 ring-amber-200 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider">
-              <AlertTriangle className="w-2.5 h-2.5" />
-              {badge}
-            </span>
-          )}
-          <time dateTime={timestamp}>{formatDateTime(timestamp)}</time>
-        </div>
-        <div
-          className={cn(
-            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words",
-            isStaff
-              ? "bg-[#7B2D8E] text-white rounded-tr-sm"
-              : isInternal
-                ? "bg-amber-50 text-amber-950 ring-1 ring-amber-200 rounded-tl-sm"
-                : "bg-gray-50 text-gray-900 ring-1 ring-gray-200 rounded-tl-sm",
-          )}
-        >
-          {message}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ──────────────────────────────────────────────────────────────
-   Status & Priority pickers — same flat segmented control used by
-   /admin/complaints/[id] so the two surfaces feel identical for any
-   teammate auditing the same ticket from either console.
-   ────────────────────────────────────────────────────────────── */
-type PickerOption = {
-  value: string
-  label: string
-  Icon: React.ComponentType<{ className?: string }>
-}
-
-const STATUS_TILES: PickerOption[] = [
-  { value: "open", label: "Open", Icon: CircleDashed },
-  { value: "in_progress", label: "In progress", Icon: CircleDot },
-  { value: "resolved", label: "Resolved", Icon: CheckCircle2 },
-  { value: "closed", label: "Closed", Icon: XCircle },
-]
-
-const PRIORITY_TILES: PickerOption[] = [
-  { value: "low", label: "Low", Icon: Flag },
-  { value: "normal", label: "Normal", Icon: Flag },
-  { value: "high", label: "High", Icon: AlertTriangle },
-  { value: "urgent", label: "Urgent", Icon: Flame },
-]
-
-function SegmentedPicker({
-  label,
-  value,
-  disabled,
-  onChange,
-  options,
-}: {
-  label: string
-  value: string
-  disabled: boolean
-  onChange: (value: string) => void
-  options: PickerOption[]
-}) {
-  return (
-    <fieldset className="rounded-2xl border border-gray-200 bg-white p-1.5">
-      <legend className="px-2 pt-1 text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
-        {label}
-      </legend>
-      <ul className="mt-1 flex flex-col">
-        {options.map(({ value: v, label: optionLabel, Icon }) => {
-          const active = value === v
-          return (
-            <li key={v}>
+            {canAssign && !assignedToMe && (
               <button
                 type="button"
-                onClick={() => onChange(v)}
-                disabled={disabled || active}
-                aria-pressed={active}
-                className={cn(
-                  "w-full flex items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors",
-                  active
-                    ? "bg-[#7B2D8E]/[0.06] text-gray-900"
-                    : "text-gray-700 hover:bg-gray-50 disabled:hover:bg-transparent",
-                  "disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/30",
-                )}
+                onClick={handleAssignToMe}
+                disabled={assigning}
+                className={ticketButton.outline}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-colors",
-                    active
-                      ? "bg-[#7B2D8E]/15 text-[#7B2D8E]"
-                      : "bg-gray-100 text-gray-500",
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                </span>
-                <span
-                  className={cn(
-                    "flex-1 text-sm leading-tight",
-                    active ? "font-semibold" : "font-medium",
-                  )}
-                >
-                  {optionLabel}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center transition-colors",
-                    active
-                      ? "bg-[#7B2D8E] text-white"
-                      : "border border-gray-300 bg-white",
-                  )}
-                >
-                  {active && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
-                </span>
+                {assigning ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <UserCheck className="h-4 w-4" />
+                )}
+                Assign to me
               </button>
-            </li>
-          )
-        })}
-      </ul>
-    </fieldset>
+            )}
+            {complaint.assigned_to && (
+              <span className="inline-flex items-center gap-2 pt-1 text-xs font-medium sm:min-h-11 sm:px-2 sm:pt-0">
+                <UserCheck className="h-4 w-4 shrink-0" />
+                {assignedToMe ? "Assigned to you" : `Assigned to ${assignee}`}
+              </span>
+            )}
+          </>
+        }
+      />
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
+        <div className="min-w-0 space-y-4">
+          <CustomerLetter
+            title="Original request"
+            message={complaint.message}
+            name={complaint.name || "Customer"}
+            createdAt={complaint.created_at}
+          />
+
+          <section className="rounded-2xl border border-[#E4D3EC] bg-white p-5 sm:p-7">
+            <CountHeading count={replies.length}>Conversation</CountHeading>
+            <ConversationThread
+              viewer="team"
+              empty={{
+                title: "No replies yet",
+                detail: "Send the first reply below. The customer gets it by email and in the app.",
+              }}
+              messages={replies.map((reply) => {
+                // `is_staff` is the truth; the name check only covers old
+                // rows saved before the flag existed.
+                const fromTeam =
+                  reply.is_staff !== false &&
+                  (reply.is_staff === true ||
+                    !!(reply.staff_first_name || reply.staff_last_name))
+                const staffName =
+                  [reply.staff_first_name, reply.staff_last_name].filter(Boolean).join(" ") || "Support"
+                const customerName =
+                  [reply.customer_first_name, reply.customer_last_name].filter(Boolean).join(" ") ||
+                  complaint.name ||
+                  "Customer"
+                const author = fromTeam ? staffName : customerName
+                const alias = fromTeam && !reply.is_internal ? reply.sender_display_name : null
+                return {
+                  id: reply.id,
+                  author,
+                  fromTeam,
+                  internal: reply.is_internal,
+                  note:
+                    alias && alias.toLowerCase() !== staffName.toLowerCase()
+                      ? `sent as ${alias}`
+                      : undefined,
+                  createdAt: reply.created_at,
+                  message: reply.message,
+                  avatar: (
+                    <UserAvatar
+                      avatarUrl={
+                        fromTeam
+                          ? reply.author_avatar_url
+                          : reply.author_avatar_url || complaint.customer_avatar_url
+                      }
+                      role={fromTeam ? "staff" : complaint.customer_role}
+                      gender={fromTeam ? undefined : complaint.customer_gender}
+                      sizePx={72}
+                      fallback={initialsFor(author)}
+                      imgClassName="h-full w-full object-cover"
+                    />
+                  ),
+                }
+              })}
+            />
+            {/* Staff sign as themselves, so the alias picker stays hidden. */}
+            <section id="reply-composer-section" className="mt-6 border-t border-[#E4D3EC] pt-5">
+              <ReplyComposer
+                value={replyMessage}
+                onChange={setReplyMessage}
+                isInternal={isInternal}
+                onIsInternalChange={setIsInternal}
+                senderName={defaultSenderName}
+                onSenderNameChange={() => {
+                  /* alias picker disabled on staff console */
+                }}
+                defaultSenderName={defaultSenderName}
+                sending={sending}
+                onSend={handleSendReply}
+                aiContext={`Replying to ${complaint.subject || "a customer enquiry"}.`}
+                allowSenderPicker={false}
+              />
+            </section>
+          </section>
+        </div>
+
+        <aside className="xl:sticky xl:top-4">
+          <CustomerDetails
+            email={complaint.email}
+            phone={complaint.phone}
+            facts={[
+              { label: "Reference", value: reference },
+              { label: "Received", value: `${formatDay(complaint.created_at)}, ${formatTime(complaint.created_at)}` },
+              { label: "Category", value: complaint.category },
+              {
+                label: "Assigned to",
+                value: [complaint.assigned_first_name, complaint.assigned_last_name].filter(Boolean).join(" "),
+              },
+              { label: "Resolved", value: complaint.resolved_at && formatDay(complaint.resolved_at) },
+            ]}
+          />
+        </aside>
+      </div>
+    </div>
   )
 }

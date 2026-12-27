@@ -5,12 +5,19 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
-import {
-  ArrowLeft, Send, Loader2, Clock, Tag,
-  AlertCircle, CheckCircle2, MessageCircle, Lock,
-} from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, Lock, Send } from 'lucide-react'
 import { playSound } from '@/lib/notification-sound'
 import { resolveAdminAvatar, STAFF_DEFAULT_AVATAR } from '@/lib/admin-avatars'
+import { ConversationThread, CountHeading, CustomerLetter, formatDay } from '@/components/support/ticket-case'
+import {
+  Lotus,
+  PlumPanel,
+  priorityLabel,
+  PriorityPetals,
+  StatusJourney,
+  TearLine,
+} from '@/components/support/ticket-ornaments'
+import { scallopEdge } from '@/components/membership/membership-ornaments'
 import { TicketReviewPrompt } from '@/components/support/ticket-review-prompt'
 import { AttachmentList } from '@/components/shared/attachment-list'
 import { AttachmentComposer } from '@/components/shared/attachment-composer'
@@ -26,81 +33,8 @@ interface UserData {
   avatarUrl?: string | null
 }
 
-// Reusable "user avatar" bubble. Prefers the uploaded picture when
-// available and falls back to the coloured initials tile the page
-// used to render unconditionally. Previously the ticket thread never
-// showed the user's chosen avatar which felt disconnected from the
-// rest of the dashboard.
-function UserAvatar({ user, size = 36 }: { user: UserData | null; size?: number }) {
-  const dim = `${size}px`
-  return (
-    <div
-      className="rounded-full bg-[#7B2D8E] flex items-center justify-center text-white text-xs font-medium shrink-0 overflow-hidden"
-      style={{ width: dim, height: dim }}
-    >
-      <SharedUserAvatar
-        avatarUrl={user?.avatarUrl}
-        firstName={user?.firstName}
-        lastName={user?.lastName}
-        sizePx={size * 2}
-        fallback="U"
-      />
-    </div>
-  )
-}
-
-// Staff avatar bubble used in the ticket replies list.
-//
-// We deliberately don't render a Headphones glyph here even as a
-// fallback — the user said the music-icon-looking placeholder felt
-// like an unrelated thing pasted into their conversation. Instead:
-//
-//   1. uploaded portrait wins,
-//   2. role-specific default ("/avatars/staff-default.jpg" or admin
-//      equivalent) covers anyone who hasn't picked a portrait yet,
-//   3. as a last-resort visual we show the staff member's initials
-//      on the brand pill — same shape the customer-side avatar uses
-//      so the thread reads as two real people talking.
-function StaffAvatar({
-  name,
-  avatarUrl,
-  role,
-  gender,
-  size = 36,
-}: {
-  name?: string | null
-  avatarUrl?: string | null
-  role?: string | null
-  gender?: string | null
-  size?: number
-}) {
-  const dim = `${size}px`
-  // resolveAdminAvatar handles the upload→role-default precedence;
-  // STAFF_DEFAULT_AVATAR keeps a sensible visual when role isn't set
-  // (legacy ticket_responses rows where responder_type was bare
-  // 'staff' but the joined users row was missing entirely).
-  const resolved =
-    resolveAdminAvatar(avatarUrl, role, gender) ?? STAFF_DEFAULT_AVATAR
-  const initials = (() => {
-    if (!name) return ''
-    const parts = name.trim().split(/\s+/)
-    return (parts[0]?.[0] || '') + (parts[1]?.[0] || '')
-  })().toUpperCase()
-  return (
-    <div
-      className="rounded-full bg-[#7B2D8E] flex items-center justify-center text-white text-xs font-medium shrink-0 overflow-hidden ring-1 ring-[#7B2D8E]/15"
-      style={{ width: dim, height: dim }}
-    >
-      <SharedUserAvatar
-        avatarUrl={resolved}
-        role={role || 'staff'}
-        gender={gender}
-        sizePx={size * 2}
-        fallback={initials || 'DS'}
-      />
-    </div>
-  )
-}
+const initialsFor = (name: string) =>
+  (name.match(/\b\w/g) || []).join('').slice(0, 2).toUpperCase()
 
 interface TicketResponse {
   id: number
@@ -127,117 +61,37 @@ interface TicketDetail {
   subject: string
   message: string
   status: 'open' | 'in_progress' | 'resolved' | 'closed'
-  priority: 'low' | 'medium' | 'high' | 'urgent'
+  // 'medium' when the customer filed it, 'normal' once the team resets it.
+  priority: 'low' | 'medium' | 'normal' | 'high' | 'urgent'
   created_at: string
   updated_at: string
   attachments?: ReplyAttachment[] | null
   responses: TicketResponse[]
 }
 
-// STATUS_CONFIG drives both the inline pill in the header and the new
-// status "hero" card that sits above the conversation. Keeping them in
-// one place means the colour story can never drift between the two.
-//
-//   • pillClass — short tag used next to the ticket id.
-//   • hero      — full status banner: gradient swatch, icon, headline
-//                 and supporting copy that reads like a status page
-//                 update (Open → "We've got it." Resolved → "All sorted.").
-//   • Icon      — lucide icon used inside the hero's circular badge.
-const STATUS_CONFIG = {
+// The headline under the lotus: what is happening with this ticket now.
+const STATUS_STORY = {
   open: {
-    label: 'Open',
-    pillClass: 'bg-[#7B2D8E]/10 text-[#7B2D8E]',
-    hero: {
-      Icon: MessageCircle,
-      headline: "We've got your ticket",
-      detail:
-        'Our team has been alerted and will be back to you shortly. Replies arrive in this thread and by email.',
-      tone: 'brand' as const,
-    },
+    headline: "We've got your ticket",
+    detail:
+      'Our team has been alerted and will be back to you shortly. Replies arrive in this thread and by email.',
   },
   in_progress: {
-    label: 'In Progress',
-    pillClass: 'bg-amber-100 text-amber-700',
-    hero: {
-      Icon: Clock,
-      headline: 'Working on it now',
-      detail:
-        "An agent has picked this up and is putting together your reply. You'll see it land below the moment it's sent.",
-      tone: 'amber' as const,
-    },
+    headline: 'Working on it now',
+    detail:
+      "An agent has picked this up and is putting together your reply. You'll see it land below the moment it's sent.",
   },
   resolved: {
-    label: 'Resolved',
-    // The resolved pill used to ship in emerald — out of step with the
-    // rest of the ticket page (the badge, hero icon, response bubbles
-    // and CSAT card all read in brand purple). Aligning it on
-    // #7B2D8E makes "Resolved" feel like a Dermaspace state, not a
-    // generic success colour borrowed from another product.
-    pillClass: 'bg-[#7B2D8E]/10 text-[#7B2D8E]',
-    hero: {
-      Icon: CheckCircle2,
-      headline: 'All sorted',
-      detail:
-        "We've marked this ticket as resolved. If anything still feels off, leave a star rating below or reach back out and we'll reopen it.",
-      tone: 'brand' as const,
-    },
+    headline: 'All sorted',
+    detail:
+      "We've marked this ticket as resolved. If anything still feels off, leave a star rating below or reach back out and we'll reopen it.",
   },
   closed: {
-    label: 'Closed',
-    pillClass: 'bg-gray-200 text-gray-700',
-    hero: {
-      Icon: Lock,
-      headline: 'This ticket is closed',
-      detail:
-        "It's wrapped up and locked, but we'd still love to know how we did. Your feedback shapes the next visit.",
-      tone: 'slate' as const,
-    },
+    headline: 'This ticket is closed',
+    detail:
+      "It's wrapped up and locked, but we'd still love to know how we did. Your feedback shapes the next visit.",
   },
 } as const
-
-// Tailwind tone palette for the hero card. Pulled out so each tone is
-// declared explicitly instead of building class strings with template
-// strings that Tailwind's JIT can't see.
-const TONE_STYLES = {
-  brand: {
-    card: 'bg-[#7B2D8E]/[0.06] border-[#7B2D8E]/15',
-    badge: 'bg-[#7B2D8E] text-white',
-    heading: 'text-[#7B2D8E]',
-    accentBar: 'bg-[#7B2D8E]',
-  },
-  amber: {
-    card: 'bg-amber-50 border-amber-200',
-    badge: 'bg-amber-500 text-white',
-    heading: 'text-amber-800',
-    accentBar: 'bg-amber-500',
-  },
-  // The "emerald" tone slot kept the original key for backwards
-  // compatibility with any STATUS_CONFIG.hero.tone consumer, but it
-  // now resolves to brand purple — green felt out of place against
-  // the rest of the ticket page (badge, hero icon, response bubbles
-  // and CSAT card all read in #7B2D8E). Aligning here means
-  // "Resolved" lands as a Dermaspace state rather than a generic
-  // success colour borrowed from another product.
-  emerald: {
-    card: 'bg-[#7B2D8E]/[0.06] border-[#7B2D8E]/15',
-    badge: 'bg-[#7B2D8E] text-white',
-    heading: 'text-[#7B2D8E]',
-    accentBar: 'bg-[#7B2D8E]',
-  },
-  slate: {
-    card: 'bg-gray-50 border-gray-200',
-    badge: 'bg-gray-700 text-white',
-    heading: 'text-gray-900',
-    accentBar: 'bg-gray-700',
-  },
-} as const
-
-const PRIORITY_CONFIG = {
-  low: { label: 'Low Priority', color: 'text-gray-500 bg-gray-50' },
-  medium: { label: 'Medium Priority', color: 'text-[#7B2D8E] bg-[#7B2D8E]/5' },
-  high: { label: 'High Priority', color: 'text-amber-600 bg-amber-50' },
-  urgent: { label: 'Urgent', color: 'text-red-600 bg-red-50' }
-}
 
 const CATEGORY_LABELS: Record<string, string> = {
   booking: 'Booking Inquiry',
@@ -461,25 +315,6 @@ export default function TicketDetailPage() {
     }
   }
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-NG', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
-
-  const formatShortDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-NG', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
-
   if (isLoading) {
     return (
       <>
@@ -512,253 +347,194 @@ export default function TicketDetailPage() {
   }
 
   const isTicketClosed = ticket.status === 'closed' || ticket.status === 'resolved'
+  const story = STATUS_STORY[ticket.status]
+  const customerName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'You'
 
   return (
     <>
       <Header />
-      <main className="bg-gray-50 pt-2 pb-4">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          {/* Header */}
-          <div className="flex items-center gap-3 py-2">
-            <Link 
-              href="/dashboard/support"
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 text-gray-600" />
-            </Link>
-            <div>
-              <h1 className="text-base font-semibold text-gray-900">Ticket Details</h1>
-              <p className="text-xs text-gray-500">View and respond to your ticket</p>
-            </div>
-          </div>
+      <main className="bg-gray-50 pt-2 pb-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-4">
+          <Link
+            href="/dashboard/support"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm text-gray-600 transition-colors hover:text-[var(--derma-purple)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to support
+          </Link>
 
-          {/* Status hero — sits ABOVE the ticket card so it reads as a
-              status banner the way Apple, Linear, and GitHub announce
-              the state of an issue. Each status has its own colour
-              palette, icon, and supporting copy (open / in_progress /
-              resolved / closed) so the page tells you at a glance
-              where things stand instead of relying on a small pill. */}
-          {(() => {
-            const cfg = STATUS_CONFIG[ticket.status]
-            const tone = TONE_STYLES[cfg.hero.tone]
-            const HeroIcon = cfg.hero.Icon
-            return (
-              <div
-                className={`rounded-xl border ${tone.card} mb-4`}
-              >
-                <div className="p-3.5 flex items-start gap-3">
-                  <div
-                    className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center ${tone.badge}`}
-                  >
-                    <HeroIcon className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className={`text-sm font-semibold leading-tight ${tone.heading}`}>
-                        {cfg.hero.headline}
-                      </h3>
-                      <span
-                        className={`shrink-0 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${cfg.pillClass}`}
-                      >
-                        {cfg.label}
-                      </span>
-                    </div>
-                    <p className="text-[13px] text-gray-600 mt-0.5 leading-snug">
-                      {cfg.hero.detail}
-                    </p>
-                  </div>
-                </div>
+          <section className="overflow-hidden rounded-2xl border border-[#E4D3EC] bg-white">
+            <PlumPanel centred>
+              <div className="relative px-6 pb-9 pt-7 text-center sm:pb-11 sm:pt-9">
+                <Lotus status={ticket.status} tone="white" className="mx-auto w-32 sm:w-40" />
+                <p className="mt-4 text-xl font-semibold leading-snug sm:text-2xl">{story.headline}</p>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#F1E6F5]">{story.detail}</p>
               </div>
-            )
-          })()}
+              <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2.5" style={scallopEdge('#FFFFFF', 20)} />
+            </PlumPanel>
 
-          {/* Main Content */}
-          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            {/* Ticket Header */}
-            <div className="p-4 sm:p-5 border-b border-gray-100">
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="text-xs font-mono text-[#7B2D8E] bg-[#7B2D8E]/10 px-2 py-0.5 rounded">
-                  {ticket.ticket_id}
-                </span>
-                <span className={`text-xs px-2 py-0.5 rounded-full ${STATUS_CONFIG[ticket.status].pillClass}`}>
-                  {STATUS_CONFIG[ticket.status].label}
-                </span>
-                <span className={`text-xs px-2 py-0.5 rounded ${PRIORITY_CONFIG[ticket.priority].color}`}>
-                  {PRIORITY_CONFIG[ticket.priority].label}
-                </span>
-              </div>
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">{ticket.subject}</h2>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500">
-                <span className="flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5" />
-                  {CATEGORY_LABELS[ticket.category] || ticket.category}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
-                  Created {formatDate(ticket.created_at)}
-                </span>
+            <div className="px-3 pb-6 pt-4 sm:px-8">
+              <StatusJourney status={ticket.status} className="mx-auto max-w-lg" />
+              <div className="mt-6 px-2 text-center">
+                <h1 className="mx-auto max-w-xl break-words text-lg font-semibold leading-snug text-gray-900">
+                  {ticket.subject}
+                </h1>
+                <p className="mt-1.5 text-xs text-gray-600">
+                  Ticket <span className="font-semibold text-[var(--derma-purple)]">{ticket.ticket_id}</span>
+                </p>
               </div>
             </div>
 
-            {/* Original Message */}
-            <div className="p-4 sm:p-5 border-b border-gray-100 bg-gray-50/50">
-              <div className="flex items-start gap-3">
-                <UserAvatar user={user} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-sm font-medium text-gray-900">{user?.firstName} {user?.lastName}</span>
-                    <span className="text-xs text-gray-400">{formatShortDate(ticket.created_at)}</span>
-                  </div>
-                  <div className="bg-white border border-gray-100 rounded-xl p-4">
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{ticket.message}</p>
-                  </div>
+            <div className="relative bg-[#F7F1FA]">
+              <TearLine pageClassName="bg-gray-50" />
+              <dl className="grid grid-cols-3 divide-x divide-[#E4D3EC] px-2 py-5 text-center">
+                <div className="px-2">
+                  <dt className="text-xs text-gray-600">About</dt>
+                  <dd className="mt-1 break-words text-xs font-semibold leading-snug text-gray-900 sm:text-sm">
+                    {CATEGORY_LABELS[ticket.category] || ticket.category}
+                  </dd>
                 </div>
-              </div>
+                <div className="px-2">
+                  <dt className="text-xs text-gray-600">Priority</dt>
+                  <dd className="mt-1 flex items-center justify-center gap-1.5 text-xs font-semibold leading-snug text-gray-900 sm:text-sm">
+                    <PriorityPetals priority={ticket.priority} className="h-4 w-4 shrink-0 text-[var(--derma-purple)]" />
+                    {priorityLabel(ticket.priority)}
+                  </dd>
+                </div>
+                <div className="px-2">
+                  <dt className="text-xs text-gray-600">Sent on</dt>
+                  <dd className="mt-1 text-xs font-semibold leading-snug text-gray-900 sm:text-sm">
+                    {formatDay(ticket.created_at)}
+                  </dd>
+                </div>
+              </dl>
             </div>
+          </section>
 
-            {/* Responses Section */}
-            {ticket.responses.length > 0 && (
-              <div className="border-b border-gray-100">
-                <div className="px-4 sm:px-5 py-3 bg-gray-50/50 border-b border-gray-100">
-                  <h3 className="text-[11px] font-semibold text-gray-500 uppercase tracking-[0.14em]">
-                    Responses <span className="text-gray-400 font-medium">({ticket.responses.length})</span>
-                  </h3>
-                </div>
-                <div className="divide-y divide-gray-100">
-                  {ticket.responses.map((response) => (
-                    <div key={response.id} className="p-4 sm:p-5">
-                      <div className="flex items-start gap-3">
-                        {response.is_staff ? (
-                          <StaffAvatar
-                            name={response.staff_name}
-                            avatarUrl={response.staff_avatar_url}
-                            role={response.staff_role}
-                            gender={response.staff_gender}
-                          />
-                        ) : (
-                          <UserAvatar user={user} />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <span className="text-sm font-medium text-gray-900">
-                              {response.is_staff ? (response.staff_name || 'DermaSpace Support') : `${user?.firstName} ${user?.lastName}`}
-                            </span>
-                            {response.is_staff && (
-                              <span className="text-[10px] font-medium px-1.5 py-0.5 bg-[#7B2D8E]/10 text-[#7B2D8E] rounded">
-                                STAFF
-                              </span>
-                            )}
-                            <span className="text-xs text-gray-400">{formatShortDate(response.created_at)}</span>
-                          </div>
-                          <div className={`rounded-xl p-4 ${
-                            response.is_staff 
-                              ? 'bg-[#7B2D8E]/5 border border-[#7B2D8E]/10' 
-                              : 'bg-gray-50 border border-gray-100'
-                          }`}>
-                            <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{response.message}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+          <CustomerLetter
+            title="Your message"
+            message={ticket.message}
+            name={customerName}
+            createdAt={ticket.created_at}
+          />
 
-            {/* Reply Section */}
-            <div className="p-4 sm:p-5">
+          <section className="rounded-2xl border border-[#E4D3EC] bg-white p-5 sm:p-7">
+            <CountHeading count={ticket.responses.length}>Conversation</CountHeading>
+            <ConversationThread
+              viewer="customer"
+              empty={
+                isTicketClosed
+                  ? { title: 'No replies here', detail: 'This ticket was wrapped up without a written reply.' }
+                  : { title: 'No replies yet', detail: 'Our team typically responds within 24-48 hours.' }
+              }
+              messages={ticket.responses.map((response) => {
+                const staffName = response.staff_name || 'DermaSpace Support'
+                return {
+                  id: response.id,
+                  author: response.is_staff ? staffName : customerName,
+                  note: response.is_staff ? 'Dermaspace team' : undefined,
+                  fromTeam: response.is_staff,
+                  createdAt: response.created_at,
+                  message: response.message,
+                  avatar: response.is_staff ? (
+                    <SharedUserAvatar
+                      // Uploaded portrait first, then the role's default.
+                      avatarUrl={
+                        resolveAdminAvatar(
+                          response.staff_avatar_url,
+                          response.staff_role,
+                          response.staff_gender,
+                        ) ?? STAFF_DEFAULT_AVATAR
+                      }
+                      role={response.staff_role || 'staff'}
+                      gender={response.staff_gender}
+                      sizePx={72}
+                      fallback={initialsFor(staffName) || 'DS'}
+                    />
+                  ) : (
+                    <SharedUserAvatar
+                      avatarUrl={user?.avatarUrl}
+                      firstName={user?.firstName}
+                      lastName={user?.lastName}
+                      sizePx={72}
+                      fallback="U"
+                    />
+                  ),
+                }
+              })}
+            />
+
+            <div className="mt-6 border-t border-[#E4D3EC] pt-5">
               {success && (
-                <div className="mb-4 p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700">
+                <div role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-[#F7F1FA] p-3 text-sm text-[var(--derma-purple-dark)]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                   {success}
                 </div>
               )}
 
               {error && (
-                <div className="mb-4 p-3 bg-[#7B2D8E]/5 border border-[#7B2D8E]/20 rounded-xl text-sm text-[#7B2D8E] flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div role="alert" className="mb-4 flex items-center gap-2 rounded-xl border border-[#C79BDB] bg-[#F7F1FA] p-3 text-sm font-medium text-[var(--derma-purple)]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
                   {error}
                 </div>
               )}
 
               {isTicketClosed ? (
                 <div className="space-y-4">
-                  {/* Inline CSAT card — mirrors the Apple / Google /
-                      Linear post-resolution prompt. The component
-                      handles its own state, hydration and editing
-                      flow; passing the live status keeps it reactive
-                      if an admin reopens the thread later. */}
-                  <TicketReviewPrompt
-                    ticketId={ticket.ticket_id}
-                    status={ticket.status}
-                  />
-
-                  {/* "Thread is locked" affordance — kept understated
-                      now that the status hero already announces the
-                      ticket is wrapped up. On phones the icon + copy
-                      + CTA used to squeeze into three columns, which
-                      caused the headline to wrap into a tall thin
-                      stack ("Thread / locked. / Need / more / help?").
-                      Now we stack vertically on mobile (icon row →
-                      copy row → CTA row) and keep the original
-                      single-row layout from sm: up. */}
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 rounded-xl bg-gray-50 border border-gray-100">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center shrink-0">
-                        <Lock className="w-4 h-4 text-gray-500" />
-                      </div>
-                      <p className="text-sm text-gray-600 leading-snug">
-                        Thread locked. Need more help?
-                      </p>
-                    </div>
+                  <TicketReviewPrompt ticketId={ticket.ticket_id} status={ticket.status} />
+                  <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
+                    <p className="flex items-center gap-2 text-sm text-gray-600">
+                      <Lock className="h-4 w-4 shrink-0 text-[var(--derma-purple)]" />
+                      Thread locked. Need more help?
+                    </p>
                     <Link
                       href="/dashboard/support"
-                      className="inline-flex items-center text-sm font-medium text-[#7B2D8E] hover:text-[#6B2278] whitespace-nowrap self-start sm:self-auto pl-12 sm:pl-0"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--derma-purple)] px-5 text-sm font-semibold text-[var(--derma-purple)] transition-colors hover:bg-[#F7F1FA] sm:w-auto"
                     >
-                      Open a new ticket &rarr;
+                      Open a new ticket
+                      <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>
                 </div>
               ) : (
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3 flex items-center gap-2">
-                    <Send className="w-3.5 h-3.5" />
-                    Add a Reply
-                  </h3>
-                  <form onSubmit={handleSendReply}>
-                    <textarea
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      placeholder="Type your reply here..."
-                      rows={4}
-                      className="w-full px-4 py-3 text-sm rounded-xl border border-gray-200 focus:border-[#7B2D8E] focus:ring-1 focus:ring-[#7B2D8E]/20 outline-none transition-all resize-none mb-3"
-                    />
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-gray-400 hidden sm:block">
-                        Our team typically responds within 24-48 hours
-                      </p>
-                      <button
-                        type="submit"
-                        disabled={!reply.trim() || isSending}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#7B2D8E] text-white text-sm font-medium rounded-lg hover:bg-[#6B2278] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {isSending ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Sending
-                          </>
-                        ) : (
-                          <>
-                            <Send className="w-4 h-4" />
-                            Send
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </form>
-                </div>
+                <form onSubmit={handleSendReply}>
+                  <label htmlFor="ticket-reply" className="mb-2 block text-sm font-semibold text-gray-900">
+                    Add a reply
+                  </label>
+                  <textarea
+                    id="ticket-reply"
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    placeholder="Type your reply here..."
+                    rows={4}
+                    className="mb-3 w-full resize-none rounded-xl border border-[#E4D3EC] px-4 py-3 text-sm outline-none transition-colors placeholder:text-gray-500 focus:border-[var(--derma-purple)] focus:ring-1 focus:ring-[var(--derma-purple)]/20"
+                  />
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="hidden text-xs text-gray-600 sm:block">
+                      Our team typically responds within 24-48 hours
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={!reply.trim() || isSending}
+                      className="ml-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--derma-purple)] px-6 text-sm font-semibold text-white transition-colors hover:bg-[var(--derma-purple-dark)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                    >
+                      {isSending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Sending
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4" />
+                          Send
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
-          </div>
+          </section>
         </div>
       </main>
       <Footer />
