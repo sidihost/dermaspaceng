@@ -121,9 +121,9 @@ const treatments = [
     title: 'Laser Hair Removal',
     copy: 'Long-lasting hair reduction for women and men.',
     from: '20,000',
-    image: '/images/laser/dermaspace-therapist.webp',
-    alt: 'Dermaspace therapist performing underarm laser hair removal',
-    position: 'object-[50%_82%]',
+    image: '/images/laser/dermaspace-leg.webp',
+    alt: 'Laser hair removal on a client\u2019s leg at Dermaspace',
+    position: 'object-[50%_27%]',
   },
   {
     href: '#carbon-peel',
@@ -131,9 +131,9 @@ const treatments = [
     title: 'Hollywood Carbon Peel',
     copy: 'A fast facial for clear, glassy skin.',
     from: '30,000',
-    image: '/images/laser/peel-brush.jpg',
-    alt: 'Therapist brushing a peel onto a client\u2019s forehead',
-    position: 'object-[50%_60%]',
+    image: '/images/carbon-peel.jpg',
+    alt: 'Laser handpiece over a black carbon mask on a client\u2019s face',
+    position: 'object-[50%_42%]',
   },
   {
     href: '#packages',
@@ -508,12 +508,12 @@ export default function LaserPageContent() {
           <div className="mt-6 grid items-stretch gap-3 md:grid-cols-[2fr_3fr] md:gap-4">
             <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#EBDCF2] md:aspect-auto">
               <Image
-                src="/images/laser/glowing-skin-woman.jpg"
-                alt="Woman touching her clear, glowing face"
+                src="/images/carbon-peel.jpg"
+                alt="Carbon peel: a laser handpiece passes over a black carbon mask"
                 fill
                 quality={90}
                 sizes="(max-width: 1024px) 100vw, 480px"
-                className="object-cover object-[50%_45%]"
+                className="object-cover object-[50%_42%]"
               />
             </div>
             <ul className="grid grid-cols-3 gap-2">

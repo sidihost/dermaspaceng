@@ -898,7 +898,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Permanent Reduction, Safely Delivered",
     description:
       "FDA-cleared diode and Nd:YAG laser hair removal for women and men. Female pricing shown — male pricing available at the spa.",
-    image: "/images/laser/dermaspace-therapist.webp",
+    image: "/images/laser/dermaspace-leg.webp",
     treatments: [
       {
         id: "laser-chin-cheeks",
@@ -1156,7 +1156,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Red-Carpet Glow",
     description:
       "Carbon laser peels for instant glow, refined pores and clearer skin — the favourite red-carpet treatment.",
-    image: "/images/laser/peel-brush.jpg",
+    image: "/images/carbon-peel.jpg",
     treatments: [
       {
         id: "full-face-carbon-peel",
