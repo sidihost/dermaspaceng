@@ -72,6 +72,17 @@ const CLOSE: Setting = {
   butterflies: [RIGHT.butterflies[0], { x: -560, y: 330, scale: 0.4, turn: -16 }, RIGHT.butterflies[2]],
 }
 
+/** Leaves the top left clear for a heading on the picture itself. */
+const ASIDE: Setting = {
+  ...OPEN,
+  disc: { x: 80, y: 560, scale: 0.86 },
+  butterflies: [
+    { x: -450, y: 610, scale: 0.46, turn: 12 },
+    { x: 560, y: 150, scale: 0.44, turn: -18 },
+    { x: -720, y: 700, scale: 0.3, turn: -8 },
+  ],
+}
+
 const SCENES = {
   // Sign in
   hello: { person: 'laughing', ground: 'purple', setting: LEFT },
@@ -88,6 +99,18 @@ const SCENES = {
   terms: { person: 'smiling', ground: 'purple', setting: LEFT, y: 10 },
   code: { person: 'joyful', ground: 'pale', setting: LEFT },
   done: { person: 'laughing', ground: 'purple', setting: RIGHT, y: 40 },
+  // Password reset and appeals
+  forgot: { person: 'smiling', ground: 'purple', setting: ASIDE, y: 10 },
+  sent: { person: 'giggling', ground: 'pale', setting: ASIDE },
+  changed: { person: 'laughing', ground: 'purple', setting: ASIDE, y: 40 },
+  appeal: {
+    person: 'poised',
+    ground: 'purple',
+    setting: { ...RIGHT, butterflies: [{ x: -540, y: 200, scale: 0.42, turn: -14 }, RIGHT.butterflies[0], RIGHT.butterflies[2]] },
+    y: 50,
+  },
+  reviewed: { person: 'poised', ground: 'plum', setting: ASIDE, y: 50 },
+  welcomeIn: { person: 'joyful', ground: 'purple', setting: ASIDE },
 } satisfies Record<string, Scene>
 
 export type AuthSceneName = keyof typeof SCENES

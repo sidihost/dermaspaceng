@@ -107,6 +107,7 @@ const BLOCKED_PREFIXES = [
   '/signup',
   '/forgot-password',
   '/reset-password',
+  '/appeal',
   '/verify-email',
   '/complete-profile',
   '/accept-invite',

@@ -26,6 +26,7 @@ const NO_NAV_PAGES = [
   '/signup',
   '/forgot-password',
   '/reset-password',
+  '/appeal',
   '/complete-profile',
   '/verify-email',
   '/offline',

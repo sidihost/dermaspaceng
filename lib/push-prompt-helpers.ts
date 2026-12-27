@@ -16,6 +16,7 @@ export const PUSH_PROMPT_EXCLUDED_PREFIXES = [
   '/signup',
   '/forgot-password',
   '/reset-password',
+  '/appeal',
   '/complete-profile',
   '/verify-email',
   '/maintenance',

@@ -13,6 +13,7 @@ const EXCLUDED_PREFIXES = [
   '/login',
   '/forgot-password',
   '/reset-password',
+  '/appeal',
   '/complete-profile',
   '/verify-email',
   '/accept-invite',
