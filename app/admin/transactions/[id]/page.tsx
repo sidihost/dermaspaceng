@@ -21,9 +21,10 @@ import {
   ArrowLeft, Loader2, AlertCircle, CheckCircle, Clock, XCircle,
   AlertCircle as AlertIcon, Copy, Check, Mail, User as UserIcon,
   CreditCard, Calendar, Hash, RefreshCw, ArrowDownLeft, ArrowUpRight,
-  RotateCcw, FileText,
+  RotateCcw, FileText, Ban,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { LogoButterfly } from '@/components/previews/preview-parts'
 import { useNotify } from '@/components/shared/notify'
 
 interface Transaction {
@@ -57,6 +58,7 @@ const statusIcon = (status: string) => {
   switch (status) {
     case 'completed': return <CheckCircle className="w-4 h-4" />
     case 'pending': return <Clock className="w-4 h-4" />
+    case 'cancelled': return <Ban className="w-4 h-4" />
     case 'failed': return <XCircle className="w-4 h-4" />
     default: return <AlertIcon className="w-4 h-4" />
   }
@@ -241,14 +243,7 @@ export default function TransactionDetailPage() {
 
       {/* Hero — amount + status, brand purple */}
       <div className="relative overflow-hidden rounded-2xl bg-[#7B2D8E] text-white p-5 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -right-2 bottom-0 h-24 w-24 rounded-full bg-white/5"
-        />
+        <LogoButterfly className="pointer-events-none absolute -bottom-2 right-4 w-24 text-white/15" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-medium text-white/80">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/15">
@@ -485,12 +480,12 @@ function DetailRow({
   value: React.ReactNode
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5">
-      <span className="inline-flex items-center gap-2 text-sm text-gray-500 flex-shrink-0 pt-0.5">
-        <Icon className="w-4 h-4 text-gray-400" />
+    <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5">
+      <span className="inline-flex items-center gap-2 text-sm text-gray-500 flex-shrink-0">
+        <Icon className="w-4 h-4 text-[#7B2D8E]" />
         {label}
       </span>
-      <span className="text-sm text-gray-900 text-right min-w-0 break-words">{value}</span>
+      <span className="text-sm font-medium text-gray-900 text-right min-w-0 break-words">{value}</span>
     </div>
   )
 }
@@ -511,44 +506,42 @@ function CopyRow({
   mono?: boolean
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 px-4 sm:px-5 py-3.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 sm:flex-nowrap sm:px-5 py-3.5">
       <span className="inline-flex items-center gap-2 text-sm text-gray-500 flex-shrink-0">
-        {Icon && <Icon className="w-4 h-4 text-gray-400" />}
+        {Icon && <Icon className="w-4 h-4 text-[#7B2D8E]" />}
         {label}
       </span>
-      <div className="flex items-center justify-between sm:justify-end gap-2.5 min-w-0">
-        <span
-          className={cn(
-            'text-gray-900 break-all sm:text-right min-w-0 select-all',
-            mono ? 'font-mono text-xs' : 'text-sm',
-          )}
-        >
-          {value}
-        </span>
-        <button
-          type="button"
-          onClick={onCopy}
-          aria-label={`Copy ${label}`}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors flex-shrink-0',
-            copied
-              ? 'border-[#7B2D8E]/30 bg-[#7B2D8E]/10 text-[#7B2D8E]'
-              : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]',
-          )}
-        >
-          {copied ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-[#7B2D8E]" />
-              <span>Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy className="w-3.5 h-3.5" />
-              <span>Copy</span>
-            </>
-          )}
-        </button>
-      </div>
+      <span
+        className={cn(
+          'order-last min-w-0 basis-full select-all break-all text-gray-900 sm:order-none sm:ml-auto sm:basis-auto sm:text-right',
+          mono ? 'font-mono text-xs' : 'text-sm font-medium',
+        )}
+      >
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={onCopy}
+        aria-label={`Copy ${label}`}
+        className={cn(
+          'ml-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors flex-shrink-0 sm:ml-0',
+          copied
+            ? 'border-[#7B2D8E]/30 bg-[#7B2D8E]/10 text-[#7B2D8E]'
+            : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]',
+        )}
+      >
+        {copied ? (
+          <>
+            <Check className="w-3.5 h-3.5 text-[#7B2D8E]" />
+            <span>Copied</span>
+          </>
+        ) : (
+          <>
+            <Copy className="w-3.5 h-3.5" />
+            <span>Copy</span>
+          </>
+        )}
+      </button>
     </div>
   )
 }

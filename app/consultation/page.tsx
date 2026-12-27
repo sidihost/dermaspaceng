@@ -722,39 +722,60 @@ export default function ConsultationPage() {
       {/* Form — tight top padding so the first step sits right
           under the progress dots, no dead space between sections. */}
       <div className="max-w-2xl mx-auto px-4 py-4 md:py-6">
-        {/* Persistent signed-in account indicator across all steps */}
-        {user && (
-          <div className="mb-4 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04] px-4 py-3 flex items-start gap-3">
-            <span className="w-8 h-8 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center flex-shrink-0 mt-0.5">
-              <Heart className="w-4 h-4 fill-[#7B2D8E]" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-gray-900">
-                Booking as {user.firstName} {user.lastName}
-                {formatAccountSubtitle(user) ? ` (${formatAccountSubtitle(user)})` : ''}
+        {/* Who the visit is for and, once prefilled, where: one card */}
+        {(user || (locationPrefilled && step === 2)) && (
+          <div className="mb-4 overflow-hidden rounded-xl border border-[#7B2D8E]/20 bg-white">
+            {user && (
+              <div className="flex items-start gap-3 bg-[#F6EEF9] px-4 py-3">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
+                  <User className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] text-[#7B2D8E]">Booking as</p>
+                  <p className="break-words text-sm font-semibold leading-tight text-gray-900">
+                    {user.firstName} {user.lastName}
+                  </p>
+                  {formatAccountSubtitle(user) && (
+                    <p className="mt-0.5 break-words text-[11px] text-gray-600">{formatAccountSubtitle(user)}</p>
+                  )}
+                </div>
+              </div>
+            )}
+            {locationPrefilled && step === 2 && (
+              <div className="flex items-center gap-3 px-4 py-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F6EEF9] text-[#7B2D8E]">
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] text-gray-500">Your branch</p>
+                  <p className="text-sm font-semibold leading-tight text-gray-900">
+                    {locations.find((l) => l.id === formData.location)?.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocationPrefilled(false)
+                    setStep(1)
+                  }}
+                  className="-mr-2 min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold text-[#7B2D8E] transition-colors hover:bg-[#F6EEF9]"
+                >
+                  Change
+                </button>
+              </div>
+            )}
+            {user && (
+              <p className="border-t border-[#7B2D8E]/10 px-4 py-2 text-pretty text-[11px] text-gray-600">
+                Your consultation and skin analysis save to your dashboard.
               </p>
-              <p className="text-[11px] text-gray-600 mt-0.5 text-pretty">
-                Your consultation and AI skin analysis will save directly to your dashboard — no tracking link needed.
-              </p>
-            </div>
+            )}
           </div>
         )}
 
-        {/* Draft + preferred-clinic hint chips */}
-        {((draftRestored && step === 1) || (locationPrefilled && step === 2)) && (
-          <div className="mb-4 flex flex-wrap gap-2">
-            {draftRestored && step === 1 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
-                Picked up where you left off
-              </span>
-            )}
-            {locationPrefilled && step === 2 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-700 bg-gray-100 border border-gray-200 rounded-full">
-                <MapPin className="w-3 h-3" aria-hidden="true" />
-                Using your preferred branch
-              </span>
-            )}
-          </div>
+        {draftRestored && step === 1 && (
+          <p className="mb-4 inline-flex items-center rounded-full border border-gray-200 bg-gray-100 px-3 py-1.5 text-[11px] font-medium text-gray-700">
+            Picked up where you left off
+          </p>
         )}
 
         {/* STEP 1 — Location */}
