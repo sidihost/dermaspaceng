@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
         subtotal: koboToNaira(subtotalKobo),
         userId: user.id,
       })
-      if (!result.valid) {
+      if (result.valid === false) {
         return NextResponse.json({ error: result.reason }, { status: 400 })
       }
       voucherSnapshot = {

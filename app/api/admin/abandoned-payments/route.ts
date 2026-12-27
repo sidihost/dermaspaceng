@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     // Get user info for each payment
     const paymentsWithUser = await Promise.all(
       abandonedPayments.map(async (payment) => {
-        const paymentUser = await getUserById(payment.user_id)
+        const paymentUser = await getUserById(String(payment.user_id))
         return {
           ...payment,
           formattedAmount: formatCurrency(payment.amount, payment.currency),

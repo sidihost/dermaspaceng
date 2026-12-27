@@ -47,7 +47,8 @@ import { getReceiptHref } from "@/lib/receipt-access"
 import { safeFetcher } from "@/lib/safe-fetcher"
 import { DataLoadError } from "@/components/shared/data-load-error"
 
-const fetcher = (url: string) => safeFetcher(url, { cache: "no-store" })
+const fetcher = (url: string) =>
+  safeFetcher<{ success: boolean } & MoneyData>(url, { cache: "no-store" })
 
 interface MoneyData {
   wallet: { availableBalance: number; totalBalance: number; currency: string }

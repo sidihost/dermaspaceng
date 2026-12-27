@@ -363,13 +363,13 @@ test('resolveLineItemColumnMode chooses duration for booking transactions and hi
   assert.equal(resolveLineItemColumnMode(bookingTx.lineItems ?? []), 'duration')
   assert.equal(
     resolveLineItemColumnMode([
-      { title: 'Facial', amount: 'NGN 25,000' },
-      { title: 'Mask', amount: 'NGN 10,000' },
+      { amount: 'NGN 25,000' },
+      { amount: 'NGN 10,000' },
     ]),
     'amount',
   )
   assert.equal(
-    resolveLineItemColumnMode([{ title: 'Note item', amount: '' }]),
+    resolveLineItemColumnMode([{ amount: '' }]),
     'none',
   )
 })

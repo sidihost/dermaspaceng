@@ -120,6 +120,7 @@ export interface TransactionReceiptInput {
     delivery_method?: string | null
     delivery_date?: string | null
     personal_message?: string | null
+    status?: string | null
     invoice_number?: string | null
   } | null
   booking?: {
