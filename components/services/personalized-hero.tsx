@@ -49,7 +49,7 @@ export default function PersonalizedHero({
             priority
             quality={90}
             sizes="(max-width: 768px) 100vw, 50vw"
-            className="object-cover object-[50%_40%] md:object-[50%_32%]"
+            className="object-cover object-[50%_40%] md:object-[50%_12%]"
           />
         </div>
       </div>
