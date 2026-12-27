@@ -36,7 +36,9 @@ function render(overrides = {}, role = 'admin', replies: unknown[] = [], loading
     '@/components/admin/confirm-dialog': { ConfirmDialog: () => null },
     '@/hooks/use-auth': { useAuth: () => ({ user: { role, firstName: 'Ada' } }) },
     '@/components/shared/notify': { useNotify: () => ({ success() {}, error() {} }) },
-    '@/components/shared/user-avatar': { UserAvatar: () => <span>Avatar</span> },
+    '@/components/shared/user-avatar': { UserAvatar: ({ avatarUrl, fallback, imgClassName }: any) => avatarUrl
+      ? <img src={avatarUrl} className={imgClassName} alt="" />
+      : <span data-avatar="">{fallback}</span> },
   })
   return renderToStaticMarkup(mod.default())
 }
@@ -92,8 +94,23 @@ test('empty optional strings use the same fallbacks as nullable values', () => {
   const html = render({ name: '', phone: '', subject: '', category: '', customer_avatar_url: '', assigned_first_name: '' })
   assert.match(html, /Customer message/)
   assert.doesNotMatch(html, /href="tel:/)
-  assert.match(html, /Avatar/)
+  assert.match(html, /data-avatar/)
 })
+
+test('customer initials are centred and styled; photos keep their full-size cover contract', () => {
+  const html = render({ customer_avatar_url: null })
+  assert.match(html, /class="flex h-10 w-10 shrink-0 items-center justify-center[^"]*text-sm font-semibold text-\[var\(--derma-purple\)\]"><span data-avatar="">AE<\/span>/)
+  const photo = render({ customer_avatar_url: '/avatars/f1.jpg' })
+  assert.match(photo, /<img src="\/avatars\/f1.jpg" class="h-full w-full object-cover"/)
+})
+
+for (const [status, label] of [['open', 'Open'], ['in_progress', 'In progress'], ['resolved', 'Resolved'], ['closed', 'Closed']]) {
+  test(`header uses the same ${label} label as the workflow controls`, () => {
+    const html = render({ status })
+    const header = html.slice(0, html.indexOf('<h1'))
+    assert.ok(header.includes(`${label}</span>`), header)
+  })
+}
 
 for (const source of ['complaint', 'ticket']) {
   test(`${source} fixture matches the real detail route response envelope and nullable metadata`, async () => {

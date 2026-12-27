@@ -428,7 +428,7 @@ export default function ComplaintDetailPage() {
             <span className="min-w-0 break-all font-mono text-white/85">{complaint.ticket_id || `#${complaint.id}`}</span>
             <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 font-medium">
               <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
-              {complaint.status.replace(/_/g, ' ')}
+              {STATUS_TILES.find((option) => option.value === complaint.status)?.label || complaint.status.replace(/_/g, ' ')}
             </span>
           </div>
           <h1 className="mt-4 max-w-3xl break-words text-xl font-semibold leading-snug sm:text-2xl">
@@ -440,7 +440,7 @@ export default function ComplaintDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-7">
-          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--derma-purple)]/10">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--derma-purple)]/10 text-sm font-semibold text-[var(--derma-purple)]">
             <UserAvatar avatarUrl={complaint.customer_avatar_url} role={complaint.customer_role}
               gender={complaint.customer_gender} sizePx={80} fallback={headerInitials} imgClassName="h-full w-full object-cover" />
           </div>
