@@ -1,0 +1,112 @@
+/* Smoke is four white pictures with clear edges, moved only with transforms
+ * so phones can hand the work to the graphics chip. */
+.wisps,
+.tint {
+  position: absolute;
+  inset: -45%;
+  animation: swirl 26s ease-in-out infinite alternate;
+}
+
+.wisps {
+  background: url('/images/laser/smoke-wisps.webp') center / 70% repeat;
+}
+
+/* The same smoke in pale plum, for white surfaces. */
+.tint {
+  background: #ebdcf2;
+  mask: url('/images/laser/smoke-wisps.webp') center / 60% repeat;
+  animation-duration: 34s;
+}
+
+/* Lets the pale smoke curl in from the right instead of starting at a line. */
+.from-right {
+  mask: url('/images/laser/smoke-side.webp') center / 100% 100% no-repeat;
+}
+
+@keyframes swirl {
+  from {
+    transform: translate3d(-7%, 9%, 0) rotate(-9deg) scale(1);
+  }
+  to {
+    transform: translate3d(7%, -9%, 0) rotate(11deg) scale(1.16);
+  }
+}
+
+/* Three tiles wide, sliding by one, so the drift never jumps. */
+.bed {
+  position: absolute;
+  bottom: -13%;
+  left: 0;
+  height: 100%;
+  aspect-ratio: 7.5;
+  background: url('/images/laser/smoke-bed.webp') 0 0 / 33.3333% 100% repeat-x;
+  animation: along 30s linear infinite;
+}
+
+.side {
+  position: absolute;
+  right: -13%;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 1 / 6;
+  background: url('/images/laser/smoke-side.webp') 0 0 / 100% 33.3333% repeat-y;
+  animation: up 34s linear infinite;
+}
+
+.far {
+  animation-duration: 46s;
+  animation-direction: reverse;
+}
+
+@keyframes along {
+  to {
+    transform: translate3d(-33.3333%, 0, 0);
+  }
+}
+
+@keyframes up {
+  to {
+    transform: translate3d(0, -33.3333%, 0);
+  }
+}
+
+/* A cloud that covers the picture, then lifts off it. */
+.puff {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  margin: -75% 0 0 -75%;
+  background: url('/images/laser/smoke-puff.webp') center / contain no-repeat;
+  opacity: 0;
+  animation: lift 1.9s cubic-bezier(0.2, 0.6, 0.35, 1) backwards;
+}
+
+@keyframes lift {
+  from {
+    opacity: 1;
+    transform: translate3d(var(--x, 0), 12%, 0) rotate(var(--turn, 0deg)) scale(0.95);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--x, 0) * 2.4), -26%, 0) rotate(calc(var(--turn, 0deg) + 38deg)) scale(1.55);
+  }
+}
+
+.paused * {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wisps,
+  .tint,
+  .bed,
+  .side,
+  .puff {
+    animation: none;
+  }
+}

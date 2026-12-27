@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
 import {
   BACK_PICTURE,
@@ -7,6 +7,7 @@ import {
   FIGURE_PICTURES,
   HANDPIECE_PICTURE,
   PEEL_PICTURE,
+  SMOKE_PUFF,
   unlit,
 } from './laser-pictures'
 
@@ -25,5 +26,15 @@ test('generated pictures are never described as the clinic, its staff or its cli
   for (const { alt } of [BACK_PICTURE, PEEL_PICTURE]) {
     assert.ok(alt.length > 20)
     assert.doesNotMatch(alt, /dermaspace|our |client/i)
+  }
+})
+
+test('every smoke picture exists and stays light', () => {
+  const css = readFileSync('components/laser/smoke.module.css', 'utf8')
+  const smoke = new Set([SMOKE_PUFF, ...[...css.matchAll(/url\('([^']+)'\)/g)].map((match) => match[1])])
+  assert.equal(smoke.size, 4)
+  for (const src of smoke) {
+    assert.ok(existsSync(`public${src}`), `missing ${src}`)
+    assert.ok(statSync(`public${src}`).size < 100_000, `${src} is too heavy for a phone`)
   }
 })

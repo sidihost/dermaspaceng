@@ -2,14 +2,13 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Crown, Feather, HeartHandshake, Layers, Phone, ShieldCheck, Timer } from 'lucide-react'
+import { ArrowRight, Crown, Feather, HeartHandshake, Phone, ShieldCheck, Timer } from 'lucide-react'
 import { useUserPersonalization } from '@/hooks/use-user-personalization'
 import { LogoButterfly } from '@/components/previews/preview-parts'
-import { BodyFigure } from '@/components/laser/body-figure'
 import { AudienceToggle, BodyPrices } from '@/components/laser/body-prices'
-import { PACKAGE_ZONES, ZONES } from '@/components/laser/body-zones'
 import { CarbonStage } from '@/components/laser/carbon-stage'
 import { LaserHero } from '@/components/laser/laser-hero'
+import { PackageCard } from '@/components/laser/package-card'
 import { packageDeals, type Audience } from '@/components/laser/laser-prices'
 import {
   BackIcon,
@@ -22,6 +21,7 @@ import {
   HandpieceIcon,
   KneeIcon,
   NeckIcon,
+  PackageIcon,
   UnderarmIcon,
 } from '@/components/laser/laser-icons'
 import RecommendedForYou from '@/components/services/recommended-for-you'
@@ -57,7 +57,7 @@ const treatments = [
   },
   {
     href: '#packages',
-    icon: Layers,
+    icon: PackageIcon,
     title: 'Package Deals',
     copy: 'Treat areas together and save on every session.',
     from: '50,000',
@@ -70,15 +70,6 @@ const features = [
   { icon: HeartHandshake, title: 'Gentle care', description: 'Minimal discomfort' },
   { icon: Feather, title: 'Long-lasting', description: 'Smooth skin for months' },
 ]
-
-/** The areas a package lights up on the figure. */
-function litAreas(name: string, audience: Audience) {
-  const { zones = [], area } = PACKAGE_ZONES[name]
-  return [
-    ...zones.map((zone) => ({ path: ZONES[zone].area[audience], wash: !!ZONES[zone].wash?.includes(audience) })),
-    ...(area ? [{ path: area[audience], wash: false }] : []),
-  ]
-}
 
 const plumButton =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-6 text-sm font-semibold text-white outline-none transition-colors hover:bg-[#6B2278] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2'
@@ -178,30 +169,7 @@ export default function LaserPageContent() {
           </div>
           <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {packageDeals.map((d, i) => (
-              <li
-                key={d.name}
-                className={`flex overflow-hidden rounded-2xl bg-white text-gray-900 ${i ? 'flex-col' : 'col-span-2'}`}
-              >
-                <span className={`block bg-[#4A1458] ${i ? '' : 'w-1/2 shrink-0'}`}>
-                  <BodyFigure
-                    audience={audience}
-                    view={PACKAGE_ZONES[d.name].view}
-                    camera={PACKAGE_ZONES[d.name].camera}
-                    lit={litAreas(d.name, audience)}
-                    frame={{ w: 1000, h: i ? 940 : 1090 }}
-                    title={`${d.name} lit on a figure`}
-                  />
-                </span>
-                <span className={`flex flex-1 flex-col p-3.5 ${i ? '' : 'justify-end'}`}>
-                  <span className={`text-balance font-semibold leading-snug ${i ? 'text-[13px]' : 'text-lg'}`}>{d.name}</span>
-                  <span className="text-[11px] text-gray-600">{d.time ?? 'Promo price'}</span>
-                  <span
-                    className={`pt-2 font-bold leading-none tabular-nums text-[#7B2D8E] ${i ? 'mt-auto text-base' : 'text-[22px]'}`}
-                  >
-                    &#8358;{d[audience]}
-                  </span>
-                </span>
-              </li>
+              <PackageCard key={d.name} deal={d} audience={audience} wide={i === 0} />
             ))}
           </ul>
         </div>
