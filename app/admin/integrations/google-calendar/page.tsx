@@ -155,7 +155,7 @@ export default function GoogleCalendarAdminPage() {
 
         {error && !isLoading && (
           <div className="p-6 flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="h-5 w-5 text-derma-500 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-gray-900">Couldn&apos;t reach the calendar service</p>
               <p className="text-sm text-gray-500 mt-0.5">
@@ -175,7 +175,7 @@ export default function GoogleCalendarAdminPage() {
         {data && data.configured === false && (
           <div className="p-6">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+              <AlertTriangle className="h-5 w-5 text-derma-500 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-medium text-gray-900">
                   Google Calendar isn&apos;t configured on this environment
@@ -282,7 +282,7 @@ export default function GoogleCalendarAdminPage() {
                   Last sync {formatRelative(data.lastSyncedAt)}
                 </p>
                 {data.lastError && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-medium text-amber-800">
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-derma-200 bg-derma-50 px-2.5 py-1 text-[11.5px] font-medium text-derma-800">
                     <AlertTriangle className="h-3 w-3" />
                     {data.lastError}
                   </p>
@@ -302,7 +302,7 @@ export default function GoogleCalendarAdminPage() {
                 type="button"
                 onClick={handleDisconnect}
                 disabled={disconnecting}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:text-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:border-derma-300 hover:text-derma-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {disconnecting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -112,7 +112,7 @@ export default function ConsultationCard({ variant = "default", className = "" }
           </div>
           
           <div className="flex-1">
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-medium mb-2">
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 text-[10px] font-medium mb-2">
               Free Service
             </div>
 

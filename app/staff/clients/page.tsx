@@ -906,7 +906,7 @@ function ClientDetailDrawer({
                             onClick={() => handleDeleteNote(n.id)}
                             disabled={deletingNoteId === n.id}
                             aria-label="Delete note"
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-white"
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-derma-600 hover:bg-white"
                           >
                             {deletingNoteId === n.id ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />

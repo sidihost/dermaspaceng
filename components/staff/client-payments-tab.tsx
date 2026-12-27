@@ -40,11 +40,11 @@ interface ClientPaymentsTabProps {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  pending: 'bg-derma-50 text-derma-700 border-derma-200',
   completed: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20',
-  failed: 'bg-rose-50 text-rose-700 border-rose-200',
+  failed: 'bg-derma-50 text-derma-700 border-derma-200',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
-  refunded: 'bg-amber-50 text-amber-700 border-amber-200',
+  refunded: 'bg-derma-50 text-derma-700 border-derma-200',
 }
 
 export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabProps) {
@@ -160,14 +160,14 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
 
   if (error) {
     return (
-      <div className="rounded-lg border border-red-100 bg-red-50 p-4">
+      <div className="rounded-lg border border-derma-100 bg-derma-50 p-4">
         <div className="flex gap-3">
-          <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+          <AlertCircle className="h-5 w-5 shrink-0 text-derma-600" />
           <div>
-            <p className="font-medium text-red-900">{error}</p>
+            <p className="font-medium text-derma-900">{error}</p>
             <button
               onClick={loadPayments}
-              className="mt-2 text-sm text-red-700 underline hover:no-underline"
+              className="mt-2 text-sm text-derma-700 underline hover:no-underline"
             >
               Try again
             </button>
@@ -222,7 +222,7 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
                       {status}
                     </span>
                     {payment.type === 'refund' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-derma-50 px-2 py-0.5 text-[10px] font-medium text-derma-700">
                         <TrendingDown className="h-3 w-3" />
                         Refund
                       </span>
@@ -251,9 +251,9 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
                       status === 'cancelled' || status === 'failed'
                         ? 'text-gray-400 line-through'
                         : isPending
-                          ? 'text-amber-700'
+                          ? 'text-derma-700'
                           : payment.type === 'refund' || payment.type === 'wallet_debit'
-                            ? 'text-rose-600'
+                            ? 'text-derma-600'
                             : 'text-[#7B2D8E]'
                     }`}
                   >
@@ -290,7 +290,7 @@ export function ClientPaymentsTab({ clientId, clientName }: ClientPaymentsTabPro
                           setCancelReason('')
                           setCancelTarget(payment)
                         }}
-                        className="h-7 px-2.5 text-xs border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 gap-1"
+                        className="h-7 px-2.5 text-xs border-derma-200 text-derma-700 hover:bg-derma-50 hover:text-derma-800 gap-1"
                       >
                         <XCircle className="h-3 w-3" />
                         Cancel

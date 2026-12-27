@@ -57,8 +57,8 @@ describe('shouldSendTicketStatusEmail', () => {
 describe('getTicketStatusEmailMeta', () => {
   it('returns Dermaspace brand palette colors for resolved and in_progress', () => {
     const inProg = getTicketStatusEmailMeta('in_progress', 'ticket')
-    assert.equal(inProg.badgeBg, '#fef3c7')
-    assert.equal(inProg.badgeText, '#92400e')
+    assert.equal(inProg.badgeBg, '#F3E7F6')
+    assert.equal(inProg.badgeText, '#5A1D6A')
     assert.match(inProg.subjectLine('DS-2026-001'), /DS-2026-001/)
 
     const resolved = getTicketStatusEmailMeta('resolved', 'complaint')

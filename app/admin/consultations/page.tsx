@@ -80,11 +80,11 @@ const STATUS_META: Record<
 > = {
   pending: {
     label: 'Pending',
-    chip: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-    dot: 'bg-amber-500',
+    chip: 'bg-derma-50 text-derma-700 ring-1 ring-derma-200',
+    dot: 'bg-derma-500',
     icon: Hourglass,
-    softCard: 'bg-amber-50/60 ring-amber-200/70',
-    accentText: 'text-amber-700',
+    softCard: 'bg-derma-50/60 ring-derma-200/70',
+    accentText: 'text-derma-700',
   },
   confirmed: {
     label: 'Confirmed',
@@ -237,7 +237,7 @@ export default function ConsultationsPage() {
             <span className="text-gray-600">{totalAll} total requests</span>
           </div>
           {(statusCounts.pending || 0) > 0 ? (
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-derma-50 px-2.5 py-1 text-xs font-semibold text-derma-700 ring-1 ring-derma-200">
               <Hourglass className="h-3 w-3" aria-hidden="true" />
               {statusCounts.pending} awaiting action
             </div>

@@ -10,7 +10,7 @@ export function FeaturePreviewBanner({ label }: { label: string }) {
   return (
     <div
       role="status"
-      className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-2 text-center text-xs font-medium text-amber-900 border-b border-amber-200"
+      className="flex items-center justify-center gap-2 bg-derma-100 px-4 py-2 text-center text-xs font-medium text-derma-900 border-b border-derma-200"
     >
       <Eye className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
       <span className="text-pretty">{label}</span>

@@ -26,7 +26,7 @@ const packages = [
       'Deep Cleansing Facial',
     ],
     popular: false,
-    color: '#B87333',
+    color: '#9B4DB0',
   },
   {
     name: 'Silver Experience',

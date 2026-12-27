@@ -1374,7 +1374,7 @@ function SettingsPageContent() {
                         <p className="text-base sm:text-lg font-medium text-gray-900 truncate">{user?.firstName} {user?.lastName}</p>
                         <p className="text-xs sm:text-sm text-gray-500 truncate">{formatAccountSubtitle(user)}</p>
                         {authProvider === 'google' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 text-xs font-medium rounded-full mt-1">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-derma-50 text-derma-600 text-xs font-medium rounded-full mt-1">
                             <svg className="w-3 h-3" viewBox="0 0 24 24">
                               <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                               <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -1860,12 +1860,12 @@ function SettingsPageContent() {
                     </div>
 
                     {!hasPassword && authProvider === 'google' && (
-                      <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
+                      <div className="bg-derma-50 border border-derma-100 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
                         <div className="flex items-start gap-2 sm:gap-3">
-                          <Info className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                          <Info className="w-4 h-4 sm:w-5 sm:h-5 text-derma-600 flex-shrink-0 mt-0.5" />
                           <div>
-                            <p className="text-xs sm:text-sm font-medium text-blue-900">Google Account Connected</p>
-                            <p className="text-xs sm:text-sm text-blue-700 mt-1">
+                            <p className="text-xs sm:text-sm font-medium text-derma-900">Google Account Connected</p>
+                            <p className="text-xs sm:text-sm text-derma-700 mt-1">
                               You signed up with Google. Set a password to also log in with email.
                             </p>
                           </div>
@@ -1876,16 +1876,16 @@ function SettingsPageContent() {
                     {passwordMessage && (
                       <div className={`rounded-xl p-3 sm:p-4 mb-4 sm:mb-6 ${
                       passwordMessage.type === 'success' 
-                        ? 'bg-green-50 border border-green-100' 
+                        ? 'bg-gray-50 border border-gray-100'
                         : 'bg-[#7B2D8E]/5 border border-[#7B2D8E]/20'
                     }`}>
                       <div className="flex items-start sm:items-center gap-2">
                         {passwordMessage.type === 'success' 
-                          ? <Check className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 flex-shrink-0" />
+                          ? <Check className="w-4 h-4 sm:w-5 sm:h-5 text-gray-600 flex-shrink-0" />
                           : <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 text-[#7B2D8E] flex-shrink-0" />
                         }
                         <p className={`text-xs sm:text-sm font-medium ${
-                          passwordMessage.type === 'success' ? 'text-green-900' : 'text-[#7B2D8E]'
+                          passwordMessage.type === 'success' ? 'text-gray-900' : 'text-[#7B2D8E]'
                         }`}>
                             {passwordMessage.text}
                           </p>
@@ -2029,7 +2029,7 @@ function SettingsPageContent() {
                             </div>
                             <button
                               onClick={() => setPasskeyToDelete({ id: passkey.id, name: passkey.name })}
-                              className="p-1.5 sm:p-2 text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
+                              className="p-1.5 sm:p-2 text-gray-400 hover:text-derma-600 transition-colors flex-shrink-0"
                               aria-label={`Delete passkey ${passkey.name}`}
                             >
                               <Trash2 className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -2138,7 +2138,7 @@ function SettingsPageContent() {
                           </div>
                           <button
                             onClick={() => setShowDisable2FA(true)}
-                            className="text-xs sm:text-sm text-red-600 hover:text-red-700 font-medium"
+                            className="text-xs sm:text-sm text-derma-600 hover:text-derma-700 font-medium"
                           >
                             Disable
                           </button>
@@ -2292,7 +2292,7 @@ function SettingsPageContent() {
                             <button
                               onClick={handleDisable2FA}
                               disabled={twoFALoading || disableCode.length !== 6}
-                              className="flex-1 py-3 bg-red-600 text-white text-sm font-medium rounded-xl hover:bg-red-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                              className="flex-1 py-3 bg-derma-600 text-white text-sm font-medium rounded-xl hover:bg-derma-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                             >
                               {twoFALoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                               {twoFALoading ? 'Disabling...' : 'Disable 2FA'}

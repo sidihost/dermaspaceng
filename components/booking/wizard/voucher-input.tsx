@@ -266,7 +266,7 @@ export function VoucherInput({ subtotalKobo, applied, onApplied }: Props) {
         </button>
       </div>
       {error ? (
-        <p id="voucher-error" role="alert" className="mt-1.5 text-[12px] font-medium text-red-700">
+        <p id="voucher-error" role="alert" className="mt-1.5 text-[12px] font-medium text-derma-700">
           {error}
         </p>
       ) : null}

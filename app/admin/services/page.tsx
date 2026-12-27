@@ -127,7 +127,7 @@ function SourcePill({ source }: { source: Category['source'] }) {
     },
     disabled: {
       label: 'Paused',
-      className: 'bg-amber-50 text-amber-700 ring-amber-200',
+      className: 'bg-derma-50 text-derma-700 ring-derma-200',
     },
   } as const
   const m = map[source]
@@ -423,7 +423,7 @@ function StatTile({
     tone === 'brand-soft'
       ? 'bg-[#7B2D8E]/[0.06] text-[#7B2D8E]/80'
       : tone === 'amber'
-        ? 'bg-amber-50 text-amber-700'
+        ? 'bg-derma-50 text-derma-700'
         : 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-3.5 flex items-center gap-3">
@@ -470,7 +470,7 @@ function CategoryAccordion({
         'rounded-2xl border bg-white transition-colors',
         category.isActive
           ? 'border-gray-200'
-          : 'border-amber-200 bg-amber-50/30',
+          : 'border-derma-200 bg-derma-50/30',
       )}
     >
       {/* Header row */}
@@ -485,7 +485,7 @@ function CategoryAccordion({
               'h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0',
               category.isActive
                 ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
-                : 'bg-amber-50 text-amber-700',
+                : 'bg-derma-50 text-derma-700',
             )}
           >
             <Layers className="w-5 h-5" />
@@ -497,7 +497,7 @@ function CategoryAccordion({
               </h2>
               <SourcePill source={category.source} />
               {!category.isActive && (
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-amber-700">
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-derma-700">
                   <CircleSlash className="w-3 h-3" />
                   Paused
                 </span>
@@ -523,7 +523,7 @@ function CategoryAccordion({
             className={cn(
               'h-8 px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition-colors',
               category.isActive
-                ? 'border border-gray-200 text-gray-600 hover:border-amber-300 hover:text-amber-700 hover:bg-amber-50'
+                ? 'border border-gray-200 text-gray-600 hover:border-derma-300 hover:text-derma-700 hover:bg-derma-50'
                 // "Publish" was emerald — the page is otherwise
                 // strictly purple/neutral, so the green button
                 // jumped out of the palette. Brand purple still
@@ -612,7 +612,7 @@ function TreatmentRow({
         'flex items-center gap-3 rounded-xl border bg-white p-3 transition-colors',
         treatment.isActive
           ? 'border-gray-100 hover:border-[#7B2D8E]/30'
-          : 'border-amber-100 bg-amber-50/40',
+          : 'border-derma-100 bg-derma-50/40',
       )}
     >
       <div className="min-w-0 flex-1">
@@ -657,7 +657,7 @@ function TreatmentRow({
         <button
           type="button"
           onClick={onDelete}
-          className="h-8 w-8 rounded-md grid place-items-center text-gray-500 hover:bg-rose-50 hover:text-rose-600"
+          className="h-8 w-8 rounded-md grid place-items-center text-gray-500 hover:bg-derma-50 hover:text-derma-600"
           title="Remove"
         >
           <Trash2 className="w-4 h-4" />
@@ -1042,9 +1042,9 @@ function EditorSheet({
           )}
 
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 mt-0.5 flex-shrink-0" />
-              <p className="text-xs text-rose-700">{error}</p>
+            <div className="rounded-lg border border-derma-200 bg-derma-50 p-3 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-derma-600 mt-0.5 flex-shrink-0" />
+              <p className="text-xs text-derma-700">{error}</p>
             </div>
           )}
         </form>
@@ -1119,7 +1119,7 @@ function Field({
     <label className="block">
       <span className="block text-[11.5px] font-semibold text-gray-700 mb-1">
         {label}
-        {required && <span className="text-rose-500"> *</span>}
+        {required && <span className="text-derma-500"> *</span>}
       </span>
       {children}
       {hint && <span className="block text-[10.5px] text-gray-500 mt-1">{hint}</span>}

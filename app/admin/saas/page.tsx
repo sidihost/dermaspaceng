@@ -180,7 +180,7 @@ export default function AdminSaasPage() {
                       <button
                         onClick={() => act(t.id, 'suspend')}
                         disabled={busy === t.id}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:border-rose-300 hover:text-rose-600 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:border-derma-300 hover:text-derma-600 disabled:opacity-60"
                       >
                         Suspend
                       </button>
@@ -189,7 +189,7 @@ export default function AdminSaasPage() {
                   <button
                     onClick={() => remove(t.id, t.company_name)}
                     disabled={busy === t.id}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-derma-50 hover:text-derma-600 disabled:opacity-60"
                     aria-label={`Delete ${t.company_name}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -216,7 +216,7 @@ function StatusPill({
 
   if (expired) {
     return (
-      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+      <span className="rounded-full bg-derma-100 px-2.5 py-0.5 text-xs font-semibold text-derma-700">
         Expired
       </span>
     )
@@ -225,7 +225,7 @@ function StatusPill({
   const map: Record<Tenant['status'], { label: string; cls: string }> = {
     active: { label: 'Active', cls: 'bg-[#7B2D8E]/10 text-[#7B2D8E]' },
     pending: { label: 'Pending', cls: 'bg-gray-100 text-gray-600' },
-    suspended: { label: 'Suspended', cls: 'bg-rose-100 text-rose-700' },
+    suspended: { label: 'Suspended', cls: 'bg-derma-100 text-derma-700' },
   }
   const s = map[status]
   return (

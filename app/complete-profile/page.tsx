@@ -451,7 +451,7 @@ export default function CompleteProfilePage() {
           ) : null}
 
           {submitError ? (
-            <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] text-red-700">
+            <p className="mt-3 rounded-xl bg-derma-50 px-3 py-2 text-[12px] text-derma-700">
               {submitError}
             </p>
           ) : null}
@@ -810,7 +810,7 @@ function UsernameStep({
                   <Check className="h-3.5 w-3.5 text-[#7B2D8E]" strokeWidth={3} />
                 </span>
               ) : available === false ? (
-                <X className="h-4 w-4 text-red-500" />
+                <X className="h-4 w-4 text-derma-500" />
               ) : null}
             </span>
           </div>
@@ -826,7 +826,7 @@ function UsernameStep({
               available === true
                 ? 'font-medium text-[#7B2D8E]'
                 : available === false
-                ? 'text-red-600'
+                ? 'text-derma-600'
                 : 'text-gray-500',
             ].join(' ')}
           >

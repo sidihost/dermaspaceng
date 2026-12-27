@@ -129,7 +129,7 @@ export function AttachmentComposer({
                 onClick={() => removeAt(i)}
                 disabled={disabled}
                 aria-label={`Remove ${a.name}`}
-                className="grid h-5 w-5 place-items-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-500"
+                className="grid h-5 w-5 place-items-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-derma-50 hover:text-derma-500"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -174,7 +174,7 @@ export function AttachmentComposer({
         </span>
       </div>
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-derma-500">{error}</p>}
     </div>
   )
 }

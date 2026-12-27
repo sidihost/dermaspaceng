@@ -652,7 +652,7 @@ export default function BookingClient() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900"
+            className="mb-2 flex items-start gap-2 rounded-xl border border-derma-200 bg-derma-50 px-3 py-2 text-[12.5px] text-derma-900"
           >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{reconcileNotice}</span>
@@ -660,7 +660,7 @@ export default function BookingClient() {
               type="button"
               onClick={() => setReconcileNotice(null)}
               aria-label="Dismiss"
-              className="shrink-0 rounded-full p-1 text-amber-700 hover:bg-amber-100"
+              className="shrink-0 rounded-full p-1 text-derma-700 hover:bg-derma-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -775,7 +775,7 @@ export default function BookingClient() {
           </div>
 
           {submitError ? (
-            <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-[12px] text-red-700">
+            <div className="mt-3 flex items-start gap-2 rounded-xl bg-derma-50 p-3 text-[12px] text-derma-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{submitError}</span>
             </div>

@@ -59,10 +59,10 @@ const STATUS_OPTIONS = [
 const STATUS_DOT: Record<string, string> = {
   open: 'bg-gray-400',
   under_review: 'bg-[#7B2D8E]',
-  planned: 'bg-blue-500',
-  in_progress: 'bg-amber-500',
-  shipped: 'bg-emerald-500',
-  declined: 'bg-rose-400',
+  planned: 'bg-derma-500',
+  in_progress: 'bg-derma-500',
+  shipped: 'bg-gray-500',
+  declined: 'bg-derma-400',
 }
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
@@ -276,7 +276,7 @@ function AdminRequestCard({
                 type="button"
                 onClick={onDelete}
                 title="Delete"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-derma-50 hover:text-derma-600 transition-colors"
               >
                 <Trash2 className="w-4 h-4" aria-hidden />
               </button>

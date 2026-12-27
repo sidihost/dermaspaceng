@@ -235,7 +235,7 @@ export function BankTransferVerifyClient({
               Account number expires in{' '}
               <span className={cn(
                 'font-bold tabular-nums',
-                msLeft < 5 * 60_000 ? 'text-red-600' : 'text-[#7B2D8E]',
+                msLeft < 5 * 60_000 ? 'text-derma-600' : 'text-[#7B2D8E]',
               )}>
                 {formatRemaining(msLeft)}
               </span>
@@ -315,9 +315,9 @@ export function BankTransferVerifyClient({
           )}
 
           {(state === 'failed' || state === 'expired') && (
-            <div className="rounded-xl border border-red-100 bg-red-50/50 p-4">
+            <div className="rounded-xl border border-derma-100 bg-derma-50/50 p-4">
               <div className="flex items-start gap-3">
-                <TriangleAlert className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                <TriangleAlert className="h-5 w-5 text-derma-600 flex-shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-900">
                     {state === 'expired' ? 'Account number expired' : 'Transfer not confirmed'}

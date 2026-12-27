@@ -237,21 +237,21 @@ export default function BroadcastPage() {
       </header>
 
       {vapid && !vapid.configured && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3">
-          <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5 flex-shrink-0" />
-          <div className="text-sm text-amber-900">
+        <div className="rounded-2xl border border-derma-200 bg-derma-50 px-4 py-3 flex items-start gap-3">
+          <AlertTriangle className="w-4 h-4 text-derma-700 mt-0.5 flex-shrink-0" />
+          <div className="text-sm text-derma-900">
             <p className="font-semibold">
               {vapid.previewBlocked
                 ? 'Browser push is disabled on preview deployments.'
                 : 'Push notifications are not configured.'}
             </p>
             {vapid.previewBlocked ? (
-              <p className="text-amber-800 mt-0.5 text-xs">
+              <p className="text-derma-800 mt-0.5 text-xs">
                 Web Push notifications only run on the canonical domain (dermaspaceng.com) so
                 subscribers never receive preview deployment alerts.
               </p>
             ) : (
-              <p className="text-amber-800 mt-0.5 text-xs">
+              <p className="text-derma-800 mt-0.5 text-xs">
                 In-app notifications will still be delivered. To enable browser
                 push, run <code className="font-mono bg-white/60 px-1 rounded">node scripts/generate-vapid.mjs</code> and
                 add <code className="font-mono bg-white/60 px-1 rounded">VAPID_PUBLIC_KEY</code>,&nbsp;
@@ -608,19 +608,19 @@ export default function BroadcastPage() {
               </dl>
 
               {error && (
-                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
+                <p className="text-xs text-derma-600 bg-derma-50 border border-derma-100 rounded-lg px-3 py-2">
                   {error}
                 </p>
               )}
               {result && (
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                  <p className="text-sm font-semibold text-emerald-800 inline-flex items-center gap-2">
+                <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+                  <p className="text-sm font-semibold text-gray-800 inline-flex items-center gap-2">
                     <Check className="w-4 h-4" />
                     {result.intent === 'send' && 'Broadcast delivered'}
                     {result.intent === 'schedule' && 'Broadcast scheduled'}
                     {result.intent === 'draft' && 'Saved as draft'}
                   </p>
-                  <p className="text-xs text-emerald-700 mt-1">
+                  <p className="text-xs text-gray-700 mt-1">
                     {result.intent === 'send' && (
                       <>
                         {result.recipients} recipient(s) · {result.sent} push delivered
@@ -813,7 +813,7 @@ function Field({
     <div>
       <label className="flex items-center gap-1 text-xs font-semibold text-gray-700 mb-1.5">
         {label}
-        {required && <span className="text-rose-500">*</span>}
+        {required && <span className="text-derma-500">*</span>}
       </label>
       {children}
       {hint && <p className="mt-1 text-[11px] text-gray-500">{hint}</p>}
@@ -923,8 +923,8 @@ function HistoryCard({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${
-                      b.status === 'sent' ? 'bg-emerald-50 text-emerald-700'
-                      : b.status === 'failed' ? 'bg-rose-50 text-rose-700'
+                      b.status === 'sent' ? 'bg-gray-50 text-gray-700'
+                      : b.status === 'failed' ? 'bg-derma-50 text-derma-700'
                       : 'bg-gray-100 text-gray-600'
                     }`}>
                       {b.status}
@@ -942,7 +942,7 @@ function HistoryCard({
                     onClick={() => act(b.id, 'delete')}
                     disabled={busy === b.id}
                     title="Delete"
-                    className="w-7 h-7 rounded-md text-gray-400 hover:bg-rose-50 hover:text-rose-600 inline-flex items-center justify-center disabled:opacity-50 flex-shrink-0"
+                    className="w-7 h-7 rounded-md text-gray-400 hover:bg-derma-50 hover:text-derma-600 inline-flex items-center justify-center disabled:opacity-50 flex-shrink-0"
                   >
                     {busy === b.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                   </button>

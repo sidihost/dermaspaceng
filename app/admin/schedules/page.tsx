@@ -229,7 +229,7 @@ export default function QStashSchedulesPage() {
           className={`mb-4 px-4 py-3 rounded-lg text-sm border ${
             toast.kind === 'ok'
               ? 'bg-[#7B2D8E]/[0.06] border-[#7B2D8E]/20 text-[#5A1D6A]'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-derma-50 border-derma-200 text-derma-800'
           }`}
         >
           {toast.msg}
@@ -245,11 +245,11 @@ export default function QStashSchedulesPage() {
       )}
 
       {data?.error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 flex gap-3 items-start">
+        <div className="rounded-xl border border-derma-200 bg-derma-50 p-5 text-sm text-derma-800 flex gap-3 items-start">
           <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
           <div>
             <p className="font-medium">Couldn&apos;t reach QStash.</p>
-            <p className="text-rose-700/80 mt-1">{data.error}</p>
+            <p className="text-derma-700/80 mt-1">{data.error}</p>
           </div>
         </div>
       )}
@@ -330,23 +330,23 @@ export default function QStashSchedulesPage() {
 
       {/* Orphan schedules */}
       {data?.orphans && data.orphans.length > 0 && (
-        <section className="mt-6 rounded-xl border border-amber-200 bg-amber-50/40 overflow-hidden">
-          <header className="px-5 py-3.5 border-b border-amber-200 flex flex-wrap items-center justify-between gap-3">
+        <section className="mt-6 rounded-xl border border-derma-200 bg-derma-50/40 overflow-hidden">
+          <header className="px-5 py-3.5 border-b border-derma-200 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <h2 className="text-sm font-semibold text-amber-900">
+                <AlertTriangle className="w-4 h-4 text-derma-600 shrink-0" />
+                <h2 className="text-sm font-semibold text-derma-900">
                   Orphan schedules ({data.orphans.length})
                 </h2>
               </div>
-              <p className="text-xs text-amber-700/80 mt-0.5">
+              <p className="text-xs text-derma-700/80 mt-0.5">
                 Live in QStash but no longer in the manifest or pointing at preview URLs
               </p>
             </div>
             <button
               onClick={dropAllOrphans}
               disabled={droppingAll || syncing}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 active:scale-[0.98] transition disabled:opacity-60 shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-derma-600 text-white text-xs font-semibold hover:bg-derma-700 active:scale-[0.98] transition disabled:opacity-60 shrink-0"
             >
               {droppingAll ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -356,14 +356,14 @@ export default function QStashSchedulesPage() {
               Drop all ({data.orphans.length})
             </button>
           </header>
-          <ul className="divide-y divide-amber-200">
+          <ul className="divide-y divide-derma-200">
             {data.orphans.map((o) => (
               <li key={o.scheduleId} className="p-5 flex items-center gap-4">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-amber-900 truncate" title={o.destination}>
+                  <p className="text-sm font-medium text-derma-900 truncate" title={o.destination}>
                     {o.destination}
                   </p>
-                  <p className="text-xs text-amber-700/80 mt-1 font-mono break-all">
+                  <p className="text-xs text-derma-700/80 mt-1 font-mono break-all">
                     cron <span className="font-semibold">{o.cron}</span>
                     {' • '}
                     id <span className="font-semibold">{o.scheduleId}</span>
@@ -372,7 +372,7 @@ export default function QStashSchedulesPage() {
                 <button
                   onClick={() => dropOrphan(o.scheduleId)}
                   disabled={deletingId === o.scheduleId || droppingAll}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-amber-300 text-sm text-amber-800 hover:bg-amber-100 transition disabled:opacity-60 shrink-0"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-derma-300 text-sm text-derma-800 hover:bg-derma-100 transition disabled:opacity-60 shrink-0"
                 >
                   {deletingId === o.scheduleId ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -441,12 +441,12 @@ function StatusPill({
     drift: {
       label: 'Cron drift',
       icon: AlertTriangle,
-      cls: 'bg-amber-50 text-amber-700 border-amber-200',
+      cls: 'bg-derma-50 text-derma-700 border-derma-200',
     },
     missing: {
       label: 'Not registered',
       icon: AlertTriangle,
-      cls: 'bg-rose-50 text-rose-700 border-rose-200',
+      cls: 'bg-derma-50 text-derma-700 border-derma-200',
     },
     paused: {
       label: 'Paused',

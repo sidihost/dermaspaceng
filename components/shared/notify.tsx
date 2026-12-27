@@ -433,10 +433,9 @@ function NotifyCard({
   })()
 
   // Accent colour for the left bar + icon badge. Brand purple for
-  // success/info/loading so we stay on-palette; red only for errors
-  // because the design system needs a clear "this is wrong" signal
-  // that purple can't carry.
-  const accent = item.variant === 'error' ? '#C63D3D' : BRAND
+  // success/info/loading; errors use deep plum. The alert icon and
+  // explicit title carry the error meaning without a separate hue.
+  const accent = item.variant === 'error' ? '#5A1D6A' : BRAND
 
   return (
     <div

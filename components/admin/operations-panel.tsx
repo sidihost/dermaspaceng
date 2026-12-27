@@ -329,8 +329,8 @@ function PlatformHealth({
             (h?.server_status === 'operational'
               ? 'bg-[#7B2D8E]'
               : h?.server_status === 'degraded'
-              ? 'bg-amber-500'
-              : 'bg-red-500')
+              ? 'bg-derma-500'
+              : 'bg-derma-500')
           }
           aria-hidden="true"
         />
@@ -383,9 +383,9 @@ function PlatformHealth({
                   className={
                     'w-3.5 h-3.5 mt-0.5 flex-shrink-0 ' +
                     (a.severity === 'critical'
-                      ? 'text-red-500'
+                      ? 'text-derma-500'
                       : a.severity === 'warning'
-                      ? 'text-amber-500'
+                      ? 'text-derma-500'
                       : 'text-gray-400')
                   }
                   aria-hidden="true"

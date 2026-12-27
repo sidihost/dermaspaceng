@@ -232,7 +232,7 @@ export default function StaffEmailClientPage() {
               </div>
 
               {submitError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 flex items-center gap-2">
+                <div className="rounded-lg border border-derma-200 bg-derma-50 px-3.5 py-2.5 text-xs text-derma-700 flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
                   <span>{submitError}</span>
                 </div>

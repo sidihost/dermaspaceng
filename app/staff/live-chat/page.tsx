@@ -1724,7 +1724,7 @@ function ConversationStage({
         <div className="shrink-0 bg-white border-t border-gray-200 px-3.5 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3">
           <div className="max-w-3xl mx-auto">
             {error && (
-              <div className="mb-2.5 px-3 py-2 rounded-xl bg-[#FDF2F2] border border-[#C63D3D]/25 text-[12px] text-[#C63D3D] flex items-center justify-between gap-2">
+              <div className="mb-2.5 px-3 py-2 rounded-xl bg-[#FDF2F2] border border-[#5A1D6A]/25 text-[12px] text-[#5A1D6A] flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   {error}
@@ -1733,7 +1733,7 @@ function ConversationStage({
                   type="button"
                   onClick={() => setError(null)}
                   aria-label="Dismiss error"
-                  className="p-0.5 text-[#C63D3D]/70 hover:text-[#C63D3D] cursor-pointer"
+                  className="p-0.5 text-[#5A1D6A]/70 hover:text-[#5A1D6A] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -2408,7 +2408,7 @@ function ProfileDialog({
             </div>
           </div>
 
-          {error && <p className="text-[12px] text-[#C63D3D]">{error}</p>}
+          {error && <p className="text-[12px] text-[#5A1D6A]">{error}</p>}
         </div>
 
         <DialogFooter className="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

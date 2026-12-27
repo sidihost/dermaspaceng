@@ -148,7 +148,7 @@ export function PermissionsManager({ initialStaff }: { initialStaff: StaffRow[] 
       </header>
 
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
+        <div className="rounded-lg bg-derma-50 border border-derma-200 px-3 py-2 text-sm text-derma-800">
           {error}
         </div>
       )}

@@ -113,12 +113,12 @@ export function BookingReviewSection({
   if (review && !editing) {
     return (
       <section
-        className="mt-4 rounded-3xl border border-emerald-100 bg-white p-5 print:hidden"
+        className="mt-4 rounded-3xl border border-gray-100 bg-white p-5 print:hidden"
         aria-label="Your review"
       >
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.18em] text-emerald-700">
+            <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.18em] text-gray-700">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Thanks for the feedback
             </p>
@@ -163,12 +163,12 @@ export function BookingReviewSection({
           <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-gray-600">
             {review.would_recommend ? (
               <>
-                <ThumbsUp className="h-3.5 w-3.5 text-emerald-600" />
+                <ThumbsUp className="h-3.5 w-3.5 text-gray-600" />
                 You&apos;d recommend us — thank you.
               </>
             ) : (
               <>
-                <ThumbsDown className="h-3.5 w-3.5 text-rose-600" />
+                <ThumbsDown className="h-3.5 w-3.5 text-derma-600" />
                 You wouldn&apos;t recommend us yet — we hear you.
               </>
             )}
@@ -341,7 +341,7 @@ function ReviewForm({
         </fieldset>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-[12px] text-rose-700">
+          <div className="flex items-start gap-2 rounded-xl bg-derma-50 p-3 text-[12px] text-derma-700">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -498,8 +498,8 @@ function RecBtn({
 }) {
   const activeCls =
     tone === 'positive'
-      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-      : 'bg-rose-50 border-rose-200 text-rose-800'
+      ? 'bg-gray-50 border-gray-200 text-gray-800'
+      : 'bg-derma-50 border-derma-200 text-derma-800'
   return (
     <button
       type="button"

@@ -243,7 +243,7 @@ export function IdentityAuditPanel(props: Props) {
               {legal.acceptedVersion}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-full bg-derma-50 text-derma-700 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-derma-200">
               <AlertTriangle className="h-3 w-3" />
               Not accepted
             </span>
@@ -288,7 +288,7 @@ export function IdentityAuditPanel(props: Props) {
       {/* ── Account deletion ────────────────────────────────── */}
       <div
         className={`rounded-2xl border bg-white ${
-          deletionPending ? 'border-rose-200 ring-1 ring-rose-100' : 'border-gray-200'
+          deletionPending ? 'border-derma-200 ring-1 ring-derma-100' : 'border-gray-200'
         }`}
       >
         <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
@@ -297,7 +297,7 @@ export function IdentityAuditPanel(props: Props) {
               aria-hidden="true"
               className={`grid h-9 w-9 place-items-center rounded-xl ${
                 deletionPending
-                  ? 'bg-rose-100 text-rose-700'
+                  ? 'bg-derma-100 text-derma-700'
                   : 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
               }`}
             >
@@ -313,7 +313,7 @@ export function IdentityAuditPanel(props: Props) {
             </div>
           </div>
           {deletionPending ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-700 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-rose-200">
+            <span className="inline-flex items-center gap-1 rounded-full bg-derma-100 text-derma-700 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-derma-200">
               Pending
             </span>
           ) : (
@@ -327,7 +327,7 @@ export function IdentityAuditPanel(props: Props) {
             <p className="text-[13px] text-gray-900">
               <span className="font-semibold">User requested deletion</span>
               {' '}— scheduled for{' '}
-              <span className="font-semibold text-rose-700">
+              <span className="font-semibold text-derma-700">
                 {deletionPending.deletion_scheduled_for
                   ? `${formatTime(deletionPending.deletion_scheduled_for)} (${formatRelative(deletionPending.deletion_scheduled_for)})`
                   : 'unknown'}
@@ -384,7 +384,7 @@ export function IdentityAuditPanel(props: Props) {
             </div>
           </div>
           {exportPending ? (
-            <span className="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-amber-200">
+            <span className="inline-flex items-center rounded-full bg-derma-50 text-derma-700 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-derma-200">
               Preparing
             </span>
           ) : exportReady ? (

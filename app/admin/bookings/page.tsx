@@ -119,13 +119,13 @@ function formatDate(iso: string): string {
 function StatusPill({ status }: { status: AdminBooking['status'] }) {
   const styles =
     status === 'pending'
-      ? 'bg-amber-50 text-amber-700 ring-amber-200'
+      ? 'bg-derma-50 text-derma-700 ring-derma-200'
       : status === 'confirmed'
         ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-[#7B2D8E]/25'
         : status === 'completed'
           ? 'bg-[#7B2D8E] text-white ring-[#7B2D8E]'
           : status === 'cancelled'
-            ? 'bg-rose-50 text-rose-700 ring-rose-200'
+            ? 'bg-derma-50 text-derma-700 ring-derma-200'
             : 'bg-gray-100 text-gray-700 ring-gray-200'
   return (
     <span
@@ -146,8 +146,8 @@ function PaymentPill({ status }: { status: AdminBooking['payment_status'] }) {
       : status === 'refunded'
         ? 'text-[#5A1D6A] bg-[#5A1D6A]/10 ring-[#5A1D6A]/20'
         : status === 'failed'
-          ? 'text-rose-700 bg-rose-50 ring-rose-200'
-          : 'text-amber-700 bg-amber-50 ring-amber-200'
+          ? 'text-derma-700 bg-derma-50 ring-derma-200'
+          : 'text-derma-700 bg-derma-50 ring-derma-200'
   return (
     <span
       className={cn(
@@ -183,7 +183,7 @@ function SummaryTile({
   const tone = feature
     ? 'text-white'
     : hue === 'amber'
-      ? 'text-amber-600'
+      ? 'text-derma-600'
       : hue === 'emerald'
         ? 'text-[#7B2D8E]'
         : hue === 'gray'
@@ -797,7 +797,7 @@ function GuestPill() {
   return (
     <span
       title="Anonymous booking — no customer account is linked to this row."
-      className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
+      className="inline-flex items-center gap-1 rounded-full border border-derma-200 bg-derma-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-derma-800"
     >
       <UserX className="w-3 h-3" />
       Guest

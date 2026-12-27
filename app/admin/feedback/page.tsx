@@ -91,7 +91,7 @@ function ExperiencePill({ value }: { value: FeedbackRow['experience'] }) {
   const map = {
     positive: { Icon: ThumbsUp, cls: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20' },
     neutral: { Icon: Meh, cls: 'bg-gray-50 text-gray-700 border-gray-200' },
-    negative: { Icon: ThumbsDown, cls: 'bg-red-50 text-red-700 border-red-200' },
+    negative: { Icon: ThumbsDown, cls: 'bg-derma-50 text-derma-700 border-derma-200' },
   } as const
   const { Icon, cls } = map[value]
   return (
@@ -107,7 +107,7 @@ function ExperiencePill({ value }: { value: FeedbackRow['experience'] }) {
 function StatusPill({ value }: { value: FeedbackRow['status'] }) {
   const map = {
     new: 'bg-[#7B2D8E]/10 text-[#7B2D8E]',
-    in_review: 'bg-amber-50 text-amber-700',
+    in_review: 'bg-derma-50 text-derma-700',
     actioned: 'bg-[#7B2D8E]/10 text-[#7B2D8E]',
     closed: 'bg-gray-100 text-gray-600',
   } as const
@@ -198,7 +198,7 @@ export default function AdminFeedbackPage() {
               <span className="text-gray-400">·</span>
               <span className="text-gray-600">{stats?.neutral ?? 0}</span>
               <span className="text-gray-400">·</span>
-              <span className="text-red-600">{stats?.negative ?? 0}</span>
+              <span className="text-derma-600">{stats?.negative ?? 0}</span>
             </p>
           </div>
         </div>
@@ -292,7 +292,7 @@ export default function AdminFeedbackPage() {
             Loading feedback…
           </div>
         ) : error ? (
-          <div className="flex items-center justify-center py-20 text-sm text-red-600 gap-2">
+          <div className="flex items-center justify-center py-20 text-sm text-derma-600 gap-2">
             <AlertCircle className="w-4 h-4" />
             {(error as Error).message}
           </div>

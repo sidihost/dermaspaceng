@@ -42,20 +42,20 @@ const tipIcon = (title: string): LucideIcon =>
 
 // Service categories with their metadata - matches dashboard preference options
 const serviceCategories = {
-  'Facials': { href: '/services/facial-treatments', label: 'Facials', color: 'bg-pink-50' },
-  'Body Treatments': { href: '/services/body-treatments', label: 'Body Treatments', color: 'bg-purple-50' },
-  'Massages': { href: '/services/body-treatments', label: 'Massages', color: 'bg-blue-50' },
-  'Manicure & Pedicure': { href: '/services/nail-care', label: 'Manicure & Pedicure', color: 'bg-rose-50' },
-  'Waxing': { href: '/services/waxing', label: 'Waxing', color: 'bg-amber-50' },
-  'Laser': { href: '/laser-tech', label: 'Laser Tech', color: 'bg-violet-50' },
+  'Facials': { href: '/services/facial-treatments', label: 'Facials', color: 'bg-derma-50' },
+  'Body Treatments': { href: '/services/body-treatments', label: 'Body Treatments', color: 'bg-derma-50' },
+  'Massages': { href: '/services/body-treatments', label: 'Massages', color: 'bg-derma-50' },
+  'Manicure & Pedicure': { href: '/services/nail-care', label: 'Manicure & Pedicure', color: 'bg-derma-50' },
+  'Waxing': { href: '/services/waxing', label: 'Waxing', color: 'bg-derma-50' },
+  'Laser': { href: '/laser-tech', label: 'Laser Tech', color: 'bg-derma-50' },
 }
 
 const laserCategories = {
-  'Laser Hair Removal': { href: '/laser-tech#hair-removal', label: 'Hair Removal', color: 'bg-purple-50' },
-  'Skin Rejuvenation': { href: '/laser-tech#rejuvenation', label: 'Skin Rejuvenation', color: 'bg-pink-50' },
-  'Pigmentation': { href: '/laser-tech#pigmentation', label: 'Pigmentation', color: 'bg-rose-50' },
-  'Acne Scars': { href: '/laser-tech#acne-scars', label: 'Acne Scars', color: 'bg-amber-50' },
-  'Laser': { href: '/laser-tech', label: 'Laser Tech', color: 'bg-violet-50' },
+  'Laser Hair Removal': { href: '/laser-tech#hair-removal', label: 'Hair Removal', color: 'bg-derma-50' },
+  'Skin Rejuvenation': { href: '/laser-tech#rejuvenation', label: 'Skin Rejuvenation', color: 'bg-derma-50' },
+  'Pigmentation': { href: '/laser-tech#pigmentation', label: 'Pigmentation', color: 'bg-derma-50' },
+  'Acne Scars': { href: '/laser-tech#acne-scars', label: 'Acne Scars', color: 'bg-derma-50' },
+  'Laser': { href: '/laser-tech', label: 'Laser Tech', color: 'bg-derma-50' },
 }
 
 export default function RecommendedForYou({ 

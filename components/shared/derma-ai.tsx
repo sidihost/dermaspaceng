@@ -1440,7 +1440,7 @@ function ToolResultCard({
           return 'bg-gray-400'
         case 'error':
         case 'payment_failed':
-          return 'bg-rose-500'
+          return 'bg-derma-500'
         default:
           return 'bg-[#9B4DB0]'
       }
@@ -6822,7 +6822,7 @@ export default function DermaAI({
                     </div>
                   )}
                   {liveCamError && (
-                    <p className="text-[12px] text-red-300 max-w-xs" role="alert">
+                    <p className="text-[12px] text-derma-300 max-w-xs" role="alert">
                       {liveCamError}
                     </p>
                   )}
@@ -6859,7 +6859,7 @@ export default function DermaAI({
                     </div>
                   )}
                   {liveShareError && (
-                    <p className="text-[12px] text-red-300 max-w-xs" role="alert">
+                    <p className="text-[12px] text-derma-300 max-w-xs" role="alert">
                       {liveShareError}
                     </p>
                   )}
@@ -7077,7 +7077,7 @@ export default function DermaAI({
                     <button
                       type="button"
                       onClick={endVoiceCall}
-                      className="w-12 h-12 rounded-full bg-red-500 hover:bg-red-600 active:scale-95 transition flex items-center justify-center"
+                      className="w-12 h-12 rounded-full bg-derma-500 hover:bg-derma-600 active:scale-95 transition flex items-center justify-center"
                       aria-label="End Derma AI Live session"
                     >
                       <X className="w-5 h-5" strokeWidth={2.5} />
@@ -8990,7 +8990,7 @@ export default function DermaAI({
                                   setTransientToast('Chat history cleared')
                                   setTimeout(() => setTransientToast(null), 2200)
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 active:bg-red-200/70 transition-colors"
+                                className="w-full py-2.5 rounded-xl bg-derma-50 text-derma-700 text-[13px] font-semibold hover:bg-derma-100 active:bg-derma-200/70 transition-colors"
                               >
                                 Clear history on this device
                               </button>
@@ -9019,7 +9019,7 @@ export default function DermaAI({
                                       <button
                                         type="button"
                                         onClick={() => removeMemory(fact)}
-                                        className="text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
+                                        className="text-gray-400 hover:text-derma-600 transition-colors flex-shrink-0"
                                         aria-label={`Remove memory: ${fact}`}
                                       >
                                         <X className="w-3.5 h-3.5" />
@@ -9036,7 +9036,7 @@ export default function DermaAI({
                                   setTransientToast('Memories cleared')
                                   setTimeout(() => setTransientToast(null), 2200)
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-red-50 text-red-700 text-[13px] font-semibold hover:bg-red-100 active:bg-red-200/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full py-2.5 rounded-xl bg-derma-50 text-derma-700 text-[13px] font-semibold hover:bg-derma-100 active:bg-derma-200/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 Forget everything Derma remembers
                               </button>
@@ -9264,12 +9264,12 @@ export default function DermaAI({
                         </div>
                       )}
                       {uploadError && (
-                        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-100">
-                          <span className="text-[11px] text-red-600">{uploadError}</span>
+                        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-derma-50 border border-derma-100">
+                          <span className="text-[11px] text-derma-600">{uploadError}</span>
                           <button
                             type="button"
                             onClick={() => setUploadError(null)}
-                            className="text-red-400 hover:text-red-600"
+                            className="text-derma-400 hover:text-derma-600"
                             aria-label="Dismiss error"
                           >
                             <X className="w-3 h-3" />

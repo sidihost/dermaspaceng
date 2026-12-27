@@ -343,8 +343,8 @@ export function GiftCardVerifyClient({
                 ? 'bg-[#FAF6FB] border-[#7B2D8E]/20'
                 : result.state === 'pending_activation' ||
                     result.state === 'payment_required'
-                  ? 'bg-amber-50 border-amber-200'
-                  : 'bg-rose-50 border-rose-200'
+                  ? 'bg-derma-50 border-derma-200'
+                  : 'bg-derma-50 border-derma-200'
             }`}
           >
             <span
@@ -353,8 +353,8 @@ export function GiftCardVerifyClient({
                   ? 'bg-[#7B2D8E] text-white'
                   : result.state === 'pending_activation' ||
                       result.state === 'payment_required'
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-rose-600 text-white'
+                    ? 'bg-derma-600 text-white'
+                    : 'bg-derma-600 text-white'
               }`}
             >
               {result.state === 'valid' ? (
@@ -645,7 +645,7 @@ export function GiftCardVerifyClient({
                           ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20'
                           : item.state === 'pending_activation' ||
                               item.state === 'payment_required'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            ? 'bg-derma-50 text-derma-700 border-derma-200'
                             : 'bg-gray-100 text-gray-600 border-gray-200'
                       }`}
                     >

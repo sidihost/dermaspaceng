@@ -402,7 +402,7 @@ export default function ConsultationDetailPage() {
           <button
             type="button"
             onClick={() => setShowDelete(true)}
-            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-red-700 transition-colors hover:border-red-200 hover:bg-red-50"
+            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-derma-700 transition-colors hover:border-derma-200 hover:bg-derma-50"
           >
             <Trash2 className="h-4 w-4" />
             Delete

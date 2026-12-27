@@ -237,10 +237,10 @@ export async function sendPaymentFailedEmail(data: {
       Unfortunately, your recent payment attempt was unsuccessful.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fef2f2; border-radius: 12px; border: 1px solid #fecaca;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #FAF5FB; border-radius: 12px; border: 1px solid #E5CDEB;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #dc2626;">Payment Details</h3>
+          <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E;">Payment Details</h3>
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666; width: 140px;">Amount:</td>
@@ -248,7 +248,7 @@ export async function sendPaymentFailedEmail(data: {
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Reason:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #dc2626;">${data.reason}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E;">${data.reason}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Reference:</td>
@@ -340,7 +340,7 @@ export async function sendBudgetAlert(data: {
       You've reached ${data.percentage}% of your monthly budget on Dermaspace.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #f0d78c;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #E5CDEB;">
       <tr>
         <td style="padding: 20px;">
           <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E;">Budget Status</h3>
@@ -351,17 +351,17 @@ export async function sendBudgetAlert(data: {
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Amount Spent:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #dc2626; font-weight: 600;">${formatCurrency(data.spent)}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #7B2D8E; font-weight: 600;">${formatCurrency(data.spent)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; font-size: 14px; color: #666;">Remaining:</td>
-              <td style="padding: 8px 0; font-size: 14px; color: #166534;">${formatCurrency(data.budget - data.spent)}</td>
+              <td style="padding: 8px 0; font-size: 14px; color: #374151;">${formatCurrency(data.budget - data.spent)}</td>
             </tr>
           </table>
           
           <!-- Progress bar -->
           <div style="margin-top: 16px; background-color: #e5e7eb; border-radius: 8px; height: 8px; overflow: hidden;">
-            <div style="background-color: ${data.percentage >= 90 ? '#dc2626' : data.percentage >= 75 ? '#4A1458' : '#7B2D8E'}; height: 100%; width: ${Math.min(data.percentage, 100)}%;"></div>
+            <div style="background-color: ${data.percentage >= 90 ? '#7B2D8E' : data.percentage >= 75 ? '#4A1458' : '#7B2D8E'}; height: 100%; width: ${Math.min(data.percentage, 100)}%;"></div>
           </div>
           <p style="margin: 8px 0 0; font-size: 12px; color: #666; text-align: center;">${data.percentage}% of budget used</p>
         </td>
@@ -396,11 +396,11 @@ export async function sendLowBalanceAlert(data: {
       Your Dermaspace wallet balance is running low. Consider topping up to continue enjoying our services.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fef2f2; border-radius: 12px; border: 1px solid #fecaca;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #FAF5FB; border-radius: 12px; border: 1px solid #E5CDEB;">
       <tr>
         <td style="padding: 20px; text-align: center;">
           <p style="margin: 0 0 8px; font-size: 14px; color: #666;">Current Balance</p>
-          <p style="margin: 0; font-size: 32px; font-weight: 700; color: #dc2626;">${formatCurrency(data.currentBalance)}</p>
+          <p style="margin: 0; font-size: 32px; font-weight: 700; color: #7B2D8E;">${formatCurrency(data.currentBalance)}</p>
         </td>
       </tr>
     </table>

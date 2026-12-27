@@ -80,9 +80,9 @@ const VARIANT_STYLES: Record<string, string> = {
   // Brand purple. Default for everything we don't recognise.
   info:    'bg-[#7B2D8E] text-white',
   promo:   'bg-[#7B2D8E] text-white',
-  success: 'bg-emerald-600 text-white',
-  warning: 'bg-amber-500 text-gray-900',
-  danger:  'bg-rose-600 text-white',
+  success: 'bg-gray-600 text-white',
+  warning: 'bg-derma-500 text-gray-900',
+  danger:  'bg-derma-600 text-white',
 }
 
 export function SiteBanner({ scope = 'site' }: { scope?: 'site' | 'dashboard' | 'admin' }) {

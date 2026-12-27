@@ -737,7 +737,7 @@ function LoginsPanel() {
                         className={cn(
                           "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-4 ring-white transition-transform duration-300 group-hover:scale-110 group-hover:ring-[#FAF6FB]",
                           failed
-                            ? "bg-[#C2255C] text-white"
+                            ? "bg-[#7B2D8E] text-white"
                             : l.eventType === "signin"
                               ? "bg-[#7B2D8E] text-white"
                               : l.eventType === "logout"
@@ -756,7 +756,7 @@ function LoginsPanel() {
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          <span className={cn("font-semibold", failed ? "text-[#C2255C]" : "text-[#7B2D8E]")}>
+                          <span className={cn("font-semibold", failed ? "text-[#7B2D8E]" : "text-[#7B2D8E]")}>
                             {formatLabel(l.eventType)}
                           </span>
                           {l.userRole && <span className="capitalize">{` · ${l.userRole}`}</span>}

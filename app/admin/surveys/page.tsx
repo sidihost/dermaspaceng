@@ -48,7 +48,7 @@ interface Pagination {
   totalPages: number
 }
 
-const COLORS = ['#EF4444', '#F59E0B', '#FBBF24', '#84CC16', '#10B981']
+const COLORS = ['#40144D', '#9B4DB0', '#D2A8DC', '#9CA3AF', '#5A1D6A']
 
 export default function SurveysPage() {
   const router = useRouter()
@@ -264,7 +264,7 @@ export default function SurveysPage() {
                         variant="outline"
                         className={
                           survey.visit_again === 'Yes'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-gray-50 text-gray-700 border-gray-200'
                             : survey.visit_again === 'No'
                             ? 'bg-gray-100 text-gray-600 border-gray-200'
                             : 'bg-gray-50 text-gray-600 border-gray-200'

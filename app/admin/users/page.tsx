@@ -268,7 +268,7 @@ export default function UsersPage() {
           className={
             resendFeedback.kind === 'success'
               ? 'flex items-start gap-3 rounded-xl border border-[#7B2D8E]/20 bg-[#7B2D8E]/5 p-3.5 text-sm text-[#5A1D6A]'
-              : 'flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700'
+              : 'flex items-start gap-3 rounded-xl border border-derma-200 bg-derma-50 p-3.5 text-sm text-derma-700'
           }
         >
           {resendFeedback.kind === 'success' ? (
@@ -407,7 +407,7 @@ export default function UsersPage() {
                             {user.email_verified ? (
                               <MailCheck className="w-3 h-3 text-[#7B2D8E]" />
                             ) : (
-                              <MailWarning className="w-3 h-3 text-amber-600" />
+                              <MailWarning className="w-3 h-3 text-derma-600" />
                             )}
                             <span>{user.email_verified ? 'Email verified' : 'Email unverified'}</span>
                           </div>
@@ -501,7 +501,7 @@ export default function UsersPage() {
                         </div>
                       ) : (
                         <div className="flex items-center gap-1.5">
-                          <CircleDashed className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                          <CircleDashed className="h-3.5 w-3.5 text-derma-500" aria-hidden="true" />
                           <div className="flex flex-col">
                             <span className="text-[13px] font-medium text-gray-700">
                               {ONBOARDING_LABELS[user.signup_step ?? 0] ??

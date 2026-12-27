@@ -253,7 +253,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
           {useStep === 'mark' ? <GiftCardUseConfirm amountText={money(req.amount)} recipientName={req.recipient_name} busy={busy} error={useError} onConfirm={locationId => void changeUse('mark_used', locationId)} onCancel={() => { setUseStep('idle'); setUseError(null) }} />
           : useStep === 'undo' ? <div role="group" aria-label="Confirm undo" className="space-y-3 rounded-xl border border-[#7B2D8E]/30 bg-white p-3.5">
             <div><p className="text-sm font-semibold text-gray-900">Undo this use?</p><p className="mt-0.5 text-xs sm:text-sm text-gray-600">The gift card becomes valid again. This is recorded in the activity log.</p></div>
-            {useError && <p role="alert" className="text-xs sm:text-sm text-red-700">{useError}</p>}
+            {useError && <p role="alert" className="text-xs sm:text-sm text-derma-700">{useError}</p>}
             <div className="grid grid-cols-2 gap-2 sm:max-w-xs"><Button variant="outline" className="rounded-full shadow-none" disabled={busy} onClick={() => { setUseStep('idle'); setUseError(null) }}>Cancel</Button><Button className="rounded-full shadow-none" disabled={busy} onClick={() => void changeUse('undo_used')}>{busy ? 'Saving…' : 'Yes, undo'}</Button></div>
           </div>
           : req.used_at ? <div className="flex flex-wrap items-center justify-between gap-3">
@@ -263,7 +263,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
           : req.payment_status === 'paid' && (req.status === 'approved' || req.status === 'completed') ? <Button className="h-10 w-full gap-2 rounded-full px-5 shadow-none sm:w-auto" disabled={busy} onClick={() => { setFeedback(null); setUseStep('mark') }}><CheckCircle2 className="h-4 w-4" />Mark as used</Button>
           : <p className="text-xs sm:text-sm text-gray-600">Can be marked as used once it is paid and approved.</p>}
         </div>}
-        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-4 flex items-start gap-2 rounded-xl p-3 text-xs sm:text-sm ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<div>{feedback.title && <p className="font-semibold">{feedback.title}</p>}{feedback.text}</div></div>}
+        {feedback && <div role={feedback.error ? 'alert' : 'status'} className={`mt-4 flex items-start gap-2 rounded-xl p-3 text-xs sm:text-sm ${feedback.error ? 'bg-derma-50 text-derma-700' : 'bg-[#F3E8F7] text-[#5A1D6A]'}`}>{feedback.error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<div>{feedback.title && <p className="font-semibold">{feedback.title}</p>}{feedback.text}</div></div>}
       </DetailPanel>
 
       <div className={`grid gap-4 ${req.personal_message ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
@@ -319,7 +319,7 @@ export function GiftCardDetailPage({ id, role }: { id: string; role: 'admin' | '
         <DialogHeader><DialogTitle>Update gift card request</DialogTitle><DialogDescription>Mark as pending, processing, approved, completed or rejected.</DialogDescription></DialogHeader>
         <label className="space-y-2 text-sm font-medium">New status<select className="block h-10 w-full rounded-md border border-gray-200 bg-white px-3 shadow-none" value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(s => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</select></label>
         <label className="space-y-2 text-sm font-medium">Internal note (optional)<Textarea placeholder="Notes only visible to staff..." className="mt-2 shadow-none" value={note} onChange={e => setNote(e.target.value)} rows={4} /></label>
-        {feedback?.error && <p role="alert" className="text-sm text-red-700">{feedback.text}</p>}
+        {feedback?.error && <p role="alert" className="text-sm text-derma-700">{feedback.text}</p>}
         <DialogFooter><Button variant="outline" className="shadow-none" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button><Button className="shadow-none" disabled={busy || !status} onClick={() => act('update_status', status, true)}>{busy ? 'Saving…' : 'Update'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>}

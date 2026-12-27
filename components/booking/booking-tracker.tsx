@@ -301,9 +301,9 @@ export function BookingJourneyTracker({
         <span
           className={`shrink-0 hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.16em] ${
             isCompleted
-              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'
+              ? 'bg-gray-50 text-gray-700 ring-1 ring-gray-100'
               : isVisitDayOrLater
-                ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-100'
+                ? 'bg-derma-50 text-derma-800 ring-1 ring-derma-100'
                 : 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/15'
           }`}
         >
@@ -326,7 +326,7 @@ export function BookingJourneyTracker({
         <div
           aria-hidden="true"
           className={`absolute left-[6%] top-[22px] h-[3px] rounded-full transition-all duration-700 ease-out ${
-            isCompleted ? 'bg-emerald-500' : 'bg-[#7B2D8E]'
+            isCompleted ? 'bg-gray-500' : 'bg-[#7B2D8E]'
           }`}
           style={{ width: `calc(${(railPct / 100) * 88}%)` }}
         />
@@ -378,7 +378,7 @@ function Node({
     return (
       <span
         className={`relative z-[1] flex h-[36px] w-[36px] items-center justify-center rounded-full text-white shadow-sm ${
-          isFinalDone ? 'bg-emerald-500' : 'bg-[#7B2D8E]'
+          isFinalDone ? 'bg-gray-500' : 'bg-[#7B2D8E]'
         }`}
         aria-current="false"
       >

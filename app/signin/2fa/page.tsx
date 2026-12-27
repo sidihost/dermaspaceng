@@ -292,7 +292,7 @@ function TwoFactorForm() {
                       aria-label="8-character backup code"
                       className={`w-full py-3.5 px-4 text-center text-xl font-mono font-semibold tracking-widest uppercase text-gray-900 bg-white border rounded-xl outline-none transition-all ${
                         error
-                          ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
+                          ? 'border-derma-400 focus:border-derma-500 focus:ring-2 focus:ring-derma-100'
                           : 'border-gray-200 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
                       }`}
                     />
@@ -323,7 +323,7 @@ function TwoFactorForm() {
                         className={`w-full aspect-square text-center text-2xl font-semibold text-gray-900 bg-white border rounded-xl outline-none transition-all
                           ${
                             error
-                              ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
+                              ? 'border-derma-400 focus:border-derma-500 focus:ring-2 focus:ring-derma-100'
                               : digit
                                 ? 'border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
                                 : 'border-gray-200 focus:border-[#7B2D8E] focus:ring-2 focus:ring-[#7B2D8E]/20'
@@ -334,7 +334,7 @@ function TwoFactorForm() {
                 )}
 
                 {error ? (
-                  <p className="text-sm text-center mt-3 min-h-[20px] text-red-600" role="alert">
+                  <p className="text-sm text-center mt-3 min-h-[20px] text-derma-600" role="alert">
                     {error}
                   </p>
                 ) : null}

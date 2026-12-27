@@ -1003,7 +1003,7 @@ export default function GiftCardsClient() {
 
                 {/* Error Message */}
                 {paymentError && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
+                  <div className="bg-derma-50 border border-derma-200 text-derma-700 px-4 py-3 rounded-xl text-sm">
                     {paymentError}
                   </div>
                 )}

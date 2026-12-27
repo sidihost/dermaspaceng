@@ -725,7 +725,7 @@ export default function AdminAddonsPage() {
 
       {/* ── Error Banner ───────────────────────────────────────────── */}
       {error && tab !== 'modules' && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2.5 text-xs text-red-700">
+        <div className="rounded-xl border border-derma-200 bg-derma-50 px-4 py-3 flex items-center gap-2.5 text-xs text-derma-700">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>Unable to sync installed plugins right now. Refresh or try again shortly.</span>
         </div>
@@ -1049,7 +1049,7 @@ function PluginCard({
           </p>
 
           {needsConfig && (
-            <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800">
+            <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-derma-50 border border-derma-200 text-[11px] font-medium text-derma-800">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               Needs configuration to activate
             </div>
@@ -1080,7 +1080,7 @@ function PluginCard({
           </>
         ) : confirmingUninstall ? (
           <div className="w-full flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-red-700">
+            <span className="text-[11px] font-semibold text-derma-700">
               Remove plugin?
             </span>
             <div className="flex items-center gap-1.5">
@@ -1096,7 +1096,7 @@ function PluginCard({
                 type="button"
                 disabled={busy}
                 onClick={onConfirmUninstall}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60 transition-colors"
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-derma-600 text-white text-xs font-semibold hover:bg-derma-700 disabled:opacity-60 transition-colors"
               >
                 {busy && <Loader2 className="w-3 h-3 animate-spin" />}
                 Uninstall
@@ -1139,7 +1139,7 @@ function PluginCard({
                 disabled={busy}
                 onClick={onRequestUninstall}
                 aria-label={`Uninstall ${name}`}
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-derma-200 hover:bg-derma-50 hover:text-derma-600 disabled:opacity-50 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
