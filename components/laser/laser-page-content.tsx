@@ -8,6 +8,12 @@ import { useUserPersonalization } from '@/hooks/use-user-personalization'
 import { LogoButterfly } from '@/components/previews/preview-parts'
 import { LaserHero } from '@/components/laser/laser-hero'
 import {
+  AREA_PICTURES,
+  CARBON_LASER_PICTURE,
+  FULL_BODY_PICTURE,
+  TREATMENT_PICTURES,
+} from '@/components/laser/laser-pictures'
+import {
   BackIcon,
   BellyIcon,
   BikiniIcon,
@@ -35,8 +41,7 @@ type Audience = 'women' | 'men'
 const zoneGroups = [
   {
     title: 'Face and neck',
-    tab: 'Face',
-    icon: FaceIcon,
+    tab: 'Face' as const,
     zones: [
       { name: 'Chin / Cheeks', women: '50,000', men: '55,000', time: '30 min' },
       { name: 'Neck', women: '35,000', men: '40,000', time: '30 min' },
@@ -49,8 +54,7 @@ const zoneGroups = [
   },
   {
     title: 'Arms and upper body',
-    tab: 'Body',
-    icon: BicepsFlexed,
+    tab: 'Body' as const,
     zones: [
       { name: 'Under Arm', women: '50,000', men: '55,000', time: '30 min' },
       { name: 'Half Arm', women: '50,000', men: '60,000', time: '45 min' },
@@ -65,8 +69,7 @@ const zoneGroups = [
   },
   {
     title: 'Bikini area',
-    tab: 'Bikini',
-    icon: BikiniIcon,
+    tab: 'Bikini' as const,
     zones: [
       { name: 'Bikini Line', women: '50,000', men: '60,000', time: '30 min' },
       { name: 'Brazilian', women: '90,000', men: '105,000', time: '45 min' },
@@ -83,8 +86,7 @@ const zoneGroups = [
   },
   {
     title: 'Legs',
-    tab: 'Legs',
-    icon: LegIcon,
+    tab: 'Legs' as const,
     zones: [
       { name: 'Half Leg', women: '70,000', men: '70,000', time: '45 min' },
       { name: 'Full Leg', women: '150,000', men: '160,000', time: '1 hr' },
@@ -121,9 +123,7 @@ const treatments = [
     title: 'Laser Hair Removal',
     copy: 'Long-lasting hair reduction for women and men.',
     from: '20,000',
-    image: '/images/laser/dermaspace-leg.webp',
-    alt: 'Laser hair removal on a client\u2019s leg at Dermaspace',
-    position: 'object-[50%_27%]',
+    picture: TREATMENT_PICTURES.hairRemoval,
   },
   {
     href: '#carbon-peel',
@@ -131,9 +131,7 @@ const treatments = [
     title: 'Hollywood Carbon Peel',
     copy: 'A fast facial for clear, glassy skin.',
     from: '30,000',
-    image: '/images/carbon-peel.jpg',
-    alt: 'Laser handpiece over a black carbon mask on a client\u2019s face',
-    position: 'object-[50%_42%]',
+    picture: TREATMENT_PICTURES.carbonPeel,
   },
   {
     href: '#packages',
@@ -141,9 +139,7 @@ const treatments = [
     title: 'Package Deals',
     copy: 'Treat areas together and save on every session.',
     from: '50,000',
-    image: '/images/laser/dermaspace-areas.webp',
-    alt: 'Leg and underarm laser treatments at Dermaspace',
-    position: 'object-center',
+    picture: TREATMENT_PICTURES.packages,
   },
 ]
 
@@ -240,6 +236,7 @@ export default function LaserPageContent() {
   const [area, setArea] = useState(0)
   const signedIn = isLoggedIn && !isLoading
   const zoneGroup = zoneGroups[area]
+  const areaPicture = AREA_PICTURES[zoneGroup.tab][audience]
 
   const isLaser = (s: { categoryName: string; treatmentName: string }) =>
     /laser|hair removal/i.test(s.categoryName) || /laser/i.test(s.treatmentName)
@@ -286,30 +283,29 @@ export default function LaserPageContent() {
               <a
                 key={t.title}
                 href={t.href}
-                className="group flex flex-col overflow-hidden rounded-2xl bg-[#F6EEF9] outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2"
+                className="group flex flex-col overflow-hidden rounded-2xl bg-[#4A1458] text-white outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2"
               >
-                <span className="relative block aspect-[16/9] overflow-hidden bg-[#EBDCF2] md:aspect-[4/3]">
+                <span className="relative block aspect-[3/2] overflow-hidden rounded-b-[50%_9%] bg-[#9A5BAA]">
                   <Image
-                    src={t.image}
-                    alt={t.alt}
+                    src={t.picture.src}
+                    alt={t.picture.alt}
                     fill
                     quality={90}
-                    sizes="(max-width: 768px) 110vw, 420px"
-                    className={`object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.04] ${t.position}`}
+                    sizes="(max-width: 768px) 100vw, 420px"
+                    className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.04]"
                   />
                 </span>
-                <span className="relative flex flex-1 flex-col px-4 pb-4 pt-7">
-                  <span className="absolute -top-6 left-4 grid size-12 place-items-center rounded-full border-4 border-[#F6EEF9] bg-[#7B2D8E] text-white transition-colors group-hover:bg-[#4A1458]">
-                    <t.icon className="size-5" strokeWidth={1.75} aria-hidden />
+                <span className="flex flex-1 items-end justify-between gap-4 p-4 md:flex-col md:items-stretch">
+                  <span>
+                    <span className="block text-lg font-bold leading-tight">{t.title}</span>
+                    <span className="mt-1 block text-pretty text-[13px] leading-snug text-[#EBDCF2]">{t.copy}</span>
                   </span>
-                  <span className="text-lg font-bold leading-tight text-gray-900">{t.title}</span>
-                  <span className="mt-1 flex-1 text-pretty text-[13px] leading-snug text-gray-600">{t.copy}</span>
-                  <span className="mt-3 flex items-end justify-between gap-3 text-[#7B2D8E]">
+                  <span className="flex shrink-0 items-center gap-3 rounded-full bg-white py-1.5 pl-4 pr-1.5 text-[#7B2D8E] md:justify-between">
                     <span>
-                      <span className="block text-[11px] font-medium">From</span>
-                      <span className="block text-lg font-bold leading-tight tabular-nums">&#8358;{t.from}</span>
+                      <span className="block text-[10px] font-medium leading-tight">From</span>
+                      <span className="block text-sm font-bold leading-tight tabular-nums">&#8358;{t.from}</span>
                     </span>
-                    <span className="grid size-9 place-items-center rounded-full bg-white transition-colors group-hover:bg-[#7B2D8E] group-hover:text-white">
+                    <span className="grid size-8 place-items-center rounded-full bg-[#7B2D8E] text-white transition-colors group-hover:bg-[#4A1458]">
                       <ArrowRight className="size-4" aria-hidden />
                     </span>
                   </span>
@@ -318,16 +314,14 @@ export default function LaserPageContent() {
             ))}
           </div>
 
-          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-2xl bg-[#4A1458] px-4 py-6 text-center text-white md:grid-cols-4">
+          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-2xl bg-[#F6EEF9] px-4 py-6 text-center text-gray-900 md:grid-cols-4">
             {features.map((f) => (
               <li key={f.title} className="flex flex-col items-center">
-                <span className="grid size-14 place-items-center rounded-full border border-dashed border-[#C79BDB]">
-                  <span className="grid size-11 place-items-center rounded-full bg-[#7B2D8E]">
-                    <f.icon className="size-5" strokeWidth={1.75} aria-hidden />
-                  </span>
+                <span className="grid size-11 place-items-center rounded-full bg-[#7B2D8E] text-white">
+                  <f.icon className="size-5" strokeWidth={1.75} aria-hidden />
                 </span>
                 <span className="mt-2 block text-sm font-semibold leading-tight">{f.title}</span>
-                <span className="mt-0.5 block text-balance text-xs leading-snug text-[#EBDCF2]">{f.description}</span>
+                <span className="mt-0.5 block text-balance text-xs leading-snug text-gray-600">{f.description}</span>
               </li>
             ))}
           </ul>
@@ -347,65 +341,53 @@ export default function LaserPageContent() {
             <AudienceToggle name="hair-removal-audience" value={audience} onChange={setAudience} />
           </div>
 
-          <div className="mt-5 grid gap-4 md:grid-cols-[2fr_3fr]">
-            <div className="relative hidden overflow-hidden rounded-2xl bg-[#EBDCF2] md:block">
-              {(
-                [
-                  [
-                    'women',
-                    '/images/laser/dermaspace-underarm-session.webp',
-                    'Underarm laser treatment at Dermaspace',
-                    'object-[50%_30%]',
-                  ],
-                  [
-                    'men',
-                    '/images/laser/dermaspace-leg-session.webp',
-                    'Lower leg laser treatment at Dermaspace',
-                    'object-[50%_25%]',
-                  ],
-                ] as const
-              ).map(([key, src, alt, position]) => (
-                <Image
-                  key={key}
-                  src={src}
-                  alt={audience === key ? alt : ''}
-                  fill
-                  quality={90}
-                  sizes="480px"
-                  className={`object-cover transition-opacity duration-500 motion-reduce:transition-none ${position} ${
-                    audience === key ? 'opacity-100' : 'opacity-0'
-                  }`}
+          <fieldset className="mx-auto mt-6 grid max-w-md grid-cols-4 gap-2">
+            <legend className="sr-only">Body area</legend>
+            {zoneGroups.map((g, i) => (
+              <label
+                key={g.title}
+                className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl text-[13px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#7B2D8E] has-[:focus-visible]:ring-offset-2 ${
+                  i === area ? 'text-[#7B2D8E]' : 'text-gray-600 hover:text-[#7B2D8E]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="laser-area"
+                  aria-label={g.title}
+                  checked={i === area}
+                  onChange={() => setArea(i)}
+                  className="sr-only"
                 />
-              ))}
+                <span
+                  className={`rounded-full border-[3px] p-[3px] transition-colors ${
+                    i === area ? 'border-[#7B2D8E]' : 'border-[#EBDCF2]'
+                  }`}
+                >
+                  <span className="relative block size-16 overflow-hidden rounded-full bg-[#9A5BAA]">
+                    <Image src={AREA_PICTURES[g.tab][audience].src} alt="" fill sizes="110px" className="object-cover" />
+                  </span>
+                </span>
+                {g.tab}
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="mt-5 overflow-hidden rounded-2xl bg-[#F6EEF9] md:grid md:grid-cols-2">
+            <div className="relative aspect-[3/2] overflow-hidden rounded-b-[50%_9%] bg-[#9A5BAA] md:aspect-auto md:rounded-none md:rounded-r-[9%_50%]">
+              <Image
+                key={areaPicture.src}
+                src={areaPicture.src}
+                alt={areaPicture.alt}
+                fill
+                quality={90}
+                sizes="(max-width: 768px) 100vw, 720px"
+                className="object-cover"
+              />
             </div>
-
             <div className="min-w-0">
-              <fieldset className="grid grid-cols-4 gap-2">
-                <legend className="sr-only">Body area</legend>
-                {zoneGroups.map((g, i) => (
-                  <label
-                    key={g.title}
-                    className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl py-3 text-xs font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#7B2D8E] has-[:focus-visible]:ring-offset-2 ${
-                      i === area ? 'bg-[#7B2D8E] text-white' : 'bg-[#F6EEF9] text-[#7B2D8E] hover:bg-[#EBDCF2]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="laser-area"
-                      aria-label={g.title}
-                      checked={i === area}
-                      onChange={() => setArea(i)}
-                      className="sr-only"
-                    />
-                    <g.icon className="size-6" strokeWidth={1.75} />
-                    {g.tab}
-                  </label>
-                ))}
-              </fieldset>
-
-              <div className="mt-2 rounded-2xl bg-[#FAF6FC] px-4 pb-1 pt-4">
+              <div className="px-4 pb-1 pt-4 md:px-6">
                 <h3 className="text-[15px] font-bold text-gray-900">{zoneGroup.title}</h3>
-                <ul className="mt-1 divide-y divide-[#EBDCF2] md:min-h-[440px]">
+                <ul className="mt-1 divide-y divide-[#E4D3EC] md:min-h-[440px]">
                   {zoneGroup.zones.map((z) => (
                     <li key={z.name} className="flex items-center justify-between gap-4 py-2">
                       <div className="min-w-0">
@@ -450,48 +432,51 @@ export default function LaserPageContent() {
           <div className="mt-5">
             <AudienceToggle name="package-audience" value={audience} onChange={setAudience} />
           </div>
-          <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {packageDeals.map((d, i) => (
-              <li
-                key={d.name}
-                className={`relative flex flex-col overflow-hidden rounded-2xl p-4 ${
-                  i === 0 ? 'col-span-2 bg-[#4A1458] text-white' : 'bg-white text-gray-900'
-                }`}
-              >
-                <span className={`flex items-center gap-1.5 ${i === 0 ? 'text-white' : 'text-[#7B2D8E]'}`}>
-                  {d.icons.map((Icon, n) => (
-                    <span
-                      key={n}
-                      className={`grid place-items-center rounded-full ${n ? '-ml-3.5' : ''} ${
-                        i === 0 ? 'size-11 bg-[#7B2D8E]' : 'size-10 border-2 border-white bg-[#F1E4F6]'
-                      }`}
-                    >
-                      <Icon className="size-5" strokeWidth={1.75} />
-                    </span>
-                  ))}
-                </span>
-                <p
-                  className={`mt-2.5 text-balance font-semibold leading-snug ${
-                    i === 0 ? 'text-lg font-bold' : 'text-[13px]'
-                  }`}
+          <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3">
+            {packageDeals.map((d, i) =>
+              i === 0 ? (
+                <li
+                  key={d.name}
+                  className="col-span-2 overflow-hidden rounded-2xl bg-[#4A1458] text-white md:col-span-3 md:grid md:grid-cols-[3fr_2fr]"
                 >
-                  {d.name}
-                </p>
-                <p className={`text-[11px] ${i === 0 ? 'text-[#EBDCF2]' : 'text-gray-600'}`}>
-                  {d.time ?? 'Promo price'}
-                </p>
-                <p
-                  className={`mt-auto pt-2.5 font-bold leading-none tabular-nums ${
-                    i === 0 ? 'text-2xl' : 'text-base text-[#7B2D8E]'
-                  }`}
-                >
-                  &#8358;{d[audience]}
-                </p>
-                {i === 0 && (
-                  <FullBodyIcon className="pointer-events-none absolute -bottom-5 -right-1 size-32 text-[#6B2278]" strokeWidth={0.75} />
-                )}
-              </li>
-            ))}
+                  <div className="relative aspect-[3/2] overflow-hidden rounded-b-[50%_9%] bg-[#9A5BAA] md:rounded-none md:rounded-r-[9%_50%]">
+                    <Image
+                      src={FULL_BODY_PICTURE.src}
+                      alt={FULL_BODY_PICTURE.alt}
+                      fill
+                      quality={90}
+                      sizes="(max-width: 768px) 100vw, 560px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex items-end justify-between gap-4 p-4 md:flex-col md:items-start md:justify-center md:p-8">
+                    <div>
+                      <p className="text-lg font-bold leading-snug">{d.name}</p>
+                      <p className="text-xs text-[#EBDCF2]">{d.time}</p>
+                    </div>
+                    <p className="text-2xl font-bold leading-none tabular-nums">&#8358;{d[audience]}</p>
+                  </div>
+                </li>
+              ) : (
+                <li key={d.name} className="flex flex-col rounded-2xl bg-white p-4 text-gray-900">
+                  <span className="flex items-center gap-1.5 text-[#7B2D8E]">
+                    {d.icons.map((Icon, n) => (
+                      <span
+                        key={n}
+                        className={`grid size-10 place-items-center rounded-full border-2 border-white bg-[#F1E4F6] ${n ? '-ml-3.5' : ''}`}
+                      >
+                        <Icon className="size-5" strokeWidth={1.75} />
+                      </span>
+                    ))}
+                  </span>
+                  <p className="mt-2.5 text-balance text-[13px] font-semibold leading-snug">{d.name}</p>
+                  <p className="text-[11px] text-gray-600">{d.time ?? 'Promo price'}</p>
+                  <p className="mt-auto pt-2.5 text-base font-bold leading-none tabular-nums text-[#7B2D8E]">
+                    &#8358;{d[audience]}
+                  </p>
+                </li>
+              ),
+            )}
           </ul>
         </div>
       </section>
@@ -505,15 +490,15 @@ export default function LaserPageContent() {
             accent="carbon peel"
             caption="New. A fast, glass-skin treatment powered by carbon laser."
           />
-          <div className="mt-6 grid items-stretch gap-3 md:grid-cols-[2fr_3fr] md:gap-4">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#EBDCF2] md:aspect-auto">
+          <div className="mt-6 grid items-stretch gap-3 md:grid-cols-2 md:gap-4">
+            <div className="relative aspect-[3/2] overflow-hidden rounded-2xl rounded-b-[50%_9%] bg-[#9A5BAA] md:aspect-auto md:rounded-2xl">
               <Image
-                src="/images/carbon-peel.jpg"
-                alt="Carbon peel: a laser handpiece passes over a black carbon mask"
+                src={CARBON_LASER_PICTURE.src}
+                alt={CARBON_LASER_PICTURE.alt}
                 fill
                 quality={90}
-                sizes="(max-width: 1024px) 100vw, 480px"
-                className="object-cover object-[50%_42%]"
+                sizes="(max-width: 768px) 100vw, 720px"
+                className="object-cover md:object-[36%_50%]"
               />
             </div>
             <ul className="grid grid-cols-3 gap-2">
