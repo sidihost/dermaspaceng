@@ -2,35 +2,23 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Star,
   ThumbsUp,
   ThumbsDown,
-  Heart,
   Loader2,
-  CheckCircle2,
-  Send,
+  Pencil,
   AlertCircle,
 } from 'lucide-react'
+import { PetalFlower, PetalRating, RATING_WORDS } from '@/components/support/petal-rating'
 
 /**
  * Post-resolution CSAT card for a support ticket.
  *
- * The interaction model mirrors what Apple Support, Google Pay, Stripe,
- * Linear, and Intercom converge on:
- *
- *   1. A 1–5 star strip with a live "headline" that updates as the
- *      customer hovers — the rating itself feels rewarding, not just a
- *      data-collection chore.
- *   2. A single thumbs-up / thumbs-down "Was this helpful?" toggle.
- *      Captures a binary signal independent of the stars (helpful even
- *      when the rating is mid-range, e.g. 3 stars + thumbs-up means
- *      "got my answer but the wait was long").
- *   3. A short, optional comment field. Apple's review sheet is the
- *      canonical example of "ask for more if they're typing" — we keep
- *      it inline rather than as a modal so it never feels like a
- *      blocker.
- *   4. After submit, the form collapses into a tasteful "Thanks for
- *      letting us know" card, which the customer can tap to edit.
+ *   1. The rating is the Dermaspace lotus: five petals that open to the
+ *      score, with the score in words underneath.
+ *   2. "Was this helpful?" and an optional comment follow once a petal is
+ *      picked, so the card starts as one easy tap.
+ *   3. After sending, the flower stays as a plum thank-you card that can be
+ *      edited.
  *
  * Data is owned by `/api/tickets/[ticketId]/review` (GET to hydrate,
  * POST to upsert). The component is self-contained and only needs the
@@ -63,11 +51,11 @@ const HEADLINES: Record<number, string> = {
 }
 
 const SUBHEADS: Record<number, string> = {
-  0: 'Tap a star to rate this experience.',
+  0: 'The better it was, the more it blooms.',
   1: 'Tell us what went wrong and we\u2019ll make it right.',
   2: 'What could we have done differently?',
   3: 'Anything we should know to keep improving?',
-  4: 'Anything that would have made this 5 stars?',
+  4: 'Anything that would have made this excellent?',
   5: 'Mind sharing what stood out to you?',
 }
 
@@ -86,7 +74,6 @@ export function TicketReviewPrompt({
 
   // Form state
   const [rating, setRating] = useState(0)
-  const [hovered, setHovered] = useState(0)
   const [helpful, setHelpful] = useState<boolean | null>(null)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -144,9 +131,8 @@ export function TicketReviewPrompt({
     }
   }, [ticketId, eligible])
 
-  const displayedRating = hovered || rating
-  const headline = HEADLINES[displayedRating] ?? HEADLINES[0]
-  const subhead = SUBHEADS[displayedRating] ?? SUBHEADS[0]
+  const headline = HEADLINES[rating] ?? HEADLINES[0]
+  const subhead = SUBHEADS[rating] ?? SUBHEADS[0]
 
   // The "thank you" card the customer sees after submitting (or on
   // page load if they reviewed earlier). Keeps the style consistent
@@ -156,43 +142,27 @@ export function TicketReviewPrompt({
     return (
       <div
         id="review"
-        className="rounded-2xl bg-[#F7F1FA] p-5 scroll-mt-24"
+        className="scroll-mt-24 rounded-2xl bg-[#7B2D8E] p-5 text-center text-white"
         data-testid="ticket-review-thanks"
       >
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#7B2D8E] text-white flex items-center justify-center shrink-0">
-            <Heart className="w-4 h-4" fill="currentColor" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <h3 className="text-sm font-semibold text-gray-900">
-                Thanks for the feedback
-              </h3>
-              <span className="inline-flex items-center gap-0.5 text-[#7B2D8E]">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star
-                    key={i}
-                    className="w-3 h-3"
-                    fill={i < existing.rating ? 'currentColor' : 'none'}
-                    strokeWidth={2}
-                  />
-                ))}
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-              {existing.body
-                ? `\u201C${existing.body}\u201D`
-                : 'Your rating helps us build a kinder, faster Dermaspace experience.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="mt-2 text-xs font-medium text-[#7B2D8E] hover:text-[#5A1D6A] underline-offset-2 hover:underline"
-            >
-              Edit my review
-            </button>
-          </div>
-        </div>
+        <PetalFlower value={existing.rating} tone="white" className="mx-auto w-32" />
+        <h3 className="mt-3 text-base font-semibold leading-tight">Thank you for telling us</h3>
+        <p className="mt-1 text-sm text-[#F1E6F5]">
+          You rated this {existing.rating} out of 5, {RATING_WORDS[existing.rating]?.toLowerCase()}.
+        </p>
+        {existing.body && (
+          <p className="mx-auto mt-3 max-w-md whitespace-pre-wrap break-words rounded-xl bg-white px-4 py-3 text-left text-sm leading-relaxed text-gray-800">
+            {existing.body}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="mx-auto mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          Change my answer
+        </button>
       </div>
     )
   }, [existing, editing])
@@ -245,38 +215,13 @@ export function TicketReviewPrompt({
       className="rounded-2xl bg-[#F7F1FA] p-5 scroll-mt-24"
       data-testid="ticket-review-prompt"
     >
-      <div className="mb-4 text-center">
+      <div className="mb-3 text-center">
         <h3 className="text-base font-semibold leading-tight text-gray-900">{headline}</h3>
         <p className="mt-1 text-sm text-gray-600">{subhead}</p>
       </div>
 
-      <div
-        className="flex items-center justify-center gap-2 mb-5 select-none"
-        onMouseLeave={() => setHovered(0)}
-      >
-        {[1, 2, 3, 4, 5].map((n) => {
-          const active = n <= displayedRating
-          return (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setRating(n)}
-              onMouseEnter={() => setHovered(n)}
-              onFocus={() => setHovered(n)}
-              onBlur={() => setHovered(0)}
-              aria-label={`${n} star${n === 1 ? '' : 's'}`}
-              className={`flex h-12 w-12 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2D8E]/40 ${
-                active ? 'border-[#7B2D8E] bg-[#7B2D8E]' : 'border-[#E4D3EC] bg-white hover:border-[#7B2D8E]'
-              }`}
-            >
-              <Star
-                className={`w-6 h-6 transition-colors ${active ? 'text-white' : 'text-[#9B4DB0]'}`}
-                fill={active ? 'currentColor' : 'none'}
-                strokeWidth={1.6}
-              />
-            </button>
-          )
-        })}
+      <div className="mb-4">
+        <PetalRating value={rating} onChange={setRating} />
       </div>
 
       {/* Helpful toggle — appears once a rating is chosen so the card
@@ -284,34 +229,34 @@ export function TicketReviewPrompt({
           everything at once. Keeps to brand purple so the review
           card reads as one composition instead of a colour mix. */}
       {rating > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-          <span className="w-full text-center text-sm font-medium text-gray-700">
+        <div className="mb-4 grid grid-cols-2 gap-2 border-t border-[#E4D3EC] pt-4">
+          <span className="col-span-2 text-center text-sm font-medium text-gray-700">
             Was this helpful?
           </span>
           <button
             type="button"
             onClick={() => setHelpful(helpful === true ? null : true)}
-            className={`inline-flex items-center min-h-11 gap-1.5 px-4 rounded-full text-sm font-medium border transition-colors ${
+            className={`inline-flex items-center justify-center min-h-11 gap-2 whitespace-nowrap px-2 rounded-xl text-sm font-medium border transition-colors ${
               helpful === true
                 ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
                 : 'bg-white text-gray-700 border-[#E4D3EC] hover:border-[#7B2D8E]'
             }`}
             aria-pressed={helpful === true}
           >
-            <ThumbsUp className="w-3 h-3" />
+            <ThumbsUp className="w-4 h-4" />
             Yes
           </button>
           <button
             type="button"
             onClick={() => setHelpful(helpful === false ? null : false)}
-            className={`inline-flex items-center min-h-11 gap-1.5 px-4 rounded-full text-sm font-medium border transition-colors ${
+            className={`inline-flex items-center justify-center min-h-11 gap-2 whitespace-nowrap px-2 rounded-xl text-sm font-medium border transition-colors ${
               helpful === false
                 ? 'bg-[#7B2D8E] text-white border-[#7B2D8E]'
                 : 'bg-white text-gray-700 border-[#E4D3EC] hover:border-[#7B2D8E]'
             }`}
             aria-pressed={helpful === false}
           >
-            <ThumbsDown className="w-3 h-3" />
+            <ThumbsDown className="w-4 h-4" />
             Not really
           </button>
         </div>
@@ -350,33 +295,19 @@ export function TicketReviewPrompt({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-gray-600 hidden sm:block">
-          Your review is private to the Dermaspace team.
-        </p>
+      {/* The button arrives with the rating: a greyed-out one before it
+          only says "not yet". */}
+      {rating > 0 && (
         <button
           type="submit"
-          disabled={rating < 1 || submitting}
-          className="ml-auto inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-1.5 px-5 bg-[#7B2D8E] text-white text-sm font-semibold rounded-xl hover:bg-[#5A1D6A] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={submitting}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E] disabled:opacity-60"
         >
-          {submitting ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Saving
-            </>
-          ) : existing ? (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Update review
-            </>
-          ) : (
-            <>
-              <Send className="w-3.5 h-3.5" />
-              Send feedback
-            </>
-          )}
+          {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          {submitting ? 'Sending' : existing ? 'Save my answer' : 'Send to the team'}
         </button>
-      </div>
+      )}
+      <p className="mt-3 text-center text-xs text-gray-600">Private to the Dermaspace team.</p>
     </form>
   )
 }

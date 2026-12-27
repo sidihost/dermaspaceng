@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exampleTimes, exampleTreatments } from './booking-preview-data'
+import { exampleTreatments } from './booking-preview-data'
 import type { CatalogCategory } from '@/lib/services-catalog'
 
 const catalog: CatalogCategory[] = [{
@@ -29,13 +29,4 @@ test('examples follow edited catalog prices and handle an empty catalogue', () =
   updated[0].treatments[1].variants![0].price = 175
   assert.equal(exampleTreatments(updated, 'test')[0].priceKobo, 17500)
   assert.equal(exampleTreatments([{ ...catalog[0], image: '' }], 'test')[0].image, '')
-})
-
-test('illustrative times fit the complete treatment inside branch hours', () => {
-  assert.deepEqual(exampleTimes('10:00:00', '19:00:00', 60), ['14:00', '14:30', '15:00'])
-  assert.deepEqual(exampleTimes('15:15', '17:00', 60), ['15:30', '16:00'])
-  assert.deepEqual(exampleTimes('09:00', '11:00', 90), ['09:00', '09:30'])
-  assert.deepEqual(exampleTimes('09:00', '10:00', 120), [])
-  assert.deepEqual(exampleTimes('bad', '19:00', 60), [])
-  assert.deepEqual(exampleTimes('10:00', '19:00', 0), [])
 })

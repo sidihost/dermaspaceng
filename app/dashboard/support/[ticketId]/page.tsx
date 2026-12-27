@@ -5,10 +5,10 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, Lock, Send } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Loader2, Lock, Send } from 'lucide-react'
 import { playSound } from '@/lib/notification-sound'
 import { resolveAdminAvatar, STAFF_DEFAULT_AVATAR } from '@/lib/admin-avatars'
-import { ConversationThread, CountHeading, CustomerLetter, formatDay } from '@/components/support/ticket-case'
+import { ConversationThread, CountHeading, CustomerLetter, formatDay, formatTime } from '@/components/support/ticket-case'
 import {
   Lotus,
   PlumPanel,
@@ -74,22 +74,22 @@ const STATUS_STORY = {
   open: {
     headline: "We've got your ticket",
     detail:
-      'Our team has been alerted and will be back to you shortly. Replies arrive in this thread and by email.',
+      'Our team has been alerted. Replies arrive here and by email.',
   },
   in_progress: {
     headline: 'Working on it now',
     detail:
-      "An agent has picked this up and is putting together your reply. You'll see it land below the moment it's sent.",
+      "An agent has picked this up. Their reply will land below.",
   },
   resolved: {
     headline: 'All sorted',
     detail:
-      "We've marked this ticket as resolved. If anything still feels off, leave a star rating below or reach back out and we'll reopen it.",
+      "We've marked this ticket as resolved. Something still off? Rate it below or open a new ticket.",
   },
   closed: {
     headline: 'This ticket is closed',
     detail:
-      "It's wrapped up and locked, but we'd still love to know how we did. Your feedback shapes the next visit.",
+      "It's wrapped up and locked. Tell us how we did below.",
   },
 } as const
 
@@ -115,6 +115,7 @@ export default function TicketDetailPage() {
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [idCopied, setIdCopied] = useState(false)
   // Track the highest-seen staff response id so we only chime on genuinely new ones
   const lastStaffResponseIdRef = useRef<number | null>(null)
 
@@ -315,6 +316,17 @@ export default function TicketDetailPage() {
     }
   }
 
+  const copyTicketId = async () => {
+    if (!ticket) return
+    try {
+      await navigator.clipboard.writeText(ticket.ticket_id)
+      setIdCopied(true)
+      setTimeout(() => setIdCopied(false), 2000)
+    } catch {
+      /* The number stays on screen to copy by hand. */
+    }
+  }
+
   if (isLoading) {
     return (
       <>
@@ -355,39 +367,48 @@ export default function TicketDetailPage() {
       <Header />
       <main className="bg-gray-50 pt-2 pb-8">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-4">
-          <Link
-            href="/dashboard/support"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm text-gray-600 transition-colors hover:text-[var(--derma-purple)]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to support
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              href="/dashboard/support"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-gray-600 transition-colors hover:text-[var(--derma-purple)]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to support
+            </Link>
+            <button
+              type="button"
+              onClick={copyTicketId}
+              aria-label={`Copy ticket number ${ticket.ticket_id}`}
+              className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--derma-purple)] focus-visible:outline-2 focus-visible:outline-[var(--derma-purple)]"
+            >
+              <span className="truncate">{ticket.ticket_id}</span>
+              {idCopied ? <Check className="h-3.5 w-3.5 shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
+            </button>
+          </div>
 
           <section className="overflow-hidden rounded-2xl border border-[#E4D3EC] bg-white">
-            <PlumPanel centred>
-              <div className="relative px-6 pb-9 pt-7 text-center sm:pb-11 sm:pt-9">
-                <Lotus status={ticket.status} tone="white" className="mx-auto w-32 sm:w-40" />
-                <p className="mt-4 text-xl font-semibold leading-snug sm:text-2xl">{story.headline}</p>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#F1E6F5]">{story.detail}</p>
+            <PlumPanel>
+              <div className="flex items-center gap-4 px-4 pb-6 pt-4 sm:gap-5 sm:px-6">
+                <Lotus status={ticket.status} tone="white" className="w-[72px] shrink-0 sm:w-20" />
+                <div className="min-w-0">
+                  <p className="text-lg font-semibold leading-snug sm:text-xl">{story.headline}</p>
+                  <p className="mt-0.5 text-pretty text-[13px] leading-snug text-[#F1E6F5]">{story.detail}</p>
+                </div>
               </div>
-              <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2.5" style={scallopEdge('#FFFFFF', 20)} />
+              <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2" style={scallopEdge('#FFFFFF', 16)} />
             </PlumPanel>
 
-            <div className="px-3 pb-6 pt-4 sm:px-8">
-              <StatusJourney status={ticket.status} className="mx-auto max-w-lg" />
-              <div className="mt-6 px-2 text-center">
-                <h1 className="mx-auto max-w-xl break-words text-lg font-semibold leading-snug text-gray-900">
-                  {ticket.subject}
-                </h1>
-                <p className="mt-1.5 text-xs text-gray-600">
-                  Ticket <span className="font-semibold text-[var(--derma-purple)]">{ticket.ticket_id}</span>
-                </p>
-              </div>
+            <div className="px-4 pb-6 pt-3 sm:px-6">
+              <h1 className="break-words text-lg font-semibold leading-snug text-gray-900">{ticket.subject}</h1>
+              <p className="mt-1 text-xs text-gray-600">
+                Sent {formatDay(ticket.created_at)} at {formatTime(ticket.created_at)}
+              </p>
+              <StatusJourney status={ticket.status} className="-mx-3 mt-5 sm:mx-auto sm:max-w-lg" />
             </div>
 
             <div className="relative bg-[#F7F1FA]">
               <TearLine pageClassName="bg-gray-50" />
-              <dl className="grid grid-cols-3 divide-x divide-[#E4D3EC] px-2 py-5 text-center">
+              <dl className="grid grid-cols-3 divide-x divide-[#E4D3EC] px-2 py-4 text-center">
                 <div className="px-2">
                   <dt className="text-xs text-gray-600">About</dt>
                   <dd className="mt-1 break-words text-xs font-semibold leading-snug text-gray-900 sm:text-sm">
@@ -402,9 +423,9 @@ export default function TicketDetailPage() {
                   </dd>
                 </div>
                 <div className="px-2">
-                  <dt className="text-xs text-gray-600">Sent on</dt>
-                  <dd className="mt-1 text-xs font-semibold leading-snug text-gray-900 sm:text-sm">
-                    {formatDay(ticket.created_at)}
+                  <dt className="text-xs text-gray-600">Replies</dt>
+                  <dd className="mt-1 text-xs font-semibold leading-snug tabular-nums text-gray-900 sm:text-sm">
+                    {ticket.responses.length || 'None yet'}
                   </dd>
                 </div>
               </dl>

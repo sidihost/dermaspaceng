@@ -22,7 +22,6 @@ interface EmailOptions {
 // Brand color — exported below so individual templates can reference
 // it without re-declaring the hex everywhere.
 const BRAND_COLOR = '#7B2D8E'
-const FOOTER_COLOR = '#4A1458'
 // Public origin for absolute image URLs inside transactional emails.
 //
 // We INTENTIONALLY do NOT fall back to `NEXT_PUBLIC_APP_URL` here.
@@ -43,9 +42,9 @@ import {
   renderEmailButton,
   renderEmailBannerRow,
   renderEmailFeatureRow,
-  renderEmailSocials,
   type EmailBanner,
 } from './email-banner'
+import { EMAIL_FOOTER_PHONE_CSS, renderEmailFooter } from './email-footer'
 import { birthdayFlyerUrl } from './birthday-flyer'
 import {
   GIFT_CARD_EMAIL_PHONE_CSS,
@@ -114,7 +113,7 @@ interface EmailTemplateOptions {
  *      text next to it created the doubled-up brand we used to ship.
  *   3. Photo banner (see `email-banner.ts`).
  *   4. Content block (passed in by the caller, rendered as-is).
- *   5. Footer with a contact icon row, address block, and legal.
+ *   5. Footer (see `email-footer.ts`): branches, contact, social, legal.
  *      Footer chrome is unified across every transactional email
  *      so the brand reads consistently.
  *
@@ -201,8 +200,7 @@ export function getEmailTemplate(
       .ds-shell   { width: 100% !important; max-width: 100% !important; }
       .ds-content { padding: 20px 16px !important; }
       .ds-header  { padding: 16px 16px !important; }
-      .ds-footer  { padding: 18px 16px !important; }
-      .ds-footer-cell { display: block !important; width: 100% !important; padding: 0 0 8px !important; }
+      ${EMAIL_FOOTER_PHONE_CSS}
       .ds-btn { width: 100% !important; }
       .ds-h1 { font-size: 18px !important; line-height: 1.3 !important; }
       .ds-body { font-size: 15px !important; line-height: 1.6 !important; }
@@ -266,36 +264,7 @@ export function getEmailTemplate(
             </td>
           </tr>
 
-          <!-- Footer: social accounts, contact row, addresses, legal.
-               Deep brand purple, the same closing block as the flyers. -->
-          <tr>
-            <td class="ds-footer" bgcolor="${FOOTER_COLOR}" style="padding: 24px 28px 28px; background-color: ${FOOTER_COLOR};">
-              ${renderEmailSocials(PUBLIC_ORIGIN)}
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 12px;">
-                <tr>
-                  <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #ffffff; line-height: 1.55;">
-                    ${footerIcon('email')}<a href="mailto:info@dermaspaceng.com" style="color:#ffffff;font-weight:600;">info@dermaspaceng.com</a>
-                  </td>
-                  <td class="ds-footer-cell" valign="top" style="padding-right: 12px; vertical-align: top; font-size: 12px; color: #ffffff; line-height: 1.55;">
-                    ${footerIcon('phone')}<a href="tel:+2349013134945" style="color:#ffffff;font-weight:600;">09013134945 / 09061836625</a>
-                  </td>
-                  <td class="ds-footer-cell" valign="top" style="vertical-align: top; font-size: 12px; color: #ffffff; line-height: 1.55;">
-                    ${footerIcon('web')}<a href="${PUBLIC_ORIGIN}" style="color:#ffffff;font-weight:600;">dermaspaceng.com</a>
-                  </td>
-                </tr>
-              </table>
-
-              <p style="margin: 0 0 8px; font-size: 12px; color: #ebdcf2; line-height: 1.6;">
-                <strong style="color:#ffffff;font-weight:600;">Victoria Island</strong> &nbsp;·&nbsp; 237b Muri Okunola St, Lagos<br>
-                <strong style="color:#ffffff;font-weight:600;">Ikoyi</strong> &nbsp;·&nbsp; 9 Agbeke Rotinwa Cl, Dolphin Ext. Estate, Lagos
-              </p>
-
-              <p style="margin: 12px 0 0; font-size: 11px; color: #d9c2e4; line-height: 1.55;">
-                This is an automated email &mdash; please do not reply directly to this message. For assistance, visit your Dermaspace account or email <a href="mailto:info@dermaspaceng.com" style="color:#ffffff;font-weight:600;">info@dermaspaceng.com</a>.<br>
-                &copy; ${new Date().getFullYear()} Dermaspace Esthetic &amp; Wellness Centre. All rights reserved.
-              </p>
-            </td>
-          </tr>
+          ${renderEmailFooter(PUBLIC_ORIGIN)}
 
         </table>
       </td>
@@ -318,11 +287,6 @@ function escapeHtml(input: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
-}
-
-/** Footer contact icons. PNG, because Gmail strips inline SVG. */
-function footerIcon(kind: 'email' | 'phone' | 'web'): string {
-  return `<img src="${PUBLIC_ORIGIN}/images/email/icon-${kind}-light.png" alt="" width="18" height="18" style="display: inline-block; width: 18px; height: 18px; border: 0; vertical-align: -4px; margin-right: 6px;" />`
 }
 
 // Brand color is re-exported for individual templates and tests
