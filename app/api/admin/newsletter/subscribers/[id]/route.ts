@@ -34,8 +34,8 @@ export async function PATCH(
   }
 
   const { id } = await ctx.params
-  const numericId = parseInt(id, 10)
-  if (!Number.isFinite(numericId)) {
+  // Ids are UUID strings (VARCHAR(36)), so never parse them as numbers.
+  if (!id || id.length > 36) {
     return NextResponse.json({ error: 'Invalid subscriber id' }, { status: 400 })
   }
 
@@ -66,7 +66,7 @@ export async function PATCH(
             WHEN ${status} = 'active' THEN NULL
             ELSE unsubscribed_at
           END
-      WHERE id = ${numericId}
+      WHERE id::text = ${id}
       RETURNING id, email, status
     `
     if (rows.length === 0) {
@@ -90,15 +90,15 @@ export async function DELETE(
   }
 
   const { id } = await ctx.params
-  const numericId = parseInt(id, 10)
-  if (!Number.isFinite(numericId)) {
+  // Ids are UUID strings (VARCHAR(36)), so never parse them as numbers.
+  if (!id || id.length > 36) {
     return NextResponse.json({ error: 'Invalid subscriber id' }, { status: 400 })
   }
 
   try {
     const rows = await sql`
       DELETE FROM newsletter_subscribers
-      WHERE id = ${numericId}
+      WHERE id::text = ${id}
       RETURNING id
     `
     if (rows.length === 0) {

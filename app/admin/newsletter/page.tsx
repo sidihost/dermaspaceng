@@ -58,7 +58,7 @@ import { markSurfaceSeen } from '@/components/admin/sidebar'
 // ---------------------------------------------------------------------------
 
 interface Subscriber {
-  id: number
+  id: string
   email: string
   firstName: string | null
   lastName: string | null
@@ -210,7 +210,7 @@ function SubscribersTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
   }, [counts?.todayNew])
 
   const updateStatus = useCallback(
-    async (id: number, next: Subscriber['status']) => {
+    async (id: string, next: Subscriber['status']) => {
       try {
         const res = await fetch(`/api/admin/newsletter/subscribers/${id}`, {
           method: 'PATCH',
@@ -231,7 +231,7 @@ function SubscribersTab({ notify }: { notify: ReturnType<typeof useNotify> }) {
   )
 
   const deleteSubscriber = useCallback(
-    async (id: number, email: string) => {
+    async (id: string, email: string) => {
       if (!window.confirm(`Permanently remove ${email} from the list?`)) return
       try {
         const res = await fetch(`/api/admin/newsletter/subscribers/${id}`, {
