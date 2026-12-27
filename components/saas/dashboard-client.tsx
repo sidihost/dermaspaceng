@@ -700,7 +700,7 @@ function TrainingTab({ onCountChange }: { onCountChange: () => void }) {
                     type="button"
                     onClick={() => remove(entry.id)}
                     aria-label={`Delete: ${entry.question}`}
-                    className="flex-shrink-0 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-red-600"
+                    className="flex-shrink-0 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-derma-950 font-semibold"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>

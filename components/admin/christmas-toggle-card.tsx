@@ -66,7 +66,7 @@ export function ChristmasToggleCard() {
     currentVisibility === 'on'
       ? { label: 'Everyone', className: 'text-[#7B2D8E]' }
       : currentVisibility === 'preview'
-        ? { label: 'Admins only', className: 'text-amber-600' }
+        ? { label: 'Admins only', className: 'text-derma-900 font-semibold' }
         : { label: 'Off', className: 'text-gray-400' }
 
   return (
@@ -129,7 +129,7 @@ export function ChristmasToggleCard() {
                     ? opt.value === 'off'
                       ? 'bg-white text-gray-700'
                       : opt.value === 'preview'
-                        ? 'bg-white text-amber-600'
+                        ? 'bg-white text-derma-900 font-semibold'
                         : 'bg-white text-[#7B2D8E]'
                     : 'text-gray-500 hover:text-gray-900'
                 }`}

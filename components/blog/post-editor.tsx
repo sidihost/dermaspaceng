@@ -288,7 +288,7 @@ export function PostEditor({ initialPost, categories, permissions, returnPath }:
                 type="button"
                 onClick={remove}
                 disabled={pending || !permissions.can_delete}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-gray-200 text-[13px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-gray-200 text-[13px] font-semibold text-derma-950 hover:bg-derma-200 disabled:opacity-50 whitespace-nowrap"
               >
                 <Trash2 className="w-4 h-4" />
                 Delete
@@ -299,7 +299,7 @@ export function PostEditor({ initialPost, categories, permissions, returnPath }:
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
+        <div className="rounded-lg bg-derma-200 border border-derma-500 px-3 py-2 text-sm text-derma-950 font-semibold">
           {error}
         </div>
       )}
@@ -450,7 +450,7 @@ export function PostEditor({ initialPost, categories, permissions, returnPath }:
             </div>
 
             {coverError ? (
-              <p className="text-[11px] font-medium text-red-600">
+              <p className="text-[11px] font-semibold text-derma-950">
                 {coverError}
               </p>
             ) : null}

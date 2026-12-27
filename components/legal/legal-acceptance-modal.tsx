@@ -341,7 +341,7 @@ export function LegalAcceptanceModal({
       {/* Footer with nav + accept */}
       <div className="border-t border-gray-100 px-4 py-3 sm:px-5 bg-white">
         {error && (
-          <div className="mb-2.5 px-3 py-2 rounded-lg bg-red-50 text-[12px] font-medium text-red-700 border border-red-100">
+          <div className="mb-2.5 px-3 py-2 rounded-lg bg-derma-200 text-[12px] font-semibold text-derma-950 border border-derma-500">
             {error}
           </div>
         )}

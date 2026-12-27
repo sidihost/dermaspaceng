@@ -187,7 +187,7 @@ export default function VouchersPage() {
                       </button>
                       <button
                         onClick={() => remove(v.id)}
-                        className="h-8 w-8 rounded-md text-gray-500 hover:bg-rose-50 hover:text-rose-600 inline-flex items-center justify-center"
+                        className="h-8 w-8 rounded-md text-gray-500 hover:bg-derma-200 hover:text-derma-950 inline-flex items-center justify-center font-semibold"
                         aria-label="Delete"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -244,7 +244,7 @@ export default function VouchersPage() {
                     </button>
                     <button
                       onClick={() => remove(v.id)}
-                      className="h-7 w-7 rounded-md text-gray-500 hover:bg-rose-50 hover:text-rose-600 inline-flex items-center justify-center"
+                      className="h-7 w-7 rounded-md text-gray-500 hover:bg-derma-200 hover:text-derma-950 inline-flex items-center justify-center font-semibold"
                       aria-label="Delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -528,7 +528,7 @@ function VoucherEditor({
           </div>
 
           {error && (
-            <p className="text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
+            <p className="text-xs text-derma-950 bg-derma-200 border border-derma-500 rounded-lg px-3 py-2 font-semibold">
               {error}
             </p>
           )}

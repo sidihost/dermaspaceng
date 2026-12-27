@@ -93,7 +93,7 @@ const singlePackages: SpaPackage[] = [
       'Deep Cleansing Facial',
     ],
     popular: false,
-    color: '#B87333',
+    color: '#9B4DB0',
   },
 ]
 
@@ -138,7 +138,7 @@ const couplePackages: SpaPackage[] = [
       'Deep Cleansing Facial',
     ],
     popular: false,
-    color: '#B87333',
+    color: '#9B4DB0',
   },
 ]
 

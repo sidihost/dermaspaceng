@@ -402,11 +402,11 @@ function WalletDashboardContent() {
                 ? 'bg-[#F7F2FA] text-[#5A1D6A] border border-[#7B2D8E]/25'
                 : notification.type === 'error'
                   ? 'bg-[#F7F2FA] text-[#7B2D8E] border border-[#7B2D8E]/25'
-                  : 'bg-yellow-50 text-yellow-800 border border-yellow-200'
+                  : 'bg-derma-100 text-derma-900 border border-derma-400 font-semibold'
             }`}>
               {notification.type === 'success' && <CheckCircle className="h-5 w-5 text-[#7B2D8E] flex-shrink-0" />}
               {notification.type === 'error' && <XCircle className="h-5 w-5 text-[#7B2D8E] flex-shrink-0" />}
-              {notification.type === 'warning' && <AlertCircle className="h-5 w-5 text-yellow-600 flex-shrink-0" />}
+              {notification.type === 'warning' && <AlertCircle className="h-5 w-5 text-derma-900 flex-shrink-0 font-semibold" />}
               <span className="text-sm font-medium min-w-0 break-words">{notification.message}</span>
               <button 
                 onClick={() => setNotification(null)}
@@ -528,9 +528,9 @@ function WalletDashboardContent() {
                 <div 
                   className={`h-full rounded-full transition-all ${
                     (totalDebits / settings.monthly_budget) >= 0.9 
-                      ? 'bg-red-500' 
+                      ? 'bg-derma-2000'
                       : (totalDebits / settings.monthly_budget) >= 0.75 
-                        ? 'bg-amber-500' 
+                        ? 'bg-derma-1000'
                         : 'bg-[#7B2D8E]'
                   }`}
                   style={{ width: `${Math.min((totalDebits / settings.monthly_budget) * 100, 100)}%` }}

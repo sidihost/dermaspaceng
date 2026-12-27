@@ -221,7 +221,7 @@ function ContinuePaymentContent() {
         <div className="py-12 px-4">
           <div className="max-w-md mx-auto text-center">
             <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
-              {paymentNotice ? <CheckCircle className="h-8 w-8 text-[#7B2D8E]" /> : <AlertCircle className="h-8 w-8 text-red-600" />}
+              {paymentNotice ? <CheckCircle className="h-8 w-8 text-[#7B2D8E]" /> : <AlertCircle className="h-8 w-8 text-derma-950 font-semibold" />}
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">{paymentNotice ? 'Payment received' : 'Unable to Continue'}</h1>
             <p className="text-gray-600 mb-6" role="status">{paymentNotice?.message || error}</p>
@@ -249,8 +249,8 @@ function ContinuePaymentContent() {
         <Header />
         <div className="py-12 px-4">
           <div className="max-w-md mx-auto text-center">
-            <div className="w-16 h-16 rounded-full bg-yellow-100 flex items-center justify-center mx-auto mb-4">
-              <Clock className="h-8 w-8 text-yellow-600" />
+            <div className="w-16 h-16 rounded-full bg-derma-200 flex items-center justify-center mx-auto mb-4">
+              <Clock className="h-8 w-8 text-derma-900 font-semibold" />
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">Link Expired</h1>
             <p className="text-gray-600 mb-6">

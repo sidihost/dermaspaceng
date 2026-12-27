@@ -36,7 +36,7 @@ export default function SubserviceFooter({ serviceName, relatedServices = [] }: 
                   href="https://wa.me/2349167890123"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-green-500 text-white text-sm font-medium rounded-xl hover:bg-green-600 transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-500 text-white text-sm font-medium rounded-xl hover:bg-gray-600 transition-colors"
                 >
                   <MessageCircle className="w-4 h-4" />
                   WhatsApp
@@ -101,7 +101,7 @@ export default function SubserviceFooter({ serviceName, relatedServices = [] }: 
               href="https://wa.me/2349167890123"
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-green-500 text-white text-sm font-medium rounded-xl hover:bg-green-600 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-gray-500 text-white text-sm font-medium rounded-xl hover:bg-gray-600 transition-colors"
             >
               <MessageCircle className="w-4 h-4" />
               Book via WhatsApp

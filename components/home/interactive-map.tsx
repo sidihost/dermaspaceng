@@ -1333,7 +1333,7 @@ export default function InteractiveMap({
 
       {/* Error banner */}
       {locateError && (
-        <div className="absolute top-14 left-3 right-3 z-[500] px-3 py-2 text-[11px] text-rose-700 bg-rose-50 rounded-lg border border-rose-100">
+        <div className="absolute top-14 left-3 right-3 z-[500] px-3 py-2 text-[11px] text-derma-950 bg-derma-200 rounded-lg border border-derma-500 font-semibold">
           {locateError}
         </div>
       )}

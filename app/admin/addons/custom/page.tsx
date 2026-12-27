@@ -202,7 +202,7 @@ export default function InstallCustomPluginPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 flex items-center gap-2"
+              className="rounded-xl border border-derma-500 bg-derma-200 px-4 py-3 text-xs text-derma-950 flex items-center gap-2 font-semibold"
             >
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{error}</span>
@@ -217,7 +217,7 @@ export default function InstallCustomPluginPage() {
                     htmlFor="install-plugin-name"
                     className="block text-xs font-semibold text-gray-700 mb-1.5"
                   >
-                    Plugin Name <span className="text-red-500">*</span>
+                    Plugin Name <span className="text-derma-500">*</span>
                   </label>
                   <input
                     id="install-plugin-name"
@@ -307,7 +307,7 @@ export default function InstallCustomPluginPage() {
                   htmlFor="install-plugin-description"
                   className="block text-xs font-semibold text-gray-700 mb-1.5"
                 >
-                  Description <span className="text-red-500">*</span>
+                  Description <span className="text-derma-500">*</span>
                 </label>
                 <textarea
                   id="install-plugin-description"
@@ -366,7 +366,7 @@ export default function InstallCustomPluginPage() {
                     htmlFor="install-script-url"
                     className="block text-xs font-semibold text-gray-700 mb-1.5"
                   >
-                    Public HTTPS Script URL <span className="text-red-500">*</span>
+                    Public HTTPS Script URL <span className="text-derma-500">*</span>
                   </label>
                   <input
                     id="install-script-url"
@@ -388,7 +388,7 @@ export default function InstallCustomPluginPage() {
                       htmlFor="install-widget-label"
                       className="block text-xs font-semibold text-gray-700 mb-1.5"
                     >
-                      Button Label <span className="text-red-500">*</span>
+                      Button Label <span className="text-derma-500">*</span>
                     </label>
                     <input
                       id="install-widget-label"
@@ -405,7 +405,7 @@ export default function InstallCustomPluginPage() {
                       htmlFor="install-widget-url"
                       className="block text-xs font-semibold text-gray-700 mb-1.5"
                     >
-                      Destination Link <span className="text-red-500">*</span>
+                      Destination Link <span className="text-derma-500">*</span>
                     </label>
                     <input
                       id="install-widget-url"

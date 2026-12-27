@@ -267,9 +267,9 @@ export default function Header() {
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             {[
               { left: '12%', dur: '3.6s', delay: '0s', drift: '8px', color: '#FFFFFF', w: 5, h: 8, round: false },
-              { left: '36%', dur: '4.2s', delay: '1.1s', drift: '-7px', color: '#F6C453', w: 5, h: 5, round: true },
+              { left: '36%', dur: '4.2s', delay: '1.1s', drift: '-7px', color: '#E5CDEB', w: 5, h: 5, round: true },
               { left: '64%', dur: '3.4s', delay: '1.8s', drift: '7px', color: '#FFFFFF', w: 5, h: 8, round: false },
-              { left: '88%', dur: '4.1s', delay: '0.6s', drift: '-6px', color: '#F6C453', w: 5, h: 5, round: true },
+              { left: '88%', dur: '4.1s', delay: '0.6s', drift: '-6px', color: '#E5CDEB', w: 5, h: 5, round: true },
             ].map((p, i) => (
               <span
                 key={i}

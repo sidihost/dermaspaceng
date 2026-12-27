@@ -1204,7 +1204,7 @@ export default function ConsultationPage() {
             {submissionError && (
               <p
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-700"
+                className="rounded-lg border border-derma-500 bg-derma-200 px-3 py-2 text-center text-xs font-semibold text-derma-950"
               >
                 {submissionError}
               </p>

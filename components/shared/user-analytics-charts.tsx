@@ -164,7 +164,7 @@ function buildStatusMix(bookings: AnalyticsBooking[]) {
   const COLOURS: Record<string, string> = {
     completed: BRAND,
     confirmed: BRAND_SOFT,
-    pending: "#F59E0B",
+    pending: "#9B4DB0",
     cancelled: "#9CA3AF",
     no_show: "#E5E7EB",
   }

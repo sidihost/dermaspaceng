@@ -44,7 +44,7 @@ export function LoginHours({ hours, stats }: { hours: LoginHour[]; stats: LoginS
             <dt className="mt-0.5 text-xs text-gray-600">
               {t.label} · {t.span}
             </dt>
-            <dd className={cn('text-2xl font-bold tabular-nums text-gray-900', t.alert && 'text-[#C2255C]')}>
+            <dd className={cn('text-2xl font-bold tabular-nums text-gray-900', t.alert && 'text-[#7B2D8E]')}>
               {t.value}
             </dd>
           </div>
@@ -75,7 +75,7 @@ export function LoginHours({ hours, stats }: { hours: LoginHour[]; stats: LoginS
                 )}
                 style={{ '--i': i, height: total ? `${8 + (92 * total) / peak}%` : '4px' } as CSSProperties}
               >
-                {b.failed > 0 && <span className="bg-[#C2255C]" style={{ flexGrow: b.failed }} />}
+                {b.failed > 0 && <span className="bg-[#2C0D34]" style={{ flexGrow: b.failed }} />}
                 {b.signins > 0 && <span className="bg-[#7B2D8E]" style={{ flexGrow: b.signins }} />}
                 {total === 0 && <span className="flex-1 bg-[#EFE6F2]" />}
               </span>

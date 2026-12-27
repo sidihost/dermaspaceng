@@ -136,13 +136,13 @@ function statusPill(status: Booking['status']) {
     case 'confirmed':
       return {
         label: 'Confirmed',
-        className: 'bg-[#0F8A4D]/10 text-[#0F8A4D]',
+        className: 'bg-[#5A1D6A]/10 text-[#5A1D6A]',
         icon: CheckCircle2,
       }
     case 'pending':
       return {
         label: 'Awaiting confirmation',
-        className: 'bg-amber-100 text-amber-700',
+        className: 'bg-derma-200 text-derma-900 font-semibold',
         icon: Clock,
       }
     case 'completed':
@@ -154,13 +154,13 @@ function statusPill(status: Booking['status']) {
     case 'cancelled':
       return {
         label: 'Cancelled',
-        className: 'bg-red-100 text-red-700',
+        className: 'bg-derma-200 text-derma-950 font-semibold',
         icon: XCircle,
       }
     case 'no_show':
       return {
         label: 'No show',
-        className: 'bg-red-100 text-red-700',
+        className: 'bg-derma-200 text-derma-950 font-semibold',
         icon: AlertCircle,
       }
   }
@@ -305,7 +305,7 @@ export default function BookingsContent() {
           {/* List */}
           <div className="mt-6">
             {error ? (
-              <div className="rounded-2xl border border-red-100 bg-red-50/40 p-5 text-sm text-red-700">
+              <div className="rounded-2xl border border-derma-500 bg-derma-200/40 p-5 text-sm text-derma-950 font-semibold">
                 We couldn&apos;t load your bookings. Refresh the page or try
                 again in a moment.
               </div>

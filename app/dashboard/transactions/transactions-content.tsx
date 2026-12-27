@@ -121,9 +121,9 @@ function statusBadge(status: Transaction['status']) {
     case 'completed':
       return { Icon: CheckCircle2, className: 'text-[#7B2D8E]' }
     case 'pending':
-      return { Icon: Clock, className: 'text-amber-500' }
+      return { Icon: Clock, className: 'text-derma-500' }
     case 'failed':
-      return { Icon: XCircle, className: 'text-red-500' }
+      return { Icon: XCircle, className: 'text-derma-500' }
     case 'cancelled':
       return { Icon: AlertCircle, className: 'text-gray-400' }
   }
@@ -326,7 +326,7 @@ export default function TransactionsContent() {
           {/* List */}
           <div className="mt-6">
             {error ? (
-              <div className="rounded-2xl border border-red-100 bg-red-50/40 p-5 text-sm text-red-700">
+              <div className="rounded-2xl border border-derma-500 bg-derma-200/40 p-5 text-sm text-derma-950 font-semibold">
                 We couldn&apos;t load your transactions. Refresh the page or
                 try again in a moment.
               </div>

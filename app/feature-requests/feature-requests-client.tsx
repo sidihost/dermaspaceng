@@ -68,10 +68,10 @@ const STATUS_META: Record<
 > = {
   open: { label: 'Open', dot: 'bg-gray-400', text: 'text-gray-600', bg: 'bg-gray-100' },
   under_review: { label: 'Under review', dot: 'bg-[#7B2D8E]', text: 'text-[#7B2D8E]', bg: 'bg-[#7B2D8E]/10' },
-  planned: { label: 'Planned', dot: 'bg-blue-500', text: 'text-blue-700', bg: 'bg-blue-50' },
-  in_progress: { label: 'In progress', dot: 'bg-amber-500', text: 'text-amber-700', bg: 'bg-amber-50' },
-  shipped: { label: 'Shipped', dot: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50' },
-  declined: { label: 'Declined', dot: 'bg-rose-400', text: 'text-rose-700', bg: 'bg-rose-50' },
+  planned: { label: 'Planned', dot: 'bg-derma-500', text: 'text-derma-700', bg: 'bg-derma-50' },
+  in_progress: { label: 'In progress', dot: 'bg-derma-1000', text: 'text-derma-900 font-semibold', bg: 'bg-derma-100' },
+  shipped: { label: 'Shipped', dot: 'bg-gray-500', text: 'text-gray-700', bg: 'bg-gray-50' },
+  declined: { label: 'Declined', dot: 'bg-derma-600', text: 'text-derma-950 font-semibold', bg: 'bg-derma-200' },
 }
 
 const CATEGORIES = [
@@ -591,7 +591,7 @@ function ComposerModal({
             </div>
 
             {error && (
-              <p className="text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
+              <p className="text-xs text-derma-950 bg-derma-200 border border-derma-500 rounded-lg px-3 py-2 font-semibold">
                 {error}
               </p>
             )}

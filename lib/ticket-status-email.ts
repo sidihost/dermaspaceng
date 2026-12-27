@@ -45,8 +45,8 @@ export function getTicketStatusEmailMeta(
         intro: `Our care team is now actively working on your ${itemNoun}. We will update you right here as soon as we have more details.`,
         ctaLabel: target === 'ticket' ? 'View ticket' : 'Visit Dermaspace',
         statusLabel: 'In Progress',
-        badgeBg: '#fef3c7',
-        badgeText: '#92400e',
+        badgeBg: '#F3E7F6',
+        badgeText: '#5A1D6A',
         subjectLine: (refLabel) =>
           refLabel
             ? `Update on ${refLabel}: In progress - Dermaspace`
@@ -88,8 +88,8 @@ export function getTicketStatusEmailMeta(
         intro: `Your ${itemNoun} has been moved back to Open so our team can continue reviewing it with you.`,
         ctaLabel: target === 'ticket' ? 'View ticket' : 'Contact support',
         statusLabel: 'Open',
-        badgeBg: '#fef3c7',
-        badgeText: '#92400e',
+        badgeBg: '#F3E7F6',
+        badgeText: '#5A1D6A',
         subjectLine: (refLabel) =>
           refLabel
             ? `${refLabel} is now open - Dermaspace`

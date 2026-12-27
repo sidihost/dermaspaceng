@@ -271,7 +271,7 @@ export function AddToCalendar({
       >
         {downloaded ? (
           <>
-            <Check className="h-3.5 w-3.5 text-emerald-600" />
+            <Check className="h-3.5 w-3.5 text-gray-600" />
             Saved
           </>
         ) : (

@@ -4,7 +4,7 @@
 // Inline Live Representative Handoff (runs seamlessly INSIDE Derma AI)
 // ---------------------------------------------------------------------------
 // Strict Dermaspace palette (#7B2D8E, #FAF6FB, white, neutral
-// grays, #C63D3D error states) — zero shadows, zero gradients, zero
+// grays, #5A1D6A error states) — zero shadows, zero gradients, zero
 // Sparkles/Zap icons, and zero representative names inside the post-chat
 // review card. Preserves full live-chat transcript inside Derma AI's stream
 // after the session ends so both the customer and Derma AI retain full
@@ -2495,13 +2495,13 @@ export function InlineLiveFeed({
 
       {/* Error banner */}
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50/70 border border-[#C63D3D]/25 px-3 py-2 text-[12px] text-[#C63D3D]">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-derma-200/70 border border-[#2C0D34]/25 px-3 py-2 text-[12px] text-[#2C0D34]">
           <span>{error}</span>
           <button
             type="button"
             onClick={onClearError}
             aria-label="Dismiss notice"
-            className="p-0.5 rounded-full hover:bg-[#C63D3D]/10 shrink-0 cursor-pointer"
+            className="p-0.5 rounded-full hover:bg-[#5A1D6A]/10 shrink-0 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -2797,7 +2797,7 @@ function GuestHandoffCard({
       </div>
 
       {error && (
-        <p className="text-[12px] text-[#C63D3D] bg-red-50/70 border border-[#C63D3D]/20 rounded-xl px-2.5 py-1.5">
+        <p className="text-[12px] text-[#2C0D34] bg-derma-200/70 border border-[#2C0D34]/20 rounded-xl px-2.5 py-1.5">
           {error}
         </p>
       )}

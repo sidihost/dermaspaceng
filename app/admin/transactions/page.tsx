@@ -243,9 +243,9 @@ export default function AdminTransactionsPage() {
       case 'completed':
         return <CheckCircle className="h-4 w-4 text-[#7B2D8E]" />
       case 'pending':
-        return <Clock className="h-4 w-4 text-amber-500" />
+        return <Clock className="h-4 w-4 text-derma-500" />
       case 'failed':
-        return <XCircle className="h-4 w-4 text-red-500" />
+        return <XCircle className="h-4 w-4 text-derma-500" />
       case 'cancelled':
         return <AlertCircle className="h-4 w-4 text-gray-500" />
       default:
@@ -258,9 +258,9 @@ export default function AdminTransactionsPage() {
       case 'completed':
         return 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20'
       case 'pending':
-        return 'bg-amber-50 text-amber-700 border-amber-200'
+        return 'bg-derma-100 text-derma-900 border-derma-400 font-semibold'
       case 'failed':
-        return 'bg-red-50 text-red-700 border-red-200'
+        return 'bg-derma-200 text-derma-950 border-derma-500 font-semibold'
       case 'cancelled':
         return 'bg-gray-50 text-gray-700 border-gray-200'
       default:
@@ -397,14 +397,14 @@ export default function AdminTransactionsPage() {
             label="Pending"
             value={stats.formattedPendingAmount}
             icon={Clock}
-            tint="bg-amber-100 text-amber-600"
+            tint="bg-derma-200 text-derma-900 font-semibold"
             delay={0.1}
           />
           <KpiTile
             label="Failed"
             value={String(stats.failedCount)}
             icon={XCircle}
-            tint="bg-red-100 text-red-600"
+            tint="bg-derma-200 text-derma-950 font-semibold"
             delay={0.15}
           />
         </div>
@@ -683,7 +683,7 @@ export default function AdminTransactionsPage() {
                         <td className="px-5 py-4">
                           <p className="text-sm text-gray-600 truncate max-w-[240px]">{transaction.description || '-'}</p>
                           {transaction.error_message && (
-                            <p className="text-xs text-red-500 truncate max-w-[240px]">{transaction.error_message}</p>
+                            <p className="text-xs text-derma-500 truncate max-w-[240px]">{transaction.error_message}</p>
                           )}
                         </td>
                         <td className="px-5 py-4">

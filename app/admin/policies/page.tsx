@@ -103,13 +103,13 @@ export default function PoliciesPage() {
         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">Edit the full policy wording, review the notice, then publish a version to your users.</p>
       </header>
       {!data.available && (
-        <div role="alert" className="space-y-2 border-l-4 border-amber-500 bg-amber-50 p-4 text-sm text-amber-950">
+        <div role="alert" className="space-y-2 border-l-4 border-derma-4000 bg-derma-100 p-4 text-sm text-derma-900 font-semibold">
           <p className="font-semibold">Policy publishing needs a database migration.</p>
           <p>Have your database administrator apply <code className="break-all">scripts/730-policy-publishing.sql</code> to the intended environment, then refresh this page. Editing and sending are disabled until it is available.</p>
           <button className={secondary} onClick={() => void mutate()}>Check again</button>
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-700">Could not refresh the latest status. {error.message}</p>}
+      {error && <p role="alert" className="text-sm text-derma-950 font-semibold">Could not refresh the latest status. {error.message}</p>}
       <div className="grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -230,7 +230,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
                 {document.sections.map((section, sectionIndex) => (
                   <div key={sectionIndex} className="space-y-3">
                     {document.sections.length > 1 && (
-                      <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-red-700" aria-label={`Remove section ${sectionIndex + 1} from ${document.title}`} onClick={() => {
+                      <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-derma-950 font-semibold" aria-label={`Remove section ${sectionIndex + 1} from ${document.title}`} onClick={() => {
                         changed()
                         setDocuments((current) => current.map((item, index) => index === documentIndex ? { ...item, sections: item.sections.filter((_, position) => position !== sectionIndex) } : item))
                       }}><Trash2 className="h-4 w-4" />Remove section {sectionIndex + 1}</button>
@@ -278,7 +278,7 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
         </fieldset>
         {!readOnly && <button disabled={disabled || !valid} className={`${primary} w-full sm:w-auto`} onClick={() => void run('save', save)}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save draft</button>}
         {!readOnly && !valid && <p className="text-sm text-muted-foreground">Complete all policy sections, the change summary and effective date to save.</p>}
-        {dirty && <p className="text-sm text-amber-800">You have unsaved changes. Save before sending a test or publishing.</p>}
+        {dirty && <p className="text-sm text-derma-900 font-semibold">You have unsaved changes. Save before sending a test or publishing.</p>}
       </section>
 
       <section className="min-w-0 space-y-4 border-t border-border pt-6">
@@ -364,8 +364,8 @@ function PolicyEditor({ initial, initialDocuments, available, audienceCount, ema
         </section>
       )}
       {busy && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{busy === 'publish' ? 'Publishing and starting delivery. Please keep this page open.' : 'Working…'}</p>}
-      {notice && <p role="status" className="border-l-4 border-emerald-600 bg-emerald-50 p-4 text-sm text-emerald-950">{notice}</p>}
-      {error && <p role="alert" className="border-l-4 border-red-600 bg-red-50 p-4 text-sm text-red-950">{error}</p>}
+      {notice && <p role="status" className="border-l-4 border-gray-600 bg-gray-50 p-4 text-sm text-gray-950">{notice}</p>}
+      {error && <p role="alert" className="border-l-4 border-derma-600 bg-derma-200 p-4 text-sm text-derma-950 font-semibold">{error}</p>}
     </div>
   )
 }

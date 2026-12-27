@@ -35,8 +35,8 @@ const REGION_LABELS: Record<FingerprintRegion, string> = {
 function StatusPill({ state }: { state: CheckState }) {
   const styles: Record<CheckState, string> = {
     loading: 'border-[#7B2D8E]/20 bg-[#7B2D8E]/10 text-[#7B2D8E]',
-    ready: 'border-[#0F8A4D]/25 bg-[#0F8A4D]/10 text-[#0F8A4D]',
-    error: 'border-red-200 bg-red-50 text-red-700',
+    ready: 'border-[#5A1D6A]/25 bg-[#5A1D6A]/10 text-[#5A1D6A]',
+    error: 'border-derma-500 bg-derma-200 text-derma-950 font-semibold',
   }
   const labels: Record<CheckState, string> = {
     loading: 'Identifying visitor',
@@ -193,13 +193,13 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
             </div>
 
             {error ? (
-              <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold text-red-700">
+              <div className="mt-6 rounded-xl border border-derma-500 bg-derma-200 p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-derma-950">
                   <AlertCircle className="h-4 w-4" aria-hidden="true" />
                   The agent could not identify this browser
                 </p>
-                <p className="mt-2 break-words text-sm leading-6 text-red-700">{error.message}</p>
-                <p className="mt-2 text-sm leading-6 text-red-700">
+                <p className="mt-2 break-words text-sm leading-6 text-derma-950 font-semibold">{error.message}</p>
+                <p className="mt-2 text-sm leading-6 text-derma-950 font-semibold">
                   Check that {hostname} is reachable, the public API key is active, and the custom
                   subdomain is configured for the {regionLabel} region.
                 </p>
@@ -299,7 +299,7 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
           <h2 className="text-base font-semibold text-gray-900">Verify it yourself</h2>
           <ul className="mt-4 grid gap-4 sm:grid-cols-3">
             <li className="flex gap-2.5">
-              <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#0F8A4D]" aria-hidden="true" />
+              <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#5A1D6A]" aria-hidden="true" />
               <span className="text-sm leading-6 text-gray-700">
                 Open the browser Network tab and filter for{' '}
                 <span className="font-medium text-gray-900">{hostname}</span>. The agent script and the
@@ -307,13 +307,13 @@ function FingerprintVerificationContent({ config }: { config: FingerprintConfig 
               </span>
             </li>
             <li className="flex gap-2.5">
-              <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#0F8A4D]" aria-hidden="true" />
+              <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#5A1D6A]" aria-hidden="true" />
               <span className="text-sm leading-6 text-gray-700">
                 Confirm the script request ends in /web/v4/{config.apiKey} and returns 200.
               </span>
             </li>
             <li className="flex gap-2.5">
-              <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#0F8A4D]" aria-hidden="true" />
+              <Check className="mt-1 h-4 w-4 flex-shrink-0 text-[#5A1D6A]" aria-hidden="true" />
               <span className="text-sm leading-6 text-gray-700">
                 Reload the page: the same browser should keep returning the same visitor ID.
               </span>

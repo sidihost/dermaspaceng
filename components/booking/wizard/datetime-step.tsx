@@ -221,7 +221,7 @@ export function DateTimeStep({
             ))}
           </div>
         ) : error || data?.error ? (
-          <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-[12px] text-red-700">
+          <div className="flex items-start gap-2 rounded-xl bg-derma-200 p-3 text-[12px] text-derma-950 font-semibold">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{data?.error || 'Could not load slots.'}</span>
           </div>

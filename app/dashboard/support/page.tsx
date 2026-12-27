@@ -51,7 +51,7 @@ const TICKET_CATEGORIES = [
 
 const STATUS_CONFIG = {
   open: { label: 'Open', color: 'bg-[#7B2D8E]/10 text-[#7B2D8E]' },
-  in_progress: { label: 'In Progress', color: 'bg-amber-100 text-amber-700' },
+  in_progress: { label: 'In Progress', color: 'bg-derma-200 text-derma-900 font-semibold' },
   // Resolved keeps the brand purple (no green) so the list reads as
   // one coherent Dermaspace state set instead of importing a
   // generic "success green" from another product.
@@ -66,8 +66,8 @@ const STATUS_CONFIG = {
 const PRIORITY_CONFIG = {
   low: { label: 'Low', color: 'text-gray-600 bg-gray-100' },
   medium: { label: 'Medium', color: 'text-[#7B2D8E] bg-[#7B2D8E]/10' },
-  high: { label: 'High', color: 'text-amber-700 bg-amber-100' },
-  urgent: { label: 'Urgent', color: 'text-red-700 bg-red-100' }
+  high: { label: 'High', color: 'text-derma-900 bg-derma-200 font-semibold' },
+  urgent: { label: 'Urgent', color: 'text-derma-950 bg-derma-200 font-semibold' }
 }
 
 export default function SupportPage() {
@@ -573,7 +573,7 @@ export default function SupportPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                              Category <span className="text-red-500">*</span>
+                              Category <span className="text-derma-500">*</span>
                             </label>
                             <select
                               value={category}
@@ -607,7 +607,7 @@ export default function SupportPage() {
 
                         <div>
                           <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                            Subject <span className="text-red-500">*</span>
+                            Subject <span className="text-derma-500">*</span>
                           </label>
                           <input
                             type="text"
@@ -621,7 +621,7 @@ export default function SupportPage() {
 
                         <div>
                           <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                            Message <span className="text-red-500">*</span>
+                            Message <span className="text-derma-500">*</span>
                           </label>
                           <textarea
                             required

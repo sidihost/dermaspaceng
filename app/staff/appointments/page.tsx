@@ -228,8 +228,8 @@ export default function StaffAppointmentsPage() {
                               : b.status === "completed"
                                 ? "bg-[#7B2D8E] text-white ring-[#7B2D8E]"
                                 : b.status === "cancelled" || b.status === "no_show"
-                                  ? "bg-rose-50 text-rose-700 ring-rose-200"
-                                  : "bg-amber-50 text-amber-700 ring-amber-200"
+                                  ? "bg-derma-200 text-derma-950 ring-derma-500 font-semibold"
+                                  : "bg-derma-100 text-derma-900 ring-derma-400 font-semibold"
                           }`}
                         >
                           {b.status}

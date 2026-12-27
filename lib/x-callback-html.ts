@@ -108,8 +108,8 @@ export function buildXCallbackHtml(payload: XCallbackHtmlPayload): string {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: ${isError ? '#fef2f2' : 'rgba(123, 45, 142, 0.1)'};
-        color: ${isError ? '#dc2626' : '#7b2d8e'};
+        background: ${isError ? '#F3E7F6' : 'rgba(123, 45, 142, 0.1)'};
+        color: ${isError ? '#5A1D6A' : '#7b2d8e'};
       }
       .handle {
         margin: 0 0 6px;

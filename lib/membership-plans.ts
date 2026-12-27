@@ -149,7 +149,7 @@ export const MEMBERSHIP_PLANS: readonly MembershipPlan[] = [
       'Not tied to our Dermaspace spa service',
     ],
     recommended: true,
-    accent: '#C9A961',
+    accent: '#9B4DB0',
   },
   {
     id: 'platinum',

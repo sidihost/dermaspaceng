@@ -813,7 +813,7 @@ export async function sendNewDeviceAlert(data: {
       We detected a new login to your Dermaspace account from a device we don't recognize.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #f0d78c;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #f8f5fa; border-radius: 12px; border: 1px solid #E5CDEB;">
       <tr>
         <td style="padding: 20px;">
           <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #7B2D8E;">Login Details</h3>
@@ -1013,11 +1013,11 @@ export async function sendBookingPaymentFailedEmail(data: {
     </p>
 
     ${data.reason ? `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fef2f2; border-radius: 12px; border: 1px solid #fecaca;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #FAF5FB; border-radius: 12px; border: 1px solid #E5CDEB;">
       <tr>
         <td style="padding: 16px 18px;">
-          <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #991b1b; text-transform: uppercase; letter-spacing: 0.6px;">Reason from your bank</p>
-          <p style="margin: 0; font-size: 14px; color: #7f1d1d; line-height: 1.5;">${data.reason}</p>
+          <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #5A1D6A; text-transform: uppercase; letter-spacing: 0.6px;">Reason from your bank</p>
+          <p style="margin: 0; font-size: 14px; color: #40144D; line-height: 1.5;">${data.reason}</p>
         </td>
       </tr>
     </table>` : ''}
@@ -1670,11 +1670,11 @@ export async function sendGiftCardPaymentCancelled(data: {
       Your gift card payment of ${formatGiftCardEmailAmount(data.amount)} for ${displayRecipientName} was cancelled or did not complete.
     </p>
     
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #fef2f2; border-radius: 12px; border: 1px solid #fecaca;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px; background-color: #FAF5FB; border-radius: 12px; border: 1px solid #E5CDEB;">
       <tr>
         <td style="padding: 20px;">
-          <h3 style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #991b1b;">Payment Not Completed</h3>
-          <p style="margin: 0; font-size: 14px; color: #7f1d1d;">
+          <h3 style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #5A1D6A;">Payment Not Completed</h3>
+          <p style="margin: 0; font-size: 14px; color: #40144D;">
             Your gift card order has not been processed. No charges were made to your account.
           </p>
         </td>
@@ -1766,7 +1766,7 @@ export async function sendPaymentCancelledEmail(data: {
                         <tr>
                           <td width="12" height="4" style="width: 12px; height: 4px; background-color: #E8D8EE; border-radius: 2px; font-size: 0; line-height: 4px;">&nbsp;</td>
                           <td style="font-size: 0; line-height: 4px;">&nbsp;</td>
-                          <td width="6" height="6" style="width: 6px; height: 6px; background-color: #b91c1c; border-radius: 999px; font-size: 0; line-height: 6px;">&nbsp;</td>
+                          <td width="6" height="6" style="width: 6px; height: 6px; background-color: #682478; border-radius: 999px; font-size: 0; line-height: 6px;">&nbsp;</td>
                         </tr>
                       </table>
                     </td>
@@ -1797,7 +1797,7 @@ export async function sendPaymentCancelledEmail(data: {
         </td>
         <td style="vertical-align: top; text-align: right;">
           <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
-          <div style="color: #b91c1c; font-size: 16px; font-weight: 700; margin-top: 4px;">Cancelled</div>
+          <div style="color: #682478; font-size: 16px; font-weight: 700; margin-top: 4px;">Cancelled</div>
         </td>
       </tr>
     </table>
@@ -1966,8 +1966,8 @@ export async function sendReplyNotification(data: {
   // than floating at the top of a busy box).
   const statusBadge = data.newStatus ? `
     <span style="color: ${
-      data.newStatus === 'approved' || data.newStatus === 'confirmed' ? '#166534' :
-      data.newStatus === 'rejected' || data.newStatus === 'cancelled' ? '#991b1b' : '#7B2D8E'
+      data.newStatus === 'approved' || data.newStatus === 'confirmed' ? '#374151' :
+      data.newStatus === 'rejected' || data.newStatus === 'cancelled' ? '#5A1D6A' : '#7B2D8E'
     }; font-size: 13px; font-weight: 700; text-transform: capitalize;">
       ${data.newStatus.replace(/_/g, ' ')}
     </span>
@@ -2249,8 +2249,8 @@ export async function sendStatusUpdateNotification(data: {
     confirmed:   { bg: '#F3E6F7', text: '#7B2D8E' },
     completed:   { bg: '#F3E6F7', text: '#7B2D8E' },
     resolved:    { bg: '#F3E6F7', text: '#7B2D8E' },
-    rejected:    { bg: '#fef2f2', text: '#991b1b' },
-    cancelled:   { bg: '#fef2f2', text: '#991b1b' },
+    rejected:    { bg: '#FAF5FB', text: '#5A1D6A' },
+    cancelled:   { bg: '#FAF5FB', text: '#5A1D6A' },
     in_progress: { bg: '#f3e8f7', text: '#7B2D8E' },
     processing:  { bg: '#f3e8f7', text: '#7B2D8E' },
   }
@@ -2471,21 +2471,21 @@ export async function sendSecurityReminderEmail(data: {
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 6px 12px 6px 0;">
-                <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background-color: ${data.hasPasskey ? '#dcfce7' : '#fef2f2'}; font-size: 12px;">
+                <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background-color: ${data.hasPasskey ? '#F3F4F6' : '#FAF5FB'}; font-size: 12px;">
                   ${data.hasPasskey ? '&#10003;' : '&#10007;'}
                 </span>
               </td>
-              <td style="padding: 6px 0; font-size: 14px; color: ${data.hasPasskey ? '#166534' : '#dc2626'};">
+              <td style="padding: 6px 0; font-size: 14px; color: ${data.hasPasskey ? '#374151' : '#7B2D8E'};">
                 Passkey ${data.hasPasskey ? 'Enabled' : 'Not Set Up'}
               </td>
             </tr>
             <tr>
               <td style="padding: 6px 12px 6px 0;">
-                <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background-color: ${data.has2FA ? '#dcfce7' : '#fef2f2'}; font-size: 12px;">
+                <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background-color: ${data.has2FA ? '#F3F4F6' : '#FAF5FB'}; font-size: 12px;">
                   ${data.has2FA ? '&#10003;' : '&#10007;'}
                 </span>
               </td>
-              <td style="padding: 6px 0; font-size: 14px; color: ${data.has2FA ? '#166534' : '#dc2626'};">
+              <td style="padding: 6px 0; font-size: 14px; color: ${data.has2FA ? '#374151' : '#7B2D8E'};">
                 Two-Factor Auth ${data.has2FA ? 'Enabled' : 'Not Enabled'}
               </td>
             </tr>
@@ -3638,7 +3638,7 @@ export async function sendBookingCancellation(data: {
         </td>
         <td style="vertical-align: top; text-align: right;">
           <div style="font-size: 10px; font-weight: 600; color: #787a82; letter-spacing: 1.4px;">STATUS</div>
-          <div style="color: #b91c1c; font-size: 16px; font-weight: 700; margin-top: 4px;">Cancelled</div>
+          <div style="color: #682478; font-size: 16px; font-weight: 700; margin-top: 4px;">Cancelled</div>
         </td>
       </tr>
     </table>
@@ -3705,8 +3705,8 @@ export async function sendApprovalDecisionNotification(data: {
 
   const isApproved = data.decision === 'approved'
   const headline = isApproved ? 'Request approved' : 'Request rejected'
-  const accentColor = isApproved ? '#166534' : '#b91c1c'
-  const accentBg = isApproved ? '#dcfce7' : '#fee2e2'
+  const accentColor = isApproved ? '#374151' : '#682478'
+  const accentBg = isApproved ? '#F3F4F6' : '#F3E7F6'
 
   const content = `
     <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 700; color: #1a1a1a;">${headline}</h2>

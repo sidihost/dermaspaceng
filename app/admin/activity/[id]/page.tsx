@@ -88,7 +88,7 @@ interface DetailResponse {
 
 const EVENT_COLORS: Record<string, string> = {
   signin: 'bg-[#7B2D8E] text-white',
-  signin_failed: 'bg-[#C2255C] text-white',
+  signin_failed: 'bg-[#2C0D34] text-white',
   logout: 'bg-[#EBDCF2] text-[#7B2D8E]',
 }
 
@@ -664,7 +664,7 @@ export default function LoginEventDetailPage() {
                     />
                     {ipInsight.failed > 0 && (
                       <div
-                        className="h-full bg-[#C2255C]"
+                        className="h-full bg-[#2C0D34]"
                         style={{ width: `${100 - ipCleanPct}%` }}
                       />
                     )}

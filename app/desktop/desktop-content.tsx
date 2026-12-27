@@ -363,7 +363,7 @@ export default function DesktopContent() {
                 {/* Primary CTA — adapts to OS + browser support. */}
                 <div className="mt-7 flex flex-col sm:flex-row gap-3">
                   {installed ? (
-                    <span className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full bg-[#0F8A4D] text-white text-sm font-semibold shadow-sm">
+                    <span className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full bg-[#5A1D6A] text-white text-sm font-semibold shadow-sm">
                       <CheckCircle2 className="w-4 h-4" />
                       You&apos;re using the app
                     </span>
@@ -669,8 +669,8 @@ function UnsupportedOSCard() {
 
 function InstalledCard() {
   return (
-    <div className="rounded-2xl border border-[#0F8A4D]/30 bg-white p-5 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center gap-5">
-      <div className="w-12 h-12 rounded-xl bg-[#0F8A4D]/10 text-[#0F8A4D] flex items-center justify-center flex-shrink-0">
+    <div className="rounded-2xl border border-[#5A1D6A]/30 bg-white p-5 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+      <div className="w-12 h-12 rounded-xl bg-[#5A1D6A]/10 text-[#5A1D6A] flex items-center justify-center flex-shrink-0">
         <CheckCircle2 className="w-6 h-6" />
       </div>
       <div className="flex-1 min-w-0">

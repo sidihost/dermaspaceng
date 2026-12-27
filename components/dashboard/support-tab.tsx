@@ -265,7 +265,7 @@ export default function SupportTab({ user }: SupportTabProps) {
           </div>
 
           {error && (
-            <div className="p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-600">
+            <div className="p-3 bg-derma-200 border border-derma-500 rounded-lg text-sm text-derma-950 font-semibold">
               {error}
             </div>
           )}

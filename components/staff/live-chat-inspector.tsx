@@ -631,7 +631,7 @@ export function LiveChatInspector({
                             <p
                               className={cn(
                                 'font-semibold',
-                                failed ? 'text-[#C63D3D]' : 'text-gray-900',
+                                failed ? 'text-[#5A1D6A]' : 'text-gray-900',
                               )}
                             >
                               ₦{Math.round(Number(tx.amount)).toLocaleString()}
@@ -640,7 +640,7 @@ export function LiveChatInspector({
                               className={cn(
                                 'text-[10px] font-medium capitalize',
                                 failed
-                                  ? 'text-[#C63D3D]'
+                                  ? 'text-[#5A1D6A]'
                                   : tx.status === 'success' || tx.status === 'completed'
                                     ? 'text-[#7B2D8E]'
                                     : 'text-gray-500',

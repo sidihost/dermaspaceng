@@ -144,14 +144,14 @@ export default function ApprovalsPage() {
           <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-red-100 bg-red-50 p-4">
+        <div className="rounded-lg border border-derma-500 bg-derma-200 p-4">
           <div className="flex gap-3">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />
+            <AlertTriangle className="h-5 w-5 shrink-0 text-derma-950 font-semibold" />
             <div>
-              <p className="font-medium text-red-900">{error}</p>
+              <p className="font-semibold text-derma-950">{error}</p>
               <button
                 onClick={loadRequests}
-                className="mt-2 text-sm text-red-700 underline hover:no-underline"
+                className="mt-2 text-sm text-derma-950 underline hover:no-underline font-semibold"
               >
                 Try again
               </button>
@@ -176,7 +176,7 @@ export default function ApprovalsPage() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
-                    <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                    <AlertTriangle className="h-5 w-5 text-derma-900 shrink-0 font-semibold" />
                     <h3 className="font-semibold text-gray-900 truncate">
                       {getActionLabel(req)}
                     </h3>
@@ -184,10 +184,10 @@ export default function ApprovalsPage() {
                       className={cn(
                         'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium shrink-0',
                         status === 'pending'
-                          ? 'bg-amber-50 text-amber-700'
+                          ? 'bg-derma-100 text-derma-900 font-semibold'
                           : status === 'approved'
-                            ? 'bg-green-50 text-green-700'
-                            : 'bg-red-50 text-red-700',
+                            ? 'bg-gray-50 text-gray-700'
+                            : 'bg-derma-200 text-derma-950 font-semibold',
                       )}
                     >
                       {status === 'pending' && <Clock className="h-3 w-3" />}
@@ -241,7 +241,7 @@ export default function ApprovalsPage() {
                     </Button>
                     <Button
                       size="sm"
-                      className="gap-1.5 bg-green-600 hover:bg-green-700"
+                      className="gap-1.5 bg-gray-600 hover:bg-gray-700"
                       onClick={() => openReview(req.id, 'approved')}
                       disabled={submitting}
                     >

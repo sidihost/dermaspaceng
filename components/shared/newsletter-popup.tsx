@@ -392,7 +392,7 @@ export function NewsletterPopup() {
                   />
 
                   {errorMsg && (
-                    <p className="text-xs text-rose-600" role="alert">
+                    <p className="text-xs text-derma-950 font-semibold" role="alert">
                       {errorMsg}
                     </p>
                   )}

@@ -389,7 +389,7 @@ export default function ReplyComposer({
           </div>
 
           {aiError && (
-            <p className="mt-2 text-[11px] text-rose-600">{aiError}</p>
+            <p className="mt-2 text-[11px] text-derma-950 font-semibold">{aiError}</p>
           )}
         </div>
       </div>

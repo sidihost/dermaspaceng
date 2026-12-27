@@ -323,7 +323,7 @@ function VerifyEmailInner() {
             </div>
 
             {otpError && (
-              <p className="text-sm text-red-600 text-center" role="alert">
+              <p className="text-sm text-derma-950 text-center font-semibold" role="alert">
                 {otpError}
               </p>
             )}
@@ -371,7 +371,7 @@ function VerifyEmailInner() {
               </InputOTP>
 
               {otpError && (
-                <p className="mt-4 text-sm text-red-600 text-center" role="alert">
+                <p className="mt-4 text-sm text-derma-950 text-center font-semibold" role="alert">
                   {otpError}
                 </p>
               )}

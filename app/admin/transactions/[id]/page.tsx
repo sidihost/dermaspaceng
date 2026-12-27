@@ -49,8 +49,8 @@ interface Transaction {
 
 const statusStyles: Record<string, string> = {
   completed: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20',
-  pending: 'bg-amber-50 text-amber-700 border-amber-200',
-  failed: 'bg-rose-50 text-rose-700 border-rose-200',
+  pending: 'bg-derma-100 text-derma-900 border-derma-400 font-semibold',
+  failed: 'bg-derma-900 text-white border-derma-900 font-semibold',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 }
 
@@ -273,12 +273,12 @@ export default function TransactionDetailPage() {
 
       {/* Pending triage actions */}
       {tx.status === 'pending' && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-derma-400 bg-derma-100 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <Clock className="w-5 h-5 text-derma-900 flex-shrink-0 mt-0.5 font-semibold" />
             <div>
-              <p className="text-sm font-semibold text-amber-800">This payment is still pending</p>
-              <p className="text-xs text-amber-700 mt-0.5">
+              <p className="text-sm font-semibold text-derma-900">This payment is still pending</p>
+              <p className="text-xs text-derma-900 mt-0.5 font-semibold">
                 {tx.payment_method === 'paystack' || tx.payment_method === 'bank_transfer'
                   ? 'Re-check it directly with Paystack or cancel it cleanly if the customer abandoned checkout.'
                   : 'Cancel this pending payment if it will no longer be completed.'}
@@ -304,7 +304,7 @@ export default function TransactionDetailPage() {
                 setCancelOpen(true)
               }}
               disabled={rechecking || cancelling}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg border border-rose-200 bg-white text-rose-700 text-sm font-medium hover:bg-rose-50 disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg border border-derma-500 bg-white text-derma-950 text-sm font-semibold hover:bg-derma-200 disabled:opacity-60 whitespace-nowrap"
             >
               <XCircle className="w-4 h-4" />
               Cancel payment
@@ -402,9 +402,9 @@ export default function TransactionDetailPage() {
       )}
 
       {tx.error_message && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-5">
-          <p className="text-xs font-semibold text-rose-700 uppercase tracking-wide">Error</p>
-          <p className="text-sm text-rose-700 mt-1 leading-relaxed">{tx.error_message}</p>
+        <div className="rounded-2xl bg-derma-200 border border-derma-500 p-5">
+          <p className="text-xs font-semibold text-derma-950 uppercase tracking-wide">Error</p>
+          <p className="text-sm text-derma-950 mt-1 leading-relaxed font-semibold">{tx.error_message}</p>
         </div>
       )}
 
@@ -417,7 +417,7 @@ export default function TransactionDetailPage() {
         >
           <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-rose-50 text-rose-600 flex-shrink-0">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-derma-200 text-derma-950 flex-shrink-0 font-semibold">
                 <XCircle className="h-4 w-4" />
               </span>
               <div className="min-w-0">

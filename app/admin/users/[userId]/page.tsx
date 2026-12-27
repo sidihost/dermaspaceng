@@ -20,6 +20,7 @@ import { useNotify } from '@/components/shared/notify'
 import { isPlaceholderEmail } from '@/lib/auth-onboarding'
 import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
 import { UserAvatar } from '@/components/shared/user-avatar'
+import { paymentStatusTone } from '@/lib/payment-status-tone'
 
 interface UserDetail {
   id: string
@@ -244,11 +245,11 @@ interface ApiResponse {
 }
 
 const statusTone: Record<string, string> = {
-  open: 'bg-amber-50 text-amber-700 border-amber-200',
+  open: 'bg-derma-100 text-derma-900 border-derma-400 font-semibold',
   in_progress: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20',
   resolved: 'bg-[#7B2D8E] text-white border-[#7B2D8E]',
   closed: 'bg-gray-100 text-gray-600 border-gray-200',
-  pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  pending: 'bg-derma-100 text-derma-900 border-derma-400 font-semibold',
   confirmed: 'bg-[#7B2D8E]/10 text-[#7B2D8E] border-[#7B2D8E]/20',
   completed: 'bg-[#7B2D8E] text-white border-[#7B2D8E]',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
@@ -806,7 +807,7 @@ export default function AdminUserDetailPage() {
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] ${
                     user.email_verified
                       ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20'
-                      : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                      : 'bg-derma-100 text-derma-900 ring-1 ring-derma-400 font-semibold'
                   }`}
                   title={
                     user.email_verified
@@ -1070,7 +1071,7 @@ export default function AdminUserDetailPage() {
                     setArchiveReason('')
                     setArchivePrompt(true)
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-derma-500 text-sm font-semibold text-derma-950 hover:bg-derma-200 disabled:opacity-50"
                 >
                   <Archive className="w-4 h-4" />
                   Archive client
@@ -1382,8 +1383,8 @@ export default function AdminUserDetailPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
           <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-red-100">
-                <Archive className="h-5 w-5 text-red-600" />
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-derma-200">
+                <Archive className="h-5 w-5 text-derma-950 font-semibold" />
               </div>
               <div className="min-w-0">
                 <h3 className="text-base font-semibold text-gray-900">
@@ -1409,7 +1410,7 @@ export default function AdminUserDetailPage() {
             />
 
             {archiveError && (
-              <p className="mt-3 text-sm text-red-600" role="alert">
+              <p className="mt-3 text-sm text-derma-950 font-semibold" role="alert">
                 {archiveError}
               </p>
             )}
@@ -1427,7 +1428,7 @@ export default function AdminUserDetailPage() {
                 type="button"
                 disabled={acting}
                 onClick={handleArchive}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-derma-900 text-white text-sm font-medium hover:bg-derma-950 disabled:opacity-50"
               >
                 {acting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1481,7 +1482,7 @@ export default function AdminUserDetailPage() {
                   type="button"
                   disabled={acting}
                   onClick={() => setResetPrompt('remove_totp')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-gray-200 text-xs text-gray-700 hover:border-rose-300 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-gray-200 text-xs text-gray-700 hover:border-derma-500 hover:text-derma-950 hover:bg-derma-200 disabled:opacity-50 transition-colors font-semibold"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   Remove TOTP
@@ -1492,7 +1493,7 @@ export default function AdminUserDetailPage() {
                   type="button"
                   disabled={acting}
                   onClick={() => setResetPrompt('remove_passkeys')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-gray-200 text-xs text-gray-700 hover:border-rose-300 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-gray-200 text-xs text-gray-700 hover:border-derma-500 hover:text-derma-950 hover:bg-derma-200 disabled:opacity-50 transition-colors font-semibold"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   Remove passkeys
@@ -1502,7 +1503,7 @@ export default function AdminUserDetailPage() {
                 type="button"
                 disabled={acting}
                 onClick={() => setResetPrompt('remove_all')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-derma-900 text-white text-xs font-medium hover:bg-derma-950 disabled:opacity-50 transition-colors"
               >
                 <ShieldOff className="w-3.5 h-3.5" />
                 Reset all 2FA
@@ -1542,16 +1543,16 @@ export default function AdminUserDetailPage() {
         {/* Inline confirmation footer — preferred over window.confirm
             so it matches the dashboard's visual language. */}
         {resetPrompt && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 sm:p-4">
+          <div className="mt-4 rounded-xl border border-derma-500 bg-derma-200 p-3 sm:p-4">
             <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 mt-0.5 flex-shrink-0" />
+              <AlertCircle className="w-4 h-4 text-derma-950 mt-0.5 flex-shrink-0 font-semibold" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-rose-900">
+                <p className="text-sm font-semibold text-derma-950">
                   {resetPrompt === 'remove_totp' && 'Remove the user’s authenticator app?'}
                   {resetPrompt === 'remove_passkeys' && 'Remove every registered passkey?'}
                   {resetPrompt === 'remove_all' && 'Reset all 2-step protection?'}
                 </p>
-                <p className="text-xs text-rose-700 mt-1">
+                <p className="text-xs text-derma-950 mt-1 font-semibold">
                   {resetPrompt === 'remove_all'
                     ? 'TOTP, passkeys, and backup codes will all be wiped. The user will sign in with email + password until they re-enrol. This action is logged.'
                     : 'The user will need to set this up again on their next sign-in. This action is logged.'}
@@ -1561,7 +1562,7 @@ export default function AdminUserDetailPage() {
                     type="button"
                     disabled={acting}
                     onClick={() => handleSecurityAction(resetPrompt)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-derma-900 text-white text-xs font-medium hover:bg-derma-950 disabled:opacity-50"
                   >
                     {acting ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1574,7 +1575,7 @@ export default function AdminUserDetailPage() {
                     type="button"
                     disabled={acting}
                     onClick={() => setResetPrompt(null)}
-                    className="inline-flex items-center px-3 py-1.5 rounded-md border border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                    className="inline-flex items-center px-3 py-1.5 rounded-md border border-derma-500 bg-white text-xs text-derma-950 hover:bg-derma-200 disabled:opacity-50 font-semibold"
                   >
                     Cancel
                   </button>
@@ -1649,12 +1650,12 @@ export default function AdminUserDetailPage() {
                 )}
 
                 {resetResult?.mode === 'set_temp' && (
-                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
+                  <div className="mt-3 rounded-lg border border-derma-400 bg-derma-100 p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-derma-900">
                       Temporary password — shown only once
                     </p>
                     <div className="mt-2 flex items-center gap-2">
-                      <code className="flex-1 min-w-0 rounded-md bg-white border border-amber-200 px-2.5 py-1.5 font-mono text-sm text-gray-900 break-all">
+                      <code className="flex-1 min-w-0 rounded-md bg-white border border-derma-400 px-2.5 py-1.5 font-mono text-sm text-gray-900 break-all">
                         {resetResult.tempPassword}
                       </code>
                       <button
@@ -1675,7 +1676,7 @@ export default function AdminUserDetailPage() {
                         )}
                       </button>
                     </div>
-                    <p className="mt-2 text-[11px] text-amber-800">
+                    <p className="mt-2 text-[11px] text-derma-900 font-semibold">
                       Read this to the customer. They&apos;ll be
                       prompted to change it on first sign-in.
                     </p>
@@ -1721,7 +1722,7 @@ export default function AdminUserDetailPage() {
                 )}
 
                 {resetPwdError && (
-                  <p className="mt-2 text-xs text-rose-600">{resetPwdError}</p>
+                  <p className="mt-2 text-xs text-derma-950 font-semibold">{resetPwdError}</p>
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -2001,7 +2002,7 @@ export default function AdminUserDetailPage() {
                     {preferences.allergies.map((a) => (
                       <span
                         key={a}
-                        className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 text-amber-800 px-2 py-0.5 text-[11px] font-medium"
+                        className="inline-flex items-center rounded-full border border-derma-400 bg-derma-100 text-derma-900 px-2 py-0.5 text-[11px] font-semibold"
                       >
                         {a}
                       </span>
@@ -2067,9 +2068,7 @@ export default function AdminUserDetailPage() {
                   <StatusPill status={b.status} />
                   <span
                     className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${
-                      b.payment_status === 'paid'
-                        ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
-                        : 'bg-amber-50 text-amber-700'
+                      paymentStatusTone(b.payment_status)
                     }`}
                   >
                     {b.payment_status}
@@ -2799,7 +2798,7 @@ function EditProfileModal({
           </label>
 
           {error && (
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-rose-600">
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-derma-950 font-semibold">
               <AlertCircle className="w-3.5 h-3.5" />
               {error}
             </p>
