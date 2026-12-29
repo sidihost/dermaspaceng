@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { sql } from '@/lib/db'
 import { cached, KEYS } from '@/lib/redis'
+import { hasPastVisit } from '@/lib/recap-history'
 import { isPlaceholderEmail, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
 import {
   parsePgStringArray,
@@ -171,22 +172,8 @@ export async function loadCachedUserMeRow(
 
       if (!u || !u.id) return null
 
-      let hasRecapHistory = (Number(u.bookings_count ?? 0) || 0) > 0
-      if (!hasRecapHistory) {
-        try {
-          const histRows = await sql`
-            SELECT EXISTS (
-              SELECT 1
-              FROM bookings
-              WHERE user_id = ${userId}
-                AND status IN ('confirmed', 'completed')
-            ) AS has_booking
-          `
-          hasRecapHistory = histRows[0]?.has_booking === true
-        } catch {
-          hasRecapHistory = false
-        }
-      }
+      const hasRecapHistory =
+        (Number(u.bookings_count ?? 0) || 0) > 0 || (await hasPastVisit(userId))
 
       const role =
         u.role === 'admin' || u.role === 'staff' || u.role === 'user'

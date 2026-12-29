@@ -1,4 +1,5 @@
 import { isPlaceholderEmail } from './auth-onboarding'
+import { lagosToday } from './visit-notice'
 
 export interface ConsultationPersistencePlan {
   isAnonymous: boolean
@@ -30,6 +31,25 @@ export function formatConsultationLocation(location: string | null | undefined):
   const cleaned = typeof location === 'string' ? location.trim() : ''
   if (!cleaned) return ''
   return CONSULTATION_LOCATIONS[cleaned.toLowerCase()] || cleaned
+}
+
+/** Consultations run Wednesday to Saturday, whatever the clinic's opening hours. */
+const CONSULTATION_DAYS: readonly number[] = [3, 4, 5, 6]
+
+/** Why a consultation cannot be booked on this day (YYYY-MM-DD), or null when it can. */
+export function consultationDateError(date: string, today: string = lagosToday()): string | null {
+  // Read the weekday in UTC so it matches the Lagos day the customer picked
+  // (UTC+1, no DST) without a timezone conversion.
+  const parsed = new Date(`${date}T00:00:00.000Z`)
+  const isRealDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === date
+  if (!isRealDate || !CONSULTATION_DAYS.includes(parsed.getUTCDay())) {
+    return 'Consultations are available Wednesday through Saturday. Please pick another date.'
+  }
+  if (date < today) return 'That date has already passed. Please pick another date.'
+  return null
 }
 
 export function formatConsultationDateLabel(

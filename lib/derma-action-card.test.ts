@@ -7,6 +7,8 @@ import {
   DERMA_ACTIONS,
   dropSupersededFailures,
   readableTime,
+  readableVisit,
+  refundWords,
   stripCardNotes,
   withCardNotes,
   type ActionToolResult,
@@ -26,6 +28,7 @@ const deps = (over: Partial<ConfirmDeps> = {}): ConfirmDeps => ({
   getBalance: async () => 12500,
   getOpenTimes: async () => ({ slots: ['11:00', '14:30'], error: null }),
   isWalletOn: async () => true,
+  now: () => new Date('2026-12-29T09:00:00Z'),
   ...over,
 })
 const SAMPLE: Record<(typeof CONFIRMABLE_ACTIONS)[number], Partial<ConfirmActionInput>> = {
@@ -34,7 +37,7 @@ const SAMPLE: Record<(typeof CONFIRMABLE_ACTIONS)[number], Partial<ConfirmAction
   fundWallet: { amount: 75000 },
   bookConsultation: {
     firstName: 'Ada', lastName: 'Nwosu', email: 'ada@example.com', phone: '0803', location: 'Ikoyi',
-    appointmentDate: '2027-01-10', appointmentTime: '11:00',
+    appointmentDate: '2027-01-09', appointmentTime: '11:00',
   },
   createSupportTicket: { category: 'payment', subject: 'Top-up missing', message: 'My top-up has not arrived yet.' },
   updateProfile: { phone: '0809' },
@@ -140,6 +143,36 @@ test('confirmAction respects switches, sign-in, ownership and finished visits', 
   assert.equal((await confirm('bookConsultation', { getUserId: async () => null })).result.success, true)
 })
 
+test('a cancel card says where the money goes before the customer says yes', async () => {
+  const refund = async (paymentStatus: string, paymentMethod: string) => {
+    const card = buildActionCard(await confirm('cancelBooking', { getBooking: async () => ({ ...booking, paymentStatus, paymentMethod }) }))!
+    return card.rows.find((r) => r.label === 'Refund')?.value
+  }
+  assert.equal(await refund('paid', 'wallet'), '₦45,000 to your wallet')
+  assert.equal(await refund('paid', 'paystack'), '₦45,000 to your original payment method')
+  assert.equal(await refund('unpaid', 'paystack'), undefined)
+
+  const done = buildActionCard({ toolName: 'cancelBooking', result: { success: true, reference: REF, ...refundWords({ kobo: 4500000, method: 'wallet' }) } })!
+  assert.equal(done.subtitle, '₦45,000 is back in your wallet. We also stopped its reminder.')
+})
+
+test('confirmAction never asks about something the next step would refuse', async () => {
+  const says = async (action: keyof typeof SAMPLE, over: Partial<ConfirmDeps>) => String((await confirm(action, over)).result.message)
+  const lateVisit = { now: () => new Date('2027-01-08T05:00:00Z') } // 6:00 AM in Lagos, visit at 10:00
+  assert.match(await says('cancelBooking', lateVisit), /close 12 hours before/)
+  assert.match(await says('rescheduleBooking', lateVisit), /close 12 hours before/)
+  assert.match(await says('rescheduleBooking', { getBooking: async () => ({ ...booking, date: '2027-01-20' }), now: () => new Date('2027-01-12T09:00:00Z') }), /already passed/)
+  assert.match(await says('bookConsultation', { now: () => new Date('2027-01-12T09:00:00Z') }), /already passed/)
+})
+
+test('a visitor without an account is told what to do, not that a setting is off', async () => {
+  const visitor = { isBlocked: () => true, getUserId: async () => null }
+  const consultation = buildActionCard(await confirm('bookConsultation', visitor))!
+  assert.deepEqual(consultation.links, [{ kind: 'link', label: 'Open consultation page', href: '/consultation' }])
+  assert.deepEqual(buildActionCard(await confirm('updateProfile', visitor))!.links, [{ kind: 'link', label: 'Sign in', href: '/signin' }])
+  assert.match(String((await confirm('updateProfile', { isBlocked: () => true })).result.message), /switched off/)
+})
+
 test('an undelivered email is not called done', () => {
   assert.equal(buildActionCard({ toolName: 'sendPasswordResetEmail', result: { success: true, sent: false } })!.state, 'failed')
 })
@@ -181,6 +214,8 @@ test('a failed try is dropped once the same action is tried again', () => {
 })
 
 test('times read the way people say them', () => {
+  assert.equal(readableVisit('2027-01-07', '14:30'), 'Thursday, 7 January at 2:30 PM')
+  assert.equal(readableVisit('2027-01-07'), 'Thursday, 7 January')
   assert.equal(readableTime('14:30'), '2:30 PM')
   assert.equal(readableTime('00:05'), '12:05 AM')
   assert.equal(readableTime('10:00 AM'), '10:00 AM')

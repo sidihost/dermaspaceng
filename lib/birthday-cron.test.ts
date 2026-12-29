@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  daysSinceBirthday,
+  describeBirthdayWish,
   evaluateBirthdayRecipients,
   formatCronRunSummary,
   getLagosDateParts,
@@ -144,4 +146,35 @@ test('formatCronRunSummary explains zero-send diagnostics clearly', () => {
     }),
     'Ran /api/cron/birthday-wishes — sent 3, failed 0 (1 already sent today)',
   )
+})
+
+test('daysSinceBirthday counts from the latest birthday, across New Year and leap days', () => {
+  const on = (year: number, month: number, day: number) => ({
+    year, month, day, isoDate: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  })
+  assert.equal(daysSinceBirthday('1998-12-29', on(2026, 12, 29)), 0)
+  assert.equal(daysSinceBirthday('1998-12-29', on(2027, 1, 2)), 4)
+  assert.equal(daysSinceBirthday('1998-12-30', on(2026, 12, 29)), 364)
+  assert.equal(daysSinceBirthday('2000-02-29', on(2027, 2, 28)), 0)
+  assert.equal(daysSinceBirthday('2000-02-29', on(2028, 2, 29)), 0)
+  assert.equal(daysSinceBirthday(null, on(2026, 12, 29)), null)
+})
+
+test('describeBirthdayWish tells an admin where the email stands before it goes out', () => {
+  const today = { year: 2026, month: 12, day: 30, isoDate: '2026-12-30' }
+  const say = (dobIso: string | null, lastSentIso: string | null = null) => describeBirthdayWish({ dobIso, lastSentIso, today })
+
+  assert.deepEqual(say('2001-12-30'), {
+    text: 'Their birthday is today, 30 December. No birthday email has gone out yet.',
+    action: 'send',
+  })
+  assert.deepEqual(say('2001-12-30', '2026-12-30'), {
+    text: 'Their birthday is today, 30 December. They already got their email today. You can send it again.',
+    action: 'resend',
+  })
+  assert.match(say('2001-12-29').text, /was 29 December, yesterday\. .*happy belated birthday/)
+  assert.equal(say('2001-12-29', '2026-12-29').action, 'resend')
+  assert.equal(say('2001-12-29', '2025-12-29').action, 'send')
+  assert.equal(say('2001-03-14').action, null)
+  assert.equal(say(null).action, null)
 })

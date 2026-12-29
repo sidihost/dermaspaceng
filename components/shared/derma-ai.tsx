@@ -49,6 +49,7 @@ import {
   cardStateInThread,
   dropSupersededFailures,
   isDermaAction,
+  readableVisit,
   stripCardNotes,
   withCardNotes,
   type ActionToolResult,
@@ -1106,7 +1107,7 @@ function ToolResultCard({
                     </span>
                     <span className="mx-1.5 text-gray-300">·</span>
                     <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3 h-3" /> {b.date} at {b.time}
+                      <Calendar className="w-3 h-3" /> {readableVisit(b.date, b.time)}
                     </span>
                   </p>
                 </div>
@@ -1128,7 +1129,7 @@ function ToolResultCard({
                     type="button"
                     onClick={() =>
                       onSendPrompt(
-                        `Please cancel my booking ${b.reference} (${b.service} on ${b.date}).`,
+                        `Please cancel my booking ${b.reference} (${b.service} on ${readableVisit(b.date)}).`,
                       )
                     }
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-gray-200 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] text-[10px] font-semibold text-gray-600 transition-colors"
@@ -5559,8 +5560,11 @@ export default function DermaAI({
   isErrorReply = true
       } else if (!finalContent && toolResults.length > 0) {
         // We have tool output but no natural-language summary. Give a short,
-        // helpful sentence instead of the old generic fallback.
-        finalContent = "Here's what I found:"
+        // helpful sentence instead of the old generic fallback, and never
+        // promise a result when every step failed.
+        finalContent = toolResults.every((tr) => tr.result.success === false)
+          ? 'That did not go through. Please try again, or call us on +234 906 183 6625.'
+          : "Here's what I found:"
       }
 
       const visibleToolResults = dropSupersededFailures(toolResults).filter(

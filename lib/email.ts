@@ -2560,6 +2560,8 @@ export async function sendBirthdayEmail(data: {
   dob?: string | null
   token?: string
   includeRecapLink?: boolean
+  /** An admin is sending it after the day itself. */
+  belated?: boolean
 }): Promise<boolean> {
   const name = data.firstName?.trim() || 'there'
   const safeName = escapeHtml(name)
@@ -2601,9 +2603,13 @@ export async function sendBirthdayEmail(data: {
       </tr>
     </table>
 
-    <h1 style="margin: 0 0 16px; font-size: 28px; font-weight: 700; color: #1c1e21; line-height: 1.2;">Happy Birthday, ${safeName}!</h1>
+    <h1 style="margin: 0 0 16px; font-size: 28px; font-weight: 700; color: #1c1e21; line-height: 1.2;">${data.belated ? 'Happy belated birthday' : 'Happy Birthday'}, ${safeName}!</h1>
     <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      Today is <strong>your</strong> day &mdash; and we couldn&rsquo;t let it go by without saying something.
+      ${
+        data.belated
+          ? 'We hope your day was a beautiful one. We couldn&rsquo;t let it go by without saying something.'
+          : 'Today is <strong>your</strong> day &mdash; and we couldn&rsquo;t let it go by without saying something.'
+      }
       Thank you for trusting us with your skin, your wellness, and the little
       moments of self-care that keep you glowing all year round.
     </p>
@@ -2637,10 +2643,12 @@ export async function sendBirthdayEmail(data: {
 
   return sendEmail({
     to: data.email,
-    subject: `Happy Birthday, ${name}! A little something from Dermaspace`,
+    subject: `${data.belated ? 'Happy belated birthday' : 'Happy Birthday'}, ${name}! A little something from Dermaspace`,
     html: getEmailTemplate(content, {
       banner: null,
-      preheader: `Happy Birthday, ${name}! Your Glow Year recap and birthday treat await at Dermaspace.`,
+      preheader: includeRecapLink
+        ? `Happy Birthday, ${name}! Your Glow Year recap and birthday treat await at Dermaspace.`
+        : 'Your birthday treat is waiting for you at Dermaspace.',
     }),
   })
 }

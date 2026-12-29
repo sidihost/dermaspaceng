@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/use-auth'
+import { useNotify } from '@/components/shared/notify'
+import { isPlaceholderEmail } from '@/lib/auth-onboarding'
 import { AttentionPanel, type AttentionItem } from '@/components/admin/attention-panel'
 import { AdminOpsOverview } from '@/components/admin/ops-overview'
 import { OperationsPanel } from '@/components/admin/operations-panel'
@@ -100,6 +102,7 @@ interface Stats {
     firstName: string
     lastName: string
     email: string
+    emailSent?: boolean
   }>
   todayBookings?: {
     count: number
@@ -175,6 +178,41 @@ export default function AdminDashboard() {
   // dashboard reads like a console *for them* rather than a
   // generic admin shell.
   const adminName = user?.firstName?.trim() || 'Admin'
+
+  // Someone who joins or adds their birthday during the day can be missed by
+  // the 12:05 AM job, so the birthday list has its own send button.
+  const notify = useNotify()
+  const [sendingBirthdayTo, setSendingBirthdayTo] = useState<string | null>(null)
+  const sendBirthdayEmail = async (person: { id: string; firstName: string }) => {
+    setSendingBirthdayTo(person.id)
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(person.id)}/send-birthday`, {
+        method: 'POST',
+      })
+      const body = await res.json().catch(() => ({}))
+      if (res.ok || body.alreadySent) {
+        setStats((prev) =>
+          prev
+            ? {
+                ...prev,
+                birthdaysToday: prev.birthdaysToday?.map((b) =>
+                  b.id === person.id ? { ...b, emailSent: true } : b,
+                ),
+              }
+            : prev,
+        )
+      }
+      if (res.ok) {
+        notify.success('Birthday email sent', body.message || `Sent to ${person.firstName}.`)
+      } else {
+        notify.error('Could not send birthday email', body.error || 'Please try again.')
+      }
+    } catch {
+      notify.error('Could not send birthday email', 'Please try again.')
+    } finally {
+      setSendingBirthdayTo(null)
+    }
+  }
 
   useEffect(() => {
     let isMounted = true
@@ -551,12 +589,32 @@ export default function AdminDashboard() {
                         <span className="truncate text-gray-800 font-medium">
                           {b.firstName} {b.lastName}
                         </span>
-                        <Link
-                          href={`/admin/users/${b.id}`}
-                          className="shrink-0 text-[11px] font-medium text-[#7B2D8E] hover:underline"
-                        >
-                          Message
-                        </Link>
+                        <span className="flex shrink-0 items-center gap-2.5">
+                          {b.emailSent ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                              Email sent
+                            </span>
+                          ) : b.email && !isPlaceholderEmail(b.email) ? (
+                            <button
+                              type="button"
+                              disabled={sendingBirthdayTo !== null}
+                              onClick={() => sendBirthdayEmail(b)}
+                              aria-label={`Send ${b.firstName}'s birthday email`}
+                              className="text-[11px] font-semibold text-[#7B2D8E] hover:underline disabled:opacity-50"
+                            >
+                              {sendingBirthdayTo === b.id ? 'Sending…' : 'Send email'}
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-gray-400">No email</span>
+                          )}
+                          <Link
+                            href={`/admin/users/${b.id}`}
+                            className="text-[11px] font-medium text-[#7B2D8E] hover:underline"
+                          >
+                            Message
+                          </Link>
+                        </span>
                       </li>
                     ))}
                   </ul>

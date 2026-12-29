@@ -13,6 +13,7 @@ import { generateConsultationAnalysis } from '@/lib/consultation-ai'
 import {
   buildConsultationPersistencePlan,
   buildConsultationEmailAction,
+  consultationDateError,
   evaluateConsultationCaptchaGate,
 } from '@/lib/consultation-mode'
 import { resolveEmailOrigin } from '@/lib/email-url'
@@ -22,11 +23,6 @@ const locationNames: Record<string, string> = {
   vi: 'Victoria Island - 237b Muri Okunola St',
   ikoyi: 'Ikoyi - 9 Agbeke Rotinwa Cl, Dolphin Estate'
 }
-
-// Consultations are offered Wednesday through Saturday, irrespective of the
-// clinic's general opening hours. This server-side check prevents requests
-// from bypassing the calendar in the browser.
-const consultationBookingDays = [3, 4, 5, 6]
 
 export async function POST(request: Request) {
   try {
@@ -62,21 +58,12 @@ export async function POST(request: Request) {
       )
     }
 
-    // The form sends a YYYY-MM-DD calendar date. Normalize it and read its
-    // weekday in UTC so it matches the Lagos-day the customer picked (UTC+1,
-    // no DST) without applying a timezone conversion.
+    // Checked here too, so a request cannot get around the calendar in the
+    // browser.
     const appointmentDate = String(date).slice(0, 10)
-    const parsedAppointmentDate = new Date(`${appointmentDate}T00:00:00.000Z`)
-    const isValidDate =
-      /^\d{4}-\d{2}-\d{2}$/.test(appointmentDate) &&
-      !Number.isNaN(parsedAppointmentDate.getTime()) &&
-      parsedAppointmentDate.toISOString().slice(0, 10) === appointmentDate
-    const requestedWeekday = parsedAppointmentDate.getUTCDay()
-    if (!isValidDate || !consultationBookingDays.includes(requestedWeekday)) {
-      return NextResponse.json(
-        { error: 'Consultations are available Wednesday through Saturday. Please pick another date.' },
-        { status: 400 }
-      )
+    const dateError = consultationDateError(appointmentDate)
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 })
     }
 
     // Resolve signed-in session first so registered customers aren't treated

@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { headers } from 'next/headers'
 import { sql } from '@/lib/db'
 import { sendWelcomeEmail } from '@/lib/email'
+import { sendBirthdayWish } from '@/lib/birthday-wish'
 import { verifyOtp } from '@/lib/signup-otp'
 import { createSession } from '@/lib/auth'
 import { appendAuditEvent } from '@/lib/auth-audit'
@@ -20,7 +21,8 @@ import { recordSignupJourneyEvent } from '@/lib/signup-journey'
 //   1. validate the 6-digit code against the stored OTP (fails closed
 //      on missing/expired/too-many-attempts)
 //   2. flip `email_verified = true` on the matching user row
-//   3. send the welcome email (best-effort, first verification only)
+//   3. send the welcome email, plus the birthday email when today is their
+//      birthday (best-effort, first verification only)
 //   4. create a session + set the cookie so the user is logged straight in
 //
 // The response carries the basic user shape so the client can route to the
@@ -138,6 +140,13 @@ export async function POST(request: Request) {
       } catch (welcomeErr) {
         console.error('welcome email failed:', welcomeErr)
       }
+      // Joined on their birthday? The daily job ran at 12:05 AM, before this
+      // account existed, so their birthday email goes out now instead.
+      after(() =>
+        sendBirthdayWish(userId).catch((err) =>
+          console.error('signup birthday email failed:', err),
+        ),
+      )
     }
 
     // ── Auto-login: create a session + set the cookie ─────────────

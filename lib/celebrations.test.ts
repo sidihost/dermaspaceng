@@ -142,6 +142,12 @@ test('Christmas and New Year copy, slides, share text, and confetti stay strictl
   assert.equal(xmasBanner.primaryCtaHref, '/christmas')
   assert.equal(nyBanner.primaryCtaHref, '/new-year')
 
+  // No visits yet: a birthday greeting that never mentions a recap.
+  const newMember = getCelebrationBannerCopy({ occasion: 'birthday', firstName: 'Amaka', hasRecap: false })
+  assert.equal(newMember.title, 'Happy Birthday, Amaka!')
+  assert.equal(newMember.primaryCtaHref, '/booking')
+  assert.doesNotMatch(JSON.stringify(newMember), /recap|glow year|"\/birthday"/i)
+
   assert.equal(buildCelebrationSlides('christmas', sampleRecap).length, 7)
   assert.equal(buildCelebrationSlides('new-year', sampleRecap).length, 7)
 

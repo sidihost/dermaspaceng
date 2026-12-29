@@ -153,6 +153,30 @@ const exactTime = (date: string, time: string) =>
   `${readableDate(date)}${dateParts(date) ? ` ${date.slice(0, 4)}` : ''} at ${readableTime(time)}`
 const visitText = (v: Visit) =>
   [readableDate(v.date), v.time && readableTime(v.time)].filter(Boolean).join(' at ')
+/** "2027-01-07", "14:30" becomes "Thursday, 7 January at 2:30 PM". */
+export const readableVisit = (date: string, time?: string): string => visitText({ date, time })
+
+/** Where the money goes when a paid visit is cancelled: a row for the card, a sentence once it is done. */
+export function refundWords(input: { kobo: number; method?: string | null; failed?: boolean }): {
+  refund?: string
+  refundNote?: string
+} {
+  if (!input.kobo) return {}
+  const amount = naira(Math.round(input.kobo / 100))
+  if (input.failed) {
+    return {
+      refund: `${amount}, our team will finish this`,
+      refundNote: `Your ${amount} refund needs our team to finish it. They will reach out to you.`,
+    }
+  }
+  if (input.method === 'wallet') {
+    return { refund: `${amount} to your wallet`, refundNote: `${amount} is back in your wallet.` }
+  }
+  return {
+    refund: `${amount} to your original payment method`,
+    refundNote: `Our team will return ${amount} to your original payment method. This can take a few business days.`,
+  }
+}
 
 interface Copy {
   heading: string
@@ -480,7 +504,11 @@ function rowsFor(action: DermaAction, d: Data): ActionCardModel['rows'] {
   const name = [text(d.firstName), text(d.lastName)].filter(Boolean).join(' ')
   const rows: Record<DermaAction, Array<[string, string]>> = {
     createBooking: [],
-    cancelBooking: [['Booking', text(d.reference)], ['Price', text(d.price)]],
+    cancelBooking: [
+      ['Booking', text(d.reference)],
+      ['Price', text(d.price)],
+      ['Refund', text(d.refund)],
+    ],
     rescheduleBooking: [['Booking', text(d.reference)]],
     bookConsultation: [
       ['Name', name],
@@ -525,7 +553,7 @@ function rowsFor(action: DermaAction, d: Data): ActionCardModel['rows'] {
 function doneSubtitle(action: DermaAction, d: Data): string | undefined {
   switch (action) {
     case 'cancelBooking':
-      return 'We also stopped its reminder.'
+      return [text(d.refundNote), 'We also stopped its reminder.'].filter(Boolean).join(' ')
     case 'rescheduleBooking':
       return d.newDate
         ? `See you on ${visitText({ date: text(d.newDate), time: text(d.newTime) })}.`

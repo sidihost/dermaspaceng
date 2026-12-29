@@ -603,6 +603,8 @@ export function getCelebrationBannerCopy(input: {
   occasion: CelebrationOccasion
   firstName: string
   now?: Date
+  /** False for members with no visits yet: a birthday greeting, no recap. */
+  hasRecap?: boolean
 }): CelebrationBannerCopy {
   const now = input.now ?? new Date()
   const cal = getLocalCalendarDate(now)
@@ -632,6 +634,19 @@ export function getCelebrationBannerCopy(input: {
       secondaryCtaLabel: 'Book visit',
       secondaryCtaHref: '/booking',
       dismissAriaLabel: 'Dismiss New Year greeting',
+    }
+  }
+
+  if (input.hasRecap === false) {
+    return {
+      occasion: 'birthday',
+      title: `Happy Birthday, ${name}!`,
+      subtitle: 'Book a treatment this month and a little surprise will be waiting for you.',
+      primaryCtaLabel: 'Book visit',
+      primaryCtaHref: '/booking',
+      secondaryCtaLabel: 'See treatments',
+      secondaryCtaHref: '/services',
+      dismissAriaLabel: 'Dismiss birthday greeting',
     }
   }
 
