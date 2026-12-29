@@ -73,11 +73,26 @@ async function runJob(): Promise<RunResult> {
   let failed = 0
   for (const u of eligible) {
     try {
+      let includeRecapLink = false
+      try {
+        const histRows = await sql`
+          SELECT EXISTS (
+            SELECT 1
+            FROM bookings
+            WHERE user_id = ${u.id}
+              AND status IN ('confirmed', 'completed')
+          ) AS has_booking
+        `
+        includeRecapLink = histRows[0]?.has_booking === true
+      } catch {
+        includeRecapLink = false
+      }
       const ok = await sendBirthdayEmail({
         email: u.email,
         firstName: u.firstName,
         userId: u.id,
         dob: u.dob,
+        includeRecapLink,
       })
       if (ok) {
         await sql`

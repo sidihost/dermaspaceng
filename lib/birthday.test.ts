@@ -163,3 +163,21 @@ test('formatters and confetti palette stay on-brand', () => {
   assert.equal(BIRTHDAY_CONFETTI_COLORS.includes('#F5B841' as never), false)
   assert.equal(BIRTHDAY_CONFETTI_COLORS.includes('#F4A7B9' as never), false)
 })
+
+test('hasRecapHistory returns false for new users with zero bookings and true once they have history', () => {
+  const emptyStats: RecapPayload['stats'] = {
+    totalBookings: 0,
+    totalSpentNaira: 0,
+    topTreatment: null,
+    topTreatmentCount: 0,
+    topLocation: null,
+    topLocationCount: 0,
+    busiestMonth: null,
+  }
+  assert.equal(hasRecapHistory({ stats: emptyStats }), false)
+  assert.equal(
+    hasRecapHistory({ stats: { ...emptyStats, totalBookings: 1 } }),
+    true,
+  )
+})
+

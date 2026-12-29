@@ -56,6 +56,7 @@ export interface SharedCachedUserMeRow {
   profile_complete: boolean | null
   x_username: string | null
   has_social_auth: boolean | null
+  has_recap_history?: boolean | null
 }
 
 function asRecord(val: unknown): Record<string, unknown> | null {
@@ -170,6 +171,23 @@ export async function loadCachedUserMeRow(
 
       if (!u || !u.id) return null
 
+      let hasRecapHistory = (Number(u.bookings_count ?? 0) || 0) > 0
+      if (!hasRecapHistory) {
+        try {
+          const histRows = await sql`
+            SELECT EXISTS (
+              SELECT 1
+              FROM bookings
+              WHERE user_id = ${userId}
+                AND status IN ('confirmed', 'completed')
+            ) AS has_booking
+          `
+          hasRecapHistory = histRows[0]?.has_booking === true
+        } catch {
+          hasRecapHistory = false
+        }
+      }
+
       const role =
         u.role === 'admin' || u.role === 'staff' || u.role === 'user'
           ? u.role
@@ -234,6 +252,7 @@ export async function loadCachedUserMeRow(
         profile_complete: u.profile_complete === true,
         x_username: asNullableString(u.x_username),
         has_social_auth: Boolean(u.google_id || u.microsoft_id || u.x_id),
+        has_recap_history: hasRecapHistory,
       }
     },
   )
