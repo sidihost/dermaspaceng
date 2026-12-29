@@ -10,7 +10,7 @@ import {
   ChevronRight, Loader2, AlertCircle,
   Bot, Activity, KeyRound, Smartphone,
   LogIn, Eye, RotateCcw, Copy, Check, Pencil,
-  Wallet as WalletIcon, CalendarCheck, Gift, Heart,
+  Wallet as WalletIcon, Cake, CalendarCheck, Gift, Heart,
   BadgeCheck, BarChart3, Send, Archive, ArchiveRestore,
 } from 'lucide-react'
 import { UserAnalyticsCharts } from '@/components/shared/user-analytics-charts'
