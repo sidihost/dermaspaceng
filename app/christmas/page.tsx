@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getCurrentUser } from '@/lib/auth'
 import { getBirthdayRecapForUser } from '@/lib/birthday-recap'
-import type { RecapPayload } from '@/lib/birthday'
+import { hasRecapHistory, type RecapPayload } from '@/lib/birthday'
 import { getFestiveState } from '@/lib/feature-flags'
 import { evaluateCelebrationAccess } from '@/lib/celebration-tokens'
 import CelebrationLocked from '@/components/celebrations/celebration-locked'
@@ -96,6 +96,16 @@ export default async function ChristmasCelebrationPage({
         busiestMonth: null,
       },
     }
+  }
+
+  if (!hasRecapHistory(recap)) {
+    return (
+      <CelebrationLocked
+        occasion="christmas"
+        reason="no_history"
+        firstName={user.first_name}
+      />
+    )
   }
 
   return <CelebrationWrapped recap={recap} occasion="christmas" />

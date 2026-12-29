@@ -306,8 +306,19 @@ export function getIntroSlideCopy(input: {
   }
 }
 
+/**
+ * Returns true when a member has enough spa history (at least one confirmed
+ * or completed booking) to unlock a Recap story (/birthday, /christmas, /new-year).
+ * New users with zero bookings should not be shown an empty recap.
+ */
+export function hasRecapHistory(
+  recap: Pick<RecapPayload, 'stats'>,
+): boolean {
+  return (recap.stats?.totalBookings ?? 0) > 0
+}
+
 export function buildSlides(recap: RecapPayload): SlideSpec[] {
-  const hasBookings = recap.stats.totalBookings > 0
+  const hasBookings = hasRecapHistory(recap)
   return [
     { id: 'intro', label: 'Intro', ms: 6500 },
     { id: 'joined', label: 'Days with Dermaspace', ms: 6500 },

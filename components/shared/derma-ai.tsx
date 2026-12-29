@@ -1006,7 +1006,7 @@ function ToolResultCard({
                     isCredit ? 'text-[#7B2D8E]' : 'text-gray-900'
                   }`}
                 >
-                  {isCredit ? '+' : '����'}
+                  {isCredit ? '+' : '−'}
                   {t.amount.replace(/^-?/, '')}
                 </p>
               </li>

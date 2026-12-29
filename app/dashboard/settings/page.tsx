@@ -96,6 +96,7 @@ function SettingsPageContent() {
   const searchParams = useSearchParams()
   const [isLoading, setIsLoading] = useState(true)
   const [user, setUser] = useState<UserData | null>(null)
+  const [birthdayRecapHref, setBirthdayRecapHref] = useState<string | null>(null)
   const [activeSection, setActiveSection] = useState<'account' | 'security' | 'wallet' | 'notifications' | 'permissions' | 'assistant'>('account')
   const [guidePermId, setGuidePermId] = useState<string | null>(null)
   const [browserNotifPerm, setBrowserNotifPerm] = useState<'granted' | 'denied' | 'default' | 'unsupported'>('default')
@@ -556,6 +557,12 @@ function SettingsPageContent() {
           broadcastUserUpdated()
         }
         setUser(authData.user)
+        setBirthdayRecapHref(
+          typeof authData.celebrationLinks?.birthday === 'string' &&
+            authData.celebrationLinks.birthday
+            ? authData.celebrationLinks.birthday
+            : null,
+        )
         // Initialize profile edit fields
         setEditFirstName(authData.user.firstName || '')
         setEditLastName(authData.user.lastName || '')
@@ -1537,10 +1544,10 @@ function SettingsPageContent() {
                           />
                           <p className="text-xs text-gray-400 mt-1">
                             We&apos;ll send a little something on your birthday
-                            {isBirthdayTodayLagos(user?.dateOfBirth) && (
+                            {birthdayRecapHref && (
                               <>
                                 {' '}&mdash;{' '}
-                                <Link href="/birthday" className="font-semibold text-[#7B2D8E] hover:underline">
+                                <Link href={birthdayRecapHref} className="font-semibold text-[#7B2D8E] hover:underline">
                                   Open your Glow Year recap
                                 </Link>
                               </>

@@ -2559,12 +2559,14 @@ export async function sendBirthdayEmail(data: {
   userId?: string
   dob?: string | null
   token?: string
+  includeRecapLink?: boolean
 }): Promise<boolean> {
   const name = data.firstName?.trim() || 'there'
   const safeName = escapeHtml(name)
   const bookingUrl = `${PUBLIC_ORIGIN}/booking`
+  const includeRecapLink = data.includeRecapLink !== false
   let resolvedToken = data.token
-  if (!resolvedToken && data.userId && data.dob) {
+  if (includeRecapLink && !resolvedToken && data.userId && data.dob) {
     try {
       const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
       resolvedToken = mintCelebrationToken({
@@ -2617,11 +2619,14 @@ export async function sendBirthdayEmail(data: {
         Your birthday treat
       </p>
       <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-        Come celebrate with us this month. Book any treatment and our team will
-        have a little surprise waiting for you &mdash; or revisit your Glow Year recap anytime.
+        ${
+          includeRecapLink
+            ? 'Come celebrate with us this month. Book any treatment and our team will have a little surprise waiting for you &mdash; or revisit your Glow Year recap anytime.'
+            : 'Come celebrate with us this month. Book any treatment and our team will have a little surprise waiting for you.'
+        }
       </p>
-      ${renderEmailButton(bookingUrl, 'Book your birthday visit', PUBLIC_ORIGIN, { margin: '0 0 12px' })}
-      ${renderEmailButton(recapUrl, 'View your Glow Year', PUBLIC_ORIGIN, { secondary: true, margin: '0' })}
+      ${renderEmailButton(bookingUrl, 'Book your birthday visit', PUBLIC_ORIGIN, { margin: includeRecapLink ? '0 0 12px' : '0' })}
+      ${includeRecapLink ? renderEmailButton(recapUrl, 'View your Glow Year', PUBLIC_ORIGIN, { secondary: true, margin: '0' }) : ''}
     </div>
 
     <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
