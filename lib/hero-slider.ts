@@ -22,7 +22,7 @@ export interface Box {
 /**
  * Where the full photo has to start so that it sits exactly on its arch
  * thumbnail: scaled to the thumbnail's height, with the sides clipped to the
- * thumbnail's width. `clip` and `radius` are in the photo's own pixels.
+ * thumbnail's width. `clip` is in the photo's own pixels.
  */
 export function getThumbnailOrigin(thumb: Box, stage: Box) {
   if (!thumb.width || !thumb.height || !stage.width || !stage.height) return null
@@ -33,6 +33,5 @@ export function getThumbnailOrigin(thumb: Box, stage: Box) {
     y: thumb.top - stage.top,
     scale,
     clip,
-    radius: thumb.width / scale / 2,
   }
 }

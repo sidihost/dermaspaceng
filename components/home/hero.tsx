@@ -282,7 +282,6 @@ export default function Hero() {
           '--hero-from-y': origin && `${origin.y}px`,
           '--hero-from-scale': origin && String(origin.scale),
           '--hero-from-clip': origin && `${origin.clip}px`,
-          '--hero-from-radius': origin && `${origin.radius}px`,
         }
         for (const [name, value] of Object.entries(values)) section.style.setProperty(name, value)
       }

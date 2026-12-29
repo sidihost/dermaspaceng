@@ -556,11 +556,12 @@
 
 /* Hero photo: opens from its arch thumbnail to the full frame. hero.tsx sets
    the --hero-from-* values; the fallbacks are for phones, which have no rail,
-   and let the photo rise from behind the circle. */
+   and let the photo rise from behind the circle. The oversized radius is
+   capped by the browser, which keeps the arch shape until the end. */
 @keyframes hero-photo-open {
   from {
     transform: translate(var(--hero-from-x, 48%), var(--hero-from-y, 58%)) scale(var(--hero-from-scale, 0.3));
-    clip-path: inset(0 var(--hero-from-clip, 16%) round var(--hero-from-radius, 50vw) var(--hero-from-radius, 50vw) 0 0);
+    clip-path: inset(0 var(--hero-from-clip, 16%) round 60vw 60vw 0 0);
   }
   to {
     transform: translate(0, 0) scale(1);
