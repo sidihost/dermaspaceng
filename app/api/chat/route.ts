@@ -232,7 +232,7 @@ const tools = {
           success: true,
           transactions: transactions.map((t) => ({
             type: t.type,
-            amount: `₦${Number(t.amount).toLocaleString('en-NG', { minimumFractionDigits: 0 })}`,
+            amount: `��${Number(t.amount).toLocaleString('en-NG', { minimumFractionDigits: 0 })}`,
             description: t.description || (t.type === 'credit' ? 'Wallet top-up' : 'Payment'),
             status: t.status,
             paymentMethod: t.payment_method,
@@ -919,8 +919,8 @@ const tools = {
       location: z.enum(['Victoria Island', 'Ikoyi']),
       appointmentDate: z.string().describe('ISO date (YYYY-MM-DD) for the consultation'),
       appointmentTime: z.string().describe('Time like 10:00 AM or 14:30'),
-      concerns: z.array(z.string()).nullish().describe('Optional list of skin concerns'),
-      notes: z.string().nullish().describe('Optional extra notes from the user'),
+      concerns: z.array(z.string()).nullable().describe('Optional list of skin concerns'),
+      notes: z.string().nullable().describe('Optional extra notes from the user'),
     }),
     execute: async ({ firstName, lastName, email, phone, location, appointmentDate, appointmentTime, concerns, notes }) => {
       try {
@@ -1055,7 +1055,7 @@ const tools = {
         .describe(
           "Detailed description of the user's issue. Must be at least 20 characters and written in the user's own words — do NOT paraphrase with invented details.",
         ),
-      priority: z.enum(['low', 'medium', 'high', 'urgent']).nullish(),
+      priority: z.enum(['low', 'medium', 'high', 'urgent']).nullable(),
     }),
     execute: async ({ category, subject, message, priority }) => {
       const cookieStore = await cookies()
@@ -1258,7 +1258,7 @@ const tools = {
         const user = rows[0]
 
         // Use the existing wallet fund endpoint so all business rules stay in one place
-        const base = resolveEmailOrigin()
+        const base = process.env.NEXT_PUBLIC_APP_URL || ''
         const res = await fetch(`${base}/api/wallet/fund`, {
           method: 'POST',
           headers: {
@@ -1302,7 +1302,7 @@ const tools = {
         .string()
         .min(3)
         .describe('The booking reference, e.g. DS-AB12CD34'),
-      reason: z.string().nullish().describe('Optional reason for the cancellation'),
+      reason: z.string().nullable().describe('Optional reason for the cancellation'),
     }),
     execute: async ({ bookingReference, reason }) => {
       const cookieStore = await cookies()
@@ -1357,7 +1357,7 @@ const tools = {
           success: true,
           reference: ref,
           booking: { location: b.location_name, date: isoDay(b.appointment_date), time: b.appointment_time },
-          message: `Booking ${ref} (${b.location_name}, ${isoDay(b.appointment_date)} at ${b.appointment_time}) has been cancelled.`,
+          message: `Booking ${ref} (${b.location_name}, ${b.appointment_date} at ${b.appointment_time}) has been cancelled.`,
           link: '/dashboard',
         }
       } catch (error) {
@@ -1452,7 +1452,7 @@ const tools = {
         if (error) {
           return { success: false, message: error }
         }
-        const isSameSlot = date === isoDay(b.appointment_date) && time24 === String(b.appointment_time).slice(0, 5)
+        const isSameSlot = date === String(b.appointment_date).slice(0, 10) && time24 === String(b.appointment_time).slice(0, 5)
         if (!isSameSlot && !slots.includes(time24)) {
           return {
             success: false,
@@ -1503,9 +1503,9 @@ const tools = {
     description:
       "Update the logged-in user's profile information: first name, last name, or phone number. Use when the user wants to change/update their name or phone. Only include the fields the user actually wants to change.",
     inputSchema: z.object({
-      firstName: z.string().min(1).nullish(),
-      lastName: z.string().min(1).nullish(),
-      phone: z.string().min(5).nullish(),
+      firstName: z.string().min(1).nullable(),
+      lastName: z.string().min(1).nullable(),
+      phone: z.string().min(5).nullable(),
     }),
     execute: async ({ firstName, lastName, phone }) => {
       const cookieStore = await cookies()
@@ -1533,9 +1533,9 @@ const tools = {
 
         await sql`
           UPDATE users SET
-            first_name = COALESCE(${firstName ?? null}, first_name),
-            last_name  = COALESCE(${lastName ?? null}, last_name),
-            phone      = COALESCE(${phone ?? null}, phone),
+            first_name = COALESCE(${firstName}, first_name),
+            last_name  = COALESCE(${lastName}, last_name),
+            phone      = COALESCE(${phone}, phone),
             updated_at = NOW()
           WHERE id = ${userId}
         `
@@ -1560,19 +1560,19 @@ const tools = {
     inputSchema: z.object({
       skinType: z
         .enum(['Dry', 'Oily', 'Combination', 'Sensitive', 'Normal'])
-        .nullish()
+        .nullable()
         .describe('Skin type'),
       concerns: z
         .array(z.string())
-        .nullish()
+        .nullable()
         .describe('Skin concerns e.g. ["Aging", "Acne", "Uneven Texture"]'),
       preferredServices: z
         .array(z.string())
-        .nullish()
+        .nullable()
         .describe('Preferred service categories e.g. ["Facials", "Body Treatments"]'),
       preferredLocation: z
         .enum(['Victoria Island', 'Ikoyi'])
-        .nullish()
+        .nullable()
         .describe('Preferred branch'),
     }),
     execute: async ({ skinType, concerns, preferredServices, preferredLocation }) => {
@@ -1597,7 +1597,7 @@ const tools = {
           INSERT INTO user_preferences (
             user_id, skin_type, concerns, preferred_services, preferred_location, updated_at
           ) VALUES (
-            ${userId}, ${skinType ?? null}, ${concernsJson}::jsonb, ${servicesJson}::jsonb, ${preferredLocation ?? null}, NOW()
+            ${userId}, ${skinType}, ${concernsJson}::jsonb, ${servicesJson}::jsonb, ${preferredLocation}, NOW()
           )
           ON CONFLICT (user_id) DO UPDATE SET
             skin_type = COALESCE(EXCLUDED.skin_type, user_preferences.skin_type),
@@ -1754,7 +1754,7 @@ const tools = {
       reason: z.string().min(3).describe('Short reason for the callback'),
       preferredTime: z
         .string()
-        .nullish()
+        .nullable()
         .describe('Optional preferred time window like "today after 3pm" or "tomorrow morning"'),
     }),
     execute: async ({ reason, preferredTime }) => {
@@ -2174,9 +2174,11 @@ export async function POST(request: Request) {
       'cancelBooking',
       'rescheduleBooking',
       'bookConsultation',
+      'joinBookingWaitlist',
       'getUserProfile',
       'updateProfile',
       'updatePreferences',
+      'sendPasswordResetEmail',
       'resendVerificationEmail',
       'getSupportTickets',
       'createSupportTicket',

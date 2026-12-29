@@ -38,7 +38,6 @@ export type CelebrationDenyReason =
   | 'dob_mismatch'
   | 'expired_token'
   | 'invalid_token'
-  | 'no_history'
 
 export type CelebrationTokenVerifyResult =
   | { ok: true; payload: CelebrationTokenPayload }

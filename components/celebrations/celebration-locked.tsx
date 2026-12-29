@@ -76,22 +76,6 @@ function getLockedCopy(input: {
     }
   }
 
-  if (input.reason === 'no_history') {
-    const label =
-      input.occasion === 'christmas'
-        ? 'Christmas Glow Recap'
-        : input.occasion === 'new-year'
-          ? 'New Year Wrap'
-          : 'Glow Year Recap'
-    return {
-      badge: label,
-      headline: `Your first visit unlocks your recap, ${name}`,
-      body: 'Once you complete your first booking with Dermaspace, we will build a personal recap of your treatments, favorite sanctuary, and spa milestones.',
-      primaryCta: { label: 'Book Your First Visit', href: '/booking' },
-      secondaryCta: { label: 'Back to Dashboard', href: '/dashboard' },
-    }
-  }
-
   if (input.occasion === 'birthday') {
     if (input.reason === 'missing_dob') {
       return {

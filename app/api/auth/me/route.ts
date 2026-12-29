@@ -154,32 +154,25 @@ export async function GET(request: Request) {
     }
 
     const now = new Date()
-    const hasRecapHistory = session.has_recap_history === true
-    const celebrationLinks = hasRecapHistory
-      ? {
-          birthday: safeCelebrationPath({
-            occasion: 'birthday',
-            userId: session.user_id,
-            dobIso: session.date_of_birth,
-            now,
-          }),
-          christmas: safeCelebrationPath({
-            occasion: 'christmas',
-            userId: session.user_id,
-            festiveEnabled,
-            now,
-          }),
-          newYear: safeCelebrationPath({
-            occasion: 'new-year',
-            userId: session.user_id,
-            now,
-          }),
-        }
-      : {
-          birthday: null,
-          christmas: null,
-          newYear: null,
-        }
+    const celebrationLinks = {
+      birthday: safeCelebrationPath({
+        occasion: 'birthday',
+        userId: session.user_id,
+        dobIso: session.date_of_birth,
+        now,
+      }),
+      christmas: safeCelebrationPath({
+        occasion: 'christmas',
+        userId: session.user_id,
+        festiveEnabled,
+        now,
+      }),
+      newYear: safeCelebrationPath({
+        occasion: 'new-year',
+        userId: session.user_id,
+        now,
+      }),
+    }
 
     const response = NextResponse.json({
       user: {

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
-import { hasRecapHistory } from '@/lib/birthday'
 import { getBirthdayRecapForUser } from '@/lib/birthday-recap'
 import { getFestiveState } from '@/lib/feature-flags'
 import type { CelebrationOccasion } from '@/lib/celebrations'
@@ -87,16 +86,6 @@ export async function GET(request: NextRequest) {
     }
 
     const recap = await getBirthdayRecapForUser(user)
-    if (!hasRecapHistory(recap)) {
-      return NextResponse.json(
-        {
-          error: 'No spa history yet to build a recap',
-          reason: 'no_history',
-        },
-        { status: 403, headers: { 'Cache-Control': NO_STORE } },
-      )
-    }
-
     return NextResponse.json(recap, {
       headers: { 'Cache-Control': NO_STORE },
     })

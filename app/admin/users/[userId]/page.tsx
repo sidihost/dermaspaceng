@@ -428,30 +428,6 @@ export default function AdminUserDetailPage() {
     }
   }
 
-  const [sendingBirthday, setSendingBirthday] = useState(false)
-
-  const handleSendBirthdayEmail = async () => {
-    setSendingBirthday(true)
-    try {
-      const res = await fetch(`/api/admin/users/${userId}/send-birthday`, {
-        method: 'POST',
-      })
-      const body = await res.json().catch(() => ({}))
-      if (res.ok) {
-        notify.success(
-          'Birthday email sent',
-          body.message || `A birthday wish was emailed to ${data?.user?.email ?? 'the client'}.`,
-        )
-      } else {
-        notify.error('Could not send birthday email', body.error || 'Please try again.')
-      }
-    } catch {
-      notify.error('Could not send birthday email', 'Please try again.')
-    } finally {
-      setSendingBirthday(false)
-    }
-  }
-
   // ── Archive / restore (recoverable soft-delete) ───────────────
   // `archivePrompt` opens an in-page confirmation that collects an
   // optional reason. Restore is a one-tap reverse with no prompt.
@@ -974,27 +950,13 @@ export default function AdminUserDetailPage() {
               Edit profile
             </button>
             {user.email && !isPlaceholderEmail(user.email) && (
-              <>
-                <Link
-                  href={`/admin/users/${encodeURIComponent(userId)}/email`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/5"
-                >
-                  <Mail className="w-4 h-4" />
-                  Email client
-                </Link>
-                <button
-                  disabled={sendingBirthday}
-                  onClick={handleSendBirthdayEmail}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/5 disabled:opacity-50"
-                >
-                  {sendingBirthday ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Cake className="w-4 h-4" />
-                  )}
-                  Send birthday email
-                </button>
-              </>
+              <Link
+                href={`/admin/users/${encodeURIComponent(userId)}/email`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/5"
+              >
+                <Mail className="w-4 h-4" />
+                Email client
+              </Link>
             )}
             {/* Resend verification — only when the email is still
                 unverified. Re-issues a fresh OTP and emails it with a
