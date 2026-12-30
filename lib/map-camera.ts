@@ -70,3 +70,15 @@ export function isInComfortableView(
     point.y <= size.y - insets.bottom - marginY
   )
 }
+
+/**
+ * How far from the bottom of the map the floating chat button sits so it clears
+ * a bottom panel, without climbing into the map controls. Null when the panel is
+ * docked on the side and the button can stay where it normally is.
+ */
+export function getLauncherBottom(insets: MapInsets, mapHeight: number): number | null {
+  if (insets.bottom <= 0) return null
+  const button = 48
+  const controls = 172
+  return Math.round(Math.max(0, Math.min(insets.bottom + GAP, mapHeight - controls - button)))
+}

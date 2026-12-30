@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {
@@ -116,6 +116,31 @@ export default function LocationsMap() {
     [activeId]
   )
 
+  // Whatever sits above the map (header, any announcement bar) decides how much
+  // of the screen is left for it, so measure that instead of assuming a height.
+  const mapRef = useRef<HTMLElement>(null)
+  const [mapTop, setMapTop] = useState<number | null>(null)
+  useEffect(() => {
+    const measure = () => {
+      const section = mapRef.current
+      if (section) setMapTop(Math.round(section.getBoundingClientRect().top + window.scrollY))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.body)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+
+  const detailsRef = useRef<HTMLElement>(null)
+  const showDetails = () => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    detailsRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
+  }
+
   // A signed-in customer should always see their authenticated state on the
   // map. A saved branch adds extra context, but must not be required just to
   // avoid incorrectly showing a "Sign in" CTA.
@@ -125,11 +150,31 @@ export default function LocationsMap() {
   return (
     <main className="relative flex flex-col bg-white">
       {/* ------------------------------------------------------------------
+          The map is the page: it fills the screen below the site header and
+          runs behind the phone navigation bar.
+          ------------------------------------------------------------------ */}
+      <section
+        aria-label="Map of our branches"
+        ref={mapRef}
+        className="relative h-[calc(100svh-4rem)] min-h-[340px] w-full"
+        style={mapTop === null ? undefined : { height: `calc(100svh - ${mapTop}px)` }}
+      >
+        <MapErrorBoundary height="100%">
+          <InteractiveMap
+            activeBranchId={activeId}
+            onSelectBranch={setActiveId}
+            onShowDetails={showDetails}
+            height="100%"
+          />
+        </MapErrorBoundary>
+      </section>
+
+      {/* ------------------------------------------------------------------
           Personalised hero — different content for guests vs signed-in users
           with a preferred branch. We keep the structure identical (eyebrow,
           heading, supporting text) so the page rhythm stays the same.
          ------------------------------------------------------------------ */}
-      <section className="border-b border-gray-100">
+      <section ref={detailsRef} className="scroll-mt-16 border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-5">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div className="min-w-0">
@@ -180,7 +225,7 @@ export default function LocationsMap() {
                   ? 'Live directions from wherever you are, plus a one-tap route into the salon.'
                   : isPersonalised
                     ? 'Choose a branch below to get live directions or book your next visit.'
-                    : 'Two locations in Lagos. Tap a pin to switch branches or use the directions button to get live navigation.'}
+                    : 'Two locations in Lagos. Opening hours and contacts for each branch are below.'}
               </p>
             </div>
 
@@ -205,28 +250,6 @@ export default function LocationsMap() {
               </Link>
             )}
           </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------------
-          Full-height interactive map. We lock the height to a CSS calc so
-          the map always fills the viewport below the site header (roughly
-          4rem) and the small hero above (roughly 7rem), with a sensible
-          minimum so short viewports still show a meaningful map.
-          ------------------------------------------------------------------ */}
-      <section className="relative">
-        <div
-          // Phones: short enough that the map and its panel both clear the
-          // bottom navigation bar once scrolled into view.
-          className="relative h-[clamp(460px,calc(100svh-10rem),620px)] w-full md:h-[clamp(480px,calc(100svh-12rem),720px)]"
-        >
-          <MapErrorBoundary height="100%">
-            <InteractiveMap
-              activeBranchId={activeId}
-              onSelectBranch={setActiveId}
-              height="100%"
-            />
-          </MapErrorBoundary>
         </div>
       </section>
 

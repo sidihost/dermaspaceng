@@ -433,7 +433,7 @@ export default function DermaAIMount() {
             : undefined
         }
         className={`${
-          launcherPos ? '' : 'fixed bottom-28 md:bottom-6 right-4'
+          launcherPos ? '' : 'fixed bottom-[var(--ds-launcher-bottom,7rem)] md:bottom-6 right-4'
         } z-[55] touch-none select-none group transition-[opacity,transform] duration-300 ${
           isOpen
             ? 'scale-0 opacity-0 pointer-events-none'
