@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useFeatureFlag } from '@/lib/use-feature-flag'
-import { parseStoredTimestamp } from '@/lib/newsletter-popup'
+import { DISMISS_COOLDOWN_MS, parseStoredTimestamp } from '@/lib/newsletter-popup'
 import { isSignupPopupSuppressedPath, SIGNUP_STORAGE_KEYS, shouldShowSignupPopup, signupScrollProgress } from '@/lib/signup-popup'
 import { useConsent } from './consent-provider'
 import { BrandButterfly } from './brand-butterfly'
@@ -48,9 +48,11 @@ export function SignupPopup() {
       const editing = active instanceof HTMLElement && !card.current?.contains(active) &&
         active.matches('input, textarea, select, [contenteditable="true"]')
       const interrupted = anotherDialog || editing
+      const dismissedAt = parseStoredTimestamp(read(SIGNUP_STORAGE_KEYS.dismissedAt))
       const allowed = signupsEnabled && !isLoading && !isAuthenticated && !user &&
         ready && !!consent && !isSignupPopupSuppressedPath(pathname) &&
-        document.visibilityState === 'visible' && !interrupted
+        document.visibilityState === 'visible' && !interrupted &&
+        (dismissedAt === null || Date.now() - dismissedAt >= DISMISS_COOLDOWN_MS)
       if (!allowed) {
         setOpen(false)
         return
@@ -64,7 +66,7 @@ export function SignupPopup() {
         elapsedMs: now - (startedAt.current ?? now),
         scrollProgress: signupScrollProgress(window.scrollY, document.documentElement.scrollHeight, window.innerHeight),
         shownInSession: read(SIGNUP_STORAGE_KEYS.sessionShown, true) === '1',
-        dismissedAt: parseStoredTimestamp(read(SIGNUP_STORAGE_KEYS.dismissedAt)),
+        dismissedAt,
         lastShownAt: parseStoredTimestamp(read(SIGNUP_STORAGE_KEYS.lastShownAt)),
         now,
       })) return
@@ -107,22 +109,22 @@ export function SignupPopup() {
     <aside ref={card} role="dialog" aria-modal="false" aria-labelledby="signup-invitation-heading"
       aria-describedby="signup-invitation-description"
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); dismiss() } }}
-      className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[75] max-h-[80dvh] overflow-y-auto rounded-[2rem] bg-derma-50 p-6 text-derma-900 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[390px] sm:p-7">
+      className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[75] max-h-[80dvh] overflow-y-auto rounded-[2rem] bg-derma-600 p-6 text-white sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[390px] sm:p-7">
       <button type="button" aria-label="Close sign-up invitation" onClick={dismiss}
-        className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full text-derma-800 hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-700">
+        className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
         <X className="size-5" aria-hidden="true" />
       </button>
-      <BrandButterfly className="mb-4 size-9 text-derma-600" />
+      <BrandButterfly className="mb-4 size-9 text-derma-100" />
       <h2 id="signup-invitation-heading" className="max-w-[260px] font-serif text-[28px] font-medium leading-tight">Make space for<br />your skin.</h2>
-      <p id="signup-invitation-description" className="mt-3 text-sm leading-relaxed text-derma-800">
+      <p id="signup-invitation-description" className="mt-3 text-sm leading-relaxed text-derma-50">
         Create your Dermaspace account for treatment picks tailored to you and all your bookings in one place.
       </p>
       <Link href={`/signup?redirect=${encodeURIComponent(redirect)}`} onClick={() => setOpen(false)}
-        className="mt-5 flex min-h-12 items-center justify-center rounded-full bg-derma-600 px-5 text-sm font-semibold text-white hover:bg-derma-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-700">
+        className="mt-5 flex min-h-12 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-derma-800 hover:bg-derma-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
         Create my account
       </Link>
       <button type="button" onClick={dismiss}
-        className="mt-2 min-h-11 w-full rounded-full text-sm font-medium text-derma-800 underline underline-offset-4 hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-700">
+        className="mt-2 min-h-11 w-full rounded-full text-sm font-medium text-white underline underline-offset-4 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
         Keep exploring
       </button>
     </aside>
