@@ -472,8 +472,9 @@ export default function Hero() {
 
       {/* One tab per slide; the line fills while its time runs */}
       <div className="relative bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 lg:gap-10 lg:px-8">
-          <div role="group" aria-label="Choose a slide" className="flex min-w-0 flex-1 gap-2 lg:gap-5">
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 md:gap-4 lg:gap-10 lg:px-8">
+          {/* Phones keep the right side free for the floating chat and music buttons */}
+          <div role="group" aria-label="Choose a slide" className="flex min-w-0 flex-1 max-md:mr-[4.5rem] md:gap-2 lg:gap-5">
             {slides.map((slide, i) => {
               const isCurrent = i === safeSlideIndex
               return (
@@ -483,7 +484,7 @@ export default function Hero() {
                   onClick={() => goToSlide(i)}
                   aria-label={`Show ${slide.eyebrow}`}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className="group min-w-0 flex-1 py-5 text-left outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-derma-600 lg:py-4"
+                  className="group min-w-0 flex-1 py-5 text-left max-md:px-1 outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-derma-600 lg:py-4"
                 >
                   <span className="block h-1 overflow-hidden rounded-full bg-derma-200 transition-colors group-hover:bg-derma-300">
                     {isCurrent && (

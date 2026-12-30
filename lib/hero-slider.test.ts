@@ -26,7 +26,8 @@ test('the hero stays flat and has no arrows, while tabs and pause remain', () =>
   assert.doesNotMatch(hero, /Chevron|<ArrowRight|Previous slide|Next slide/)
   // No veil over anyone's face.
   assert.doesNotMatch(hero, /bg-(?:black|derma-\d+)\/\d+/)
-  assert.match(hero, /aria-label="Choose a slide"/)
+  // On phones the tabs stop before the floating chat and music buttons.
+  assert.match(hero, /aria-label="Choose a slide" className="[^"]*max-md:mr-\[4\.5rem\]/)
   assert.match(hero, /aria-pressed=\{isPaused\}/)
   assert.match(hero, /setIsPaused\(preference.matches\)/)
   assert.match(hero, /prefers-reduced-motion: reduce/)
