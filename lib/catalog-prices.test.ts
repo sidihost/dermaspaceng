@@ -63,6 +63,29 @@ test('every six-pick list gets distinct existing photos, including all-laser pic
   assert.deepEqual(treatmentPhoto('laser-full-leg'), treatmentPhoto('laser-full-leg'))
 })
 
+test('laser picks show the body area they name', () => {
+  const shows = (id: string) => treatmentPhoto(id).image.split('/').pop()
+  assert.equal(shows('laser-full-arm'), 'full-arm.webp')
+  assert.equal(shows('laser-half-arm'), 'full-arm.webp')
+  assert.equal(shows('laser-underarm'), 'underarm.webp')
+  assert.equal(shows('laser-brazilian'), 'bikini-line.webp')
+  assert.equal(shows('laser-chin-cheeks'), 'chin.webp')
+  assert.equal(shows('laser-neck'), 'neck.webp')
+  assert.equal(shows('laser-upper-lip'), 'upper-lip.webp')
+  assert.equal(shows('laser-full-leg'), 'leg.webp')
+  assert.equal(shows('laser-full-back'), 'laser-back.jpg')
+  // No photo of its own: show the device, never a different body area.
+  assert.equal(shows('laser-chest'), 'handpiece-towels.webp')
+
+  const used = new Set<string>()
+  const six = recommendTreatments(SERVICES_CATALOG, { skinType: '', concerns: [], preferredServices: ['Laser'], preferredLocation: '' })
+    .map((pick) => [pick.id, treatmentPhoto(pick.id, used).image.split('/').pop()])
+  assert.deepEqual(Object.fromEntries(six), {
+    'laser-full-arm': 'full-arm.webp', 'laser-underarm': 'underarm.webp', 'laser-brazilian': 'bikini-line.webp',
+    'laser-chin-cheeks': 'chin.webp', 'laser-neck': 'neck.webp', 'laser-upper-lip': 'upper-lip.webp',
+  })
+})
+
 test('all 24,575 nonempty preference combinations produce no repeated recommendation photo', () => {
   const subsets = (values: readonly { value: string }[]) => Array.from({ length: 1 << values.length }, (_, bits) =>
     values.filter((_, i) => bits & (1 << i)).map((item) => item.value))

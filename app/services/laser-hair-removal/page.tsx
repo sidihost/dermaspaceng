@@ -197,12 +197,12 @@ export default async function LaserHairRemovalServicePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/studio/laser-care.webp"
-                alt="Illustrative laser hair removal care in a purple treatment studio"
+                src="/images/laser/areas/leg.webp"
+                alt="Illustrative laser hair removal on a lower leg"
                 fill
                 quality={90}
                 sizes="(max-width: 1024px) 100vw, 480px"
-                className="object-cover object-[50%_27%]"
+                className="object-cover object-[50%_60%]"
               />
             </div>
 

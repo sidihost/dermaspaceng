@@ -895,7 +895,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Permanent Reduction, Safely Delivered",
     description:
       "FDA-cleared diode and Nd:YAG laser hair removal for women and men. Female pricing shown — male pricing available at the spa.",
-    image: "/images/laser/studio/laser-care.webp",
+    image: "/images/laser/areas/leg.webp",
     treatments: [
       {
         id: "laser-chin-cheeks",
