@@ -234,7 +234,7 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
         ))}
       </svg>
 
-      <div className="absolute bottom-[24px] left-[calc(100%-126px)] scale-[0.6] sm:bottom-[16px] sm:left-[calc(100%-104px)] sm:scale-[0.58] md:left-[calc(100%-140px)] md:scale-[0.8] lg:bottom-[34px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px))] lg:scale-[1.14] lg:[@media(min-height:840px)]:scale-[1.27] lg:[@media(min-height:900px)]:scale-[1.41]">
+      <div className="absolute bottom-[24px] left-[calc(100%-98px)] scale-[0.5] sm:bottom-[16px] sm:left-[calc(100%-104px)] sm:scale-[0.58] md:left-[calc(100%-140px)] md:scale-[0.8] lg:bottom-[34px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px))] lg:scale-[1.14] lg:[@media(min-height:840px)]:scale-[1.27] lg:[@media(min-height:900px)]:scale-[1.41]">
         <ChristmasNight active={active} />
       </div>
 

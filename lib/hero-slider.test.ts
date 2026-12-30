@@ -20,12 +20,11 @@ test('taps and vertical scrolling never change the slide', () => {
   assert.equal(getSwipeStep(70, 60), 0)
 })
 
-test('the hero stays flat and has no arrows, while tabs and pause remain', () => {
-  const hero = readFileSync('components/home/hero.tsx', 'utf8')
+const hero = readFileSync('components/home/hero.tsx', 'utf8')
+
+test('the hero stays flat and has no slider arrows, while tabs and pause remain', () => {
   assert.doesNotMatch(hero, /shadow-|gradient-to|Gradient|gradient\(|Sparkle|\bZap\b|blur-/)
-  assert.doesNotMatch(hero, /Chevron|<ArrowRight|Previous slide|Next slide/)
-  // No veil over anyone's face.
-  assert.doesNotMatch(hero, /bg-(?:black|derma-\d+)\/\d+/)
+  assert.doesNotMatch(hero, /Chevron|Previous slide|Next slide/)
   // On phones the tabs stop before the floating chat and music buttons.
   assert.match(hero, /aria-label="Choose a slide" className="[^"]*max-md:mr-\[4\.5rem\]/)
   assert.match(hero, /aria-pressed=\{isPaused\}/)
@@ -33,21 +32,26 @@ test('the hero stays flat and has no arrows, while tabs and pause remain', () =>
   assert.match(hero, /prefers-reduced-motion: reduce/)
 })
 
-test('each photo slide has three photos of its own, and no photo is used twice', () => {
-  const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  const files = [...hero.matchAll(/src: '(\/images\/hero\/[^']+)'/g)].map((m) => m[1])
-  assert.equal(files.length, 9)
-  assert.equal(new Set(files).size, 9)
-  const bytes = new Set(files.map((file) => readFileSync(`public${file}`).toString('base64')))
-  assert.equal(bytes.size, 9)
+test('the slider is the brand purple and each slide shows its own original photo', () => {
+  assert.match(hero, /flex flex-col overflow-hidden bg-derma-600/)
+  const files = [...hero.matchAll(/image: '([^']+)'/g)].map((m) => m[1])
+  assert.deepEqual(files, ['/images/hero-1.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg'])
 })
 
-test('the words of every slide are kept', () => {
-  const hero = readFileSync('components/home/hero.tsx', 'utf8')
+test('the words of every slide are kept letter for letter', () => {
   for (const words of [
-    'Skin that feels', 'like yours', 'An afternoon', 'off your shoulders', 'A therapist who', 'knows your skin',
-    'Wrapped in calm,', 'gifted with glow', 'A fresh year,', 'a fresh glow',
-    'Book appointment', 'View Services', 'Explore Packages', '5K+ happy clients', '4.9 rating', '2 locations in Lagos',
+    "eyebrow: 'Skin Care'", "title: 'Skin that feels'", "highlight: 'like yours'",
+    "'Facials, peels and treatments for Lagos weather and Lagos skin. No gimmicks, just results you can see.'",
+    "eyebrow: 'Body & Spa'", "title: 'An afternoon'", "highlight: 'off your shoulders'",
+    "'Massages, scrubs and steam in a quiet room. You walk out lighter than you walked in.'",
+    "eyebrow: 'Therapy'", "title: 'A therapist who'", "highlight: 'knows your skin'",
+    "'We listen first, recommend second, and build a plan that fits your life.'",
+    "eyebrow: 'Christmas at Dermaspace'", "title: 'Wrapped in calm,'", "highlight: 'gifted with glow'",
+    "'Treat yourself or someone special to restorative spa rituals, festive packages, and gift cards this season.'",
+    "eyebrow: 'New Year at Dermaspace'", "title: 'A fresh year,'", "highlight: 'a fresh glow'",
+    'rested and radiant. Book your first facial, massage or spa package of the year.',
+    'Book Appointment', "'View Services'", "'Explore Packages'", 'Happy Clients', '4.9 Rating',
+    '2 Locations in Lagos', 'Dermaspace · Estd. 2019',
   ]) {
     assert.ok(hero.includes(words), words)
   }

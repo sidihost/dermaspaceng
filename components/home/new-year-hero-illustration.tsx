@@ -203,13 +203,13 @@ export function NewYearHeroIllustration({ year, active = true }: NewYearHeroIllu
         <LagosNight active={active} />
       </div>
 
-      <Firework className="right-[170px] top-[272px] w-[84px] sm:right-[132px] sm:top-[96px] sm:w-[96px] md:right-[180px] md:w-[150px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+500px)] lg:top-[64px] lg:w-[210px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={0} active={active} />
+      <Firework className="right-[16px] top-[330px] w-[84px] min-[360px]:right-[112px] min-[360px]:top-[246px] sm:right-[132px] sm:top-[96px] sm:w-[96px] md:right-[180px] md:w-[150px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+500px)] lg:top-[64px] lg:w-[210px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={0} active={active} />
       <Firework className="hidden min-[360px]:block right-[8px] top-[276px] w-[60px] sm:right-[-20px] sm:top-[110px] sm:w-[90px] md:right-[-30px] md:top-[120px] md:w-[140px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+1012px)] lg:top-[116px] lg:w-[172px]" kind={1} tone="#E9D5FF" tip="#FFFFFF" delay={-1.7} active={active} />
       <Firework className="hidden lg:block lg:left-[calc(max(0px,50%-640px)+704px)] top-[178px] w-[104px]" kind={2} tone="#E9D5FF" tip="#FFFFFF" delay={-3.1} active={active} />
       <Firework className="hidden min-[1500px]:block left-[calc(50%+660px)] top-[36px] w-[230px]" kind={1} tone="#D8B4FE" tip="#FFFFFF" delay={-2.4} active={active} />
       <Firework className="hidden min-[1700px]:block left-[calc(50%-920px)] top-[120px] w-[190px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={-4.2} active={active} />
 
-      <div className="absolute max-sm:left-4 top-[356px] min-[360px]:max-sm:top-auto min-[360px]:max-sm:bottom-[128px] w-[150px] sm:w-[176px] sm:right-[42px] sm:top-[34px] sm:w-[176px] lg:right-auto lg:top-[30px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px)-116px)] lg:w-[232px]">
+      <div className="absolute max-sm:left-4 top-[356px] min-[360px]:max-sm:top-auto min-[360px]:max-sm:bottom-[128px] w-[150px] sm:w-[176px] sm:right-[42px] sm:top-[34px] lg:right-auto lg:top-[30px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px)-116px)] lg:w-[232px]">
         <YearInLights year={year} active={active} />
       </div>
     </div>
