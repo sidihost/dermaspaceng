@@ -33,6 +33,7 @@ import { BRAND_BUTTERFLY_PATHS } from '@/components/shared/brand-butterfly'
 import { BRANCH_COORDINATES } from '@/lib/branch-coordinates'
 import {
   getCameraOffset,
+  getLauncherBottom,
   getPanelInsets,
   getRoutePadding,
   isInComfortableView,
@@ -248,6 +249,8 @@ interface InteractiveMapProps {
   activeBranchId?: BranchId
   onSelectBranch?: (id: BranchId) => void
   height?: string
+  /** Full-page map only: takes the visitor to opening hours and contacts. */
+  onShowDetails?: () => void
 }
 
 // Haversine fallback if OSRM is unreachable — distance as the crow flies (km)
@@ -354,6 +357,7 @@ export default function InteractiveMap({
   activeBranchId = 'vi',
   onSelectBranch,
   height = '420px',
+  onShowDetails,
 }: InteractiveMapProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -419,18 +423,37 @@ export default function InteractiveMap({
   const [arrivedBranchId, setArrivedBranchId] = useState<BranchId | null>(null)
   const welcomedBranchesRef = useRef<Set<BranchId>>(new Set())
 
-  // Ephemeral "Use two fingers to move the map" toast — only used on the
-  // full-page variant when a touch user tries to single-finger drag.
-  const [showTwoFingerHint, setShowTwoFingerHint] = useState(false)
 
   // Compact embeds (every home-page usage) should NOT hijack touch scrolling.
   // When a user's finger lands on the map while scrolling, Leaflet's default
   // single-finger drag would pan the map and "swallow" the page scroll,
   // making the map content appear to lap/slide around inside its box instead
   // of scrolling the page. Full-page usage (/locations, height="100%") keeps
-  // the normal draggable behaviour — but on touch devices we still require
-  // two fingers to pan so vertical page scroll is never hijacked there either.
+  // the normal draggable behaviour, one finger included: there the map is the
+  // page, and the panel and header still scroll down to the branch details.
   const isCompact = height !== '100%'
+
+  // The chat button floats over the bottom right corner of the page. Lift it
+  // above the panel so it never covers the directions on a phone.
+  useEffect(() => {
+    const root = rootRef.current
+    const panel = panelRef.current
+    if (isCompact || !root || !panel) return
+    const page = document.documentElement
+    const place = () => {
+      const map = root.getBoundingClientRect()
+      const bottom = getLauncherBottom(getPanelInsets(map, panel.getBoundingClientRect()), map.height)
+      if (bottom === null) page.style.removeProperty('--ds-launcher-bottom')
+      else page.style.setProperty('--ds-launcher-bottom', `${bottom}px`)
+    }
+    const observer = new ResizeObserver(place)
+    observer.observe(root)
+    observer.observe(panel)
+    return () => {
+      observer.disconnect()
+      page.style.removeProperty('--ds-launcher-bottom')
+    }
+  }, [isCompact])
 
   // Keep internal currentBranch in sync with parent
   useEffect(() => {
@@ -620,89 +643,8 @@ export default function InteractiveMap({
 
     init()
 
-    // --------------------------------------------------------------------
-    // Two-finger-pan gate (full-page map, touch devices only).
-    //
-    // Even on the full-page /locations map, a single-finger touch should
-    // never steal the user's vertical page-scroll gesture. We follow the
-    // Google-Maps-embed convention: Leaflet's dragging is disabled by
-    // default and only enabled while two or more fingers are on the map.
-    // A quick hint toast flashes when the user tries to single-finger drag
-    // so the affordance is obvious the first time.
-    // --------------------------------------------------------------------
-    let cleanupTouch: (() => void) | null = null
-    const isTouchDevice =
-      typeof window !== 'undefined' &&
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0)
-
-    if (!isCompact && isTouchDevice && containerRef.current) {
-      const container = containerRef.current
-      let hintTimer: ReturnType<typeof setTimeout> | null = null
-
-      const handleTouchStart = (e: TouchEvent) => {
-        const map = mapRef.current
-        if (!map) return
-        if (e.touches.length >= 2) {
-          // Multi-touch: allow panning / pinch-zooming.
-          map.dragging.enable()
-          setFollowMode(false)
-          setShowTwoFingerHint(false)
-          if (hintTimer) {
-            clearTimeout(hintTimer)
-            hintTimer = null
-          }
-        }
-      }
-
-      const handleTouchMove = (e: TouchEvent) => {
-        const map = mapRef.current
-        if (!map) return
-        // Single-finger attempts to drag — flash the hint so the user knows
-        // to use two fingers. We DON'T preventDefault, so the browser still
-        // scrolls the page naturally.
-        if (e.touches.length === 1 && !map.dragging.enabled()) {
-          setShowTwoFingerHint(true)
-          if (hintTimer) clearTimeout(hintTimer)
-          hintTimer = setTimeout(() => setShowTwoFingerHint(false), 1400)
-        }
-      }
-
-      const handleTouchEnd = (e: TouchEvent) => {
-        const map = mapRef.current
-        if (!map) return
-        if (e.touches.length < 2) {
-          map.dragging.disable()
-        }
-      }
-
-      container.addEventListener('touchstart', handleTouchStart, { passive: true })
-      container.addEventListener('touchmove', handleTouchMove, { passive: true })
-      container.addEventListener('touchend', handleTouchEnd, { passive: true })
-      container.addEventListener('touchcancel', handleTouchEnd, { passive: true })
-
-      // Start in the "locked" state — dragging only turns on when the user
-      // puts a second finger down.
-      const waitForMap = () => {
-        if (mapRef.current) {
-          mapRef.current.dragging.disable()
-        } else if (!cancelled) {
-          setTimeout(waitForMap, 50)
-        }
-      }
-      waitForMap()
-
-      cleanupTouch = () => {
-        container.removeEventListener('touchstart', handleTouchStart)
-        container.removeEventListener('touchmove', handleTouchMove)
-        container.removeEventListener('touchend', handleTouchEnd)
-        container.removeEventListener('touchcancel', handleTouchEnd)
-        if (hintTimer) clearTimeout(hintTimer)
-      }
-    }
-
     return () => {
       cancelled = true
-      if (cleanupTouch) cleanupTouch()
       if (mapRef.current) {
         mapRef.current.remove()
         mapRef.current = null
@@ -1193,7 +1135,7 @@ export default function InteractiveMap({
           onClick={() => selectBranch(b.id)}
           aria-pressed={b.id === currentBranch}
           className={`whitespace-nowrap font-semibold transition-colors ${FOCUS_RING} ${
-            isCompact ? 'h-8 rounded-full px-3 text-[11px]' : 'h-10 flex-1 rounded-lg px-3 text-[13px]'
+            isCompact ? 'h-8 rounded-full px-3 text-[11px]' : 'h-9 flex-1 rounded-lg px-3 text-[13px]'
           } ${
             b.id === currentBranch
               ? 'bg-[#7B2D8E] text-white'
@@ -1225,7 +1167,7 @@ export default function InteractiveMap({
             className={`flex items-center justify-center rounded-lg font-semibold transition-colors disabled:cursor-wait ${FOCUS_RING} ${
               isCompact
                 ? 'h-8 gap-1.5 text-[11px]'
-                : 'h-[52px] flex-col gap-1 text-[11px]'
+                : 'h-11 flex-col gap-0.5 text-[11px]'
             } ${
               isActive
                 ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
@@ -1302,27 +1244,14 @@ export default function InteractiveMap({
         transform: 'translateZ(0)',
       }}
     >
-      {/* `touchAction: pan-y` keeps vertical page scroll working over the map;
-          the full-page map pans with two fingers (see the touch hook above). */}
+      {/* `pan-y` keeps the page scrolling over the small embeds. The full-page
+          map takes the touch itself, so one finger moves it. */}
       <div
         ref={containerRef}
         className="absolute inset-0 h-full w-full"
-        style={{ touchAction: 'pan-y' }}
+        style={{ touchAction: isCompact ? 'pan-y' : 'none' }}
         aria-label="Interactive map of Dermaspace locations"
       />
-
-      {!isCompact && (
-        <div
-          aria-hidden={!showTwoFingerHint}
-          className={`pointer-events-none absolute inset-x-0 top-1/4 z-[600] flex justify-center transition-opacity duration-200 ${
-            showTwoFingerHint ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <p className="rounded-full bg-[#5A1D6A] px-4 py-2 text-xs font-semibold text-white">
-            Use two fingers to move the map
-          </p>
-        </div>
-      )}
 
       {!mapReady && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#F8F5F4]">
@@ -1455,7 +1384,7 @@ export default function InteractiveMap({
         className={`pointer-events-none absolute z-[500] ${
           isCompact
             ? 'inset-x-3 bottom-3 @2xl:right-auto @2xl:w-[380px]'
-            : 'inset-x-0 bottom-0 @2xl:inset-x-auto @2xl:left-4 @2xl:top-4 @2xl:w-[368px]'
+            : 'ds-panel-dock inset-x-3 @2xl:inset-x-auto @2xl:left-4 @2xl:top-4 @2xl:w-[340px]'
         }`}
       >
         {attributionText('pointer-events-auto mb-1 ml-1 @2xl:hidden')}
@@ -1464,10 +1393,11 @@ export default function InteractiveMap({
           className={`pointer-events-auto border-gray-200 bg-white ${
             isCompact
               ? 'space-y-2 rounded-xl border p-2.5'
-              : 'ds-sheet space-y-3 rounded-t-2xl border-t p-4 @2xl:rounded-2xl @2xl:border'
+              : 'space-y-2.5 rounded-2xl border p-3 @2xl:space-y-3 @2xl:p-4'
           }`}
         >
-          {!isCompact && branchSwitch}
+          {/* On phones the pins still switch branch while a route is showing. */}
+          {!isCompact && <div className={route ? 'hidden @2xl:block' : ''}>{branchSwitch}</div>}
 
           {isCompact ? (
             routeSummary || (
@@ -1559,18 +1489,37 @@ export default function InteractiveMap({
               )}
             </>
           ) : (
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-lg font-bold leading-tight text-gray-900">
-                  Dermaspace {activeBranch.name}
-                </p>
-                <p className="mt-1 line-clamp-2 text-xs leading-snug text-gray-600">
-                  {activeBranch.address}
-                </p>
-                <p className="mt-2 hidden text-xs leading-relaxed text-gray-500 @2xl:block">
-                  {activeBranch.hours}
-                </p>
-              </div>
+            <div>
+              <p className="hidden text-lg font-bold leading-tight text-gray-900 @2xl:block">
+                Dermaspace {activeBranch.name}
+              </p>
+              <p className="line-clamp-2 px-1 text-xs leading-snug text-gray-600 @2xl:mt-1 @2xl:px-0">
+                {activeBranch.address}
+              </p>
+              <p className="mt-2 hidden text-xs leading-relaxed text-gray-500 @2xl:block">
+                {activeBranch.hours}
+              </p>
+            </div>
+          )}
+
+          {/* Phones pick how to travel once there is a route to compare. */}
+          {isCompact ? modeTabs : <div className={route ? '' : 'hidden @2xl:block'}>{modeTabs}</div>}
+
+          {!isCompact && !route && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleLocateAndRoute}
+                disabled={busy}
+                className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] text-sm font-semibold text-white transition-colors hover:bg-[#6B2278] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
+              >
+                {busy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Navigation className="h-4 w-4" />
+                )}
+                {locating ? 'Finding you…' : routing ? 'Building route…' : 'Get directions'}
+              </button>
               <a
                 href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
                 aria-label={`Call ${activeBranch.name}`}
@@ -1578,25 +1527,17 @@ export default function InteractiveMap({
               >
                 <Phone className="h-[18px] w-[18px]" />
               </a>
-            </div>
-          )}
-
-          {modeTabs}
-
-          {!isCompact && !route && (
-            <button
-              type="button"
-              onClick={handleLocateAndRoute}
-              disabled={busy}
-              className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] text-sm font-semibold text-white transition-colors hover:bg-[#6B2278] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
-            >
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Navigation className="h-4 w-4" />
+              {onShowDetails && (
+                <button
+                  type="button"
+                  onClick={onShowDetails}
+                  aria-label="Opening hours and contacts"
+                  className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] transition-colors hover:bg-[#7B2D8E]/20 ${FOCUS_RING}`}
+                >
+                  <Clock className="h-[18px] w-[18px]" />
+                </button>
               )}
-              {locating ? 'Finding you…' : routing ? 'Building route…' : 'Get directions'}
-            </button>
+            </div>
           )}
         </div>
       </div>
@@ -1900,9 +1841,15 @@ export default function InteractiveMap({
             transition: none;
           }
         }
-        /* Keep the sheet's button clear of the iPhone home indicator. */
-        .ds-sheet {
-          padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        /* The full-page map runs behind the phone navigation bar, so its card
+           floats just above the bar and the iPhone home indicator. */
+        .ds-panel-dock {
+          bottom: calc(5rem + max(1rem, env(safe-area-inset-bottom)));
+        }
+        @container (min-width: 42rem) {
+          .ds-panel-dock {
+            bottom: auto;
+          }
         }
         .leaflet-container {
           font-family: inherit;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { BRAND_BUTTERFLY_PATHS } from '../components/shared/brand-butterfly'
 import { BRANCH_COORDINATES } from '../lib/branch-coordinates'
-import { getCameraOffset, getPanelInsets, getRoutePadding, isInComfortableView } from '../lib/map-camera'
+import { getCameraOffset, getLauncherBottom, getPanelInsets, getRoutePadding, isInComfortableView } from '../lib/map-camera'
 import { VECTOR_MAP_ATTRIBUTION, getBranchMapStyle } from '../lib/map-style'
 
 const map = { top: 100, left: 0, width: 390, height: 560 }
@@ -77,4 +77,11 @@ test('pins carry the butterfly from the company logo', () => {
     assert.match(d, /^M[\d .]+(C[\d .]+)+Z$/)
     for (const n of d.match(/[\d.]+/g)!) assert.ok(Number(n) >= 0 && Number(n) <= 104, n)
   }
+})
+
+test('the chat button clears the phone panel and stays below the map controls', () => {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 }
+  assert.equal(getLauncherBottom({ ...none, left: 356 }, 700), null)
+  assert.equal(getLauncherBottom({ ...none, bottom: 250 }, 780), 266)
+  assert.equal(getLauncherBottom({ ...none, bottom: 560 }, 600), 380)
 })
