@@ -62,10 +62,20 @@ export function renderEmailFeatureRow(
       </tr>`
 }
 
+/** Outlook for Windows needs its button size up front, so estimate it from the visible text. */
+function outlookButtonSize(label: string): { width: number; height: number } {
+  const length = label.replace(/<[^>]+>/g, '').replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, 'x').length
+  const wanted = 72 + length * 9
+  const width = Math.min(480, Math.max(220, wanted))
+  return { width, height: 48 + 22 * (Math.ceil((wanted - 72) / (width - 72)) - 1) }
+}
+
 /**
- * The one email button: full width on phones, 320px on desktop, a plum lower edge so
- * it reads as pressable without a shadow, and a white arrow. `label` is trusted template
- * HTML, `href` must already be safe for an attribute.
+ * The one email button: a plum pill with the logo butterfly, set inside a fine lilac ring.
+ * It hugs its label on desktop and fills the column on phones. Outlook for Windows cannot
+ * round a table cell, so it gets the same pill as VML. The wrapper cell carries the spacing
+ * because Outlook ignores table margins. `label` is trusted template HTML, `href` must
+ * already be safe for an attribute.
  */
 export function renderEmailButton(
   href: string,
@@ -73,16 +83,29 @@ export function renderEmailButton(
   origin: string,
   opts: { secondary?: boolean; margin?: string } = {},
 ): string {
-  const edge = opts.secondary ? 'border: 2px solid #7B2D8E;' : 'border-bottom: 4px solid #4A1458;'
+  const ring = opts.secondary ? BANNER_COLOR : '#CDB0D9'
   const fill = opts.secondary ? '#ffffff' : BANNER_COLOR
   const ink = opts.secondary ? BANNER_COLOR : '#ffffff'
-  const arrow = opts.secondary
+  const mark = opts.secondary
     ? ''
-    : `<img src="${origin}/images/email/btn-arrow.png" alt="" width="24" height="24" style="display: inline-block; width: 24px; height: 24px; border: 0; vertical-align: middle; margin-left: 10px;" />`
-  return `<table role="presentation" class="ds-btn" width="320" cellspacing="0" cellpadding="0" style="width: 320px; max-width: 100%; margin: ${opts.margin ?? '0 0 24px'}; border-collapse: separate;">
+    : `<img src="${origin}/images/email/btn-butterfly.png" alt="" width="18" height="18" style="display: inline-block; width: 18px; height: 18px; border: 0; vertical-align: middle; margin-right: 10px;" />`
+  const text = 'font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: 0.2px;'
+  const outlook = outlookButtonSize(label)
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
       <tr>
-        <td align="center" bgcolor="${fill}" style="background-color: ${fill}; ${edge} border-radius: 14px;">
-          <a href="${href}" target="_blank" rel="noopener" style="display: block; padding: ${opts.secondary ? '13px 16px' : '14px 16px'}; font-size: 16px; line-height: 24px; font-weight: 700; color: ${ink}; text-decoration: none;"><span style="vertical-align: middle;">${label}</span>${arrow}</a>
+        <td style="padding: ${opts.margin ?? '0 0 24px'};">
+          <!--[if mso]>
+          <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:${outlook.height}px;width:${outlook.width}px;v-text-anchor:middle;" arcsize="50%" strokecolor="${BANNER_COLOR}" strokeweight="1px" fillcolor="${fill}"><w:anchorlock/><center style="color:${ink};font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:bold;">${label}</center></v:roundrect>
+          <![endif]-->
+          <!--[if !mso]><!-->
+          <table role="presentation" class="ds-btn" cellspacing="0" cellpadding="0" border="0" style="border-collapse: separate;">
+            <tr>
+              <td align="center" style="padding: ${opts.secondary ? 0 : 3}px; border: 1px solid ${ring}; border-radius: 28px;">
+                <a href="${href}" target="_blank" rel="noopener" style="display: block; min-width: ${opts.secondary ? 214 : 208}px; padding: ${opts.secondary ? '13px 24px' : '12px 24px'}; ${text} color: ${ink}; text-align: center; text-decoration: none; background-color: ${fill}; border-radius: 26px;">${mark}<span style="vertical-align: middle;">${label}</span></a>
+              </td>
+            </tr>
+          </table>
+          <!--<![endif]-->
         </td>
       </tr>
     </table>`

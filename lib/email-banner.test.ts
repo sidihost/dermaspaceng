@@ -66,8 +66,38 @@ test('every email button is the shared one and there are no badge pills', () => 
   const src = readFileSync('lib/email.ts', 'utf8') + readFileSync('lib/wallet-emails.ts', 'utf8')
   assert.doesNotMatch(src, /<a href="[^"]*" style="[^"]*background-color/)
   assert.doesNotMatch(src, /eyebrow:|border-radius: ?(?:999|20)px;[^"]*font-size: ?[1-9]/)
-  const button = renderEmailButton('https://example.com', 'Go', ORIGIN)
-  assert.match(button, /btn-arrow\.png/)
-  assert.ok(existsSync('public/images/email/btn-arrow.png'))
-  assert.doesNotMatch(renderEmailButton('https://example.com', 'Go', ORIGIN, { secondary: true }), /btn-arrow/)
+})
+
+/** What Outlook for Windows draws, and what every other mail app draws. */
+function buttonViews(html: string) {
+  return {
+    outlook: html.match(/<!--\[if mso\]>([\s\S]*?)<!\[endif\]-->/)![1],
+    others: html.replace(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/g, ''),
+  }
+}
+
+test('the button is a flat butterfly pill with the same link and label in Outlook', () => {
+  const href = 'https://example.com/a?b=1&amp;c=2'
+  const html = renderEmailButton(href, 'Book &amp; relax', ORIGIN)
+  for (const view of Object.values(buttonViews(html))) {
+    assert.equal(view.split(`href="${href}"`).length, 2)
+    assert.ok(view.includes('Book &amp; relax'))
+    assert.ok(view.includes('#7B2D8E'))
+  }
+  assert.match(buttonViews(html).others, /btn-butterfly\.png/)
+  assert.ok(existsSync('public/images/email/btn-butterfly.png'))
+  assert.doesNotMatch(html, /gradient|box-shadow|<svg|border-bottom/i)
+  assert.doesNotMatch(renderEmailButton(href, 'Go', ORIGIN, { secondary: true }), /btn-butterfly/)
+})
+
+test('the Outlook button grows with a long label but never past the column', () => {
+  const size = (label: string) => {
+    const [, height, width] = buttonViews(renderEmailButton('https://example.com', label, ORIGIN)).outlook.match(/height:(\d+)px;width:(\d+)px/)!
+    return { height: Number(height), width: Number(width) }
+  }
+  assert.deepEqual(size('Go'), { height: 48, width: 220 })
+  assert.deepEqual(size('&amp;&amp;'), size('&&'))
+  const long = size('Book your first hydrating facial and full body massage of 2027 &amp; save')
+  assert.equal(long.width, 480)
+  assert.ok(long.height > 48)
 })

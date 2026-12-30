@@ -176,7 +176,7 @@ export function getEmailTemplate(
   //     blank gutters
   return `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -185,6 +185,7 @@ export function getEmailTemplate(
   <meta name="supported-color-schemes" content="light" />
   <title>${escapeHtml(resolvedTitle)}</title>
   <!--[if mso]>
+  <xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
   <style type="text/css">
     table { border-collapse: collapse; }
   </style>
@@ -227,6 +228,8 @@ export function getEmailTemplate(
         <!-- Single column shell. No background card, no rounded
              corners, no border — the email lives directly on the
              white body so it reads as a plain branded document. -->
+        <!-- Outlook for Windows ignores max-width, so it gets a fixed 640px frame. -->
+        <!--[if mso]><table role="presentation" align="center" width="640" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
         <table role="presentation" width="640" cellspacing="0" cellpadding="0" class="ds-shell" style="max-width: 640px; width: 100%; background-color: #ffffff;">
 
           <!-- Header: a single centered logo, full stop.
@@ -267,6 +270,7 @@ export function getEmailTemplate(
           ${renderEmailFooter(PUBLIC_ORIGIN)}
 
         </table>
+        <!--[if mso]></td></tr></table><![endif]-->
       </td>
     </tr>
   </table>
@@ -617,7 +621,7 @@ export async function sendConsultationConfirmation(data: {
     ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
-        <td style="text-align: center;">
+        <td>
           ${renderEmailButton(data.dashboardUrl, 'View in Dashboard', PUBLIC_ORIGIN, { margin: '0' })}
           <p style="margin: 12px 0 0; font-size: 12px; color: #888;">Your consultation and personalised AI skin analysis are saved in your dashboard.</p>
         </td>
@@ -628,7 +632,7 @@ export async function sendConsultationConfirmation(data: {
     ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
-        <td style="text-align: center;">
+        <td>
           ${renderEmailButton(data.trackUrl, 'Track your consultation', PUBLIC_ORIGIN, { margin: '0' })}
           <p style="margin: 12px 0 0; font-size: 12px; color: #888;">Your personalised AI skin analysis is ready on this private link.</p>
         </td>
