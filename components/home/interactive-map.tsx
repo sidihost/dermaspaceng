@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  MapPin,
   Navigation,
   Clock,
   Car,
@@ -19,7 +18,6 @@ import {
   RotateCcw,
   Flag,
   Crosshair,
-  List,
   ChevronDown,
   ChevronUp,
   Plus,
@@ -29,7 +27,15 @@ import {
 // Leaflet's base stylesheet — static import so Next.js bundles it at build time.
 // The Leaflet JS itself is dynamic-imported below to keep the initial bundle slim.
 import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAuth } from '@/hooks/use-auth'
+import { BRANCH_COORDINATES } from '@/lib/branch-coordinates'
+import {
+  getCameraOffset,
+  getPanelInsets,
+  getRoutePadding,
+  isInComfortableView,
+} from '@/lib/map-camera'
 import { getFallbackTileLayerConfig, type MapTileLayerConfig } from '@/lib/map-tiles'
 
 // Escape user-supplied strings before they go into the marker's innerHTML.
@@ -109,8 +115,7 @@ export const BRANCHES: Branch[] = [
     phone: '+234 906 183 6625',
     whatsapp: '+2349061836625',
     hours: 'Sun & Mon: 1pm – 7pm · Tue – Thu: 10am – 7pm · Fri & Sat: 10am – 10pm',
-    lat: 6.4302,
-    lng: 3.4217,
+    ...BRANCH_COORDINATES.vi,
   },
   {
     id: 'ikoyi',
@@ -119,14 +124,15 @@ export const BRANCHES: Branch[] = [
     phone: '+234 901 313 4945',
     whatsapp: '+2349013134945',
     hours: 'Tue – Thu: 10am – 7pm · Fri & Sat: 10am – 10pm (Closed Sun & Mon)',
-    // Approximate coordinates for Dolphin Extension Estate (off Lugard Ave,
-    // northern Ikoyi peninsula by Five Cowries Creek). Replace with the
-    // precise rooftop GPS once we have it; OSRM directions still snap to
-    // the nearest road network so the route is correct meanwhile.
-    lat: 6.4528,
-    lng: 3.4289,
+    ...BRANCH_COORDINATES.ikoyi,
   },
 ]
+
+// Close enough to show the branch's own street, its name and its neighbours.
+const BRANCH_ZOOM = 16
+
+const FOCUS_RING =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]'
 
 type LatLng = { lat: number; lng: number }
 
@@ -197,7 +203,7 @@ const MODES: Record<TravelMode, ModeConfig> = {
     icon: Bike,
     durationFactor: 1,
     fallbackKmh: 15,
-    dashArray: '2,6',
+    dashArray: '1,11',
   },
   walk: {
     id: 'walk',
@@ -207,7 +213,7 @@ const MODES: Record<TravelMode, ModeConfig> = {
     icon: Footprints,
     durationFactor: 1,
     fallbackKmh: 5,
-    dashArray: '2,6',
+    dashArray: '1,11',
   },
 }
 
@@ -348,7 +354,9 @@ export default function InteractiveMap({
   onSelectBranch,
   height = '420px',
 }: InteractiveMapProps) {
+  const rootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   // We store Leaflet itself + the map instance + marker/route references in
   // refs to avoid re-renders when they change.
   const mapRef = useRef<import('leaflet').Map | null>(null)
@@ -373,7 +381,13 @@ export default function InteractiveMap({
   // legible against any tile colour (roads, parks, water).
   const routeCasingRef = useRef<import('leaflet').Polyline | null>(null)
 
+  // Counts route requests so a slow reply never replaces a newer choice.
+  const routeRequestRef = useRef(0)
+  // Following waits until the route overview has finished animating.
+  const overviewUntilRef = useRef(0)
+
   const [mapReady, setMapReady] = useState(false)
+  const [attribution, setAttribution] = useState('')
   const [userLocation, setUserLocation] = useState<LatLng | null>(null)
   const [userHeading, setUserHeading] = useState<number | null>(null)
   const [locating, setLocating] = useState(false)
@@ -443,7 +457,9 @@ export default function InteractiveMap({
 
       const map = L.map(containerRef.current, {
         center: [initialActive.lat, initialActive.lng],
-        zoom: 14,
+        zoom: BRANCH_ZOOM,
+        minZoom: 9,
+        maxZoom: 19,
         zoomControl: false,
         attributionControl: false,
         // Subtle inertia for the premium feel
@@ -463,83 +479,127 @@ export default function InteractiveMap({
       })
       mapRef.current = map
 
-      // Resolve tiles via our runtime config endpoint so CARTO keys
-      // that return "API KEY REQUIRED" wm-* watermarks (or keys set
-      // only at runtime) automatically fall back to clean OSM / Esri
-      // World Street Map tiles instead of rendering watermark tiles.
-      let primaryConfig: MapTileLayerConfig = getFallbackTileLayerConfig('osm')
-      let backupConfig: MapTileLayerConfig = getFallbackTileLayerConfig('esri')
-      try {
-        const tileRes = await fetch('/api/map/tile-config', {
-          cache: 'no-store',
-          signal: AbortSignal.timeout(3000),
-        })
-        if (tileRes.ok) {
-          const data = (await tileRes.json()) as {
-            primary?: MapTileLayerConfig
-            backup?: MapTileLayerConfig
+      // Image tiles: only used when the drawn map cannot run. The endpoint
+      // checks any CARTO key first, so watermark tiles never show.
+      const showImageTiles = async () => {
+        let primaryConfig: MapTileLayerConfig = getFallbackTileLayerConfig('osm')
+        let backupConfig: MapTileLayerConfig = getFallbackTileLayerConfig('esri')
+        try {
+          const tileRes = await fetch('/api/map/tile-config', {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(3000),
+          })
+          if (tileRes.ok) {
+            const data = (await tileRes.json()) as {
+              primary?: MapTileLayerConfig
+              backup?: MapTileLayerConfig
+            }
+            if (data?.primary?.url) primaryConfig = data.primary
+            if (data?.backup?.url) backupConfig = data.backup
           }
-          if (data?.primary?.url) primaryConfig = data.primary
-          if (data?.backup?.url) backupConfig = data.backup
+        } catch {
+          // Network timeout on config probe — continue with OSM + Esri backup.
         }
-      } catch {
-        // Network timeout on config probe — continue with OSM + Esri backup.
+        if (cancelled || mapRef.current !== map) return
+
+        const addTileLayer = (cfg: MapTileLayerConfig) => {
+          setAttribution(cfg.attribution)
+          return L.tileLayer(cfg.url, {
+            ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
+            maxZoom: cfg.maxZoom,
+            className: 'ds-image-tiles',
+          }).addTo(map)
+        }
+
+        const primaryLayer = addTileLayer(primaryConfig)
+        if (primaryConfig.url === backupConfig.url) return
+        let loaded = 0
+        let failed = 0
+        let switched = false
+        primaryLayer.on('tileload', () => {
+          loaded += 1
+        })
+        primaryLayer.on('tileerror', () => {
+          failed += 1
+          if (switched || loaded > 0 || failed < 2 || mapRef.current !== map) return
+          switched = true
+          map.removeLayer(primaryLayer)
+          addTileLayer(backupConfig)
+        })
       }
-      if (cancelled || !mapRef.current) return
 
-      const createTileLayer = (cfg: MapTileLayerConfig) =>
-        L.tileLayer(cfg.url, {
-          ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
-          maxZoom: cfg.maxZoom,
-          attribution: cfg.attribution,
+      // The Dermaspace map itself. Resolves false when it cannot be drawn
+      // here: no WebGL, or the map data did not arrive in time.
+      const showBrandMap = async (): Promise<boolean> => {
+        const canvas = document.createElement('canvas')
+        const probe = canvas.getContext('webgl2') || canvas.getContext('webgl')
+        if (!probe) return false
+        probe.getExtension('WEBGL_lose_context')?.loseContext()
+
+        const [{ maplibreGL }, { getBranchMapStyle, VECTOR_MAP_ATTRIBUTION }] = await Promise.all([
+          import('@maplibre/maplibre-gl-leaflet'),
+          import('@/lib/map-style'),
+        ])
+        if (cancelled || mapRef.current !== map) return true
+
+        const layer = maplibreGL({
+          style: getBranchMapStyle(),
+          interactive: false,
+          attributionControl: false,
         })
-
-      let activeLayer = createTileLayer(primaryConfig).addTo(map)
-      let tileLoadedCount = 0
-      let tileErrorCount = 0
-      let switchedToBackup = false
-
-      const attachLayerListeners = (layer: import('leaflet').TileLayer, canFallback: boolean) => {
-        layer.on('tileload', () => {
-          tileLoadedCount += 1
-        })
-        if (!canFallback) return
-        layer.on('tileerror', () => {
-          tileErrorCount += 1
-          if (!switchedToBackup && tileLoadedCount === 0 && tileErrorCount >= 2 && mapRef.current) {
-            switchedToBackup = true
-            mapRef.current.removeLayer(activeLayer)
-            activeLayer = createTileLayer(backupConfig).addTo(mapRef.current)
-            attachLayerListeners(activeLayer, false)
+        try {
+          layer.addTo(map)
+          const gl = layer.getMaplibreMap()
+          const drawn = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), 8000)
+            const settle = (ok: boolean) => {
+              clearTimeout(timer)
+              resolve(ok)
+            }
+            gl.once('load', () => settle(true))
+            gl.on('error', (e) => {
+              // One missing tile is fine; a missing map index is not.
+              if ('sourceId' in e && !('tile' in e)) settle(false)
+            })
+          })
+          if (cancelled || mapRef.current !== map) return true
+          if (drawn) {
+            setAttribution(VECTOR_MAP_ATTRIBUTION)
+            return true
           }
-        })
+        } catch {
+          if (cancelled || mapRef.current !== map) return true
+          // Drawing failed half way: give Leaflet something safe to tear down.
+          const partial = layer as unknown as { _glMap?: { remove: () => void } | null }
+          partial._glMap ??= { remove: () => {} }
+        }
+        map.removeLayer(layer)
+        return false
       }
-      attachLayerListeners(activeLayer, primaryConfig.url !== backupConfig.url)
 
-      // NOTE: we deliberately do NOT add Leaflet's default zoom control on
-      // the full-page map — it's a stack of tiny square buttons that
-      // doesn't match the app-native look we're going for. We render our
-      // own round FAB column (see bottom-right of the return tree) that
-      // pairs zoom +/- with "my location" exactly like Google Maps / Uber.
-      L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map)
+      showBrandMap()
+        .catch(() => false)
+        .then((drawn) => (drawn || cancelled ? undefined : showImageTiles()))
 
-      // Branch markers — custom HTML with pulsing halo, matches brand purple
       for (const branch of BRANCHES) {
         const icon = L.divIcon({
           className: 'dermaspace-marker',
           html: `
-            <div class="ds-marker-root" aria-label="${branch.name}">
+            <div class="ds-marker-root${branch.id === activeBranchId ? ' is-active' : ''}">
               <span class="ds-marker-pulse"></span>
-              <span class="ds-marker-pin">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                  <circle cx="12" cy="10" r="3"/>
-                </svg>
-              </span>
+              <svg class="ds-marker-pin" viewBox="0 0 48 58" aria-hidden="true">
+                <path class="ds-marker-shape" d="M24 56C19 47 4 38 4 23a20 20 0 0 1 40 0c0 15-15 24-20 33z"/>
+                <g class="ds-marker-flower">
+                  <path d="M24 11c4 4 5.500 8 5.500 11.500S27.500 30 24 32c-3.500-2-5.500-6-5.500-9.500S20 15 24 11z"/>
+                  <path d="M12.500 18.500c2.300.2 3.900.9 5 1.900-.5 4.600 1.300 8.900 4.500 11.800-5.700-.6-9.500-5.600-9.500-13.700z"/>
+                  <path d="M35.500 18.500c-2.300.2-3.900.9-5 1.900.5 4.600-1.300 8.900-4.500 11.800 5.700-.6 9.500-5.600 9.500-13.700z"/>
+                </g>
+              </svg>
+              <span class="ds-marker-label">${branch.name}</span>
             </div>
           `,
-          iconSize: [40, 52],
-          iconAnchor: [20, 52],
+          iconSize: [48, 58],
+          iconAnchor: [24, 56],
         })
 
         const marker = L.marker([branch.lat, branch.lng], { icon, title: branch.name })
@@ -551,25 +611,12 @@ export default function InteractiveMap({
         branchMarkersRef.current[branch.id] = marker
       }
 
-      // Animated zoom-in for a smooth opening. We defer this to the next
-      // frame and call invalidateSize() first so Leaflet has a measured
-      // container — without this guard, flyTo's animation can run against
-      // a 0×0 map and crash with "Invalid LatLng object: (NaN, NaN)".
-      const active = BRANCHES.find((b) => b.id === activeBranchId) || BRANCHES[0]
+      // Leaflet needs a measured container before the camera can move.
       requestAnimationFrame(() => {
-        if (cancelled || !mapRef.current) return
-        const m = mapRef.current
-        m.invalidateSize()
-        const size = m.getSize()
-        if (size.x > 0 && size.y > 0) {
-          m.flyTo([active.lat, active.lng], 15, { duration: 1.2 })
-        } else {
-          // Container still has no size (e.g. hidden tab) — just snap.
-          m.setView([active.lat, active.lng], 15)
-        }
+        if (cancelled || mapRef.current !== map) return
+        map.invalidateSize()
+        setMapReady(true)
       })
-
-      setMapReady(true)
     }
 
     init()
@@ -599,6 +646,7 @@ export default function InteractiveMap({
         if (e.touches.length >= 2) {
           // Multi-touch: allow panning / pinch-zooming.
           map.dragging.enable()
+          setFollowMode(false)
           setShowTwoFingerHint(false)
           if (hintTimer) {
             clearTimeout(hintTimer)
@@ -664,6 +712,7 @@ export default function InteractiveMap({
       branchMarkersRef.current = { vi: null, ikoyi: null }
       userMarkerRef.current = null
       routeLineRef.current = null
+      routeCasingRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -673,12 +722,29 @@ export default function InteractiveMap({
   // or before layout has settled) produces "Invalid LatLng object:
   // (NaN, NaN)" because unproject() divides by the container size — so
   // we always size-check first and fall back to a non-animated setView.
+  // Measured when the camera moves, so it follows whatever the panel shows.
+  const measureInsets = () => {
+    const root = rootRef.current?.getBoundingClientRect()
+    const none = { top: 0, right: 0, bottom: 0, left: 0 }
+    if (!root) return none
+    const panel = panelRef.current?.getBoundingClientRect() ?? null
+    return getPanelInsets(root, panel, isCompact ? 48 : 0)
+  }
+
+  // The camera centre that puts a point in the middle of the uncovered map.
+  const visibleCentre = (latlng: [number, number], zoom: number): [number, number] => {
+    const m = mapRef.current
+    if (!m) return latlng
+    const centre = m.unproject(m.project(latlng, zoom).add(getCameraOffset(measureInsets())), zoom)
+    return [centre.lat, centre.lng]
+  }
+
   const safeFlyTo = (latlng: [number, number], zoom: number, duration = 1) => {
     const m = mapRef.current
     if (!m) return
     const size = m.getSize()
     if (size.x > 0 && size.y > 0) {
-      m.flyTo(latlng, zoom, { duration })
+      m.flyTo(visibleCentre(latlng, zoom), zoom, { duration })
     } else {
       m.setView(latlng, zoom)
     }
@@ -689,7 +755,7 @@ export default function InteractiveMap({
     if (!mapReady || !mapRef.current) return
     const branch = BRANCHES.find((b) => b.id === currentBranch)
     if (!branch) return
-    safeFlyTo([branch.lat, branch.lng], 15.5, 1)
+    safeFlyTo([branch.lat, branch.lng], BRANCH_ZOOM, 1)
 
     // Swap classes on markers so the active one stands out
     for (const b of BRANCHES) {
@@ -699,6 +765,7 @@ export default function InteractiveMap({
         const root = el.querySelector('.ds-marker-root') as HTMLElement | null
         if (root) root.classList.toggle('is-active', b.id === currentBranch)
       }
+      m?.setZIndexOffset(b.id === currentBranch ? 1000 : 0)
     }
   }, [currentBranch, mapReady])
 
@@ -801,13 +868,14 @@ export default function InteractiveMap({
     if (!userLocation || !mapRef.current || !userMarkerRef.current) return
     userMarkerRef.current.setLatLng([userLocation.lat, userLocation.lng])
 
-    if (followMode) {
-      // panTo feels smoother than flyTo on rapid GPS updates because it
-      // doesn't reset zoom or queue long animations.
-      mapRef.current.panTo([userLocation.lat, userLocation.lng], {
-        animate: true,
-        duration: 0.5,
-      })
+    if (followMode && Date.now() > overviewUntilRef.current) {
+      // Leave the route overview alone while the dot is comfortably in view;
+      // once it nears an edge or the panel, slide the map to bring it back.
+      const map = mapRef.current
+      const dot: [number, number] = [userLocation.lat, userLocation.lng]
+      if (!isInComfortableView(map.latLngToContainerPoint(dot), measureInsets(), map.getSize())) {
+        map.panTo(visibleCentre(dot, map.getZoom()), { animate: true, duration: 0.5 })
+      }
     }
 
     // Advance the active step based on proximity to each step start.
@@ -851,22 +919,21 @@ export default function InteractiveMap({
     arrow.style.transform = `rotate(${userHeading}deg)`
   }, [userHeading])
 
-  // Any manual drag/zoom = the user took control, so we stop following.
+  // Any manual drag or zoom means the user took control, so we stop following.
   // This mirrors Google Maps, where pressing "my location" re-engages
   // follow mode via `recenterOnUser`.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const handleUserInteraction = () => {
-      if (followMode) setFollowMode(false)
-    }
-    map.on('dragstart', handleUserInteraction)
-    map.on('zoomstart', handleUserInteraction)
+    // Listed by gesture rather than Leaflet's `zoomstart`, which also fires
+    // when we fit a route ourselves and used to cancel following straight away.
+    const stopFollowing = () => setFollowMode(false)
+    const gestures = 'dragstart dblclick boxzoomstart keydown'
+    map.on(gestures, stopFollowing)
     return () => {
-      map.off('dragstart', handleUserInteraction)
-      map.off('zoomstart', handleUserInteraction)
+      map.off(gestures, stopFollowing)
     }
-  }, [followMode, mapReady])
+  }, [mapReady])
 
   // Stop watching when the component unmounts — critical on mobile so
   // we don't keep the GPS radio hot after the user leaves the page.
@@ -903,6 +970,7 @@ export default function InteractiveMap({
     if (!branch) return
 
     const cfg = MODES[mode]
+    const request = ++routeRequestRef.current
     setRouting(true)
 
     // Drop/update a user-location dot. We use a custom divIcon instead of a
@@ -943,15 +1011,21 @@ export default function InteractiveMap({
       const res = await fetch(url)
       if (!res.ok) throw new Error('Route fetch failed')
       const data = await res.json()
+      if (request !== routeRequestRef.current || mapRef.current !== map) return
       const leg = data?.routes?.[0]
       if (!leg) throw new Error('No route returned')
       const coords: [number, number][] = leg.geometry.coordinates.map(
         (c: [number, number]) => [c[1], c[0]]
       )
       const distanceKm = leg.distance / 1000
-      // Apply per-mode duration factor (e.g. motorcycles are faster than cars
-      // on the same road in Lagos because they filter through traffic).
-      const durationMin = (leg.duration / 60) * cfg.durationFactor
+      // The public router times every profile as a car, so walking and cycling
+      // come from their usual speed. Motorcycles filter through Lagos traffic.
+      const drivingMin = leg.duration / 60
+      const durationMin =
+        cfg.osrm === 'driving'
+          ? drivingMin * cfg.durationFactor
+          : (distanceKm / cfg.fallbackKmh) * 60
+      const stepTimeFactor = drivingMin > 0 ? durationMin / drivingMin : 1
 
       // Flatten OSRM's nested legs[].steps[] into our RouteStep[].
       type OsrmStep = {
@@ -970,7 +1044,7 @@ export default function InteractiveMap({
           steps.push({
             instruction: osrmStepToText(s, branch.name),
             distanceM: s.distance,
-            durationS: s.duration,
+            durationS: s.duration * stepTimeFactor,
             maneuver: s.maneuver.type,
             modifier: s.maneuver.modifier,
             name: s.name,
@@ -1010,12 +1084,10 @@ export default function InteractiveMap({
         className: 'ds-route-line',
       }).addTo(map)
 
-      // Fit map to the full route with generous padding
-      map.fitBounds(routeLineRef.current.getBounds(), { padding: [60, 60], maxZoom: 15 })
-
       setRoute({ distanceKm, durationMin, coords, steps })
       setActiveStepIndex(0)
     } catch {
+      if (request !== routeRequestRef.current || mapRef.current !== map) return
       // Fallback: crow-flies estimate using the mode's fallback speed
       const km = haversine(user, { lat: branch.lat, lng: branch.lng }) * 1.3
       const durationMin = ((km / cfg.fallbackKmh) * 60) * cfg.durationFactor
@@ -1040,15 +1112,30 @@ export default function InteractiveMap({
           className: 'ds-route-line',
         }
       ).addTo(map)
-      map.fitBounds(routeLineRef.current.getBounds(), { padding: [60, 60], maxZoom: 15 })
       setRoute({ distanceKm: km, durationMin, coords: [], steps: [] })
       setActiveStepIndex(0)
     } finally {
-      setRouting(false)
+      if (request === routeRequestRef.current) setRouting(false)
     }
   }
 
+  // Fit the whole route into the uncovered map once the panel has its route
+  // layout, so the sheet never hides part of it.
+  useEffect(() => {
+    const map = mapRef.current
+    const line = routeLineRef.current
+    if (!route || !map || !line) return
+    overviewUntilRef.current = Date.now() + 1000
+    map.fitBounds(line.getBounds(), {
+      ...getRoutePadding(measureInsets(), map.getSize()),
+      maxZoom: 16,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route])
+
   const clearRoute = () => {
+    routeRequestRef.current += 1
+    setRouting(false)
     if (routeLineRef.current) {
       routeLineRef.current.remove()
       routeLineRef.current = null
@@ -1073,197 +1160,234 @@ export default function InteractiveMap({
     // Return focus to the current branch
     const branch = BRANCHES.find((b) => b.id === currentBranch)
     if (branch && mapRef.current) {
-      safeFlyTo([branch.lat, branch.lng], 15.5, 1)
+      safeFlyTo([branch.lat, branch.lng], BRANCH_ZOOM, 1)
     }
   }
 
   const activeBranch = BRANCHES.find((b) => b.id === currentBranch) || BRANCHES[0]
+  const busy = locating || routing
 
-  return (
-    // When `height="100%"` we drop the rounded corners + ring so the map
-    // can sit flush inside a full-page layout (e.g. our /locations page).
-    // For any fixed height value we keep the card-style chrome that fits
-    // nicely inside a home-page section.
+  const zoomBy = (steps: number) => {
+    setFollowMode(false)
+    mapRef.current?.zoomIn(steps)
+  }
+
+  const selectBranch = (id: BranchId) => {
+    setCurrentBranch(id)
+    onSelectBranch?.(id)
+  }
+
+  const branchSwitch = (
     <div
+      role="group"
+      aria-label="Choose a branch"
       className={
-        height === '100%'
-          ? 'relative w-full h-full overflow-hidden bg-gray-50'
-          : 'relative w-full rounded-2xl overflow-hidden ring-1 ring-gray-200 bg-gray-50'
-      }
-      // `isolation` + `translateZ(0)` force the container onto its own GPU
-      // compositing layer. Without this, iOS Safari / mobile Chrome fail to
-      // clip Leaflet's absolutely-positioned tile panes to the rounded
-      // corners during momentum scroll, so the map tiles visibly "escape"
-      // past the card edges while the user is scrolling the page.
-      style={
-        height === '100%'
-          ? { isolation: 'isolate', transform: 'translateZ(0)' }
-          : { height, isolation: 'isolate', transform: 'translateZ(0)' }
+        isCompact
+          ? 'inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white p-1'
+          : 'flex items-center gap-1 rounded-xl bg-derma-50 p-1'
       }
     >
-      {/* Map canvas.
-          We set `touchAction: pan-y` on both variants so vertical page-scroll
-          gestures are never swallowed by the map. On the compact embed the
-          map is fully non-interactive; on the full-page variant we gate
-          multi-touch panning through the two-finger-pan hook above (which
-          toggles dragging on when a second finger lands). */}
+      {BRANCHES.map((b) => (
+        <button
+          key={b.id}
+          type="button"
+          onClick={() => selectBranch(b.id)}
+          aria-pressed={b.id === currentBranch}
+          className={`whitespace-nowrap font-semibold transition-colors ${FOCUS_RING} ${
+            isCompact ? 'h-8 rounded-full px-3 text-[11px]' : 'h-10 flex-1 rounded-lg px-3 text-[13px]'
+          } ${
+            b.id === currentBranch
+              ? 'bg-[#7B2D8E] text-white'
+              : 'text-gray-600 hover:text-[#7B2D8E]'
+          }`}
+        >
+          {b.name}
+        </button>
+      ))}
+    </div>
+  )
+
+  // Changing the mode re-routes straight away once we know where the user is.
+  const modeTabs = (
+    <div role="tablist" aria-label="Travel mode" className="grid grid-cols-4 gap-1.5">
+      {MODE_ORDER.map((m) => {
+        const cfg = MODES[m]
+        const Icon = cfg.icon
+        const isActive = travelMode === m
+        return (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            aria-label={cfg.label}
+            onClick={() => setTravelMode(m)}
+            disabled={routing}
+            className={`flex items-center justify-center rounded-lg font-semibold transition-colors disabled:cursor-wait ${FOCUS_RING} ${
+              isCompact
+                ? 'h-8 gap-1.5 text-[11px]'
+                : 'h-[52px] flex-col gap-1 text-[11px]'
+            } ${
+              isActive
+                ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
+                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+            }`}
+          >
+            <Icon className={isCompact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} aria-hidden="true" />
+            {!isCompact && <span>{cfg.label}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const routeSummary = route && (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1" aria-live="polite">
+        <p className="flex items-baseline gap-2 tabular-nums">
+          <span className={`font-bold leading-none text-gray-900 ${isCompact ? 'text-lg' : 'text-2xl'}`}>
+            {Math.max(1, Math.round(route.durationMin))} min
+          </span>
+          <span className="text-xs font-medium text-gray-500">{route.distanceKm.toFixed(1)} km</span>
+          {routing && <Loader2 className="h-3.5 w-3.5 animate-spin self-center text-[#7B2D8E]" />}
+        </p>
+        <p className="mt-1 truncate text-xs text-gray-500">
+          {route.steps.length === 0 ? 'Estimate to' : 'To'} {activeBranch.name}
+        </p>
+      </div>
+      <a
+        href={`https://www.google.com/maps/dir/?api=1&destination=${activeBranch.lat},${activeBranch.lng}&travelmode=${MODES[travelMode].googleMode}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Open in Google Maps"
+        className={`inline-flex h-10 flex-shrink-0 items-center gap-1.5 rounded-full bg-[#7B2D8E] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#6B2278] ${FOCUS_RING}`}
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        Maps
+      </a>
+      <button
+        type="button"
+        onClick={clearRoute}
+        aria-label="Exit directions"
+        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-700 transition-colors hover:bg-gray-200 ${FOCUS_RING}`}
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  )
+
+  const currentStep = route?.steps[Math.min(activeStepIndex, route.steps.length - 1)]
+
+  const attributionText = (className: string) =>
+    attribution ? (
+      <p
+        className={`ds-attribution w-fit rounded bg-white/85 px-1.5 py-0.5 text-[9px] leading-tight text-gray-600 ${className}`}
+        // Our own constant or our tile-config endpoint, never user input.
+        dangerouslySetInnerHTML={{ __html: attribution }}
+      />
+    ) : null
+
+  return (
+    // `@container` lets the controls adapt to the map's own width, because the
+    // same component sits full-width on /locations and in a narrow chat panel.
+    // `isolation` + `translateZ(0)` keep iOS Safari clipping the map to its
+    // rounded corners during momentum scroll.
+    <div
+      ref={rootRef}
+      className={`@container relative w-full overflow-hidden bg-[#F8F5F4] ${
+        isCompact ? 'rounded-2xl border border-gray-200' : 'h-full'
+      }`}
+      style={{
+        ...(isCompact ? { height } : {}),
+        isolation: 'isolate',
+        transform: 'translateZ(0)',
+      }}
+    >
+      {/* `touchAction: pan-y` keeps vertical page scroll working over the map;
+          the full-page map pans with two fingers (see the touch hook above). */}
       <div
         ref={containerRef}
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 h-full w-full"
         style={{ touchAction: 'pan-y' }}
         aria-label="Interactive map of Dermaspace locations"
       />
 
-      {/* Two-finger-pan hint — only rendered on the full-page map; shown
-          briefly when a user attempts a single-finger drag. Purely a
-          visual affordance; pointer-events are disabled so it never
-          blocks interactions. */}
       {!isCompact && (
         <div
           aria-hidden={!showTwoFingerHint}
-          className={`absolute inset-0 z-[600] flex items-center justify-center pointer-events-none transition-opacity duration-200 ${
+          className={`pointer-events-none absolute inset-x-0 top-1/4 z-[600] flex justify-center transition-opacity duration-200 ${
             showTwoFingerHint ? 'opacity-100' : 'opacity-0'
           }`}
         >
-              <div className="px-4 py-2 rounded-full bg-gray-900/85 text-white text-xs font-semibold backdrop-blur-sm">
+          <p className="rounded-full bg-[#5A1D6A] px-4 py-2 text-xs font-semibold text-white">
             Use two fingers to move the map
-          </div>
+          </p>
         </div>
       )}
 
-      {/* Loading placeholder (tiles haven't painted yet) */}
       {!mapReady && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#F8F5F4]">
           <div className="flex items-center gap-2 text-[#7B2D8E]">
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" />
             <span className="text-xs font-medium">Loading map…</span>
           </div>
         </div>
       )}
 
-      {/* Top branch pill — compact embed only. On the full-page map we
-          render the switcher inside the bottom sheet (see below) where
-          it sits naturally next to the active branch name and doesn't
-          crowd the top of the map on narrow screens. */}
-      {isCompact && (
-        <div className="absolute top-3 left-3 z-[500] bg-white rounded-full border border-gray-200 p-1 flex items-center gap-1">
-          {BRANCHES.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              onClick={() => {
-                setCurrentBranch(b.id)
-                onSelectBranch?.(b.id)
-              }}
-              aria-pressed={b.id === currentBranch}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-full whitespace-nowrap transition-colors ${
-                b.id === currentBranch
-                  ? 'bg-[#7B2D8E] text-white'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {b.name}
-            </button>
-          ))}
-        </div>
-      )}
+      {isCompact && <div className="absolute left-3 top-3 z-[500]">{branchSwitch}</div>}
 
-      {/* Arrival banner — pops when the live-tracked user walks inside our
-          geofence around either branch. Floats at the top of the map above
-          all other overlays and auto-dismisses after 12s (or on close). */}
+      {/* Arrival banner: shown when the tracked user walks up to a branch. */}
       {arrivedBranchId && (() => {
         const b = BRANCHES.find((x) => x.id === arrivedBranchId)
         if (!b) return null
         return (
           <div
-            className={`absolute left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto sm:w-[420px] z-[600] ds-welcome-pop ${
-              // Compact has a top branch pill to clear; full-page doesn't.
-              isCompact ? 'top-14' : 'top-3'
-            }`}
+            className="ds-welcome-pop absolute inset-x-3 top-3 z-[700] mx-auto max-w-[420px] rounded-2xl bg-[#7B2D8E] p-4 text-white"
             role="status"
             aria-live="polite"
           >
-            <div className="rounded-2xl bg-[#7B2D8E] text-white overflow-hidden">
-              <div className="p-3.5 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
-                  <MapPin className="w-5 h-5 text-white" />
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-bold leading-tight">
+                  Welcome to Dermaspace {b.name}
+                </p>
+                <p className="mt-1 text-xs leading-snug text-white/85">
+                  You&apos;ve arrived. Can&apos;t spot the entrance? We&apos;re at {b.address}.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={`tel:${b.phone.replace(/\s+/g, '')}`}
+                    className="inline-flex h-9 items-center rounded-full bg-white px-3.5 text-xs font-semibold text-[#7B2D8E] transition-colors hover:bg-white/90"
+                  >
+                    Call front desk
+                  </a>
+                  <a
+                    href={`https://wa.me/${b.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi! I've just arrived at Dermaspace ${b.name}.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center rounded-full bg-white/15 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+                  >
+                    Say we&apos;re here
+                  </a>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-white/70">
-                    You&apos;ve arrived
-                  </p>
-                  <p className="text-[15px] font-bold leading-tight mt-0.5">
-                    Welcome to Dermaspace {b.name}
-                  </p>
-                  <p className="text-[12px] text-white/85 leading-snug mt-1">
-                    Come on in — our team is ready to take care of you. Can&apos;t
-                    spot the entrance? We&apos;re at {b.address}.
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <a
-                      href={`tel:${b.phone.replace(/\s+/g, '')}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold bg-white text-[#7B2D8E] rounded-full hover:bg-white/90 transition-colors"
-                    >
-                      Call front desk
-                    </a>
-                    <a
-                      href={`https://wa.me/${b.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi! I've just arrived at Dermaspace ${b.name}.`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold bg-white/15 text-white rounded-full hover:bg-white/25 transition-colors"
-                    >
-                      Say we&apos;re here
-                    </a>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setArrivedBranchId(null)}
-                  aria-label="Dismiss welcome message"
-                  className="flex-shrink-0 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setArrivedBranchId(null)}
+                aria-label="Dismiss welcome message"
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
           </div>
         )
       })()}
 
-      {/* Exit chip — compact embed uses it when a route is active. On the
-          full-page map the "Exit" button is merged into the floating FAB
-          rail below so we don't stack controls on the right edge. */}
-      {route && isCompact && (
-        <div className="absolute top-14 right-3 z-[500] flex flex-col gap-2 items-end">
-          <button
-            type="button"
-            onClick={clearRoute}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white text-gray-600 rounded-full border border-gray-200 hover:bg-gray-50"
-          >
-            <X className="w-3 h-3" />
-            Exit
-          </button>
-        </div>
-      )}
-
-      {/* Right-rail FAB stack — full-page only. Replaces Leaflet's default
-          zoom control with three big round white buttons (my-location,
-          zoom+, zoom-) so the map reads as a native app instead of a
-          developer demo. The `bottom` offset tracks the current height of
-          the bottom sheet so the FABs never collide with it, whether the
-          user is idle, routing, or looking at the full step list. */}
-      {!isCompact && (
-        <div
-          className="absolute right-3 z-[500] flex flex-col gap-2 transition-[bottom] duration-300"
-          style={{
-            // Tuned to sit just above the bottom sheet in each state.
-            // Heights bumped after we moved the branch switcher into the
-            // sheet: idle 225, routing 285, full step list expanded 460.
-            bottom: route ? (stepsOpen ? 460 : 285) : 225,
-          }}
-        >
-          {/* My location — tap once: find me + draw a route; tap again:
-              recenter / follow. Filled purple while actively following. */}
+      {/* Map controls, top right so neither the panel, the chat button nor the
+          phone navigation bar can cover them. */}
+      <div className="absolute right-3 top-3 z-[500] flex flex-col gap-2">
+        {!isCompact && (
           <button
             type="button"
             onClick={() => {
@@ -1282,188 +1406,148 @@ export default function InteractiveMap({
                   : 'Show my location'
             }
             disabled={locating}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors disabled:opacity-60 disabled:cursor-wait border ${
+            className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
               followMode
-                ? 'bg-[#7B2D8E] text-white border-[#7B2D8E] hover:bg-[#6B2278]'
-                : 'bg-white text-[#7B2D8E] border-gray-200 hover:bg-[#7B2D8E]/5'
+                ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white hover:bg-[#6B2278]'
+                : 'border-gray-200 bg-white text-[#7B2D8E] hover:bg-derma-50'
             }`}
           >
             {locating ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
-              <Crosshair className="w-4 h-4" />
+              <Crosshair className="h-5 w-5" />
             )}
           </button>
-
-          {/* Zoom stack — a single rounded pill holding + / -, flat
-              (border only) so it matches the rest of the app chrome. */}
-          <div className="bg-white rounded-full border border-gray-200 overflow-hidden flex flex-col divide-y divide-gray-100">
+        )}
+        <div className="flex flex-col divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
+          {([
+            ['Zoom in', Plus, () => zoomBy(1)],
+            ['Zoom out', Minus, () => zoomBy(-1)],
+          ] as const).map(([label, Icon, onClick]) => (
             <button
+              key={label}
               type="button"
-              aria-label="Zoom in"
-              onClick={() => mapRef.current?.zoomIn()}
-              className="w-9 h-9 flex items-center justify-center text-gray-700 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors"
+              aria-label={label}
+              onClick={onClick}
+              className={`flex items-center justify-center text-gray-700 transition-colors hover:bg-derma-50 hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7B2D8E] ${
+                isCompact ? 'h-9 w-9' : 'h-11 w-11'
+              }`}
             >
-              <Plus className="w-4 h-4" />
+              <Icon className={isCompact ? 'h-4 w-4' : 'h-5 w-5'} />
             </button>
-            <button
-              type="button"
-              aria-label="Zoom out"
-              onClick={() => mapRef.current?.zoomOut()}
-              className="w-9 h-9 flex items-center justify-center text-gray-700 hover:text-[#7B2D8E] hover:bg-[#7B2D8E]/5 transition-colors"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Exit-route chip folds into the FAB stack so we keep a single
-              focused control column on the right edge. */}
-          {route && (
-            <button
-              type="button"
-              onClick={clearRoute}
-              aria-label="Exit directions"
-              className="w-9 h-9 rounded-full bg-white text-gray-600 hover:text-gray-900 border border-gray-200 flex items-center justify-center transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          ))}
         </div>
-      )}
+      </div>
 
-      {/* Error banner */}
       {locateError && (
-        <div className="absolute top-14 left-3 right-3 z-[500] px-3 py-2 text-[11px] text-derma-950 bg-derma-200 rounded-lg border border-derma-500 font-semibold">
+        <div
+          role="alert"
+          className="absolute left-3 right-16 top-14 z-[600] max-w-sm rounded-xl border border-derma-500 bg-derma-100 px-3 py-2 text-xs font-semibold text-derma-950 @2xl:left-auto @2xl:right-20 @2xl:top-3"
+        >
           {locateError}
         </div>
       )}
 
-      {/* Bottom info card ��� address, mode tabs, and route details. On the
-          full-page map it behaves like an app-native bottom sheet (edge-
-          to-edge, rounded top corners only, premium shadow). On the
-          compact home embed we keep the floating card look so it reads as
-          part of the home-page section. */}
+      {attributionText('absolute bottom-1 right-1 z-[500] hidden @2xl:block')}
+
+      {/* Directions panel: a sheet along the bottom on narrow maps, a card
+          docked on the left once the map is wide enough. */}
       <div
-        className={
+        className={`pointer-events-none absolute z-[500] ${
           isCompact
-            ? 'absolute bottom-3 left-3 right-3 z-[500]'
-            : 'absolute bottom-0 left-0 right-0 z-[500]'
-        }
+            ? 'inset-x-3 bottom-3 @2xl:right-auto @2xl:w-[380px]'
+            : 'inset-x-0 bottom-0 @2xl:inset-x-auto @2xl:left-4 @2xl:top-4 @2xl:w-[368px]'
+        }`}
       >
+        {attributionText('pointer-events-auto mb-1 ml-1 @2xl:hidden')}
         <div
-          className={
+          ref={panelRef}
+          className={`pointer-events-auto border-gray-200 bg-white ${
             isCompact
-              ? 'bg-white rounded-2xl border border-gray-200 overflow-hidden'
-              : 'bg-white rounded-t-2xl border-t border-x border-gray-200 overflow-hidden ds-sheet'
-          }
+              ? 'space-y-2 rounded-xl border p-2.5'
+              : 'ds-sheet space-y-3 rounded-t-2xl border-t p-4 @2xl:rounded-2xl @2xl:border'
+          }`}
         >
-          {/* Travel mode tabs — always visible, like Google Maps. Clicking a
-              tab immediately re-routes if we already have the user's location. */}
-          <div
-            role="tablist"
-            aria-label="Travel mode"
-            className="flex items-stretch border-b border-gray-100"
-          >
-            {MODE_ORDER.map((m) => {
-              const cfg = MODES[m]
-              const Icon = cfg.icon
-              const isActive = travelMode === m
-              return (
+          {!isCompact && branchSwitch}
+
+          {isCompact ? (
+            routeSummary || (
+              <div className="flex items-center gap-3 pl-1">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold leading-tight text-gray-900">
+                    {activeBranch.name}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-gray-500">{activeBranch.address}</p>
+                </div>
                 <button
-                  key={m}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setTravelMode(m)}
-                  disabled={routing}
-                  className={`group relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-semibold transition-colors disabled:cursor-wait ${
-                    isActive
-                      ? 'text-[#7B2D8E]'
-                      : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
-                  }`}
+                  onClick={handleLocateAndRoute}
+                  disabled={busy}
+                  className={`flex h-10 flex-shrink-0 items-center gap-1.5 rounded-full bg-[#7B2D8E] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#6B2278] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
                 >
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">{cfg.label}</span>
-                  {/* Active underline */}
-                  <span
-                    className={`absolute left-3 right-3 bottom-0 h-0.5 rounded-t-full transition-all ${
-                      isActive ? 'bg-[#7B2D8E] opacity-100' : 'bg-[#7B2D8E] opacity-0'
-                    }`}
-                    aria-hidden="true"
-                  />
+                  {busy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Navigation className="h-3.5 w-3.5" />
+                  )}
+                  {locating ? 'Locating' : routing ? 'Routing' : 'Directions'}
                 </button>
-              )
-            })}
-          </div>
-
-          {/* Body — route summary (active route) OR address + primary CTA (idle) */}
-          {route ? (
+              </div>
+            )
+          ) : route ? (
             <>
-              {/* On the full-page variant, lead with the CURRENT maneuver —
-                  exactly like Google Maps' top banner. On the compact
-                  embed we skip this to keep the card tiny. */}
-              {!isCompact && route.steps.length > 0 && (() => {
-                const step = route.steps[Math.min(activeStepIndex, route.steps.length - 1)]
-                return (
-                  <div className="p-3 flex items-center gap-3 bg-[#7B2D8E] text-white">
-                    <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
-                      {getManeuverIcon(step.maneuver, step.modifier)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-white/70">
-                        {formatDistance(step.distanceM)}
-                      </p>
-                      <p className="text-sm font-semibold leading-tight line-clamp-2">
-                        {step.instruction}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setStepsOpen((v) => !v)}
-                      aria-expanded={stepsOpen}
-                      aria-label={stepsOpen ? 'Hide all steps' : 'Show all steps'}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-white/15 rounded-full hover:bg-white/25 transition-colors flex-shrink-0"
-                    >
-                      <List className="w-3 h-3" />
-                      <span className="hidden sm:inline">Steps</span>
-                      {stepsOpen ? (
-                        <ChevronDown className="w-3 h-3" />
-                      ) : (
-                        <ChevronUp className="w-3 h-3" />
-                      )}
-                    </button>
+              {routeSummary}
+              {currentStep && (
+                <div className="flex items-center gap-3 rounded-xl bg-[#7B2D8E] p-3 text-white">
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white/15">
+                    {getManeuverIcon(currentStep.maneuver, currentStep.modifier)}
                   </div>
-                )
-              })()}
-
-              {/* Expanded step list — Google-Maps-style turn-by-turn. Scrollable
-                  so even a long route fits without eating the whole viewport. */}
-              {!isCompact && stepsOpen && route.steps.length > 0 && (
-                <ol className="max-h-60 overflow-y-auto divide-y divide-gray-100 bg-white">
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-semibold leading-tight">
+                      {currentStep.instruction}
+                    </p>
+                    <p className="mt-0.5 text-xs tabular-nums text-white/80">
+                      {formatDistance(currentStep.distanceM)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStepsOpen((v) => !v)}
+                    aria-expanded={stepsOpen}
+                    aria-label={stepsOpen ? 'Hide all steps' : 'Show all steps'}
+                    className="inline-flex h-9 flex-shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 text-xs font-semibold transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    Steps
+                    {stepsOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              )}
+              {stepsOpen && route.steps.length > 0 && (
+                <ol className="max-h-44 divide-y divide-gray-100 overflow-y-auto @2xl:max-h-60">
                   {route.steps.map((step, idx) => {
                     const isCurrent = idx === activeStepIndex
-                    const isPast = idx < activeStepIndex
                     return (
                       <li
                         key={idx}
-                        className={`flex items-start gap-3 px-3 py-2.5 ${
-                          isCurrent ? 'bg-[#7B2D8E]/5' : ''
-                        } ${isPast ? 'opacity-50' : ''}`}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        className={`flex items-start gap-3 py-2.5 ${idx < activeStepIndex ? 'opacity-60' : ''}`}
                       >
-                        <div
-                          className={`mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                            isCurrent
-                              ? 'bg-[#7B2D8E] text-white'
-                              : 'bg-gray-100 text-gray-600'
+                        <span
+                          className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
+                            isCurrent ? 'bg-[#7B2D8E] text-white' : 'bg-derma-50 text-[#7B2D8E]'
                           }`}
                         >
                           {getManeuverIcon(step.maneuver, step.modifier)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-[13px] leading-snug ${isCurrent ? 'text-gray-900 font-semibold' : 'text-gray-800'}`}>
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-[13px] leading-snug text-gray-900 ${isCurrent ? 'font-semibold' : ''}`}>
                             {step.instruction}
                           </p>
-                          <p className="text-[11px] text-gray-500 mt-0.5 tabular-nums">
+                          <p className="mt-0.5 text-xs tabular-nums text-gray-500">
                             {formatDistance(step.distanceM)}
                             {' · '}
                             {Math.max(1, Math.round(step.durationS / 60))} min
@@ -1474,160 +1558,46 @@ export default function InteractiveMap({
                   })}
                 </ol>
               )}
-
-              {/* Summary strip — always shown so the user can see total
-                  distance / ETA at a glance and jump to Google Maps. */}
-              <div className="p-3 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                  {routing ? (
-                    <Loader2 className="w-5 h-5 text-[#7B2D8E] animate-spin" />
-                  ) : (
-                    (() => {
-                      const ActiveIcon = MODES[travelMode].icon
-                      return <ActiveIcon className="w-5 h-5 text-[#7B2D8E]" />
-                    })()
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-2 mb-0.5 flex-wrap">
-                    <span className="text-base font-bold text-gray-900 tabular-nums">
-                      {Math.max(1, Math.round(route.durationMin))} min
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-500 tabular-nums">
-                      {route.distanceKm.toFixed(1)} km
-                    </span>
-                    <span className="text-[11px] font-medium text-gray-400 capitalize">
-                      · {MODES[travelMode].label.toLowerCase()}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 truncate">
-                    To {activeBranch.name} · {activeBranch.address}
-                  </p>
-                </div>
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${activeBranch.lat},${activeBranch.lng}&travelmode=${MODES[travelMode].googleMode}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#7B2D8E] bg-[#7B2D8E]/10 rounded-full hover:bg-[#7B2D8E]/20 transition-colors flex-shrink-0"
-                  aria-label="Open in Google Maps"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  <span className="hidden sm:inline">Open in Maps</span>
-                </a>
-              </div>
             </>
-          ) : isCompact ? (
-            // --- Compact (home-page) idle card — keep it small & quiet.
-            <div className="p-3 flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                <MapPin className="w-4 h-4 text-[#7B2D8E]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-gray-900 truncate leading-tight">
-                  {activeBranch.name}
+          ) : (
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-bold leading-tight text-gray-900">
+                  Dermaspace {activeBranch.name}
                 </p>
-                <p className="text-[11px] text-gray-500 truncate mt-0.5">
+                <p className="mt-1 line-clamp-2 text-xs leading-snug text-gray-600">
                   {activeBranch.address}
                 </p>
+                <p className="mt-2 hidden text-xs leading-relaxed text-gray-500 @2xl:block">
+                  {activeBranch.hours}
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={handleLocateAndRoute}
-                disabled={locating || routing}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#7B2D8E] rounded-full hover:bg-[#6B2278] disabled:opacity-60 disabled:cursor-wait transition-colors flex-shrink-0"
+              <a
+                href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
+                aria-label={`Call ${activeBranch.name}`}
+                className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] transition-colors hover:bg-[#7B2D8E]/20 ${FOCUS_RING}`}
               >
-                {locating || routing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Navigation className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  {locating ? 'Locating' : routing ? 'Routing' : 'Directions'}
-                </span>
-              </button>
+                <Phone className="h-[18px] w-[18px]" />
+              </a>
             </div>
-          ) : (
-            // --- Full-page sheet — app-style layout (drag handle,
-            // headline, contact strip, primary CTA) sized to match the
-            // rest of the app chrome. Flat: no shadows, border only.
-            <div className="px-4 pt-2 pb-4">
-              {/* Drag handle — purely decorative. Communicates "this is a
-                  sheet" visually without needing gesture plumbing that
-                  would conflict with the map's pan. */}
-              <div className="flex justify-center pb-2" aria-hidden="true">
-                <span className="w-10 h-1 rounded-full bg-gray-200" />
-              </div>
+          )}
 
-              {/* Branch segmented control — lives inside the sheet on the
-                  full-page map so the switcher shares the space with the
-                  branch name (no redundant top-pill + bottom-headline
-                  duplication) and adapts cleanly to narrow screens since
-                  the buttons split the full sheet width. */}
-              <div className="flex items-center gap-1 p-1 mb-3 rounded-xl bg-gray-100">
-                {BRANCHES.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setCurrentBranch(b.id)
-                      onSelectBranch?.(b.id)
-                    }}
-                    aria-pressed={b.id === currentBranch}
-                    className={`flex-1 px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
-                      b.id === currentBranch
-                        ? 'bg-white text-[#7B2D8E]'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    {b.name}
-                  </button>
-                ))}
-              </div>
+          {modeTabs}
 
-              <div className="flex items-start gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <MapPin className="w-4 h-4 text-[#7B2D8E]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E]">
-                    Dermaspace
-                  </p>
-                  <p className="text-sm font-semibold text-gray-900 leading-tight mt-0.5">
-                    {activeBranch.name} branch
-                  </p>
-                  <p className="text-[11px] text-gray-500 leading-snug mt-1 line-clamp-2">
-                    {activeBranch.address}
-                  </p>
-                </div>
-                {/* Quick-contact button — a subtle "call the front desk"
-                    affordance. Keeps the primary CTA below unambiguous. */}
-                <a
-                  href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
-                  aria-label={`Call ${activeBranch.name}`}
-                  className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 hover:bg-[#7B2D8E]/10 text-gray-700 hover:text-[#7B2D8E] transition-colors flex-shrink-0"
-                >
-                  <Phone className="w-4 h-4" />
-                </a>
-              </div>
-
-              {/* Primary CTA — full-width, tall, tactile. This is the
-                  action we want everyone to take. */}
-              <button
-                type="button"
-                onClick={handleLocateAndRoute}
-                disabled={locating || routing}
-                className="mt-3 w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold text-white bg-[#7B2D8E] rounded-xl hover:bg-[#6B2278] disabled:opacity-60 disabled:cursor-wait transition-colors"
-              >
-                {locating || routing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Navigation className="w-4 h-4" />
-                )}
-                <span>
-                  {locating ? 'Finding you…' : routing ? 'Building route…' : 'Get directions'}
-                </span>
-              </button>
-            </div>
+          {!isCompact && !route && (
+            <button
+              type="button"
+              onClick={handleLocateAndRoute}
+              disabled={busy}
+              className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7B2D8E] text-sm font-semibold text-white transition-colors hover:bg-[#6B2278] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Navigation className="h-4 w-4" />
+              )}
+              {locating ? 'Finding you…' : routing ? 'Building route…' : 'Get directions'}
+            </button>
           )}
         </div>
       </div>
@@ -1815,87 +1785,129 @@ export default function InteractiveMap({
         }
         .ds-marker-root {
           position: relative;
-          width: 40px;
-          height: 52px;
+          width: 48px;
+          height: 58px;
           pointer-events: auto;
         }
         .ds-marker-pulse {
+          display: none;
           position: absolute;
           left: 50%;
-          bottom: 4px;
-          width: 32px;
-          height: 32px;
-          margin-left: -16px;
+          bottom: -8px;
+          width: 56px;
+          height: 20px;
+          margin-left: -28px;
           border-radius: 9999px;
-          background: rgba(123, 45, 142, 0.35);
-          transform: scale(0.4);
-          animation: ds-pulse 2s ease-out infinite;
+          background: rgba(123, 45, 142, 0.3);
+          animation: ds-pulse 2.4s ease-out infinite;
           pointer-events: none;
         }
         .ds-marker-root.is-active .ds-marker-pulse {
-          background: rgba(123, 45, 142, 0.55);
+          display: block;
         }
         .ds-marker-pin {
           position: absolute;
-          left: 50%;
-          bottom: 0;
-          width: 28px;
-          height: 36px;
-          margin-left: -14px;
-          background: #7b2d8e;
-          border: 2px solid #ffffff;
-          border-radius: 50% 50% 50% 0;
-          transform: rotate(-45deg);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: transform 180ms ease, background-color 180ms ease;
+          inset: 0;
+          width: 48px;
+          height: 58px;
+          transform: scale(0.76);
+          transform-origin: 50% 97%;
+          transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .ds-marker-shape {
+          fill: #ffffff;
+          stroke: #7b2d8e;
+          stroke-width: 2.5;
+          transition: fill 180ms ease;
+        }
+        .ds-marker-flower {
+          fill: #7b2d8e;
+          transition: fill 180ms ease;
+        }
+        .ds-marker-root:hover .ds-marker-pin {
+          transform: scale(0.84);
         }
         .ds-marker-root.is-active .ds-marker-pin {
-          background: #5a1d6a;
-          transform: rotate(-45deg) scale(1.08);
+          transform: scale(1);
         }
-        .ds-marker-pin > svg {
-          transform: rotate(45deg);
+        .ds-marker-root.is-active .ds-marker-shape {
+          fill: #7b2d8e;
+          stroke: #ffffff;
+        }
+        .ds-marker-root.is-active .ds-marker-flower {
+          fill: #ffffff;
+        }
+        .ds-marker-label {
+          position: absolute;
+          left: 50%;
+          top: 100%;
+          margin-top: 4px;
+          transform: translateX(-50%);
+          padding: 2px 8px;
+          border: 1px solid #d9cdd8;
+          border-radius: 9999px;
+          background: #ffffff;
+          color: #5a1d6a;
+          font-size: 11px;
+          font-weight: 600;
+          line-height: 16px;
+          white-space: nowrap;
+        }
+        .ds-marker-root.is-active .ds-marker-label {
+          border-color: #7b2d8e;
+        }
+        .dermaspace-marker:focus-visible {
+          outline: 2px solid #7b2d8e;
+          outline-offset: 4px;
+          border-radius: 12px;
         }
         @keyframes ds-pulse {
           0% {
-            transform: scale(0.4);
-            opacity: 0.9;
+            transform: scale(0.35);
+            opacity: 1;
           }
-          70% {
-            transform: scale(1.8);
-            opacity: 0;
-          }
+          80%,
           100% {
-            transform: scale(1.8);
+            transform: scale(1.3);
             opacity: 0;
           }
         }
+        /* Fades in only: animating the dash itself would replace the dotted
+           walking and cycling pattern and cut long routes short. */
         .ds-route-line {
-          stroke-dasharray: 2000;
-          stroke-dashoffset: 2000;
-          animation: ds-route-draw 1.2s ease-out forwards;
+          animation: ds-route-in 0.5s ease-out;
         }
-        @keyframes ds-route-draw {
+        @keyframes ds-route-in {
           from {
-            stroke-dashoffset: 2000;
-            opacity: 0.35;
-          }
-          to {
-            stroke-dashoffset: 0;
-            opacity: 0.95;
+            opacity: 0;
           }
         }
-        /* Bottom sheet on the full-page map — flat (border only) so it
-           matches the rest of the app. We keep the safe-area-inset
-           padding so the CTA never sits under the iOS home indicator. */
+        .ds-attribution a {
+          color: inherit;
+          text-decoration: underline;
+        }
+        /* Image tiles are only the fallback; quiet them to match our map. */
+        .ds-image-tiles {
+          filter: saturate(0.55) brightness(1.05) contrast(0.94);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ds-marker-pulse,
+          .ds-user-pulse,
+          .ds-route-line,
+          .ds-welcome-pop {
+            animation: none;
+          }
+          .ds-marker-pin {
+            transition: none;
+          }
+        }
+        /* Keep the sheet's button clear of the iPhone home indicator. */
         .ds-sheet {
-          padding-bottom: env(safe-area-inset-bottom);
+          padding-bottom: max(1rem, env(safe-area-inset-bottom));
         }
         .leaflet-container {
           font-family: inherit;
-          background: #f3f4f6 !important;
+          background: #f8f5f4 !important;
         }
         .leaflet-tooltip {
           border-radius: 8px;
@@ -1908,31 +1920,6 @@ export default function InteractiveMap({
         }
         .leaflet-tooltip-top:before {
           border-top-color: #fff;
-        }
-        .leaflet-control-zoom a {
-          background: #ffffff !important;
-          color: #6b7280 !important;
-          border-color: rgba(0, 0, 0, 0.08) !important;
-          width: 32px !important;
-          height: 32px !important;
-          line-height: 32px !important;
-          border-radius: 8px !important;
-        }
-        .leaflet-control-zoom a:hover {
-          color: #7b2d8e !important;
-          background: #faf5fb !important;
-        }
-        .leaflet-control-zoom {
-          border: 1px solid rgba(0, 0, 0, 0.1) !important;
-          box-shadow: none !important;
-          border-radius: 10px !important;
-          overflow: hidden;
-        }
-        .leaflet-control-attribution {
-          background: rgba(255, 255, 255, 0.85) !important;
-          border-radius: 6px;
-          padding: 2px 6px !important;
-          font-size: 9px !important;
         }
       `}</style>
     </div>

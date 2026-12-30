@@ -216,8 +216,9 @@ export default function LocationsMap() {
           ------------------------------------------------------------------ */}
       <section className="relative">
         <div
-          className="relative w-full"
-          style={{ height: 'min(720px, max(420px, calc(100vh - 12rem)))' }}
+          // Phones: short enough that the map and its panel both clear the
+          // bottom navigation bar once scrolled into view.
+          className="relative h-[clamp(460px,calc(100svh-10rem),620px)] w-full md:h-[clamp(480px,calc(100svh-12rem),720px)]"
         >
           <MapErrorBoundary height="100%">
             <InteractiveMap
