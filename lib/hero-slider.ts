@@ -76,17 +76,6 @@ export function getDigitPath(digit: string): string {
   return DIGIT_PATHS[digit] ?? ''
 }
 
-/**
- * Pearls set along part of the circle's rim, in a 1000 x 1000 box.
- * Angles in degrees: 0 is three o'clock, negative is up.
- */
-export function getRimPearls(count: number, from: number, to: number, radius: number) {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = ((from + ((to - from) * i) / Math.max(1, count - 1)) * Math.PI) / 180
-    return { x: round(500 + Math.cos(angle) * radius), y: round(500 + Math.sin(angle) * radius) }
-  })
-}
-
 /** One skirt of the Christmas tree: its outline, the pearls across it and where baubles hang. */
 export function buildScallopTier(top: number, bottom: number, y0: number, y1: number, scallops: number) {
   const width = (bottom * 2) / scallops
