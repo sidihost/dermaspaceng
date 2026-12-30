@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './helpers/route-module'
@@ -109,7 +110,7 @@ test('a failed save keeps the answers and sends them all on the next try', async
 const pick = (patch: Partial<prefs.CustomerPreferences>) => recommendTreatments(SERVICES_CATALOG, answers(patch))
 
 test('every skin type and concern leads to real treatments with a reason', () => {
-  const real = new Set(SERVICES_CATALOG.flatMap((c) => c.treatments.map((t) => `/services/${c.slug}#${t.id}`)))
+  const real = new Set(SERVICES_CATALOG.flatMap((c) => c.treatments.map((t) => t.id)))
   const cases = [
     ...prefs.SKIN_TYPES.map((o) => ({ skinType: o.value })),
     ...prefs.CONCERNS.map((o) => ({ concerns: [o.value] })),
@@ -119,7 +120,9 @@ test('every skin type and concern leads to real treatments with a reason', () =>
     const picks = pick(answer)
     assert.ok(picks.length > 0, JSON.stringify(answer))
     for (const p of picks) {
-      assert.ok(real.has(p.href), p.href)
+      assert.ok(real.has(p.id), p.id)
+      // The link must open a page that exists, with or without a place on it.
+      assert.ok(existsSync(`app${p.href.split('#')[0]}/page.tsx`), p.href)
       assert.match(p.reason, /^(For|You enjoy) /)
     }
     assert.equal(new Set(picks.map((p) => p.id)).size, picks.length)

@@ -72,7 +72,7 @@ export function TransactionStatus({
   return (
     <span
       className={cn(
-        'inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium',
+        'inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-[13px] font-medium',
         tone,
         className,
       )}
@@ -112,11 +112,16 @@ export function TransactionRowContent({
     tx.type,
     tx.payment_reference || tx.reference,
   )
+  // The second line already names the channel, so the title need not repeat it.
+  const title =
+    tx.payment_method && /^wallet funding via /i.test(parsed.title)
+      ? 'Wallet funding'
+      : parsed.title
   return (
     <span className="flex w-full min-w-0 items-center gap-3">
       <span
         className={cn(
-          'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full',
+          'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full',
           tx.type === 'debit'
             ? 'bg-gray-100 text-gray-700'
             : 'bg-derma-100 text-[#7B2D8E]',
@@ -126,12 +131,12 @@ export function TransactionRowContent({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-start justify-between gap-3">
-          <span className="min-w-0 flex-1 text-sm font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere]">
-            {parsed.title}
+          <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere]">
+            {title}
           </span>
           <span
             className={cn(
-              'flex-shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums',
+              'flex-shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums',
               transactionAmountTone(tx),
             )}
           >
@@ -139,14 +144,14 @@ export function TransactionRowContent({
             {tx.formattedAmount || formatWalletCurrency(tx.amount, tx.currency)}
           </span>
         </span>
-        <span className="mt-0.5 flex min-w-0 items-center justify-between gap-3">
-          <span className="min-w-0 text-xs text-gray-500">
-            {date} &middot; {formatPaymentChannel(tx.payment_method)}
+        <span className="mt-1 flex min-w-0 items-center justify-between gap-3">
+          <span className="min-w-0 text-[13px] text-gray-600">
+            {date} &middot; {formatPaymentChannel(tx.payment_method).replace('Card / ', '')}
           </span>
           <TransactionStatus status={tx.status} />
         </span>
         {parsed.referenceTag && (
-          <span className="mt-0.5 hidden truncate font-mono text-[11px] text-gray-500 sm:block">
+          <span className="mt-0.5 hidden break-all font-mono text-xs text-gray-500 sm:block">
             {parsed.referenceTag}
           </span>
         )}
@@ -188,7 +193,7 @@ export function MoneySummary({
           <dd className="mt-1.5 text-base font-semibold leading-tight tracking-tight tabular-nums text-gray-900 [overflow-wrap:anywhere] sm:text-lg">
             {formatWalletCurrency(value, currency)}
           </dd>
-          <dd className="mt-0.5 text-[11px] text-gray-500">{note}</dd>
+          <dd className="mt-0.5 text-xs text-gray-600">{note}</dd>
         </div>
       ))}
     </dl>

@@ -1,3 +1,4 @@
+import { sectionUrl } from './service-search'
 import type { CatalogCategory, CatalogTreatment } from './services-catalog'
 import type { CustomerPreferences } from './customer-preferences'
 
@@ -63,6 +64,12 @@ function answersAboutSkin({ skinType, concerns }: CustomerPreferences): Answer[]
   return answers
 }
 
+/** Sections without their own page go to the booking menu, which lists them all. */
+function treatmentUrl(slug: string, id: string): string {
+  const page = sectionUrl(slug)
+  return page.startsWith('/services/') ? `${page}#${id}` : page
+}
+
 /**
  * Picks from the live price list. Skin answers lead, then a favourite from
  * each kind of treatment the customer enjoys. Once an answer is covered it
@@ -83,7 +90,7 @@ export function recommendTreatments(catalog: CatalogCategory[], preferences: Cus
   const add = ({ slug, t }: (typeof all)[number], reason: string) =>
     picks.push({
       id: t.id, categorySlug: slug, name: t.name, duration: t.duration, priceFrom: t.priceFrom,
-      href: `/services/${slug}#${t.id}`, reason,
+      href: treatmentUrl(slug, t.id), reason,
     })
 
   const facial = all.filter(({ slug, t }) =>

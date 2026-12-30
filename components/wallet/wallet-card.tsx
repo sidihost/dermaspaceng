@@ -53,22 +53,22 @@ export function WalletCard({
       <TransactionIcon
         type={lastTransaction.type}
         description={lastTransaction.description}
-        className="h-4 w-4 flex-shrink-0 text-white/75"
+        className="h-4 w-4 flex-shrink-0 text-white/75 max-[359px]:hidden"
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] text-white/75">
+        <span className="block text-xs text-white/80">
           Last transaction &middot; {lastTransaction.date}
           {lastTransaction.status && lastTransaction.status !== 'completed' && (
             <span className="capitalize"> &middot; {lastTransaction.status}</span>
           )}
         </span>
-        <span className="block truncate text-[13px] font-medium">
+        <span className="mt-0.5 block text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">
           {parsedLast.title}
         </span>
       </span>
       <span
         className={cn(
-          'flex-shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums sm:text-sm',
+          'flex-shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums',
           (lastTransaction.status === 'failed' ||
             lastTransaction.status === 'cancelled') &&
             'line-through',
@@ -165,13 +165,13 @@ export function WalletCard({
             <button
               type="button"
               onClick={onInspectLastTransaction}
-              className="relative z-10 block w-full cursor-pointer bg-derma-800 px-4 py-2.5 transition-colors hover:bg-derma-900 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white sm:px-6 sm:py-3"
+              className="relative z-10 block w-full cursor-pointer bg-derma-800 px-4 py-3.5 transition-colors hover:bg-derma-900 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white sm:px-6"
               aria-label={`Inspect last transaction: ${parsedLast.title}`}
             >
               {lastTransactionFooter}
             </button>
           ) : (
-            <div className="relative z-10 w-full bg-derma-800 px-4 py-2.5 sm:px-6 sm:py-3">
+            <div className="relative z-10 w-full bg-derma-800 px-4 py-3.5 sm:px-6">
               {lastTransactionFooter}
             </div>
           )
