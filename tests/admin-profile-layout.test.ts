@@ -41,3 +41,15 @@ test('detail-page controls have touch targets and keyboard focus without decorat
     assert.doesNotMatch(source, /<(?:Sparkles|Zap)\b|bg-gradient-|shadow-(?:sm|md|lg|xl)/)
   }
 })
+
+
+test('both profile contact emails wrap in full instead of truncating', () => {
+  for (const source of [client, staff]) {
+    const email = source.slice(source.indexOf('href={`mailto:${user.email}`}'), source.indexOf('</a>', source.indexOf('href={`mailto:${user.email}`}')))
+    assert.doesNotMatch(email, /truncate|line-clamp|max-w-\[260px\]/)
+    assert.match(email, /overflow-wrap:anywhere/)
+    assert.match(email, /min-w-0/)
+  }
+  assert.match(styles, /overflow-wrap: anywhere/)
+  assert.match(styles, /white-space: normal/)
+})

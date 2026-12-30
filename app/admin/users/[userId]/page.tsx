@@ -861,10 +861,10 @@ export default function AdminUserDetailPage() {
               <div className={`${profileStyles.contacts} mt-2.5 flex flex-wrap gap-1.5`}>
                 <a
                   href={`mailto:${user.email}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors max-w-[260px]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors min-w-0 max-w-full"
                 >
                   <Mail className="w-3 h-3 flex-shrink-0" />
-                  <span className="truncate">{user.email}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span>
                 </a>
                 {user.phone && (
                   <>

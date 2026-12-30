@@ -58,8 +58,17 @@
   align-items: center;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.contacts a[href^="mailto:"] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.4;
 }
 
 .accountControls {
@@ -179,6 +188,10 @@
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     gap: 8px;
     margin-top: 0;
+  }
+
+  .contacts a[href^="mailto:"] {
+    grid-column: 1 / -1;
   }
 
   .contacts > * {
