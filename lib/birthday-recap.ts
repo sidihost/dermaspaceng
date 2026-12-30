@@ -89,6 +89,8 @@ export async function getBirthdayRecapForUser(
     }
   }
 
+  // A recap looks back, so only visits that have happened count. This is the
+  // same rule as `hasPastVisit`, which decides whether a recap is offered.
   const [liveAggRows, topTreatments, topLocations, busiestMonths] =
     await Promise.all([
       safeQuery<LiveAggregateRow>(
@@ -98,7 +100,10 @@ export async function getBirthdayRecapForUser(
             COALESCE(SUM(total_price_kobo), 0)::text AS spent_kobo
           FROM bookings
           WHERE user_id = ${user.id}
-            AND status IN ('confirmed', 'completed')
+            AND (
+              status = 'completed'
+              OR (status = 'confirmed' AND appointment_date < (NOW() AT TIME ZONE 'Africa/Lagos')::date)
+            )
         ` as Promise<LiveAggregateRow[]>,
       ),
       safeQuery<TreatmentRow>(
@@ -107,7 +112,10 @@ export async function getBirthdayRecapForUser(
           FROM booking_services bs
           JOIN bookings b ON b.id = bs.booking_id
           WHERE b.user_id = ${user.id}
-            AND b.status IN ('confirmed', 'completed')
+            AND (
+              b.status = 'completed'
+              OR (b.status = 'confirmed' AND b.appointment_date < (NOW() AT TIME ZONE 'Africa/Lagos')::date)
+            )
           GROUP BY bs.treatment_name
           ORDER BY COUNT(*) DESC, bs.treatment_name ASC
           LIMIT 1
@@ -118,7 +126,10 @@ export async function getBirthdayRecapForUser(
           SELECT location_name, COUNT(*)::text AS count
           FROM bookings
           WHERE user_id = ${user.id}
-            AND status IN ('confirmed', 'completed')
+            AND (
+              status = 'completed'
+              OR (status = 'confirmed' AND appointment_date < (NOW() AT TIME ZONE 'Africa/Lagos')::date)
+            )
             AND location_name IS NOT NULL
           GROUP BY location_name
           ORDER BY COUNT(*) DESC, location_name ASC
@@ -131,7 +142,10 @@ export async function getBirthdayRecapForUser(
                  COUNT(*)::text AS count
           FROM bookings
           WHERE user_id = ${user.id}
-            AND status IN ('confirmed', 'completed')
+            AND (
+              status = 'completed'
+              OR (status = 'confirmed' AND appointment_date < (NOW() AT TIME ZONE 'Africa/Lagos')::date)
+            )
             AND appointment_date IS NOT NULL
           GROUP BY EXTRACT(MONTH FROM appointment_date)
           ORDER BY COUNT(*) DESC

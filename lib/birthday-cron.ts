@@ -74,6 +74,83 @@ export function isBirthdayOnLagosDate(
 }
 
 /**
+ * Whole days since the most recent birthday on the Lagos calendar: 0 on the
+ * day itself, null without a usable date of birth. A Feb 29 birthday falls on
+ * Feb 28 in years without one, as in `isBirthdayOnLagosDate`.
+ */
+export function daysSinceBirthday(
+  dobIso: string | null | undefined,
+  today: LagosDateParts,
+): number | null {
+  const parsed = parseDobMonthDay(dobIso)
+  if (!parsed) return null
+  const birthdayIn = (year: number) => {
+    const isMissingLeapDay = parsed.month === 2 && parsed.day === 29 && !isLeapYear(year)
+    return Date.UTC(year, parsed.month - 1, isMissingLeapDay ? 28 : parsed.day)
+  }
+  const now = Date.UTC(today.year, today.month - 1, today.day)
+  const thisYear = birthdayIn(today.year)
+  const latest = thisYear <= now ? thisYear : birthdayIn(today.year - 1)
+  return Math.round((now - latest) / 86_400_000)
+}
+
+/** How long after the day itself a missed birthday email can still go out by hand. */
+export const BELATED_WISH_DAYS = 30
+
+export interface BirthdayWishStatus {
+  /** What an admin reads before sending. */
+  text: string
+  /** Null when the email cannot go out: no birthday on file, or not the time for it. */
+  action: 'send' | 'resend' | null
+}
+
+/** Where one customer stands with this year's birthday email. */
+export function describeBirthdayWish(input: {
+  dobIso: string | null | undefined
+  lastSentIso: string | null | undefined
+  today: LagosDateParts
+}): BirthdayWishStatus {
+  const daysAgo = daysSinceBirthday(input.dobIso, input.today)
+  if (daysAgo === null) {
+    return {
+      text: 'There is no birthday on this profile yet. The client can add it in their settings.',
+      action: null,
+    }
+  }
+  const dayLabel = (utcMs: number) =>
+    new Date(utcMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  const todayMs = Date.UTC(input.today.year, input.today.month - 1, input.today.day)
+  const birthdayMs = todayMs - daysAgo * 86_400_000
+  const birthday = dayLabel(birthdayMs)
+
+  if (daysAgo > BELATED_WISH_DAYS) {
+    return {
+      text: `Their birthday is ${birthday}. This email can go out on the day, or up to ${BELATED_WISH_DAYS} days after it.`,
+      action: null,
+    }
+  }
+
+  const lastSent = normalizeSentDate(input.lastSentIso)
+  const lastSentMs = lastSent ? Date.parse(`${lastSent}T00:00:00Z`) : NaN
+  const alreadyWished = !Number.isNaN(lastSentMs) && lastSentMs >= birthdayMs
+  const when =
+    daysAgo === 0
+      ? `Their birthday is today, ${birthday}.`
+      : `Their birthday was ${birthday}, ${daysAgo === 1 ? 'yesterday' : `${daysAgo} days ago`}.`
+
+  if (alreadyWished) {
+    return {
+      text: `${when} They already got their email${lastSentMs === todayMs ? ' today' : ` on ${dayLabel(lastSentMs)}`}. You can send it again.`,
+      action: 'resend',
+    }
+  }
+  return {
+    text: `${when} ${daysAgo === 0 ? 'No birthday email has gone out yet.' : 'They did not get an email, so this one says happy belated birthday.'}`,
+    action: 'send',
+  }
+}
+
+/**
  * Normalize a stored `last_birthday_email_sent_at` value (DATE string,
  * Date instance, or ISO timestamp) to YYYY-MM-DD for idempotency checks.
  */

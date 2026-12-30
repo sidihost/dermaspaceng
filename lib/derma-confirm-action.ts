@@ -3,8 +3,11 @@ import {
   CONFIRMABLE_ACTIONS,
   naira,
   readableTime,
+  refundWords,
   type ConfirmableAction,
 } from './derma-action-card'
+import { consultationDateError } from './consultation-mode'
+import { LATE_CHANGE_MESSAGE, isPastNoticePeriod, lagosToday } from './visit-notice'
 
 /**
  * confirmAction shows the customer what is about to happen and waits.
@@ -18,7 +21,7 @@ export const confirmActionInput = z.object({
   bookingReference: z.string().nullish().describe('cancelBooking, rescheduleBooking: e.g. DS-AB12CD34'),
   newDate: z.string().nullish().describe('rescheduleBooking: YYYY-MM-DD'),
   newTime: z.string().nullish().describe('rescheduleBooking: 24-hour HH:MM'),
-  amount: z.number().nullish().describe('fundWallet: amount in Naira'),
+  amount: z.coerce.number().nullish().describe('fundWallet: amount in Naira'),
   category: z.string().nullish().describe('createSupportTicket'),
   subject: z.string().nullish().describe('createSupportTicket'),
   message: z.string().nullish().describe("createSupportTicket: the customer's own words, in full"),
@@ -50,6 +53,8 @@ export interface BookingPreview {
   time: string
   duration: number
   priceKobo: number
+  paymentStatus?: string | null
+  paymentMethod?: string | null
 }
 
 export interface ConfirmDeps {
@@ -60,6 +65,8 @@ export interface ConfirmDeps {
   getBalance: (userId: string) => Promise<number>
   getOpenTimes: (booking: BookingPreview, date: string) => Promise<{ slots: string[]; error: string | null }>
   isWalletOn: () => Promise<boolean>
+  /** Tests pin the clock; everything else uses the real one. */
+  now?: () => Date
 }
 
 const FIELDS: Record<ConfirmableAction, ReadonlyArray<keyof ConfirmActionInput>> = {
@@ -99,6 +106,7 @@ const toTime24 = (raw: string): string | null => {
 
 export async function prepareConfirmation(input: ConfirmActionInput, deps: ConfirmDeps) {
   const { action } = input
+  const now = deps.now?.() ?? new Date()
   const no = (message: string, extra: Record<string, unknown> = {}) => ({
     success: false,
     action,
@@ -107,7 +115,11 @@ export async function prepareConfirmation(input: ConfirmActionInput, deps: Confi
   })
 
   if (deps.isBlocked(action)) {
-    return no('This is switched off in your Derma AI settings.')
+    // A visitor without an account has not switched anything off.
+    if (await deps.getUserId()) return no('This is switched off in your Derma AI settings.')
+    return action === 'bookConsultation'
+      ? no('Without an account, you can book your free consultation on the consultation page.')
+      : no('Please sign in to do this.', { link: '/signin' })
   }
   const details: Record<string, unknown> = Object.fromEntries(
     FIELDS[action].map((key) => [key, input[key]]).filter(([, v]) => v !== null && v !== undefined && v !== ''),
@@ -117,6 +129,11 @@ export async function prepareConfirmation(input: ConfirmActionInput, deps: Confi
     return no('A few details are still missing.', { missing })
   }
   const ask = () => ({ success: true, needsConfirmation: true, action, details })
+
+  if (action === 'bookConsultation') {
+    const dateError = consultationDateError(String(details.appointmentDate), lagosToday(now))
+    if (dateError) return no(dateError)
+  }
 
   const userId = await deps.getUserId()
   if (!userId && !NO_SIGN_IN.includes(action)) return no('Please sign in to do this.', { link: '/signin' })
@@ -137,6 +154,8 @@ export async function prepareConfirmation(input: ConfirmActionInput, deps: Confi
     if (booking.status === 'cancelled' || booking.status === 'completed') {
       return no(`Booking ${reference} is already ${booking.status}.`)
     }
+    // Never ask about a change the next step would have to refuse.
+    if (isPastNoticePeriod(booking, now)) return no(LATE_CHANGE_MESSAGE)
     Object.assign(details, {
       reference,
       service: booking.service,
@@ -146,12 +165,22 @@ export async function prepareConfirmation(input: ConfirmActionInput, deps: Confi
       price: naira(Math.round(booking.priceKobo / 100)),
     })
     delete details.bookingReference
+    if (action === 'cancelBooking') {
+      const { refund } = refundWords({
+        kobo: booking.paymentStatus === 'paid' ? booking.priceKobo : 0,
+        method: booking.paymentMethod,
+      })
+      if (refund) details.refund = refund
+    }
 
     if (action === 'rescheduleBooking') {
       const time = toTime24(String(details.newTime))
       const date = String(details.newDate).trim().slice(0, 10)
       if (!time || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return no('I need the new day and time, for example 2027-01-09 at 14:30.')
+      }
+      if (date < lagosToday(now)) {
+        return no('That day has already passed. Which day would you like instead?')
       }
       Object.assign(details, { newDate: date, newTime: time })
       const { slots, error } = await deps.getOpenTimes(booking, date)

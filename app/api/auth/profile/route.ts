@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { sql, query } from '@/lib/db'
 import { isCoverSlug } from '@/lib/profile-covers'
 import { invalidateUserMe } from '@/lib/redis'
 import { logProfileChanges, type ProfileFieldValue } from '@/lib/profile-history'
+import { sendBirthdayWish } from '@/lib/birthday-wish'
 
 // Social fields the user can set from dashboard settings. We store the
 // RAW input (handle OR url) and normalise at render time in the public
@@ -384,6 +385,16 @@ export async function PUT(request: NextRequest) {
     // row. Fire-and-forget — a transient Redis hiccup must not break
     // a successful profile save.
     invalidateUserMe(user.id).catch(() => {})
+
+    // First time they tell us their birthday, and it is today: the daily job
+    // has already run, so their email goes out now. Confirmed addresses only.
+    if (normalizedDob !== null && !before.date_of_birth) {
+      after(() =>
+        sendBirthdayWish(user.id, { verifiedOnly: true }).catch((err) =>
+          console.error('[profile] birthday email failed:', err),
+        ),
+      )
+    }
 
     return NextResponse.json({
       success: true,

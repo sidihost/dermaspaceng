@@ -21,6 +21,7 @@ import { isPlaceholderEmail } from '@/lib/auth-onboarding'
 import { clearCachedUser, commitAuthenticatedUser } from '@/lib/auth-cache'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { paymentStatusTone } from '@/lib/payment-status-tone'
+import { describeBirthdayWish, getLagosDateParts } from '@/lib/birthday-cron'
 
 interface UserDetail {
   id: string
@@ -41,6 +42,8 @@ interface UserDetail {
   // `last_login_at` and `bio` are not on the real users table in any
   // migration, so we don't fetch or render them anymore.
   avatar_url: string | null
+  date_of_birth?: string | null
+  last_birthday_email_sent_at?: string | null
   // Onboarding progress — populated by the admin user-detail API. The
   // wizard records 0..4 (see /api/auth/signup-progress) and we mirror
   // those values 1:1 here so the detail page can render an "Onboarding"
@@ -428,13 +431,20 @@ export default function AdminUserDetailPage() {
     }
   }
 
+  // ── Birthday email ────────────────────────────────────────────
+  // Goes out by itself on the day. This is for the ones it missed, such
+  // as someone who joined that afternoon, so we ask first and say where
+  // things stand.
+  const [birthdayPrompt, setBirthdayPrompt] = useState(false)
   const [sendingBirthday, setSendingBirthday] = useState(false)
 
-  const handleSendBirthdayEmail = async () => {
+  const handleSendBirthdayEmail = async (resend: boolean) => {
     setSendingBirthday(true)
     try {
-      const res = await fetch(`/api/admin/users/${userId}/send-birthday`, {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/send-birthday`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resend }),
       })
       const body = await res.json().catch(() => ({}))
       if (res.ok) {
@@ -442,6 +452,8 @@ export default function AdminUserDetailPage() {
           'Birthday email sent',
           body.message || `A birthday wish was emailed to ${data?.user?.email ?? 'the client'}.`,
         )
+        setBirthdayPrompt(false)
+        await fetchUser()
       } else {
         notify.error('Could not send birthday email', body.error || 'Please try again.')
       }
@@ -700,6 +712,11 @@ export default function AdminUserDetailPage() {
     clientErrors,
     profileChanges, legal, accountDeletion, dataExport,
   } = data
+  const birthdayWish = describeBirthdayWish({
+    dobIso: user.date_of_birth,
+    lastSentIso: user.last_birthday_email_sent_at,
+    today: getLagosDateParts(),
+  })
   const initials = `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase()
 
   // Lifetime spend in kobo across paid bookings — formatted as
@@ -983,15 +1000,11 @@ export default function AdminUserDetailPage() {
                   Email client
                 </Link>
                 <button
-                  disabled={sendingBirthday}
-                  onClick={handleSendBirthdayEmail}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/5 disabled:opacity-50"
+                  type="button"
+                  onClick={() => setBirthdayPrompt(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 text-sm font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/5"
                 >
-                  {sendingBirthday ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Cake className="w-4 h-4" />
-                  )}
+                  <Cake className="w-4 h-4" />
                   Send birthday email
                 </button>
               </>
@@ -1409,6 +1422,62 @@ export default function AdminUserDetailPage() {
                 )}
                 Reactivate account
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Birthday email — says whether it is the right day and whether they
+          already got one, before anything goes out. */}
+      {birthdayPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="birthday-email-title"
+            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#7B2D8E]/10">
+                <Cake className="h-5 w-5 text-[#7B2D8E]" />
+              </div>
+              <div className="min-w-0">
+                <h3 id="birthday-email-title" className="text-base font-semibold text-gray-900">
+                  {birthdayWish.action === 'resend'
+                    ? `Send ${user.first_name} the birthday email again?`
+                    : `Send ${user.first_name} a birthday email?`}
+                </h3>
+                <p className="mt-1 text-sm text-gray-600">{birthdayWish.text}</p>
+                {birthdayWish.action && (
+                  <p className="mt-1 break-words text-sm text-gray-500">It goes to {user.email}.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={sendingBirthday}
+                onClick={() => setBirthdayPrompt(false)}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                {birthdayWish.action ? 'Cancel' : 'Close'}
+              </button>
+              {birthdayWish.action && (
+                <button
+                  type="button"
+                  disabled={sendingBirthday}
+                  onClick={() => handleSendBirthdayEmail(birthdayWish.action === 'resend')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7B2D8E] text-white text-sm font-medium hover:bg-[#5A1D6A] disabled:opacity-50"
+                >
+                  {sendingBirthday ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  {birthdayWish.action === 'resend' ? 'Send again' : 'Send email'}
+                </button>
+              )}
             </div>
           </div>
         </div>

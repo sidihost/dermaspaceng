@@ -307,9 +307,10 @@ export function getIntroSlideCopy(input: {
 }
 
 /**
- * Returns true when a member has enough spa history (at least one confirmed
- * or completed booking) to unlock a Recap story (/birthday, /christmas, /new-year).
- * New users with zero bookings should not be shown an empty recap.
+ * Returns true when a member has enough spa history (at least one visit that
+ * has already happened) to unlock a Recap story (/birthday, /christmas, /new-year).
+ * New users, including those whose first visit is still ahead, should not be
+ * shown an empty recap.
  */
 export function hasRecapHistory(
   recap: Pick<RecapPayload, 'stats'>,

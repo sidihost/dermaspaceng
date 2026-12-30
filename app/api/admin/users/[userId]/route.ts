@@ -72,6 +72,23 @@ export async function GET(
       user.avatar_url = null
     }
 
+    // Birthday and when we last emailed about it, for the birthday dialog.
+    try {
+      const birthday = await sql`
+        SELECT
+          TO_CHAR(date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+          TO_CHAR(last_birthday_email_sent_at, 'YYYY-MM-DD') AS last_birthday_email_sent_at
+        FROM users
+        WHERE id = ${userId}
+        LIMIT 1
+      `
+      user.date_of_birth = birthday[0]?.date_of_birth ?? null
+      user.last_birthday_email_sent_at = birthday[0]?.last_birthday_email_sent_at ?? null
+    } catch {
+      user.date_of_birth = null
+      user.last_birthday_email_sent_at = null
+    }
+
     // Derive the signup method so the admin can see how this account
     // was originally created (Google, X, or email + password). We use
     // the *presence* of the OAuth id columns plus whether the user has

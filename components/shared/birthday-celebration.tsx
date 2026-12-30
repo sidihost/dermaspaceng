@@ -124,9 +124,10 @@ export default function BirthdayCelebration() {
             ? data.celebrationLinks?.christmas
             : data.celebrationLinks?.newYear
 
-      // Fail closed: only surface the banner when the server issued a
-      // matching signed celebration URL for this user & occasion.
-      if (!signedHref) return
+      // Fail closed: a story is only offered when the server issued a
+      // matching signed URL for this user & occasion. Members with no visits
+      // yet never get one, but their birthday is still worth a greeting.
+      if (!signedHref && occasion !== 'birthday') return
 
       const cal = getLocalCalendarDate(now)
       const celebrationYear =
@@ -148,8 +149,9 @@ export default function BirthdayCelebration() {
         occasion,
         firstName: name,
         now,
+        hasRecap: Boolean(signedHref),
       })
-      copy.primaryCtaHref = signedHref
+      if (signedHref) copy.primaryCtaHref = signedHref
 
       remainingMsRef.current = BANNER_TTL_MS
       setBanner(copy)

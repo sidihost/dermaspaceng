@@ -667,10 +667,15 @@ async function computeAdminStats() {
       firstName: string
       lastName: string
       email: string
+      emailSent: boolean
     }> = []
     try {
       const bdayRows = await sql`
-        SELECT id, first_name, last_name, email
+        SELECT id, first_name, last_name, email,
+               COALESCE(
+                 last_birthday_email_sent_at = (NOW() AT TIME ZONE 'Africa/Lagos')::date,
+                 false
+               ) AS email_sent
         FROM users
         WHERE date_of_birth IS NOT NULL
           AND COALESCE(is_active, true) = true
@@ -696,6 +701,7 @@ async function computeAdminStats() {
         firstName: String(r.first_name || ''),
         lastName: String(r.last_name || ''),
         email: String(r.email || ''),
+        emailSent: r.email_sent === true,
       }))
     } catch {
       /* users.date_of_birth query error — leave empty */

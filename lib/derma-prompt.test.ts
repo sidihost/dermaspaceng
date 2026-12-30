@@ -53,6 +53,8 @@ test('buildDermaUserContext does not force name repetition and has zero em/en da
 
   const signedOut = buildDermaUserContext({}, false, undefined, undefined, false)
   assert.match(signedOut, /ACCOUNT ACCESS: SIGNED OUT/)
+  assert.match(signedOut, /works while signed out.*sendPasswordResetEmail/)
+  assert.match(signedOut, /navigateToPage with consultation/)
   assert.equal(signedOut.includes('\u2014'), false)
   assert.equal(signedOut.includes('\u2013'), false)
 

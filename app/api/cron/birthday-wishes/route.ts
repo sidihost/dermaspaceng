@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
-import { sendBirthdayEmail } from '@/lib/email'
+import { sendBirthdayWish } from '@/lib/birthday-wish'
 import { verifyQStash } from '@/lib/qstash'
 import { authorizeCronManualGet } from '@/lib/cron-auth'
 import {
@@ -18,6 +18,10 @@ import {
 // non-leap years). `users.last_birthday_email_sent_at` is the idempotency
 // key — each user receives at most one birthday wish per calendar day even
 // if QStash redelivers or an admin triggers "Run now".
+//
+// This only reaches people who already had an account at midnight. Someone who
+// joins on their birthday gets the same email as soon as they confirm their
+// address (see app/api/auth/verify-email/route.ts).
 // ---------------------------------------------------------------------------
 
 export const dynamic = 'force-dynamic'
@@ -66,44 +70,18 @@ async function runJob(): Promise<RunResult> {
     LIMIT 500
   `) as unknown as BirthdayCandidateRow[]
 
-  const { eligible, alreadySentToday, skippedNoEmail } =
-    evaluateBirthdayRecipients(matchedRows, lagos.isoDate)
+  const evaluated = evaluateBirthdayRecipients(matchedRows, lagos.isoDate)
+  const { eligible, skippedNoEmail } = evaluated
 
+  let alreadySentToday = evaluated.alreadySentToday
   let sent = 0
   let failed = 0
   for (const u of eligible) {
     try {
-      let includeRecapLink = false
-      try {
-        const histRows = await sql`
-          SELECT EXISTS (
-            SELECT 1
-            FROM bookings
-            WHERE user_id = ${u.id}
-              AND status IN ('confirmed', 'completed')
-          ) AS has_booking
-        `
-        includeRecapLink = histRows[0]?.has_booking === true
-      } catch {
-        includeRecapLink = false
-      }
-      const ok = await sendBirthdayEmail({
-        email: u.email,
-        firstName: u.firstName,
-        userId: u.id,
-        dob: u.dob,
-        includeRecapLink,
-      })
-      if (ok) {
-        await sql`
-          UPDATE users
-          SET last_birthday_email_sent_at = ${lagos.isoDate}::date
-          WHERE id = ${u.id}
-        `
-        sent++
-      } else {
-        failed++
-      }
+      const { status } = await sendBirthdayWish(u.id)
+      if (status === 'sent') sent++
+      else if (status === 'already_sent') alreadySentToday++
+      else failed++
     } catch (err) {
       console.error('[birthday-wishes] failed for user', u.id, err)
       failed++

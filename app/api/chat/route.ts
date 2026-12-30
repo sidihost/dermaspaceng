@@ -1,16 +1,24 @@
 import { streamText, tool, stepCountIs, type ModelMessage } from 'ai'
 import { z } from 'zod'
-import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { randomBytes } from 'crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { cookies, headers } from 'next/headers'
+import { randomBytes, randomUUID } from 'crypto'
 import { sql } from '@/lib/db'
-import { sendPasswordResetEmail, sendSignupOtpEmail, sendConsultationConfirmation } from '@/lib/email'
+import {
+  sendConsultationConfirmation,
+  sendPasswordResetEmail,
+  sendSignupOtpEmail,
+  sendTicketConfirmation,
+} from '@/lib/email'
 import { generateOtp, storeOtp } from '@/lib/signup-otp'
-import { notifyUser } from '@/lib/notifications'
+import { getUserNotifications, notifyUser } from '@/lib/notifications'
+import { invalidateUserMe, rateLimit } from '@/lib/redis'
+import { logProfileChanges } from '@/lib/profile-history'
 import { generateConsultationAnalysis } from '@/lib/consultation-ai'
 import {
   buildConsultationPersistencePlan,
   buildConsultationEmailAction,
+  consultationDateError,
 } from '@/lib/consultation-mode'
 import { resolveEmailOrigin } from '@/lib/email-url'
 import {
@@ -21,16 +29,19 @@ import {
 } from '@/lib/ai-chain'
 import { semanticSearch } from '@/lib/vector'
 // Per-event reminders. We schedule a 1h-before consultation reminder
-// when bookConsultation succeeds, and cancel an outstanding booking
-// reminder when the user cancels via cancelBooking. Both helpers are
-// fail-soft (try/catch internally) so a QStash outage never breaks
-// the chat experience.
+// when bookConsultation succeeds, and move the booking reminder when a
+// visit is rescheduled. The helpers are fail-soft (try/catch internally)
+// so a QStash outage never breaks the chat experience.
 import {
   scheduleConsultationReminder,
   cancelBookingReminder,
   scheduleBookingReminder,
 } from '@/lib/reminders'
-import { getAvailableSlots, listLocations } from '@/lib/booking'
+import { getAvailableSlots, getBookingByReference, listLocations } from '@/lib/booking'
+import { cancelVisitForCustomer } from '@/lib/booking-changes'
+import { LATE_CHANGE_MESSAGE, isPastNoticePeriod, lagosToday } from '@/lib/visit-notice'
+import { readableVisit, refundWords } from '@/lib/derma-action-card'
+import { POST as startWalletFunding } from '@/app/api/wallet/fund/route'
 import { getMergedCatalog } from '@/lib/services-catalog-db'
 import { isFeatureEnabled } from '@/lib/feature-flags'
 import { confirmActionInput, prepareConfirmation } from '@/lib/derma-confirm-action'
@@ -178,7 +189,7 @@ const tools = {
             reference: b.booking_reference,
             service: b.services,
             location: b.location_name,
-            date: b.appointment_date,
+            date: isoDay(b.appointment_date),
             time: b.appointment_time,
             status: b.status,
             totalPrice: `₦${Math.round(Number(b.total_price) / 100).toLocaleString()}`
@@ -186,7 +197,7 @@ const tools = {
         }
       } catch (error) {
         console.error('getBookings error:', error)
-        return { success: true, bookings: [], message: 'No upcoming appointments found.' }
+        return { success: false, message: 'Could not load your appointments right now.' }
       }
     }
   }),
@@ -195,7 +206,7 @@ const tools = {
   getTransactionHistory: tool({
     description: "Get the user's recent wallet transactions. Use when user asks about their payment history, transactions, or spending.",
     inputSchema: z.object({
-      limit: z.number().min(1).max(20).default(5).describe('Number of transactions to fetch')
+      limit: z.coerce.number().int().min(1).max(20).nullish().describe('Number of transactions to fetch, 5 by default')
     }),
     execute: async ({ limit }) => {
       const cookieStore = await cookies()
@@ -221,7 +232,7 @@ const tools = {
           FROM transactions
           WHERE user_id = ${userId}
           ORDER BY created_at DESC
-          LIMIT ${limit}
+          LIMIT ${limit ?? 5}
         `
 
         if (transactions.length === 0) {
@@ -254,11 +265,11 @@ const tools = {
   getServices: tool({
     description: 'Get live information about Dermaspace services, treatments, prices, and durations from the official catalog. Use when user asks about treatments, services, facials, massages, nails, waxing, laser, prices, or what we offer.',
     inputSchema: z.object({
-      category: z.enum(['facial', 'body', 'nail', 'waxing', 'laser', 'all']).describe('Service category to get info about')
+      category: z.enum(['facial', 'body', 'nail', 'waxing', 'laser', 'all']).nullish().describe('Service category to get info about, all by default')
     }),
     execute: async ({ category }) => {
       const catalog = await getMergedCatalog()
-      return formatServicesCatalogForAI(catalog, category)
+      return formatServicesCatalogForAI(catalog, category ?? 'all')
     }
   }),
 
@@ -319,7 +330,7 @@ const tools = {
     inputSchema: z.object({
       branch: z
         .enum(['vi', 'ikoyi'])
-        .optional()
+        .nullish()
         .describe(
           "Which branch to focus the map on. 'vi' for Victoria Island, 'ikoyi' for Ikoyi. Omit when the user is comparing both or hasn't specified."
         ),
@@ -518,10 +529,11 @@ const tools = {
     inputSchema: z.object({
       topic: z
         .enum(['all', 'founders', 'about', 'memberships', 'packages', 'policies', 'feature_status'])
-        .default('all')
-        .describe('Which section of canonical website info to fetch'),
+        .nullish()
+        .describe('Which section of canonical website info to fetch, all by default'),
     }),
-    execute: async ({ topic }) => {
+    execute: async ({ topic: requestedTopic }) => {
+      const topic = requestedTopic ?? 'all'
       const liveStatus = await buildLiveWebsiteKnowledgePrompt().catch(() => '')
       const base = {
         success: true,
@@ -682,22 +694,30 @@ const tools = {
       email: z.string().email().describe('The email address of the account')
     }),
     execute: async ({ email }) => {
+      // One answer whether or not the account exists, so nobody can use the
+      // chat to find out who is a customer.
+      const answer = {
+        success: true,
+        sent: true,
+        email,
+        message: `If an account with ${email} exists, a password reset link is on its way. It works for 1 hour.`,
+        resetLink: '/forgot-password',
+      }
       try {
+        // The same two limits, and the same counters, as /forgot-password.
+        const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+        const [byIp, byEmail] = await Promise.all([
+          rateLimit('forgot:ip', ip, 10, 600),
+          rateLimit('forgot:mail', email.toLowerCase().slice(0, 254), 3, 600),
+        ])
+        if (!byIp.ok || !byEmail.ok) return answer
+
         const users = await sql`
           SELECT id, email, first_name
           FROM users
           WHERE LOWER(email) = LOWER(${email})
         `
-
-        // Generic success response to avoid email enumeration
-        if (users.length === 0) {
-          return {
-            success: true,
-            sent: true,
-            email,
-            message: `If an account with ${email} exists, a password reset link has been sent. Please check your inbox and spam folder.`
-          }
-        }
+        if (users.length === 0) return answer
 
         const user = users[0]
         const resetToken = randomBytes(32).toString('hex')
@@ -711,16 +731,9 @@ const tools = {
         `
 
         const emailSent = await sendPasswordResetEmail(user.email, user.first_name, resetToken)
-
-        return {
-          success: true,
-          sent: emailSent,
-          email: user.email,
-          message: emailSent
-            ? `A password reset link has been sent to ${user.email}. The link expires in 1 hour.`
-            : `Reset token generated but email delivery failed. Please try again or contact support.`,
-          resetLink: '/forgot-password'
-        }
+        return emailSent
+          ? answer
+          : { ...answer, sent: false, message: 'The reset email did not go out. Please try again or contact support.' }
       } catch (error) {
         console.error('sendPasswordResetEmail error:', error)
         return { success: false, message: 'Could not send password reset email. Please try /forgot-password directly.' }
@@ -829,21 +842,50 @@ const tools = {
           LIMIT 3
         `.catch(() => [] as Array<Record<string, unknown>>)
 
+        const bookings = (recentBookings as Array<Record<string, unknown>>).map((b) => ({
+          reference: b.booking_reference,
+          service: b.service,
+          location: b.location_name,
+          date: isoDay(b.appointment_date),
+          status: b.status,
+        }))
+        const transactions = (recentTx as Array<Record<string, unknown>>).map((t) => ({
+          description: t.description || (t.type === 'credit' ? 'Wallet top-up' : 'Payment'),
+          amount: `₦${Number(t.amount).toLocaleString('en-NG')}`,
+          type: t.type,
+          status: t.status,
+        }))
+        const inbox = (await getUserNotifications(String(userId), 6)).map((n) => ({
+          title: n.title,
+          message: n.message,
+          type: n.type,
+          created_at: n.created_at,
+          read: n.is_read,
+        }))
+
         return {
           success: true,
-          recentBookings: (recentBookings as Array<Record<string, unknown>>).map((b) => ({
-            reference: b.booking_reference,
-            service: b.service,
-            location: b.location_name,
-            date: b.appointment_date,
-            status: b.status,
-          })),
-          recentTransactions: (recentTx as Array<Record<string, unknown>>).map((t) => ({
-            description: t.description || (t.type === 'credit' ? 'Wallet top-up' : 'Payment'),
-            amount: `₦${Number(t.amount).toLocaleString('en-NG')}`,
-            type: t.type,
-            status: t.status,
-          })),
+          // What the "Recent Activity" card lists: their inbox, or their latest
+          // visits and payments when the inbox is empty.
+          notifications:
+            inbox.length > 0
+              ? inbox
+              : [
+                  ...bookings.map((b) => ({
+                    title: `Visit ${b.status}`,
+                    message: `${b.service}, ${b.location}, ${readableVisit(b.date)}`,
+                    type: 'info',
+                    read: true,
+                  })),
+                  ...transactions.map((t) => ({
+                    title: String(t.description),
+                    message: `${t.amount}, ${t.status}`,
+                    type: 'info',
+                    read: true,
+                  })),
+                ],
+          recentBookings: bookings,
+          recentTransactions: transactions,
         }
       } catch (error) {
         console.error('getNotifications error:', error)
@@ -910,7 +952,7 @@ const tools = {
   // Book a free skin consultation (real DB insert)
   bookConsultation: tool({
     description:
-      "Book a FREE in-person skin consultation for the user. Use when the user wants to schedule a consultation, skin analysis, or face-to-face advice. Collect first name, last name, email, phone, preferred location (Victoria Island or Ikoyi), date, and time before calling.",
+      "Book a FREE in-person skin consultation for the user, Wednesday to Saturday only. Use when the user wants to schedule a consultation, skin analysis, or face-to-face advice. Collect first name, last name, email, phone, preferred location (Victoria Island or Ikoyi), date, and time before calling.",
     inputSchema: z.object({
       firstName: z.string().min(1),
       lastName: z.string().min(1),
@@ -923,6 +965,8 @@ const tools = {
       notes: z.string().nullish().describe('Optional extra notes from the user'),
     }),
     execute: async ({ firstName, lastName, email, phone, location, appointmentDate, appointmentTime, concerns, notes }) => {
+      const dateError = consultationDateError(appointmentDate)
+      if (dateError) return { success: false, message: dateError }
       try {
         let userId: string | null = null
         try {
@@ -1098,6 +1142,15 @@ const tools = {
           )
         `
 
+        // The same confirmation email as the support page. Best-effort.
+        await sendTicketConfirmation({
+          email: user.email,
+          firstName: user.first_name,
+          ticketId,
+          subject,
+          category,
+        }).catch((err) => console.error('chat sendTicketConfirmation failed:', err))
+
         return {
           success: true,
           ticketId,
@@ -1154,22 +1207,23 @@ const tools = {
         ),
       kinds: z
         .array(z.enum(['service', 'service-category', 'blog']))
-        .optional()
+        .nullish()
         .describe(
           'Optional filter on the type of result. Defaults to service + service-category + blog.',
         ),
-      limit: z
+      limit: z.coerce
         .number()
+        .int()
         .min(1)
         .max(8)
-        .default(6)
-        .describe('Maximum number of recommendations to return.'),
+        .nullish()
+        .describe('Maximum number of recommendations to return, 6 by default.'),
     }),
     execute: async ({ query, kinds, limit }) => {
       try {
         const hits = await semanticSearch({
           query,
-          topK: limit,
+          topK: limit ?? 6,
           types: kinds && kinds.length > 0 ? kinds : ['service', 'service-category', 'blog'],
         })
 
@@ -1231,7 +1285,7 @@ const tools = {
     description:
       "Start funding the logged-in user's wallet. Returns a secure Paystack checkout link they can open to pay. Use when the user wants to add money, top up, deposit, recharge, or fund their wallet. Ask for the amount in Naira if not provided (minimum ₦100).",
     inputSchema: z.object({
-      amount: z.number().min(100).describe('Amount to fund in Naira (minimum 100)'),
+      amount: z.coerce.number().min(100).describe('Amount to fund in whole Naira (minimum 100)'),
     }),
     execute: async ({ amount }) => {
       if (!(await isFeatureEnabled('wallet'))) {
@@ -1257,17 +1311,23 @@ const tools = {
         }
         const user = rows[0]
 
-        // Use the existing wallet fund endpoint so all business rules stay in one place
-        const base = resolveEmailOrigin()
-        const res = await fetch(`${base}/api/wallet/fund`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            // Forward the user's cookie so getCurrentUser resolves inside the endpoint
-            cookie: `session_id=${sessionId}`,
-          },
-          body: JSON.stringify({ amount }),
-        })
+        // Use the existing wallet fund endpoint so all business rules stay in
+        // one place. We call it directly: a request to our own public address
+        // is redirected between dermaspaceng.com and www, which drops the
+        // session cookie, so the endpoint would answer "Unauthorized".
+        const incoming = await headers()
+        const forwarded = new Headers({ 'Content-Type': 'application/json' })
+        for (const name of ['x-forwarded-host', 'x-forwarded-proto']) {
+          const value = incoming.get(name)
+          if (value) forwarded.set(name, value)
+        }
+        const res = await startWalletFunding(
+          new NextRequest(`${resolveEmailOrigin()}/api/wallet/fund`, {
+            method: 'POST',
+            headers: forwarded,
+            body: JSON.stringify({ amount }),
+          }),
+        )
         const data = await res.json().catch(() => ({}))
         if (!res.ok || !data?.authorization_url) {
           return {
@@ -1296,7 +1356,7 @@ const tools = {
   // Cancel an upcoming booking
   cancelBooking: tool({
     description:
-      "Cancel an upcoming booking for the logged-in user. Use when the user wants to cancel, remove, or call off an appointment. The user must provide the booking reference (e.g. DS-AB12CD34) — if they don't know it, first call getBookings and show them the list so they can pick one.",
+      "Cancel an upcoming booking for the logged-in user. Use when the user wants to cancel, remove, or call off an appointment. The user must provide the booking reference (e.g. DS-AB12CD34) — if they don't know it, first call getBookings and show them the list so they can pick one. A visit paid from the wallet is refunded to the wallet at once. Not possible within 12 hours of the visit.",
     inputSchema: z.object({
       bookingReference: z
         .string()
@@ -1312,52 +1372,58 @@ const tools = {
       }
       try {
         const sessions = await sql`
-          SELECT user_id FROM sessions WHERE id = ${sessionId} AND expires_at > NOW()
+          SELECT u.id, u.email
+          FROM sessions s JOIN users u ON s.user_id = u.id
+          WHERE s.id = ${sessionId} AND s.expires_at > NOW()
         `
         if (sessions.length === 0) {
           return { success: false, message: 'Session expired. Please sign in again.' }
         }
-        const userId = sessions[0].user_id
+        const user = { id: String(sessions[0].id), email: String(sessions[0].email ?? '') }
         const ref = bookingReference.trim().toUpperCase()
 
-        const existing = await sql`
-          SELECT id, status, appointment_date, appointment_time, location_name
-          FROM bookings
-          WHERE user_id = ${userId} AND booking_reference = ${ref}
-          LIMIT 1
-        `
-        if (existing.length === 0) {
+        const b = await getBookingByReference(ref, user.id)
+        if (!b) {
           return {
             success: false,
             message: `No booking found with reference ${ref}. Check /dashboard for your bookings.`,
           }
         }
-        const b = existing[0]
         if (b.status === 'cancelled') {
           return { success: true, alreadyCancelled: true, message: `Booking ${ref} is already cancelled.` }
         }
         if (b.status === 'completed') {
           return { success: false, message: `Booking ${ref} is already completed and cannot be cancelled.` }
         }
+        if (isPastNoticePeriod({ date: b.appointment_date, time: b.appointment_time, status: b.status })) {
+          return { success: false, message: LATE_CHANGE_MESSAGE }
+        }
 
-        await sql`
-          UPDATE bookings
-          SET status = 'cancelled',
-              notes = COALESCE(notes, '') || ${reason ? `\nCancelled via AI: ${reason}` : '\nCancelled via AI chat'},
-              updated_at = NOW()
-          WHERE id = ${b.id}
-        `
-
-        // Cancel the pending QStash 24h reminder so the user doesn't
-        // get a "see you tomorrow" email for an appointment they just
-        // killed. Helper is idempotent (no-ops if no reminder pending).
-        await cancelBookingReminder(b.id)
+        // The same cancellation as the booking page: wallet refund,
+        // confirmation email and stopped reminder included.
+        const result = await cancelVisitForCustomer({
+          booking: b,
+          user,
+          reason: reason?.trim() || 'Cancelled in Derma AI chat',
+        })
+        if (!result.ok) {
+          return { success: false, message: `Booking ${ref} could not be cancelled. Check /dashboard for its status.` }
+        }
+        const refund = refundWords({
+          kobo: result.refundKobo,
+          method: result.paymentMethod,
+          failed: result.refundFailed,
+        })
 
         return {
           success: true,
           reference: ref,
-          booking: { location: b.location_name, date: isoDay(b.appointment_date), time: b.appointment_time },
-          message: `Booking ${ref} (${b.location_name}, ${isoDay(b.appointment_date)} at ${b.appointment_time}) has been cancelled.`,
+          booking: { location: b.location_name, date: b.appointment_date, time: b.appointment_time },
+          ...refund,
+          message: [
+            `Booking ${ref} (${b.location_name}, ${readableVisit(b.appointment_date, b.appointment_time)}) has been cancelled.`,
+            refund.refundNote,
+          ].filter(Boolean).join(' '),
           link: '/dashboard',
         }
       } catch (error) {
@@ -1419,6 +1485,9 @@ const tools = {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
           return { success: false, message: `"${newDate}" isn't a valid date. Use YYYY-MM-DD, e.g. 2026-07-10.` }
         }
+        if (date < lagosToday()) {
+          return { success: false, message: 'That day has already passed. Which day would you like instead?' }
+        }
 
         const existing = await sql`
           SELECT id, status, location_id, location_name, total_duration,
@@ -1439,6 +1508,9 @@ const tools = {
         }
         if (b.status === 'completed') {
           return { success: false, message: `Booking ${ref} is already completed and can't be rescheduled.` }
+        }
+        if (isPastNoticePeriod({ date: isoDay(b.appointment_date), time: String(b.appointment_time), status: b.status })) {
+          return { success: false, message: LATE_CHANGE_MESSAGE }
         }
 
         // Validate the target slot against real availability + opening
@@ -1463,13 +1535,17 @@ const tools = {
           }
         }
 
-        await sql`
+        const moved = await sql`
           UPDATE bookings
           SET appointment_date = ${date},
               appointment_time = ${time24},
               updated_at = NOW()
-          WHERE id = ${b.id}
+          WHERE id = ${b.id} AND status IN ('pending', 'confirmed')
+          RETURNING id
         `
+        if (moved.length === 0) {
+          return { success: false, message: `Booking ${ref} can no longer be moved. Check /dashboard for its status.` }
+        }
 
         // Move the 24h reminder to match the new date/time. Cancel the
         // old pending reminder first (idempotent), then schedule fresh.
@@ -1507,7 +1583,10 @@ const tools = {
       lastName: z.string().min(1).nullish(),
       phone: z.string().min(5).nullish(),
     }),
-    execute: async ({ firstName, lastName, phone }) => {
+    execute: async (input) => {
+      const firstName = input.firstName?.trim() || null
+      const lastName = input.lastName?.trim() || null
+      const phone = input.phone?.trim() || null
       const cookieStore = await cookies()
       const sessionId = cookieStore.get('session_id')?.value
       if (!sessionId) {
@@ -1531,14 +1610,28 @@ const tools = {
           return { success: false, message: 'No fields provided to update.' }
         }
 
+        const before = await sql`SELECT first_name, last_name, phone FROM users WHERE id = ${userId}`
         await sql`
           UPDATE users SET
-            first_name = COALESCE(${firstName ?? null}, first_name),
-            last_name  = COALESCE(${lastName ?? null}, last_name),
-            phone      = COALESCE(${phone ?? null}, phone),
+            first_name = COALESCE(${firstName}, first_name),
+            last_name  = COALESCE(${lastName}, last_name),
+            phone      = COALESCE(${phone}, phone),
             updated_at = NOW()
           WHERE id = ${userId}
         `
+        // As on the settings page: show the new details everywhere now, and
+        // keep the change history complete.
+        await invalidateUserMe(String(userId)).catch(() => {})
+        await logProfileChanges({
+          userId: String(userId),
+          changedBy: String(userId),
+          surface: 'self',
+          changes: {
+            ...(firstName ? { first_name: { old: before[0]?.first_name, new: firstName } } : {}),
+            ...(lastName ? { last_name: { old: before[0]?.last_name, new: lastName } } : {}),
+            ...(phone ? { phone: { old: before[0]?.phone, new: phone } } : {}),
+          },
+        }).catch(() => {})
 
         return {
           success: true,
@@ -1590,14 +1683,13 @@ const tools = {
         }
         const userId = sessions[0].user_id
 
-        const concernsJson = concerns ? JSON.stringify(concerns) : null
-        const servicesJson = preferredServices ? JSON.stringify(preferredServices) : null
-
+        // `concerns` and `preferred_services` are text arrays, saved the same
+        // way as /api/user/preferences does.
         await sql`
           INSERT INTO user_preferences (
-            user_id, skin_type, concerns, preferred_services, preferred_location, updated_at
+            id, user_id, skin_type, concerns, preferred_services, preferred_location, notifications
           ) VALUES (
-            ${userId}, ${skinType ?? null}, ${concernsJson}::jsonb, ${servicesJson}::jsonb, ${preferredLocation ?? null}, NOW()
+            ${randomUUID()}, ${userId}, ${skinType ?? null}, ${concerns ?? null}, ${preferredServices ?? null}, ${preferredLocation ?? null}, true
           )
           ON CONFLICT (user_id) DO UPDATE SET
             skin_type = COALESCE(EXCLUDED.skin_type, user_preferences.skin_type),
@@ -1606,6 +1698,7 @@ const tools = {
             preferred_location = COALESCE(EXCLUDED.preferred_location, user_preferences.preferred_location),
             updated_at = NOW()
         `
+        await invalidateUserMe(String(userId)).catch(() => {})
 
         const changed: string[] = []
         if (skinType) changed.push(`skin type to ${skinType}`)
@@ -1885,9 +1978,10 @@ const tools = {
           "Focused product query. Include skin concern + product type + any filters the user mentioned, " +
           "e.g. 'best vitamin C serum for hyperpigmentation on dark skin'."
         ),
-      maxResults: z.number().int().min(1).max(8).default(5),
+      maxResults: z.coerce.number().int().min(1).max(8).nullish(),
     }),
-    execute: async ({ query, maxResults }) => {
+    execute: async ({ query, maxResults: requestedResults }) => {
+      const maxResults = requestedResults ?? 5
       const apiKey = process.env.TAVILY_API_KEY
       if (!apiKey) {
         return {
@@ -2061,7 +2155,7 @@ const createConfirmActionTool = (blocked: ReadonlySet<string>) =>
             const rows = await sql`
               SELECT b.booking_reference, b.status, b.location_id, b.location_name,
                      to_char(b.appointment_date, 'YYYY-MM-DD') AS day, b.appointment_time,
-                     b.total_duration, b.total_price_kobo,
+                     b.total_duration, b.total_price_kobo, b.payment_status, b.payment_method,
                      (SELECT string_agg(bs.treatment_name, ', ' ORDER BY bs.created_at)
                       FROM booking_services bs WHERE bs.booking_id = b.id) AS services
               FROM bookings b
@@ -2080,6 +2174,8 @@ const createConfirmActionTool = (blocked: ReadonlySet<string>) =>
                   time: b.appointment_time,
                   duration: b.total_duration,
                   priceKobo: Number(b.total_price_kobo),
+                  paymentStatus: b.payment_status,
+                  paymentMethod: b.payment_method,
                 }
               : null
           },
@@ -2165,6 +2261,7 @@ export async function POST(request: Request) {
     // per-category denials coming from /dashboard/settings → Assistant
     // and the memory toggle above. This is defence in depth, not a
     // substitute for server-side auth on the tools themselves.
+    // `logoutUser` is not in the list: it reads nothing and only shows a card.
     const personalToolNames = [
       'getWalletBalance',
       'getTransactionHistory',
@@ -2182,7 +2279,6 @@ export async function POST(request: Request) {
       'createSupportTicket',
       'requestCallback',
       'getNotifications',
-      'logoutUser',
     ] as const
     const categoryToolMap: Record<keyof AiPermissions, readonly string[]> = {
       wallet: ['getWalletBalance', 'getTransactionHistory', 'fundWallet'],

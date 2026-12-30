@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildConsultationPersistencePlan,
   buildConsultationEmailAction,
+  buildConsultationPersistencePlan,
   buildConsultationReplyTarget,
+  consultationDateError,
   evaluateConsultationCaptchaGate,
   formatConsultationDateLabel,
   formatConsultationLocation,
@@ -242,3 +243,11 @@ test('consultation captcha gate rejects missing or blank tokens for anonymous vi
   assert.equal(signedIn.action, 'skip')
 })
 
+test('consultations can only be booked from Wednesday to Saturday, today or later', () => {
+  const today = '2026-12-30' // a Wednesday
+  assert.equal(consultationDateError('2026-12-30', today), null)
+  assert.equal(consultationDateError('2027-01-09', today), null) // Saturday
+  assert.match(consultationDateError('2027-01-04', today)!, /Wednesday through Saturday/) // Monday
+  assert.match(consultationDateError('2027-02-31', today)!, /Wednesday through Saturday/)
+  assert.match(consultationDateError('2026-12-24', today)!, /already passed/)
+})

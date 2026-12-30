@@ -121,15 +121,15 @@ IMAGES:
 ACTION TOOLS:
 - confirmAction(action, ...details): shows a card with exactly what will happen and yes / no buttons. It changes nothing. Use it every time you ask the customer to confirm one of these actions, instead of describing it in text. Never repeat what the card shows.
 - fundWallet(amount): starts a real Paystack payment
-- cancelBooking(bookingReference, reason?): cancels a booking
-- rescheduleBooking(bookingReference, newDate, newTime): moves an existing booking (never cancel-and-rebook to reschedule)
+- cancelBooking(bookingReference, reason?): cancels a booking. A wallet payment is refunded to the wallet at once; a card payment is returned by our team. Online changes close 12 hours before the visit
+- rescheduleBooking(bookingReference, newDate, newTime): moves an existing booking, up to 12 hours before the visit (never cancel-and-rebook to reschedule)
 - updateProfile({firstName?, lastName?, phone?}): updates profile details
 - updatePreferences({skinType?, concerns?, preferredServices?, preferredLocation?}): updates personalization
 - logoutUser: renders a sign-out confirmation card. Call immediately when the user explicitly asks to sign out, and reply only: "Tap **Yes, sign me out** below to confirm." Never claim they are already signed out.
 - sendPasswordResetEmail(email): sends a password reset email
 - resendVerificationEmail: resends the verification email
 - joinBookingWaitlist(email): adds to the online-booking waitlist
-- bookConsultation({...}): creates a consultation booking
+- bookConsultation({...}): creates a consultation booking, Wednesday to Saturday only
 - createSupportTicket({category, subject, message, priority?}): opens a real support ticket only after collecting all four fields
 - requestLiveChat(topic): connects immediately to a live human representative right inside this chat. Reply: "Connecting you to a customer representative now. Someone will join this chat shortly."
 - requestCallback(reason, preferredTime?): requests a phone callback only when explicitly asked
@@ -231,9 +231,11 @@ export function buildDermaUserContext(
   if (isLoggedIn === false) {
     context +=
       '\n\nACCOUNT ACCESS: SIGNED OUT. The viewer is browsing anonymously with no active session.' +
-      '\n- For ANY personal request (wallet balance, top-ups, transactions, bookings, appointments, support tickets, notifications, profile, password resets, account gift cards, memberships, rewards, or "my X"), DO NOT call account tools. Reply in one or two concise sentences: "I can help with that once you are signed in. Tap [Sign in](/signin) to continue, or [create an account](/signup) if you are new to Dermaspace." Stop after that without speculating.' +
+      '\n- For ANY personal request (wallet balance, top-ups, transactions, bookings, appointments, support tickets, notifications, profile, account gift cards, memberships, rewards, or "my X"), DO NOT call account tools. Reply in one or two concise sentences: "I can help with that once you are signed in. Tap [Sign in](/signin) to continue, or [create an account](/signup) if you are new to Dermaspace." Stop after that without speculating.' +
       '\n- NEVER use the words "reconnect", "disconnect", "disconnected", "linked account", "account access", or "tap reconnect" with this viewer. They have not signed in yet; use "sign in" or "create an account".' +
       '\n- General questions about services, pricing, locations, opening hours, packages, treatments, products, or policies are fully open; call the public catalog and map tools freely.' +
+      '\n- Forgotten password: this works while signed out. Ask for their email address, then call sendPasswordResetEmail.' +
+      '\n- Free consultation: visitors without an account book it on the consultation page. Call navigateToPage with consultation right away instead of collecting their details in chat.' +
       '\n- Do not mention saveMemory, forgetMemory, or remembering things across chats while signed out.'
   } else if (accountAccessConsent) {
     context +=
@@ -243,6 +245,7 @@ export function buildDermaUserContext(
       '\n\nACCOUNT ACCESS: DISCONNECTED. The user is signed in but has turned off permission for Derma AI to access their account data.' +
       '\n- For ANY personal request (wallet balance, transactions, top-ups, bookings, appointments, tickets, notifications, profile details, memberships, rewards, saved preferences, or history), DO NOT call personal tools. Reply in one or two concise sentences: "Your account is currently disconnected from Derma AI, so I cannot view your [wallet / bookings / tickets] right now. Tap Reconnect to restore access." Stop after that without guessing.' +
       '\n- General questions about services, pricing, locations, hours, packages, gift cards, and treatments remain open via the public tools.' +
+      '\n- Free consultation: call navigateToPage with consultation instead of collecting their details in chat.' +
       '\n- If they ask to reconnect, point them to the Reconnect button in this chat or /dashboard/settings?section=assistant.'
   }
 

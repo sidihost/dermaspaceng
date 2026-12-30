@@ -927,25 +927,21 @@ export async function cancelBooking(args: {
   paymentMethod: 'wallet' | 'paystack' | null
   bookingReference: string | null
 }> {
+  // The status check is part of the update, so when two requests arrive
+  // together only one of them cancels, and only one refund can follow.
   const rows = (await sql`
-    SELECT id, status, payment_status, payment_method, total_price_kobo, booking_reference
-    FROM bookings WHERE id = ${args.bookingId} LIMIT 1
-  `) as any[]
-  const row = rows[0]
-  if (!row) return { ok: false, refundKobo: 0, paymentMethod: null, bookingReference: null }
-  if (row.status === 'cancelled')
-    return { ok: false, refundKobo: 0, paymentMethod: null, bookingReference: row.booking_reference }
-  if (row.status === 'completed')
-    return { ok: false, refundKobo: 0, paymentMethod: null, bookingReference: row.booking_reference }
-
-  await sql`
     UPDATE bookings
     SET status = 'cancelled',
         cancellation_reason = ${args.reason ?? null},
         cancelled_at = NOW(),
         updated_at = NOW()
     WHERE id = ${args.bookingId}
-  `
+      AND status NOT IN ('cancelled', 'completed')
+    RETURNING payment_status, payment_method, total_price_kobo, booking_reference
+  `) as any[]
+  const row = rows[0]
+  if (!row) return { ok: false, refundKobo: 0, paymentMethod: null, bookingReference: null }
+
   const refundKobo = row.payment_status === 'paid' ? row.total_price_kobo : 0
   return {
     ok: true,
