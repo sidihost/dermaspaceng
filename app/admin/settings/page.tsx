@@ -36,7 +36,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { BrowserPushSettings } from "@/components/shared/browser-push-settings"
+import { AdminNotificationPreferences } from "@/components/admin/notification-preferences"
 import { useAuth } from "@/hooks/use-auth"
 
 function formatEditableProfileEmail(rawEmail: string | null | undefined): string {
@@ -105,14 +105,7 @@ export default function AdminSettingsPage() {
   // a non-super admin.
   const [isSuperAdmin, setIsSuperAdmin] = useState(() => authUser?.isSuperAdmin === true)
 
-  // Notifications — hydrated from the server in `useEffect` below.
-  const [emailNotifications, setEmailNotifications] = useState(true)
-  const [newUserAlerts, setNewUserAlerts] = useState(true)
-  const [complaintAlerts, setComplaintAlerts] = useState(true)
-  const [giftCardAlerts, setGiftCardAlerts] = useState(true)
-  const [consultationAlerts, setConsultationAlerts] = useState(true)
-
-  // Email — also hydrated from the server.
+  // Email — hydrated from the server in `useEffect` below.
   const [supportEmail, setSupportEmail] = useState("info@dermaspaceng.com")
   const [notificationEmail, setNotificationEmail] = useState("notifications@dermaspaceng.com")
   const [emailSignature, setEmailSignature] = useState("Best regards,\nThe Dermaspace Team")
@@ -223,15 +216,9 @@ export default function AdminSettingsPage() {
     let cancelled = false
     fetch("/api/admin/preferences", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load"))))
-      .then((d: { preferences: { notifications: Record<string, boolean>; email: Record<string, string> } }) => {
+      .then((d: { preferences: { email: Record<string, string> } }) => {
         if (cancelled) return
-        const n = d.preferences.notifications
         const e = d.preferences.email
-        setEmailNotifications(n.emailNotifications)
-        setNewUserAlerts(n.newUserAlerts)
-        setComplaintAlerts(n.complaintAlerts)
-        setGiftCardAlerts(n.giftCardAlerts)
-        setConsultationAlerts(n.consultationAlerts)
         setSupportEmail(e.supportEmail)
         setNotificationEmail(e.notificationEmail)
         setEmailSignature(e.emailSignature)
@@ -245,7 +232,7 @@ export default function AdminSettingsPage() {
     }
   }, [])
 
-  // Real save — persists notifications + email to /api/admin/preferences.
+  // Real save — persists the email identity to /api/admin/preferences.
   // Surfaces server errors instead of pretending success.
   const handleSave = async () => {
     setSaving(true)
@@ -256,13 +243,6 @@ export default function AdminSettingsPage() {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          notifications: {
-            emailNotifications,
-            newUserAlerts,
-            complaintAlerts,
-            giftCardAlerts,
-            consultationAlerts,
-          },
           email: {
             supportEmail,
             notificationEmail,
@@ -322,29 +302,32 @@ export default function AdminSettingsPage() {
               {saveError}
             </span>
           )}
-          <Button
-            onClick={handleSave}
-            disabled={saving}
-            size="sm"
-            className="h-9 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white disabled:opacity-80"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Saving
-              </>
-            ) : saved ? (
-              <>
-                <Check className="w-4 h-4 mr-2" />
-                Saved
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 mr-2" />
-                Save changes
-              </>
-            )}
-          </Button>
+          {/* Only Email uses this button; the other sections save themselves. */}
+          {safeActive === "email" && (
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              size="sm"
+              className="h-9 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A] text-white disabled:opacity-80"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving
+                </>
+              ) : saved ? (
+                <>
+                  <Check className="w-4 h-4 mr-2" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  Save changes
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </header>
 
@@ -484,55 +467,7 @@ export default function AdminSettingsPage() {
             </Panel>
           )}
 
-          {safeActive === "notifications" && (
-            <div className="space-y-4">
-              <BrowserPushSettings />
-              <Panel
-                title="Global channels"
-                description="Top-level controls for how admins receive alerts"
-              >
-                <Row
-                  title="Email notifications"
-                  description="Deliver admin alerts to your inbox"
-                  control={
-                    <Switch
-                      checked={emailNotifications}
-                      onCheckedChange={setEmailNotifications}
-                      className="data-[state=checked]:bg-[#7B2D8E]"
-                    />
-                  }
-                />
-              </Panel>
-
-              <Panel
-                title="Alert types"
-                description="Choose the events you care about"
-              >
-                <div className="grid gap-px bg-gray-100 rounded-xl overflow-hidden">
-                  <RowFlat
-                    title="New user registrations"
-                    description="Fires when someone signs up"
-                    control={<BrandedSwitch checked={newUserAlerts} onChange={setNewUserAlerts} />}
-                  />
-                  <RowFlat
-                    title="New complaints"
-                    description="Fires when a complaint is submitted"
-                    control={<BrandedSwitch checked={complaintAlerts} onChange={setComplaintAlerts} />}
-                  />
-                  <RowFlat
-                    title="Gift card requests"
-                    description="Fires when someone redeems or requests a gift card"
-                    control={<BrandedSwitch checked={giftCardAlerts} onChange={setGiftCardAlerts} />}
-                  />
-                  <RowFlat
-                    title="Consultation bookings"
-                    description="Fires when a new consultation is booked"
-                    control={<BrandedSwitch checked={consultationAlerts} onChange={setConsultationAlerts} />}
-                  />
-                </div>
-              </Panel>
-            </div>
-          )}
+          {safeActive === "notifications" && <AdminNotificationPreferences />}
 
           {safeActive === "email" && (
             <Panel
@@ -756,46 +691,6 @@ function Panel({
       </header>
       <div className="p-5 space-y-4">{children}</div>
     </section>
-  )
-}
-
-function Row({
-  title,
-  description,
-  control,
-}: {
-  title: string
-  description: string
-  control: React.ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 px-4 py-3">
-      <div className="min-w-0">
-        <Label className="text-sm font-medium text-gray-900">{title}</Label>
-        <p className="text-xs text-gray-500 mt-0.5">{description}</p>
-      </div>
-      <div className="flex-shrink-0">{control}</div>
-    </div>
-  )
-}
-
-function RowFlat({
-  title,
-  description,
-  control,
-}: {
-  title: string
-  description: string
-  control: React.ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 bg-white px-4 py-3">
-      <div className="min-w-0">
-        <Label className="text-sm font-medium text-gray-900">{title}</Label>
-        <p className="text-xs text-gray-500 mt-0.5">{description}</p>
-      </div>
-      <div className="flex-shrink-0">{control}</div>
-    </div>
   )
 }
 

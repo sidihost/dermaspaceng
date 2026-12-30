@@ -27,7 +27,7 @@ export async function checkWalletPaymentBudget(userId: string | number, amount: 
     } }
   }
   const threshold = settings.monthly_budget * (settings.budget_alert_threshold / 100)
-  return newTotal >= threshold && settings.email_notifications
+  return newTotal >= threshold && settings.email_notifications && settings.budget_alerts !== false
     ? { alert: { budget: settings.monthly_budget, spent: newTotal, percentage: Math.round((newTotal / settings.monthly_budget) * 100) } }
     : {}
 }

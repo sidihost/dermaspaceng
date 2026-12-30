@@ -14,7 +14,7 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@/hooks/use-auth'
 import { useFeatureFlag } from '@/lib/use-feature-flag'
 import { shouldEnablePushPrompt } from '@/lib/push-prompt-helpers'
-import { syncBrowserPushSubscription } from './permissions-panel'
+import { syncBrowserPushSubscription } from '@/lib/browser-push'
 import { PushSubscribePrompt } from './push-subscribe-prompt'
 
 export function PushSubscribePromptGate() {
@@ -38,5 +38,5 @@ export function PushSubscribePromptGate() {
     pushFlagEnabled: pushEnabled,
   })
 
-  return <PushSubscribePrompt enabled={enabled} isSignedIn={isSignedIn} />
+  return <PushSubscribePrompt enabled={enabled} userId={isSignedIn ? String(user?.id) : null} />
 }

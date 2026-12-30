@@ -31,6 +31,7 @@ import {
   deleteAbandonedPayment,
   getWalletBalance,
   type Transaction,
+  getOrCreateWalletSettings,
 } from './wallet'
 import { query } from './db'
 import { getUserById } from './auth'
@@ -163,8 +164,15 @@ export async function finalizeWalletFunding({
   // deep-link opens the receipt for this exact funding reference.
   try {
     const { notifyUser } = await import('./notifications')
+    // "Wallet top-ups" in notification settings. The bell entry always stays;
+    // a failed read keeps the alert on.
+    const push = await getOrCreateWalletSettings(userId).then(
+      (settings) => settings?.transaction_alerts !== false,
+      () => true,
+    )
     await notifyUser({
       userId: String(userId),
+      push,
       title: 'Wallet funded',
       message: `Your wallet was funded with \u20A6${amount.toLocaleString('en-NG')} via ${channelLabel}. New balance: \u20A6${newBalance.toLocaleString('en-NG')}.`,
       type: 'status_update',

@@ -12,14 +12,13 @@ import {
   Camera, Pencil, X as XIcon, ShieldCheck, KeyRound, ScanFace, LockKeyhole, Info, Globe, Lock,
 } from 'lucide-react'
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
-import { BrowserPushSettings } from '@/components/shared/browser-push-settings'
-import { PermissionsPanel, syncBrowserPushSubscription } from '@/components/shared/permissions-panel'
+import { NotificationPreferences } from '@/components/settings/notification-preferences'
+import { PermissionsPanel } from '@/components/shared/permissions-panel'
 import { DatePicker } from '@/components/ui/date-picker'
 import { startRegistration } from '@simplewebauthn/browser'
 import { AvatarPicker } from '@/components/profile/avatar-picker'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useNotify } from '@/components/shared/notify'
-import { isSoundMuted, setSoundMuted } from '@/lib/notification-sound'
 import PageLoader from '@/components/shared/page-loader'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import {
@@ -80,11 +79,6 @@ interface WalletSettings {
   monthly_budget: number | null
   budget_alert_threshold: number
   low_balance_alert: number
-  email_notifications: boolean
-  push_notifications: boolean
-  transaction_alerts: boolean
-  budget_alerts: boolean
-  promotional_emails: boolean
 }
 
 interface WalletData {
@@ -101,29 +95,14 @@ function SettingsPageContent() {
   const [birthdayRecapHref, setBirthdayRecapHref] = useState<string | null>(null)
   const [activeSection, setActiveSection] = useState<'account' | 'security' | 'wallet' | 'notifications' | 'permissions' | 'assistant'>('account')
   const [guidePermId, setGuidePermId] = useState<string | null>(null)
-  const [browserNotifPerm, setBrowserNotifPerm] = useState<'granted' | 'denied' | 'default' | 'unsupported'>('default')
 
-  const refreshBrowserNotifPerm = React.useCallback(() => {
-    if (typeof window === 'undefined' || typeof Notification === 'undefined') {
-      setBrowserNotifPerm('unsupported')
-      return
-    }
-    setBrowserNotifPerm(Notification.permission)
-  }, [])
-
+  // On phones the tabs scroll sideways: keep the open one in view.
   useEffect(() => {
-    refreshBrowserNotifPerm()
-    window.addEventListener('focus', refreshBrowserNotifPerm)
-    const onVis = () => {
-      if (document.visibilityState === 'visible') refreshBrowserNotifPerm()
-    }
-    document.addEventListener('visibilitychange', onVis)
-    return () => {
-      window.removeEventListener('focus', refreshBrowserNotifPerm)
-      document.removeEventListener('visibilitychange', onVis)
-    }
-  }, [refreshBrowserNotifPerm])
-  
+    const tab = document.getElementById(`settings-tab-${activeSection}`)
+    const strip = tab?.parentElement
+    if (tab && strip) strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - 16
+  }, [activeSection, isLoading])
+
   // Handle tab/section parameter from URL and trigger actions
   useEffect(() => {
     const tab = searchParams.get('tab') || searchParams.get('section')
@@ -266,22 +245,12 @@ function SettingsPageContent() {
     monthly_budget: null,
     budget_alert_threshold: 80,
     low_balance_alert: 5000,
-    email_notifications: true,
-    push_notifications: true,
-    transaction_alerts: true,
-    budget_alerts: true,
-    promotional_emails: false
   })
   const [settingsLoading, setSettingsLoading] = useState(false)
   const [settingsMessage, setSettingsMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const [soundEnabled, setSoundEnabled] = useState(true)
 
-  useEffect(() => {
-    setSoundEnabled(!isSoundMuted() && notify.isSoundEnabled())
-  }, [notify])
-
-  // Quiet auto-dismiss for wallet/notification settings saves so the
-  // banner doesn't stick around covering the toggle row. (This effect
+  // Quiet auto-dismiss for wallet settings saves so the banner
+  // doesn't stick around. (This effect
   // must live BELOW the `settingsMessage` declaration — referencing it
   // in a dep array before `const` initialisation throws a TDZ
   // ReferenceError which killed the entire settings page at render.)
@@ -1040,7 +1009,13 @@ function SettingsPageContent() {
       const res = await fetch('/api/wallet/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(walletSettings)
+        // Only this form's fields. Notification switches save themselves, and
+        // sending the copy loaded with the page would put old values back.
+        body: JSON.stringify({
+          monthly_budget: walletSettings.monthly_budget,
+          budget_alert_threshold: walletSettings.budget_alert_threshold,
+          low_balance_alert: walletSettings.low_balance_alert,
+        })
       })
 
       if (res.ok) {
@@ -1288,6 +1263,7 @@ function SettingsPageContent() {
                   {sections.map((section) => (
                     <button
                       key={section.id}
+                      id={`settings-tab-${section.id}`}
                       onClick={() => setActiveSection(section.id)}
                       className={`flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl text-left transition-colors whitespace-nowrap flex-shrink-0 w-auto lg:w-full ${
                         activeSection === section.id
@@ -2488,197 +2464,14 @@ function SettingsPageContent() {
                 </div>
               )}
 
-              {/* Notifications Section — sized to match sibling dashboard
-                  panels (p-4 sm:p-6, w-9 sm:w-10 header icon, text-base
-                  sm:text-lg heading). Previously it used hard-coded desktop
-                  sizes that felt oversized on mobile. */}
               {activeSection === 'notifications' && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
-                  <div className="flex items-center gap-3 mb-4 sm:mb-6">
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                      <Bell className="w-4 h-4 sm:w-5 sm:h-5 text-[#7B2D8E]" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-base sm:text-lg font-semibold text-gray-900 leading-tight">Notification Preferences</h2>
-                      <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Choose what notifications you receive</p>
-                    </div>
-                  </div>
-
-                  {settingsMessage && (
-                    <div className={`rounded-xl p-3 sm:p-4 mb-4 sm:mb-6 ${
-                      settingsMessage.type === 'success' 
-                        ? 'bg-[#7B2D8E]/10 border border-[#7B2D8E]/20' 
-                        : 'bg-[#7B2D8E]/5 border border-[#7B2D8E]/20'
-                    }`}>
-                      <div className="flex items-start sm:items-center gap-2">
-                        {settingsMessage.type === 'success' 
-                          ? <Check className="w-4 h-4 sm:w-5 sm:h-5 text-[#7B2D8E] flex-shrink-0" />
-                          : <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 text-[#7B2D8E] flex-shrink-0" />
-                        }
-                        <p className="text-xs sm:text-sm font-medium text-[#7B2D8E]">
-                          {settingsMessage.text}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <BrowserPushSettings />
-
-                  {browserNotifPerm === 'default' && (
-                    <div className="mb-4 rounded-xl border border-[#7B2D8E]/20 bg-[#FAF6FB] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
-                          Browser notifications are turned off
-                        </p>
-                        <p className="text-xs text-gray-600 mt-0.5">
-                          Allow browser alerts so you don&apos;t miss support replies or booking updates.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (typeof Notification === 'undefined') return
-                          const p = await Notification.requestPermission()
-                          setBrowserNotifPerm(p)
-                          if (p === 'granted') {
-                            if (await syncBrowserPushSubscription()) {
-                              notify.success('Device connected', 'Browser alerts are ready, subject to your saved notification preferences.')
-                            } else {
-                              notify.error('Notifications not connected', 'Your device could not be saved. Use Reconnect above to see the error.')
-                            }
-                          } else if (p === 'denied') {
-                            setGuidePermId('notifications')
-                            setActiveSection('permissions')
-                          }
-                        }}
-                        className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-[#7B2D8E] text-white text-xs font-semibold hover:bg-[#5A1D6A] transition-colors flex-shrink-0"
-                      >
-                        Turn on notifications
-                      </button>
-                    </div>
-                  )}
-
-                  {browserNotifPerm === 'denied' && (
-                    <div className="mb-4 rounded-xl border border-[#7B2D8E]/25 bg-[#FAF6FB] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
-                          Browser notifications are blocked
-                        </p>
-                        <p className="text-xs text-[#5A1D6A] mt-0.5">
-                          Your browser is currently blocking alerts for Dermaspace. Re-enable them in site settings.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGuidePermId('notifications')
-                          setActiveSection('permissions')
-                          router.replace('/dashboard/settings?section=permissions&guide=notifications', {
-                            scroll: false,
-                          })
-                        }}
-                        className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-[#7B2D8E]/30 bg-white text-[#5A1D6A] text-xs font-semibold hover:bg-[#7B2D8E]/5 transition-colors flex-shrink-0"
-                      >
-                        Open settings
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5 sm:space-y-3">
-                    {[
-                      { key: 'email_notifications', label: 'Email Notifications', description: 'Receive notifications via email' },
-                      { key: 'push_notifications', label: 'Push Notifications', description: 'Receive real-time device & browser push alerts' },
-                      { key: 'transaction_alerts', label: 'Transaction Alerts', description: 'Get notified for all wallet transactions' },
-                      { key: 'budget_alerts', label: 'Budget Alerts', description: 'Receive alerts when approaching budget limits' },
-                      { key: 'promotional_emails', label: 'Promotional Emails', description: 'Receive offers and promotional content' },
-                    ].map((item) => (
-                      <div key={item.key} className="flex items-center justify-between gap-3 p-3 sm:p-4 border border-gray-200 rounded-xl">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-gray-900">{item.label}</p>
-                          <p className="text-xs text-gray-500 leading-snug">{item.description}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const nextVal = !walletSettings[item.key as keyof WalletSettings]
-                            setWalletSettings(prev => ({ 
-                              ...prev, 
-                              [item.key]: nextVal 
-                            }))
-                            if (item.key === 'push_notifications' && nextVal && typeof Notification !== 'undefined') {
-                              if (Notification.permission === 'default') {
-                                const p = await Notification.requestPermission()
-                                setBrowserNotifPerm(p)
-                                if (p !== 'granted' || !(await syncBrowserPushSubscription())) {
-                                  setWalletSettings(prev => ({ ...prev, push_notifications: false }))
-                                  notify.error('Notifications not connected', 'Allow browser notifications and reconnect this device above.')
-                                }
-                              } else if (Notification.permission === 'granted') {
-                                if (!(await syncBrowserPushSubscription())) {
-                                  setWalletSettings(prev => ({ ...prev, push_notifications: false }))
-                                  notify.error('Notifications not connected', 'Use Reconnect above to see the error.')
-                                }
-                              } else {
-                                setWalletSettings(prev => ({ ...prev, push_notifications: false }))
-                                notify.error('Browser notifications blocked', 'Allow notifications in your browser settings first.')
-                              }
-                            }
-                          }}
-                          className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
-                            walletSettings[item.key as keyof WalletSettings] 
-                              ? 'bg-[#7B2D8E]' 
-                              : 'bg-gray-200'
-                          }`}
-                          aria-pressed={!!walletSettings[item.key as keyof WalletSettings]}
-                          aria-label={item.label}
-                        >
-                          <span 
-                            className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full border border-gray-200 transition-transform ${
-                              walletSettings[item.key as keyof WalletSettings] 
-                                ? 'translate-x-5' 
-                                : 'translate-x-0'
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    ))}
-
-                    <div className="flex items-center justify-between gap-3 p-3 sm:p-4 border border-gray-200 rounded-xl">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-gray-900">Notification Sounds</p>
-                        <p className="text-xs text-gray-500 leading-snug">Play a subtle chime when new notifications arrive</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = !soundEnabled
-                          setSoundEnabled(next)
-                          setSoundMuted(!next)
-                          notify.setSoundEnabled(next)
-                        }}
-                        className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
-                          soundEnabled ? 'bg-[#7B2D8E]' : 'bg-gray-200'
-                        }`}
-                        aria-pressed={soundEnabled}
-                        aria-label="Notification Sounds"
-                      >
-                        <span
-                          className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full border border-gray-200 transition-transform ${
-                            soundEnabled ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={handleWalletSettingsSave}
-                      disabled={settingsLoading}
-                      className="w-full py-2.5 sm:py-3 bg-[#7B2D8E] text-white text-sm font-medium rounded-xl hover:bg-[#6B2278] disabled:opacity-50 disabled:cursor-not-allowed transition-colors mt-4 sm:mt-6"
-                    >
-                      {settingsLoading ? 'Saving...' : 'Save Notification Preferences'}
-                    </button>
-                  </div>
-                </div>
+                <NotificationPreferences
+                  onBlockedHelp={() => {
+                    setGuidePermId('notifications')
+                    setActiveSection('permissions')
+                    router.replace('/dashboard/settings?section=permissions&guide=notifications', { scroll: false })
+                  }}
+                />
               )}
 
               {/* Permissions Section — surfaces every browser-level
@@ -2702,7 +2495,6 @@ function SettingsPageContent() {
                   </div>
                   <PermissionsPanel
                     initialGuideId={guidePermId}
-                    onNotificationGranted={refreshBrowserNotifPerm}
                     onClose={() => { /* dashboard owns navigation */ }}
                   />
                 </div>
