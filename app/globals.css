@@ -623,10 +623,62 @@
   to { opacity: 1; }
 }
 
-/* Hero photos: each one glides from a small petal into the large one. */
-.hero-petal {
-  transition: left 1000ms, top 1000ms, width 1000ms, height 1000ms, border-radius 1000ms;
+/* Hero photos: three petals that open another way on each slide while their
+   photos change, and the butterfly flies to the point where they meet. */
+.hero-stage {
+  --petal-height: clamp(224px, 30.5svh, 300px);
+  /* On phones the seasonal words float over their scene, so the height is set
+     here for every slide: petals, words and buttons. */
+  min-height: calc(var(--petal-height) + 366px);
+}
+
+.hero-petals {
+  --petal-gap: 5px;
+  --petal-big: 7rem;
+  --petal-mid: 3.75rem;
+  --petal-tip: 1.5rem;
+  height: var(--petal-height);
+}
+
+.hero-petal,
+.hero-joint {
+  transition: left 1100ms, top 1100ms, width 1100ms, height 1100ms, border-radius 1100ms;
   transition-timing-function: cubic-bezier(0.65, 0, 0.15, 1);
+}
+
+/* The new photo fades in above the old one, which leaves once it is covered. */
+.hero-photo {
+  transition: opacity 700ms ease-out 150ms, transform 1500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-photo-waiting {
+  opacity: 0;
+  transform: scale(1.12);
+  transition: opacity 0ms linear 900ms, transform 0ms linear 900ms;
+}
+
+@media (min-width: 360px) {
+  .hero-stage { min-height: calc(var(--petal-height) + 292px); }
+}
+
+@media (min-width: 768px) {
+  .hero-stage {
+    --petal-height: 440px;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-stage { --petal-height: clamp(460px, calc(100svh - 340px), 620px); }
+
+  .hero-petals {
+    --petal-gap: 8px;
+    --petal-big: 15rem;
+    --petal-mid: 7.5rem;
+    --petal-tip: 2.5rem;
+    /* Reaches past the text column towards the edge of the screen. */
+    margin-right: calc((min(100vw, 1720px) - max(1024px, min(100vw, 80rem))) / -2);
+  }
 }
 
 /* Hero headline: each line rises out of its own baseline. The padding leaves
@@ -683,7 +735,10 @@
 .flutter-busy .wing-far { animation: wing-far-beat 1100ms ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-petal { transition: none; }
+  .hero-petal,
+  .hero-joint,
+  .hero-photo,
+  .hero-photo-waiting { transition: none; }
   .hero-line > span,
   .hero-words,
   .hero-flutter .wing-near,

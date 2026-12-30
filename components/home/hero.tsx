@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, type CSSProperties } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
@@ -10,6 +10,7 @@ import { NewYearHeroIllustration } from './new-year-hero-illustration'
 import { getHeroSeasonalSlide, getNewYearEdition } from '@/lib/celebrations'
 import { getLagosCalendarDate } from '@/lib/birthday'
 import { getSwipeStep } from '@/lib/hero-slider'
+import { FlutteringButterfly } from '@/components/shared/fluttering-butterfly'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
 // The slide also switches itself off after Dec 30 (Africa/Lagos).
@@ -20,8 +21,15 @@ const SLIDE_DURATION_MS = 6000
 const festiveFetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((r) => r.json())
 
+interface HeroPhoto {
+  src: string
+  /** Which part of the photo stays in view inside its petal */
+  position?: string
+}
+
 interface HeroSlide {
-  image: string
+  /** Three photos of its own: the large petal first. Seasonal slides draw a scene instead. */
+  photos?: HeroPhoto[]
   eyebrow: string
   title: string
   highlight: string
@@ -34,7 +42,6 @@ interface HeroSlide {
 }
 
 const CHRISTMAS_SLIDE: HeroSlide = {
-  image: '/images/hero-christmas-luxury-3d.jpg',
   eyebrow: 'Christmas at Dermaspace',
   title: 'Wrapped in calm,',
   highlight: 'gifted with glow',
@@ -49,7 +56,6 @@ const CHRISTMAS_SLIDE: HeroSlide = {
 /** New Year slide (Dec 31–Jan 7, Lagos); the year comes from the date. */
 function buildNewYearSlide(targetYear: number): HeroSlide {
   return {
-    image: '',
     eyebrow: 'New Year at Dermaspace',
     title: 'A fresh year,',
     highlight: 'a fresh glow',
@@ -63,7 +69,11 @@ function buildNewYearSlide(targetYear: number): HeroSlide {
 
 const BASE_SLIDES: HeroSlide[] = [
   {
-    image: '/images/hero-plum-1.jpg',
+    photos: [
+      { src: '/images/hero/skin-1.webp', position: '50% 22%' },
+      { src: '/images/hero/skin-2.webp', position: '50% 45%' },
+      { src: '/images/hero/skin-3.webp', position: '50% 60%' },
+    ],
     eyebrow: 'Skin Care',
     title: 'Skin that feels',
     highlight: 'like yours',
@@ -73,7 +83,11 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-plum-2.jpg',
+    photos: [
+      { src: '/images/hero/body-1.webp', position: '40% 38%' },
+      { src: '/images/hero/body-3.webp', position: '45% 75%' },
+      { src: '/images/hero/body-2.webp', position: '50% 42%' },
+    ],
     eyebrow: 'Body & Spa',
     title: 'An afternoon',
     highlight: 'off your shoulders',
@@ -83,7 +97,11 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-plum-3.jpg',
+    photos: [
+      { src: '/images/hero/therapy-1.webp', position: '55% 22%' },
+      { src: '/images/hero/therapy-2.webp', position: '50% 45%' },
+      { src: '/images/hero/therapy-3.webp', position: '50% 70%' },
+    ],
     eyebrow: 'Therapy',
     title: 'A therapist who',
     highlight: 'knows your skin',
@@ -92,6 +110,55 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryLabel: 'View Services',
     secondaryHref: '/services',
   },
+]
+
+/**
+ * Three petals that fit together like the wings of the logo's butterfly. Each
+ * slide opens them another way (large one left, on top, right) around the
+ * point where the butterfly sits, so changing slides reads as one wingbeat.
+ */
+const G = 'var(--petal-gap)'
+const BIG = 'var(--petal-big)'
+const MID = 'var(--petal-mid)'
+const TIP = 'var(--petal-tip)'
+
+interface PetalPose {
+  joint: CSSProperties
+  petals: CSSProperties[]
+}
+
+const POSES: PetalPose[] = [
+  {
+    joint: { left: '60%', top: '44%' },
+    petals: [
+      { left: '0%', top: '0%', width: `calc(60% - ${G})`, height: '100%', borderRadius: `${BIG} ${TIP} ${BIG} ${TIP}` },
+      { left: `calc(60% + ${G})`, top: '0%', width: `calc(40% - ${G})`, height: `calc(44% - ${G})`, borderRadius: `${TIP} ${MID} ${TIP} ${MID}` },
+      { left: `calc(60% + ${G})`, top: `calc(44% + ${G})`, width: `calc(40% - ${G})`, height: `calc(56% - ${G})`, borderRadius: `${MID} ${TIP} ${MID} ${TIP}` },
+    ],
+  },
+  {
+    joint: { left: '44%', top: '58%' },
+    petals: [
+      { left: '0%', top: '0%', width: '100%', height: `calc(58% - ${G})`, borderRadius: `${BIG} ${TIP} ${BIG} ${TIP}` },
+      { left: '0%', top: `calc(58% + ${G})`, width: `calc(44% - ${G})`, height: `calc(42% - ${G})`, borderRadius: `${TIP} ${MID} ${TIP} ${MID}` },
+      { left: `calc(44% + ${G})`, top: `calc(58% + ${G})`, width: `calc(56% - ${G})`, height: `calc(42% - ${G})`, borderRadius: `${MID} ${TIP} ${MID} ${TIP}` },
+    ],
+  },
+  {
+    joint: { left: '40%', top: '56%' },
+    petals: [
+      { left: `calc(40% + ${G})`, top: '0%', width: `calc(60% - ${G})`, height: '100%', borderRadius: `${TIP} ${BIG} ${TIP} ${BIG}` },
+      { left: '0%', top: '0%', width: `calc(40% - ${G})`, height: `calc(56% - ${G})`, borderRadius: `${MID} ${TIP} ${MID} ${TIP}` },
+      { left: '0%', top: `calc(56% + ${G})`, width: `calc(40% - ${G})`, height: `calc(44% - ${G})`, borderRadius: `${TIP} ${MID} ${TIP} ${MID}` },
+    ],
+  },
+]
+
+/** The large petal is wider than the small ones, and full width on the second slide. */
+const PETAL_SIZES = [
+  '(min-width: 1024px) 820px, (min-width: 768px) 460px, 100vw',
+  '(min-width: 1024px) 420px, (min-width: 768px) 240px, 60vw',
+  '(min-width: 1024px) 420px, (min-width: 768px) 240px, 60vw',
 ]
 
 export default function Hero() {
@@ -139,11 +206,13 @@ export default function Hero() {
   )
 
   const [currentSlide, setCurrentSlide] = useState(0)
-  const [isPaused, setIsPaused] = useState(true)
+  const [isPaused, setIsPaused] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
   const [isKeyboardInside, setIsKeyboardInside] = useState(false)
   const [isInView, setIsInView] = useState(true)
   const [isDocHidden, setIsDocHidden] = useState(false)
+  // The first photos load with the page, the rest once it has settled.
+  const [isSettled, setIsSettled] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const remainingRef = useRef(SLIDE_DURATION_MS)
@@ -157,14 +226,6 @@ export default function Hero() {
 
   const nextSlide = useCallback(() => goToSlide(safeSlideIndex + 1), [goToSlide, safeSlideIndex])
   const prevSlide = useCallback(() => goToSlide(safeSlideIndex - 1), [goToSlide, safeSlideIndex])
-
-  useEffect(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = () => setIsPaused(preference.matches)
-    sync()
-    preference.addEventListener('change', sync)
-    return () => preference.removeEventListener('change', sync)
-  }, [])
 
   useEffect(() => {
     const el = sectionRef.current
@@ -200,6 +261,20 @@ export default function Hero() {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsSettled(true), 1500)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  // Visitors who ask for less motion start on a still slide; Play still works.
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const apply = () => setIsPaused(preference.matches)
+    apply()
+    preference.addEventListener('change', apply)
+    return () => preference.removeEventListener('change', apply)
+  }, [])
+
   const isRunning = !isPaused && !isHovered && !isKeyboardInside && isInView && !isDocHidden
 
   // Declared before the timer below, so every new slide starts with full time.
@@ -226,6 +301,11 @@ export default function Hero() {
   }
 
   const active = slides[safeSlideIndex]
+  const photoSlides = slides.filter((s) => !s.festive)
+  // While a seasonal scene covers the petals they wait on the first photo.
+  const activePhoto = Math.max(0, photoSlides.indexOf(active))
+  const pose = POSES[activePhoto % POSES.length]
+  const ink = active.festive ? 'text-white' : 'text-derma-900'
 
   return (
     <section
@@ -260,32 +340,44 @@ export default function Hero() {
         if (step === 1) nextSlide()
         else if (step === -1) prevSlide()
       }}
-      className="relative flex flex-col overflow-hidden bg-derma-600 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
+      className="relative flex flex-col overflow-hidden bg-derma-100 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
       <div className="relative">
-        {/* Each photo's own backdrop is derma-600, so it runs into the slide with
-            no veil. The person stands on the right; the words get the empty side,
-            or sit under the photo below lg. */}
-        {slides.map((slide, index) => !slide.festive && (
-          <div
-            key={slide.eyebrow}
-            aria-hidden="true"
-            className={`pointer-events-none absolute right-0 top-0 h-[272px] w-full transition-opacity duration-500 motion-reduce:transition-none sm:h-[400px] lg:-right-24 lg:h-full lg:w-auto lg:aspect-[21/9] xl:right-0 ${index === safeSlideIndex ? 'opacity-100' : 'opacity-0'}`}
-          >
-            <Image
-              src={slide.image}
-              alt=""
-              fill
-              quality={90}
-              sizes="(min-width: 1536px) 1400px, (min-width: 1024px) 1220px, (min-width: 640px) 940px, 640px"
-              referrerPolicy="no-referrer"
-              priority={index === 0 || (index === 1 && !!slides[0].festive)}
-              className="object-cover object-right"
-            />
+        <div className="hero-stage mx-auto grid max-w-7xl gap-4 px-4 max-md:content-start pb-6 pt-3 md:grid-cols-[1fr_1.1fr] md:items-center md:gap-8 md:py-6 lg:grid-cols-[1fr_1.12fr] lg:gap-12 lg:px-8 lg:py-6">
+          {/* The petals */}
+          <div aria-hidden="true" className={`hero-petals relative md:order-2 ${active.festive ? 'invisible' : ''}`}>
+            {pose.petals.map((shape, petal) => (
+              <div key={petal} className="hero-petal absolute overflow-hidden bg-derma-300" style={shape}>
+                {photoSlides.map((slide, i) => {
+                  const photo = slide.photos?.[petal]
+                  if (!photo || (i !== activePhoto && !isSettled)) return null
+                  return (
+                    <Image
+                      key={photo.src}
+                      src={photo.src}
+                      alt=""
+                      fill
+                      quality={90}
+                      sizes={PETAL_SIZES[petal]}
+                      referrerPolicy="no-referrer"
+                      priority={i === 0}
+                      className={`hero-photo object-cover ${i === activePhoto ? 'z-[1]' : 'hero-photo-waiting'}`}
+                      style={{ objectPosition: photo.position }}
+                    />
+                  )
+                })}
+              </div>
+            ))}
+            {/* The butterfly flies to wherever the wings meet */}
+            <span
+              className="hero-joint absolute z-[2] flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[6px] border-derma-100 bg-derma-600 text-white lg:size-28 lg:border-[10px]"
+              style={pose.joint}
+            >
+              <FlutteringButterfly key={safeSlideIndex} className="hero-flutter size-7 lg:size-12" />
+            </span>
           </div>
-        ))}
-        <div className="mx-auto flex min-h-[671px] max-w-7xl items-center px-4 pb-6 pt-[292px] min-[360px]:min-h-[556px] sm:min-h-[686px] sm:pt-[424px] lg:min-h-[520px] lg:px-8 lg:py-14 2xl:min-h-[600px]">
-          {/* Seasonal scenes keep their existing calendar rules and artwork */}
+
+          {/* Seasonal scene: covers the petals, stays behind the words */}
           {slides.map((slide, index) =>
             slide.festive ? (
               <div
@@ -304,45 +396,51 @@ export default function Hero() {
             ) : null,
           )}
 
-          <div
-            className={`w-full text-white lg:relative lg:max-w-[34rem] ${active.festive ? 'max-lg:absolute max-lg:inset-x-0 max-lg:top-6 max-lg:px-4 md:max-lg:top-20' : 'relative'}`}
-          >
-            <div key={safeSlideIndex} className="min-h-[214px] min-[360px]:min-h-[172px] lg:min-h-[212px] xl:min-h-[240px]">
-              <h1 className="font-serif text-[2.4rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl lg:text-[3.25rem] xl:text-[4rem]">
+          <div className={`relative ${active.festive ? 'max-md:absolute max-md:inset-x-4 max-md:top-5' : ''}`}>
+            <div key={safeSlideIndex} className="min-h-[190px] min-[360px]:min-h-[172px] md:min-h-[220px] lg:min-h-[258px]">
+              <h1 className={`font-serif text-[2.2rem] font-medium leading-[1.06] tracking-[-0.02em] min-[360px]:text-[2.4rem] sm:text-5xl md:whitespace-nowrap md:text-[2.5rem] lg:text-[3.2rem] xl:text-[4.15rem] ${ink}`}>
                 <span className="hero-line">
                   <span>{active.title}</span>
                 </span>{' '}
                 <span className="hero-line">
-                  <span className="italic [animation-delay:110ms] text-derma-200">
+                  <span className={`italic [animation-delay:110ms] ${active.festive ? 'text-derma-200' : 'text-derma-600'}`}>
                     {active.highlight}
                   </span>
                 </span>
               </h1>
               <p
-                className="hero-words mt-3 max-w-md text-pretty text-[15px] leading-relaxed lg:mt-4 lg:text-lg text-white"
+                className={`hero-words mt-3 max-w-md text-pretty text-[15px] leading-relaxed lg:mt-4 lg:text-lg ${active.festive ? 'text-white/90' : 'text-gray-700'}`}
               >
                 {active.description}
               </p>
             </div>
 
             {/* The buttons stay put between slides, so they can always be tapped */}
-            <div className="mt-5 flex flex-wrap items-center gap-2 lg:mt-6 lg:gap-3">
+            <div className="mt-4 flex flex-wrap items-center gap-2 lg:mt-6 lg:gap-3">
               <button
                 type="button"
                 onClick={scrollToBooking}
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-white px-4 sm:px-5 text-sm font-semibold text-derma-800 transition-colors hover:bg-derma-100 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
+                className={`inline-flex min-h-12 items-center gap-2 rounded-full px-4 text-sm font-semibold sm:px-5 sm:text-[15px] md:px-4 md:text-sm lg:text-[15px] transition-colors outline-offset-4 focus-visible:outline-2 lg:px-7 ${
+                  active.festive
+                    ? 'bg-white text-derma-800 hover:bg-derma-100 focus-visible:outline-white'
+                    : 'bg-derma-600 text-white hover:bg-derma-800 focus-visible:outline-derma-600'
+                }`}
               >
                 Book appointment
               </button>
               <Link
                 href={active.secondaryHref}
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-derma-800 px-4 sm:px-5 text-sm font-semibold text-white transition-colors hover:bg-derma-700 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
+                className={`inline-flex min-h-12 items-center rounded-full px-4 text-sm font-semibold sm:px-5 sm:text-[15px] md:px-4 md:text-sm lg:text-[15px] transition-colors outline-offset-4 focus-visible:outline-2 lg:px-7 ${
+                  active.festive
+                    ? 'bg-derma-600 text-white hover:bg-derma-500 focus-visible:outline-white'
+                    : 'bg-white text-derma-800 hover:bg-derma-200 focus-visible:outline-derma-600'
+                }`}
               >
                 {active.secondaryLabel}
               </Link>
             </div>
 
-            <div className="mt-6 hidden items-center gap-5 whitespace-nowrap text-sm lg:flex xl:gap-6 text-white">
+            <div className={`mt-6 hidden items-center gap-5 whitespace-nowrap text-sm lg:flex xl:gap-6 ${active.festive ? 'text-white/90' : 'text-gray-700'}`}>
               <span className="flex items-center gap-2.5">
                 <span className="hidden -space-x-2 xl:flex" aria-hidden="true">
                   {[1, 2, 3].map((n) => (
@@ -353,18 +451,18 @@ export default function Hero() {
                       width={64}
                       height={64}
                       referrerPolicy="no-referrer"
-                      className="size-8 rounded-full border-2 object-cover border-derma-600"
+                      className={`size-8 rounded-full border-2 object-cover ${active.festive ? 'border-derma-900' : 'border-derma-100'}`}
                     />
                   ))}
                 </span>
                 5K+ happy clients
               </span>
               <span className="flex items-center gap-1.5">
-                <Star className="size-4 fill-current text-derma-100" aria-hidden="true" />
+                <Star className="size-4 fill-current text-derma-500" aria-hidden="true" />
                 4.9 rating
               </span>
               <span className="flex items-center gap-1.5">
-                <MapPin className="size-4 text-derma-100" aria-hidden="true" />
+                <MapPin className="size-4 text-derma-500" aria-hidden="true" />
                 2 locations in Lagos
               </span>
             </div>
@@ -373,7 +471,7 @@ export default function Hero() {
       </div>
 
       {/* One tab per slide; the line fills while its time runs */}
-      <div className="relative bg-derma-700 text-white">
+      <div className="relative bg-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 lg:gap-10 lg:px-8">
           <div role="group" aria-label="Choose a slide" className="flex min-w-0 flex-1 gap-2 lg:gap-5">
             {slides.map((slide, i) => {
@@ -385,12 +483,12 @@ export default function Hero() {
                   onClick={() => goToSlide(i)}
                   aria-label={`Show ${slide.eyebrow}`}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className="group min-w-0 flex-1 py-5 text-left outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-white lg:py-4"
+                  className="group min-w-0 flex-1 py-5 text-left outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-derma-600 lg:py-4"
                 >
-                  <span className="block h-1 overflow-hidden rounded-full bg-white/25 transition-colors group-hover:bg-white/40">
+                  <span className="block h-1 overflow-hidden rounded-full bg-derma-200 transition-colors group-hover:bg-derma-300">
                     {isCurrent && (
                       <span
-                        className="block h-full origin-left rounded-full bg-white"
+                        className="block h-full origin-left rounded-full bg-derma-600"
                         style={{
                           animation: `hero-slide-progress ${SLIDE_DURATION_MS}ms linear forwards`,
                           animationPlayState: isRunning ? 'running' : 'paused',
@@ -398,21 +496,26 @@ export default function Hero() {
                       />
                     )}
                   </span>
-                  <span className={`mt-2.5 hidden text-sm lg:block ${isCurrent ? 'font-semibold text-white' : 'text-derma-200'}`}>
+                  <span className={`mt-2.5 hidden text-sm lg:block ${isCurrent ? 'font-semibold text-derma-800' : 'text-gray-600'}`}>
                     {slide.eyebrow}
                   </span>
                 </button>
               )
             })}
           </div>
+          {/* On phones it sits left, clear of the chat button */}
           <button
             type="button"
             onClick={() => setIsPaused((v) => !v)}
             aria-label={isPaused ? 'Play slides' : 'Pause slides'}
             aria-pressed={isPaused}
-            className="my-2 flex size-11 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-derma-800 focus-visible:outline-2 focus-visible:outline-white"
+            className="flex size-11 flex-shrink-0 items-center justify-center rounded-full text-derma-800 transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-derma-600 max-md:order-first max-md:-ml-3"
           >
-            {isPaused ? <Play className="pointer-events-none size-5" aria-hidden="true" /> : <Pause className="pointer-events-none size-5" aria-hidden="true" />}
+            {isPaused ? (
+              <Play className="pointer-events-none size-5" aria-hidden="true" />
+            ) : (
+              <Pause className="pointer-events-none size-5" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

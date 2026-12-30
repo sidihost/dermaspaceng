@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   buildFirework,
@@ -20,19 +20,36 @@ test('taps and vertical scrolling never change the slide', () => {
   assert.equal(getSwipeStep(70, 60), 0)
 })
 
-test('every slide has the same height, and the hero stays flat: no shadow, gradient, sparkle or zap', () => {
+test('the hero stays flat and has no arrows, while tabs and pause remain', () => {
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  assert.match(hero, /min-h-\[671px\].*min-\[360px\]:min-h-\[556px\] sm:min-h-\[686px\].*lg:min-h-\[520px\]/)
-  assert.match(hero, /min-h-\[214px\] min-\[360px\]:min-h-\[172px\]/)
-  // The photos carry the brand purple themselves: no veil over anyone's face.
-  assert.match(hero, /overflow-hidden bg-derma-600/)
+  assert.doesNotMatch(hero, /shadow-|gradient-to|Gradient|gradient\(|Sparkle|\bZap\b|blur-/)
+  assert.doesNotMatch(hero, /Chevron|<ArrowRight|Previous slide|Next slide/)
+  // No veil over anyone's face.
   assert.doesNotMatch(hero, /bg-(?:black|derma-\d+)\/\d+/)
-  assert.doesNotMatch(hero, /PETALS|hero-petal|FlutteringButterfly|ChevronLeft|ChevronRight|Previous slide|Next slide/)
   assert.match(hero, /aria-label="Choose a slide"/)
   assert.match(hero, /aria-pressed=\{isPaused\}/)
   assert.match(hero, /setIsPaused\(preference.matches\)/)
   assert.match(hero, /prefers-reduced-motion: reduce/)
-  assert.doesNotMatch(hero, /shadow-|gradient-to|Gradient|gradient\(|Sparkle|\bZap\b|blur-/)
+})
+
+test('each photo slide has three photos of its own, and no photo is used twice', () => {
+  const hero = readFileSync('components/home/hero.tsx', 'utf8')
+  const files = [...hero.matchAll(/src: '(\/images\/hero\/[^']+)'/g)].map((m) => m[1])
+  assert.equal(files.length, 9)
+  assert.equal(new Set(files).size, 9)
+  const bytes = new Set(files.map((file) => readFileSync(`public${file}`).toString('base64')))
+  assert.equal(bytes.size, 9)
+})
+
+test('the words of every slide are kept', () => {
+  const hero = readFileSync('components/home/hero.tsx', 'utf8')
+  for (const words of [
+    'Skin that feels', 'like yours', 'An afternoon', 'off your shoulders', 'A therapist who', 'knows your skin',
+    'Wrapped in calm,', 'gifted with glow', 'A fresh year,', 'a fresh glow',
+    'Book appointment', 'View Services', 'Explore Packages', '5K+ happy clients', '4.9 rating', '2 locations in Lagos',
+  ]) {
+    assert.ok(hero.includes(words), words)
+  }
 })
 
 test('a firework is one path per ring, with pearls inside its radius', () => {
@@ -62,14 +79,9 @@ test('a light string starts and ends near its two points and sags between them',
   assert.ok(string.lights[5].y > 15)
 })
 
-test('seasonal hero artwork stays flat, and every photo slide has its files', () => {
+test('seasonal hero artwork stays flat', () => {
   for (const file of ['new-year', 'christmas']) {
     const art = readFileSync(`components/home/${file}-hero-illustration.tsx`, 'utf8')
     assert.doesNotMatch(art, /shadow-|Gradient|gradient\(|Sparkle|\bZap\b|blur-|rotate\(45/)
   }
-  const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  const files = [...hero.matchAll(/'(\/images\/hero-plum-\d[^']+)'/g)].map((m) => m[1])
-  assert.equal(files.length, 3)
-  assert.equal(new Set(files).size, 3)
-  for (const file of files) assert.ok(existsSync(`public${file}`), file)
 })
