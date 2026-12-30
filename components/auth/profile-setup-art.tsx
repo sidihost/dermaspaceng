@@ -9,18 +9,19 @@ import { cn } from '@/lib/utils'
 
 /**
  * One photo per step, none used twice in the flow. `crop` keeps the face in both
- * the narrow phone frame and the tall desktop one; `zoom` trims the shot below it.
+ * the narrow phone frame and the tall desktop one; `zoom` trims the shot below it; `tint` lets the pale lilac show
+ * through a white studio backdrop, so the frame's edge is visible on the white page.
  */
 export const STEP_PHOTOS = [
-  { src: '/images/laser/purple-portrait.jpg', crop: 'object-[50%_0%]', zoom: 'origin-[50%_0%] scale-[1.24]' },
-  { src: '/images/newsletter-spa-portrait-clean.jpg', crop: 'object-[56%_20%]', zoom: 'origin-[56%_12%] scale-[1.12]' },
-  { src: '/images/laser/laser-glow-portrait.jpg', crop: 'object-[42%_20%]', zoom: '' },
-  { src: '/images/laser/peel-brush.jpg', crop: 'object-[52%_60%]', zoom: '' },
+  { src: '/images/laser/purple-portrait.jpg', crop: 'object-[50%_0%]', zoom: 'origin-[50%_0%] scale-[1.24]', tint: '' },
+  { src: '/images/newsletter-spa-portrait-clean.jpg', crop: 'object-[56%_20%]', zoom: 'origin-[56%_12%] scale-[1.12]', tint: '' },
+  { src: '/images/laser/laser-glow-portrait.jpg', crop: 'object-[42%_20%]', zoom: '', tint: 'mix-blend-multiply' },
+  { src: '/images/laser/peel-brush.jpg', crop: 'object-[52%_60%]', zoom: '', tint: '' },
 ] as const
 
 /**
- * The step's photo in the wing-shaped frame. The round badge in the cut corner starts
- * as the Dermaspace butterfly and becomes the person's own picture after the photo step.
+ * The step's photo in an evenly rounded frame. The round badge on it starts as the
+ * Dermaspace butterfly and becomes the person's own picture after the photo step.
  */
 export function ProfileSetupPhoto({
   step,
@@ -46,7 +47,7 @@ export function ProfileSetupPhoto({
           <div
             key={photo.src}
             className={cn(
-              'absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none',
+              'absolute inset-0 bg-derma-100 transition-opacity duration-700 ease-out motion-reduce:transition-none',
               index === step ? 'opacity-100' : 'opacity-0',
             )}
           >
@@ -57,14 +58,14 @@ export function ProfileSetupPhoto({
               sizes={sizes}
               quality={90}
               fetchPriority={index === 0 ? 'high' : 'low'}
-              className={cn('object-cover', photo.crop, photo.zoom)}
+              className={cn('object-cover', photo.crop, photo.zoom, photo.tint)}
             />
           </div>
         ))}
       </div>
       <div
         className={cn(
-          'absolute grid place-items-center overflow-hidden rounded-full border-white bg-derma-600 font-semibold text-white',
+          'absolute grid place-items-center overflow-hidden rounded-full border-white bg-derma-600 font-bold text-white',
           badgeClassName,
         )}
       >
@@ -114,23 +115,23 @@ export function PortraitRow({
         )}
         style={{ backgroundColor: avatar.tint }}
       >
-        <Image src={avatar.url} alt="" fill sizes="112px" quality={90} className="object-cover" />
+        <Image src={avatar.url} alt="" fill sizes="64px" quality={90} className="object-cover" />
       </span>
     )
   }
 
   return (
     <div className="flex items-center justify-center">
-      {portrait(0, 'h-14 w-14 border-[3px] max-[359px]:hidden sm:h-[76px] sm:w-[76px] [@media(min-width:1024px)_and_(max-height:820px)]:h-14 [@media(min-width:1024px)_and_(max-height:820px)]:w-14')}
-      {portrait(1, 'z-[1] -ml-4 h-[76px] w-[76px] border-4 max-[359px]:ml-0 sm:-ml-5 sm:h-[104px] sm:w-[104px] [@media(min-width:1024px)_and_(max-height:820px)]:h-20 [@media(min-width:1024px)_and_(max-height:820px)]:w-20')}
-      <div className="relative z-[2] -mx-5 shrink-0 sm:-mx-6">{children}</div>
-      {portrait(2, 'z-[1] h-[76px] w-[76px] border-4 sm:h-[104px] sm:w-[104px] [@media(min-width:1024px)_and_(max-height:820px)]:h-20 [@media(min-width:1024px)_and_(max-height:820px)]:w-20')}
-      {portrait(3, '-ml-4 h-14 w-14 border-[3px] max-[359px]:hidden sm:-ml-5 sm:h-[76px] sm:w-[76px] [@media(min-width:1024px)_and_(max-height:820px)]:h-14 [@media(min-width:1024px)_and_(max-height:820px)]:w-14')}
+      {portrait(0, 'h-10 w-10 border-2 sm:h-12 sm:w-12')}
+      {portrait(1, 'z-[1] -ml-3 h-[52px] w-[52px] border-[3px] sm:h-16 sm:w-16')}
+      <div className="relative z-[2] -mx-3 shrink-0">{children}</div>
+      {portrait(2, 'z-[1] h-[52px] w-[52px] border-[3px] sm:h-16 sm:w-16')}
+      {portrait(3, '-ml-3 h-10 w-10 border-2 sm:h-12 sm:w-12')}
     </div>
   )
 }
 
-/** The four steps as wing-shaped markers joined by a line that fills in. */
+/** The four steps in one rounded bar that fills in, with no gaps or lines between them. */
 export function StepTrail({
   steps,
   current,
@@ -140,43 +141,31 @@ export function StepTrail({
 }) {
   return (
     <div
-      className="flex items-center"
+      className="relative overflow-hidden rounded-xl bg-derma-100"
       role="progressbar"
       aria-valuenow={current + 1}
       aria-valuemin={1}
       aria-valuemax={steps.length}
       aria-label={`Step ${current + 1} of ${steps.length}`}
     >
-      {steps.map(({ key, Icon }, index) => {
-        const done = index < current
-        const active = index === current
-        return (
-          <div key={key} className={cn('flex items-center', index > 0 && 'flex-1')} aria-hidden="true">
-            {index > 0 ? (
-              <span className="mx-2 h-[3px] flex-1 overflow-hidden rounded-full bg-derma-200 sm:mx-3">
-                <span
-                  className={cn(
-                    'block h-full rounded-full bg-derma-600 transition-[width] duration-500 ease-out motion-reduce:transition-none',
-                    index <= current ? 'w-full' : 'w-0',
-                  )}
-                />
-              </span>
-            ) : null}
-            <span
-              className={cn(
-                'grid place-items-center rounded-[20px_12px_12px_12px] transition-colors duration-500 motion-reduce:transition-none',
-                active
-                  ? 'h-12 w-12 bg-derma-600 text-white'
-                  : done
-                    ? 'h-10 w-10 bg-derma-200 text-derma-700'
-                    : 'h-10 w-10 border border-derma-200 bg-white text-derma-500',
-              )}
-            >
-              {done ? <Check className="h-[18px] w-[18px]" strokeWidth={3} /> : <Icon className="h-[18px] w-[18px]" />}
-            </span>
-          </div>
-        )
-      })}
+      <div
+        className="absolute inset-y-0 left-0 rounded-xl bg-[#7B2D8E] transition-[width] duration-500 ease-out motion-reduce:transition-none"
+        style={{ width: `${((current + 1) / steps.length) * 100}%` }}
+        aria-hidden="true"
+      />
+      <div className="relative flex h-8 items-center" aria-hidden="true">
+        {steps.map(({ key, Icon }, index) => (
+          <span
+            key={key}
+            className={cn(
+              'grid flex-1 place-items-center transition-colors duration-500 motion-reduce:transition-none',
+              index <= current ? 'text-white' : 'text-derma-500',
+            )}
+          >
+            {index < current ? <Check className="h-4 w-4" strokeWidth={3} /> : <Icon className="h-4 w-4" />}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
