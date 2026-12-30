@@ -3,6 +3,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The dashboard has no mobile bottom bar. Keep its floating controls near
+   the safe area; public-page offsets and the homepage map override stay intact. */
+body:has([data-dashboard-shell]) {
+  --ds-launcher-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  --ds-floating-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  --ds-plugin-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+
 :root {
   --background: oklch(0.995 0.002 300);
   --foreground: oklch(0.2 0.02 300);

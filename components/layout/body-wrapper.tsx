@@ -1,43 +1,21 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { hasMobileBottomNav, isDashboardRoute } from '@/lib/mobile-navigation'
 
 export default function BodyWrapper({ children }: { children: React.ReactNode }) {
-  // `usePathname()` can return `null` during certain app-shell
-  // transitions. Default to an empty string so `.startsWith()` below
-  // doesn't crash the entire tree — that was producing a blank-page
-  // "Application error" on production.
   const pathname = usePathname() ?? ''
-  
-  // Pages that should NOT have bottom padding (no mobile nav). Admin/staff
-  // consoles don't render the floating bottom bar, so they don't need the
-  // reserved space either — otherwise their sidebars get an awkward gap.
-  // /complete-profile and /verify-email are part of the signup funnel and
-  // must stay in lock-step with the hiddenPages list in
-  // components/layout/mobile-nav.tsx.
-  const noPaddingPages = [
-    '/signin',
-    '/signup',
-    '/forgot-password',
-    '/reset-password',
-    '/appeal',
-    '/complete-profile',
-    '/verify-email',
-    '/offline',
-    '/maintenance',
-    '/admin',
-    '/staff',
-    '/blocked',
-  ]
-  const shouldHavePadding = !noPaddingPages.some((page) => pathname.startsWith(page))
-
-  // Reserve room for the floating mobile nav AND the system safe-area
-  // inset so content never hides behind the bar or the OS gesture
-  // indicator. Matches the nav's own padding formula in
-  // components/layout/mobile-nav.tsx. Desktop zeroes this out.
-  const className = shouldHavePadding
+  // Public pages reserve space for the bar. Dashboard pages instead
+  // reserve just the lower floating launcher's footprint, so the last
+  // action (for example Save Username) can scroll completely above it.
+  const isDashboard = isDashboardRoute(pathname)
+  const className = hasMobileBottomNav(pathname) || isDashboard
     ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0'
     : ''
 
-  return <div className={className}>{children}</div>
+  return (
+    <div className={className} data-dashboard-shell={isDashboard ? '' : undefined}>
+      {children}
+    </div>
+  )
 }

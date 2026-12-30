@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { hasMobileBottomNav } from '@/lib/mobile-navigation'
 
 /**
  * PageLoader — replaces the ad-hoc
@@ -21,19 +22,6 @@ import { usePathname } from 'next/navigation'
  * it shaves off the nav height so the spinner sits in the visual
  * middle of what the user actually sees.
  */
-const NO_NAV_PAGES = [
-  '/signin',
-  '/signup',
-  '/forgot-password',
-  '/reset-password',
-  '/appeal',
-  '/complete-profile',
-  '/verify-email',
-  '/offline',
-  '/admin',
-  '/staff',
-]
-
 export interface PageLoaderProps {
   /** Optional label rendered under the spinner. Pass `null` /
    *  omit to render just the spinner (e.g. for fast auth checks
@@ -50,7 +38,7 @@ export interface PageLoaderProps {
 
 export default function PageLoader({ label, embedded = false }: PageLoaderProps) {
   const pathname = usePathname() ?? ''
-  const hasMobileNav = !NO_NAV_PAGES.some((p) => pathname.startsWith(p))
+  const hasMobileNav = hasMobileBottomNav(pathname)
 
   // `100dvh` so the loader respects mobile browser chrome (URL bar
   // collapsing on scroll). On pages with the floating MobileNav we

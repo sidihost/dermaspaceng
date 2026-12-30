@@ -90,7 +90,7 @@ export default function AmbientMusic() {
     <button
       type="button"
       onClick={toggleMusic}
-      className="fixed bottom-24 md:bottom-6 right-4 z-40 group"
+      className="fixed bottom-[var(--ds-floating-bottom,6rem)] md:bottom-6 right-4 z-40 group"
       aria-label={isPlaying ? 'Pause music' : 'Play music'}
     >
       <div className={`
