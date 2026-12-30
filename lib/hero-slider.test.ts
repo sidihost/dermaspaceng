@@ -5,7 +5,6 @@ import {
   buildFirework,
   buildScallopTier,
   getDigitPath,
-  getRimPearls,
   getSwipeStep,
   getThumbnailOrigin,
   hangLights,
@@ -59,13 +58,6 @@ test('every year can be written in lights', () => {
   assert.equal(getDigitPath('x'), '')
 })
 
-test('rim pearls sit on the circle between the two angles', () => {
-  const pearls = getRimPearls(10, -90, 0, 490)
-  assert.equal(pearls.length, 10)
-  assert.deepEqual(pearls[0], { x: 500, y: 10 })
-  assert.deepEqual(pearls[9], { x: 990, y: 500 })
-})
-
 test('a tree skirt hangs a bauble at every join and stays symmetrical', () => {
   const tier = buildScallopTier(20, 60, -100, -40, 6)
   assert.equal(tier.joins.length, 5)
@@ -85,7 +77,13 @@ test('seasonal hero artwork stays flat, and every photo slide has its files', ()
     assert.doesNotMatch(art, /shadow-|Gradient|gradient\(|Sparkle|\bZap\b|blur-|rotate\(45/)
   }
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  const files = [...hero.matchAll(/'(\/images\/hero-(?:wide|front)-[^']+)'/g)].map((m) => m[1])
-  assert.equal(files.length, 6)
+  const files = [...hero.matchAll(/image: '(\/images\/[^']+)'/g)].map((m) => m[1])
+  assert.equal(files.length, 4)
   for (const file of files) assert.ok(existsSync(`public${file}`), file)
+})
+
+test('photo slides show the whole photo under the plain plum veil', () => {
+  const hero = readFileSync('components/home/hero.tsx', 'utf8')
+  assert.match(hero, /absolute inset-0 bg-\[#240933\]\/48/)
+  assert.doesNotMatch(hero, /hero-wide-|hero-front-|HeroCircle/)
 })
