@@ -11,8 +11,7 @@ import { SecurityReminder } from '@/components/dashboard/security-reminder'
 // active subscribers (Silver / Gold / Platinum) and short-circuits to
 // null otherwise — the dashboard's "Standard / Upgrade" stat tile
 // already covers that case. Source of truth is /api/auth/me.
-import { TellUsCard } from '@/components/recommendations/tell-us-card'
-import { answeredCount, toCustomerPreferences } from '@/lib/customer-preferences'
+import { DashboardForYou } from '@/components/dashboard/for-you'
 import { MembershipCard, type MembershipBlock } from '@/components/dashboard/membership-card'
 
 
@@ -123,9 +122,6 @@ export default function DashboardPage() {
   const [showAvatarIntro, setShowAvatarIntro] = useState(false)
   const [showAvatarPicker, setShowAvatarPicker] = useState(false)
   
-  // Only known once /api/auth/me has answered, so the invitation below never
-  // flashes for someone who already told us about their skin.
-  const [needsAnswers, setNeedsAnswers] = useState(false)
   // Favorites are backed by /api/user/favorites (Neon-persisted) and
   // kept in sync across the site via SWR — the same hook powers every
   // FavoriteButton on service / package / treatment cards, so toggles
@@ -201,7 +197,6 @@ export default function DashboardPage() {
           setUser(data.user)
           setCelebrationLinks(data.celebrationLinks ?? {})
 
-          setNeedsAnswers(answeredCount(toCustomerPreferences(data.preferences)) === 0)
 
           if (!data.welcomeDismissed) {
             setShowAIWelcome(true)
@@ -530,7 +525,7 @@ export default function DashboardPage() {
               so the dashboard doesn't feel like a mobile page that
               was inflated to fit a 1440px monitor. Mobile chrome is
               untouched (p-2.5, small avatar, compact row). */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-2.5 md:p-3 lg:p-6 mb-2.5 lg:mb-5">
+          <div className="bg-derma-600 rounded-2xl p-5 md:p-6 lg:p-8 mb-4 lg:mb-6">
             <div className="flex items-center justify-between gap-3 lg:gap-6">
               <div className="flex items-center gap-2.5 lg:gap-4 min-w-0">
                 <button
@@ -551,17 +546,18 @@ export default function DashboardPage() {
                   />
                 </button>
                 <div className="min-w-0 leading-tight">
-                  <h1 className="text-[15px] md:text-base lg:text-2xl lg:font-bold lg:tracking-tight font-semibold text-gray-900 truncate">
-                    Welcome, {user?.firstName}!
+                  <p className="mb-1 text-xs font-medium text-derma-100">Your Dermaspace</p>
+                  <h1 className="text-xl md:text-2xl lg:text-3xl tracking-tight font-semibold text-white truncate">
+                    Welcome back, {user?.firstName}.
                   </h1>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:mt-1">
-                    <p className="text-[11.5px] md:text-[13px] lg:text-sm text-gray-500 truncate">
+                    <p className="text-xs lg:text-sm text-derma-100 truncate">
                       {formatAccountSubtitle(user)}
                     </p>
                     {shouldPromptEmailVerification(user) && (
                       <Link
                         href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
-                        className="text-[11px] font-semibold text-[#7B2D8E] underline underline-offset-2 decoration-[#7B2D8E]/30 hover:decoration-[#7B2D8E] transition-colors shrink-0"
+                        className="inline-flex min-h-11 items-center text-xs font-semibold text-white underline underline-offset-2 hover:decoration-white transition-colors shrink-0"
                       >
                         Verify your email
                       </Link>
@@ -571,15 +567,16 @@ export default function DashboardPage() {
               </div>
               <Link
                 href="/booking"
-                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 lg:px-5 lg:py-2.5 bg-[#7B2D8E] text-white text-[13px] lg:text-sm font-medium lg:font-semibold rounded-lg lg:rounded-xl hover:bg-[#6B2278] transition-colors flex-shrink-0"
+                className="hidden sm:inline-flex min-h-11 items-center gap-2 px-5 py-3 bg-white text-derma-700 text-sm font-semibold rounded-xl hover:bg-derma-50 transition-colors flex-shrink-0"
               >
                 <Calendar className="w-4 h-4" />
                 Book appointment
               </Link>
             </div>
+            <p className="mt-4 text-sm leading-relaxed text-derma-100">A little time for you. Your treatments, bookings and care, all in one place.</p>
             <Link
               href="/booking"
-              className="sm:hidden mt-2.5 flex items-center justify-center gap-2 w-full py-2 bg-[#7B2D8E] text-white text-[13px] font-medium rounded-lg"
+              className="sm:hidden mt-4 flex min-h-11 items-center justify-center gap-2 w-full py-3 bg-white text-derma-700 text-sm font-semibold rounded-xl hover:bg-derma-50"
             >
               <Calendar className="w-4 h-4" />
               Book Appointment
@@ -604,7 +601,7 @@ export default function DashboardPage() {
           <div className="flex flex-col lg:flex-row gap-3 lg:gap-5 xl:gap-6">
             {/* Sidebar */}
             <div className="lg:w-60 xl:w-64 flex-shrink-0">
-              <div className="bg-white rounded-2xl border border-gray-100 p-1.5 lg:sticky lg:top-20">
+              <div className="bg-gray-50 rounded-2xl p-2 lg:sticky lg:top-20">
                 <div className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1 lg:mx-0 lg:px-0 scrollbar-hide">
                   {[
                     { id: 'overview', label: 'Overview', icon: User },
@@ -683,13 +680,13 @@ export default function DashboardPage() {
                 white. Combined with the trimmed welcome header this
                 puts stats + Quick Actions + the top of Activity in a
                 single viewport on a 6.1" phone. */}
-            <div className="flex-1 min-w-0 space-y-2.5">
+            <div className="flex-1 min-w-0 space-y-4 lg:space-y-5">
 {activeTab === 'overview' && (
   <>
   {/* Security Reminder */}
   <SecurityReminder />
 
-  {needsAnswers && <TellUsCard />}
+  <DashboardForYou />
 
   {/* Compact Seasonal & Birthday Cards — proportional to dashboard stat tiles. */}
 
