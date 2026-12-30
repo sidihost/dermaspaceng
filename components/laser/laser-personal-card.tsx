@@ -1,3 +1,4 @@
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
@@ -14,7 +15,8 @@ export function LaserPersonalCard({ firstName, bookings, concerns }: {
 }) {
   const last = lastLaserVisit(bookings)
   const services = last?.services.filter(isPricedLaser) ?? []
-  const next = laserSuggestion(concerns)
+  const { catalog } = useLiveTreatments()
+  const next = laserSuggestion(concerns, catalog)
   return (
     <section aria-label="Your laser care" className="isolate bg-white px-4 pt-8 md:pt-12">
       <div className="mx-auto grid max-w-5xl overflow-hidden rounded-[32px] bg-[#EBDCF2] lg:grid-cols-2">

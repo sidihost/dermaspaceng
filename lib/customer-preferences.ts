@@ -34,7 +34,7 @@ export const TREATMENTS = [
   { value: 'Massages', image: '/images/deep-massage-spa.jpg', position: '55% 50%' },
   { value: 'Manicure & Pedicure', image: '/images/dermaspace-nail-care-hd.jpg', position: '70% 45%' },
   { value: 'Waxing', image: '/images/services/waxing-pot.jpg', position: '60% 50%' },
-  { value: 'Laser', image: '/images/laser/dermaspace-leg.webp', position: '50% 35%' },
+  { value: 'Laser', image: '/images/laser/studio/laser-care.webp', position: '50% 35%' },
 ] as const
 
 export const BRANCHES = [

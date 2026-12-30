@@ -10,7 +10,7 @@
  * Pure module (zero DB / HTTP imports) so it can be unit-tested cleanly.
  */
 
-import type { CatalogCategory } from './services-catalog'
+import { SERVICES_CATALOG, type CatalogCategory } from './services-catalog'
 import type { FeatureFlag } from './feature-flags'
 import type { MaintenanceSettings } from './app-settings'
 import type { BookingLocation } from './booking'
@@ -31,6 +31,8 @@ export interface PackageSpec {
   features: string[]
   popular?: boolean
 }
+
+const catalogPackage = (id: string) => SERVICES_CATALOG.find((c) => c.slug === 'experience-packages')!.treatments.find((t) => t.id === id)!
 
 export const WEBSITE_FACTS = {
   brandName: 'Dermaspace Esthetic & Wellness Centre',
@@ -110,8 +112,8 @@ export const WEBSITE_FACTS = {
     {
       name: 'Gold Experience',
       type: 'Single',
-      priceNaira: 160000,
-      duration: '3 Hours 30 Mins',
+      priceNaira: catalogPackage('gold-experience-single').priceFrom,
+      duration: catalogPackage('gold-experience-single').duration,
       popular: true,
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage',
@@ -123,8 +125,8 @@ export const WEBSITE_FACTS = {
     {
       name: 'Silver Experience',
       type: 'Single',
-      priceNaira: 120000,
-      duration: '2 Hours 50 Mins',
+      priceNaira: catalogPackage('silver-experience-single').priceFrom,
+      duration: catalogPackage('silver-experience-single').duration,
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
         'Deep Cleansing Facial',
@@ -134,8 +136,8 @@ export const WEBSITE_FACTS = {
     {
       name: 'Bronze Experience',
       type: 'Single',
-      priceNaira: 90000,
-      duration: '2 Hours',
+      priceNaira: catalogPackage('bronze-experience-single').priceFrom,
+      duration: catalogPackage('bronze-experience-single').duration,
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage',
         'Deep Cleansing Facial',
@@ -144,8 +146,8 @@ export const WEBSITE_FACTS = {
     {
       name: 'Gold Experience',
       type: 'Couple',
-      priceNaira: 300000,
-      duration: '3 Hours 30 Mins',
+      priceNaira: catalogPackage('gold-experience-couple').priceFrom,
+      duration: catalogPackage('gold-experience-couple').duration,
       popular: true,
       features: [
         'Couple 1 Hour Deep Tissue Massage/Swedish Massage',
@@ -157,8 +159,8 @@ export const WEBSITE_FACTS = {
     {
       name: 'Silver Experience',
       type: 'Couple',
-      priceNaira: 225000,
-      duration: '2 Hours 50 Mins',
+      priceNaira: catalogPackage('silver-experience-couple').priceFrom,
+      duration: catalogPackage('silver-experience-couple').duration,
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
         'Deep Cleansing Facial',
@@ -168,8 +170,8 @@ export const WEBSITE_FACTS = {
     {
       name: 'Bronze Experience',
       type: 'Couple',
-      priceNaira: 170000,
-      duration: '2 Hours',
+      priceNaira: catalogPackage('bronze-experience-couple').priceFrom,
+      duration: catalogPackage('bronze-experience-couple').duration,
       features: [
         '1 Hour Deep Tissue Massage/Swedish Massage',
         'Deep Cleansing Facial',
@@ -197,10 +199,14 @@ export const WEBSITE_FACTS = {
 } as const
 
 export const LASER_TECH_HIGHLIGHTS = [
-  { name: 'Laser Hair Removal (22 zones, Female & Male pricing)', priceRange: '₦20,000 - ₦160,000', duration: '20-60 mins', link: '/laser-tech' },
-  { name: 'Carbon Peel / Hollywood Peel (9 treatments)', priceRange: '₦30,000 - ₦200,000', duration: 'varies', link: '/laser-tech' },
-  { name: 'Laser Package Deals (Full Body, Half Body, Combos)', priceRange: '₦50,000 - ₦600,000', duration: 'up to 2 hrs', link: '/laser-tech' },
-] as const
+  { name: 'Laser Hair Removal (22 zones, Female & Male pricing)', category: 'laser-hair-removal', duration: '20-60 mins' },
+  { name: 'Carbon Peel / Hollywood Peel (9 treatments)', category: 'hollywood-peel', duration: 'varies' },
+  { name: 'Laser Package Deals (Full Body, Half Body, Combos)', category: 'laser-package-deals', duration: 'up to 2 hrs' },
+].map((item) => {
+  const treatments = SERVICES_CATALOG.find((c) => c.slug === item.category)!.treatments
+  const prices = treatments.flatMap((t) => [t.priceFrom, ...[...t.description.matchAll(/₦([\d,]+)/g)].map((m) => Number(m[1].replaceAll(',', '')))])
+  return { name: item.name, priceRange: `${formatNgn(Math.min(...prices))} - ${formatNgn(Math.max(...prices))}`, duration: item.duration, link: '/laser-tech' }
+})
 
 /**
  * Formats live feature flags, maintenance mode, and active branches
@@ -297,7 +303,16 @@ export function formatLiveWebsiteStatus(opts: {
  * Every name, price, plan, package, and contact detail is copied verbatim
  * from the site's actual pages and modules.
  */
-export function buildCanonicalWebsiteFactsPrompt(): string {
+export function livePackageFacts(catalog: CatalogCategory[] = SERVICES_CATALOG) {
+  const treatments = catalog.find((c) => c.slug === 'experience-packages')?.treatments ?? []
+  return WEBSITE_FACTS.packages.flatMap((p) => {
+    const id = `${p.name.split(' ')[0].toLowerCase()}-experience-${p.type.toLowerCase()}`
+    const t = treatments.find((t) => t.id === id)
+    return t ? [{ ...p, priceNaira: t.priceFrom, duration: t.duration }] : []
+  })
+}
+
+export function buildCanonicalWebsiteFactsPrompt(catalog: CatalogCategory[] = SERVICES_CATALOG): string {
   const foundersText = WEBSITE_FACTS.founders
     .map((f) => `${f.name} (${f.role}: ${f.bio})`)
     .join('\n  * ')
@@ -311,7 +326,7 @@ export function buildCanonicalWebsiteFactsPrompt(): string {
       }`,
   ).join('\n  * ')
 
-  const packagesText = WEBSITE_FACTS.packages
+  const packagesText = livePackageFacts(catalog)
     .map((p) => `${p.name} (${p.type}): ${formatNgn(p.priceNaira)} · ${p.duration}`)
     .join(' | ')
 

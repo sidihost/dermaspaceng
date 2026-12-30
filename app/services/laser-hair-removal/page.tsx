@@ -1,3 +1,6 @@
+import { getMergedCatalog } from '@/lib/services-catalog-db'
+import { findTreatment, laserDisplayPrice } from '@/lib/catalog-display-prices'
+export const dynamic = 'force-dynamic'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import Header from '@/components/layout/header'
@@ -23,9 +26,7 @@ export const metadata: Metadata = {
 
 interface LaserZone {
   name: string
-  female: string
-  male: string
-  duration: string
+  catalogId: string
   description: string
   popular?: boolean
   promo?: boolean
@@ -34,44 +35,32 @@ interface LaserZone {
 const faceAndNeckZones: LaserZone[] = [
   {
     name: 'Chin / Cheeks Laser',
-    female: '₦50,000',
-    male: '₦55,000',
-    duration: '30 mins',
+    catalogId: 'laser-chin-cheeks',
     description: 'Targeted facial hair reduction for smooth chin and cheek contours.',
   },
   {
     name: 'Neck Laser',
-    female: '₦35,000',
-    male: '₦40,000',
-    duration: '30 mins',
+    catalogId: 'laser-neck',
     description: 'Front or back neck laser hair removal to reduce ingrown hairs and razor bumps.',
   },
   {
     name: 'Upper Lip Laser',
-    female: '₦20,000',
-    male: '₦30,000',
-    duration: '20 mins',
+    catalogId: 'laser-upper-lip',
     description: 'Quick, comfortable upper-lip hair reduction with cooling glide protection.',
   },
   {
     name: 'Nostrils Laser',
-    female: '₦20,000',
-    male: '₦20,000',
-    duration: '20 mins',
+    catalogId: 'laser-nostrils',
     description: 'Gentle precision laser shaping around the nostrils.',
   },
   {
     name: 'Half Face / Full Face Laser',
-    female: '₦60,000 / ₦80,000',
-    male: '₦70,000 / ₦90,000',
-    duration: '30 mins',
+    catalogId: 'laser-half-face',
     description: 'Even-toned facial hair reduction tailored for sensitive facial skin.',
   },
   {
     name: 'Uni Brow Laser',
-    female: '₦20,000',
-    male: '₦20,000',
-    duration: '20 mins',
+    catalogId: 'laser-uni-brow',
     description: 'Clean precision shaping between the eyebrows with lasting definition.',
   },
 ]
@@ -79,67 +68,49 @@ const faceAndNeckZones: LaserZone[] = [
 const upperBodyZones: LaserZone[] = [
   {
     name: 'Full Arm Laser',
-    female: '₦120,000',
-    male: '₦125,000',
-    duration: '60 mins',
+    catalogId: 'laser-full-arm',
     description: 'Complete upper and lower arm hair removal for silky, even skin.',
     popular: true,
   },
   {
     name: 'Half Arm Laser',
-    female: '₦50,000',
-    male: '₦60,000',
-    duration: '45 mins',
+    catalogId: 'laser-half-arm',
     description: 'Targeted forearm or upper-arm session performed by certified therapists.',
   },
   {
     name: 'Underarm Laser',
-    female: '₦50,000',
-    male: '₦55,000',
-    duration: '30 mins',
+    catalogId: 'laser-underarm',
     description: 'Reduces dark shadow, razor irritation, and ingrown hairs under the arms.',
     popular: true,
   },
   {
     name: 'Chest Laser',
-    female: '₦50,000',
-    male: '₦55,000',
-    duration: '30 mins',
+    catalogId: 'laser-chest',
     description: 'Smooth chest grooming and permanent hair density reduction.',
   },
   {
     name: 'Nipples Laser',
-    female: '₦30,000',
-    male: '₦40,000',
-    duration: '30 mins',
+    catalogId: 'laser-nipples',
     description: 'Delicate precision treatment around the areola with calming aftercare.',
   },
   {
     name: 'Full Back Laser',
-    female: '₦100,000',
-    male: '₦120,000',
-    duration: '45 mins',
+    catalogId: 'laser-full-back',
     description: 'Comprehensive upper and lower back coverage for smooth, bump-free skin.',
   },
   {
     name: 'Half Back Laser',
-    female: '₦60,000',
-    male: '₦70,000',
-    duration: '45 mins',
+    catalogId: 'laser-half-back',
     description: 'Focused upper or lower back laser hair removal session.',
   },
   {
     name: 'Full Belly Laser',
-    female: '₦40,000',
-    male: '₦50,000',
-    duration: '40 mins',
+    catalogId: 'laser-belly',
     description: 'Full abdomen hair reduction with gentle sapphire-tip skin cooling.',
   },
   {
     name: 'Half Belly Laser',
-    female: '₦30,000',
-    male: '₦40,000',
-    duration: '30 mins',
+    catalogId: 'laser-half-belly',
     description: 'Targeted navel-line and lower-belly hair removal.',
   },
 ]
@@ -147,58 +118,44 @@ const upperBodyZones: LaserZone[] = [
 const intimateAndLegZones: LaserZone[] = [
   {
     name: 'Bikini Line Laser',
-    female: '₦50,000',
-    male: '₦60,000',
-    duration: '30 mins',
+    catalogId: 'laser-bikini-line',
     description: 'Neat perimeter grooming with minimal discomfort and zero razor bumps.',
   },
   {
     name: 'Brazilian Laser',
-    female: '₦90,000',
-    male: '₦105,000',
-    duration: '45 mins',
+    catalogId: 'laser-brazilian',
     description: 'Thorough intimate hair reduction with settings matched to your skin.',
     popular: true,
   },
   {
     name: 'Hollywood + Bell Line + Butt Hole Laser',
-    female: '₦110,000',
-    male: '₦130,000',
-    duration: '45 mins',
+    catalogId: 'laser-hollywood-combo',
     description: 'Our most complete intimate laser protocol at a bundled promotional rate.',
     promo: true,
   },
   {
     name: 'Butt Cheeks Laser',
-    female: '₦60,000',
-    male: '₦70,000',
-    duration: '45 mins',
+    catalogId: 'laser-butt-cheeks',
     description: 'Full glute area laser reduction leaving skin smooth and refined.',
   },
   {
     name: 'Insep Laser',
-    female: '₦40,000',
-    male: '₦50,000',
-    duration: '30 mins',
+    catalogId: 'laser-insep',
     description: 'Inner-thigh laser treatment reducing chafing and dark ingrown marks.',
   },
   {
     name: 'Full Leg Laser',
-    female: '₦150,000',
-    male: '₦160,000',
-    duration: '60 mins',
+    catalogId: 'laser-full-leg',
     description: 'Thigh-to-ankle permanent hair reduction for effortlessly smooth legs.',
   },
   {
     name: 'Half Leg Laser',
-    female: '₦70,000',
-    male: '₦70,000',
-    duration: '45 mins',
+    catalogId: 'laser-half-leg',
     description: 'Lower-leg or upper-thigh coverage tailored to your hair growth cycle.',
   },
 ]
 
-const zoneGroups = [
+const zoneGroupCopy = [
   {
     title: 'Face & Neck',
     subtitle: 'Precision protocols for delicate facial contours and razor-bump relief',
@@ -216,7 +173,14 @@ const zoneGroups = [
   },
 ]
 
-export default function LaserHairRemovalServicePage() {
+export default async function LaserHairRemovalServicePage() {
+  const catalog = await getMergedCatalog()
+  const withPrices = <T extends { catalogId: string }>(items: T[]) => items.flatMap((item) => {
+    const treatment = findTreatment(catalog, 'laser-hair-removal', item.catalogId)
+    return treatment ? [{ ...item, ...laserDisplayPrice(treatment) }] : []
+  })
+  const zoneGroups = zoneGroupCopy.map((group) => ({ ...group, zones: withPrices(group.zones) }))
+
   return (
     <main>
       <Header />
@@ -233,7 +197,7 @@ export default function LaserHairRemovalServicePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/dermaspace-leg.webp"
+                src="/images/laser/studio/laser-care.webp"
                 alt="Laser hair removal on a client&rsquo;s leg at Dermaspace"
                 fill
                 quality={90}

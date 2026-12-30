@@ -1,4 +1,6 @@
 'use client'
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
+import { SERVICES_CATALOG } from '@/lib/services-catalog'
 
 import Image from 'next/image'
 import Link from 'next/link'
@@ -7,33 +9,33 @@ import { FaceMaskIcon, HandpieceIcon, PackageIcon, type LaserIcon } from '@/comp
 import SectionHeader from '@/components/shared/section-header'
 import { useGeo } from '@/lib/geo-context'
 
-const laserTreatments: Array<{
+const laserCopy: Array<{
   title: string
   icon: LaserIcon
   desc: string
   image: string
-  price: number
+  categorySlug: string
 }> = [
   {
     title: 'Laser Hair Removal',
     icon: HandpieceIcon,
     desc: 'Six sessions, gone for good (mostly)',
     image: '/images/laser/studio/home-leg.webp',
-    price: 20000,
+    categorySlug: 'laser-hair-removal',
   },
   {
     title: 'Laser Package Deals',
     icon: PackageIcon,
     desc: 'Bundle areas and save on every session',
     image: '/images/laser/studio/home-areas.webp',
-    price: 50000,
+    categorySlug: 'laser-package-deals',
   },
   {
     title: 'Carbon Peel',
     icon: FaceMaskIcon,
     desc: 'The one celebrities ask for — glass skin, fast',
     image: '/images/laser/studio/home-peel.webp',
-    price: 30000,
+    categorySlug: 'hollywood-peel',
   },
 ]
 
@@ -45,6 +47,12 @@ const benefits = [
 ]
 
 export default function LaserSection() {
+  const { catalog = SERVICES_CATALOG } = useLiveTreatments()
+  const laserTreatments = laserCopy.flatMap((item) => {
+    const treatments = catalog.find((c) => c.slug === item.categorySlug)?.treatments ?? []
+    return treatments.length ? [{ ...item, price: Math.min(...treatments.map((t) => t.priceFrom)) }] : []
+  })
+  const startingPrice = laserTreatments.length ? Math.min(...laserTreatments.map((t) => t.price)) : undefined
   const { formatPrice, country } = useGeo()
 
   return (
@@ -79,7 +87,7 @@ export default function LaserSection() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-gray-500">Starting from</p>
-                    <p className="text-lg font-bold text-gray-900 tabular-nums whitespace-nowrap">{formatPrice(20000)}</p>
+                    <p className="text-lg font-bold text-gray-900 tabular-nums whitespace-nowrap">{startingPrice !== undefined ? formatPrice(startingPrice) : 'Ask our team'}</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">

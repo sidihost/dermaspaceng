@@ -5,10 +5,10 @@ import Link from 'next/link'
 import { ArrowRight, ChevronDown, Clock, Mars, Venus } from 'lucide-react'
 import { BodyFigure } from '@/components/laser/body-figure'
 import { ZONES, cameraFor, type View } from '@/components/laser/body-zones'
-import { zoneGroups, type Audience } from '@/components/laser/laser-prices'
+import { getLaserPrices, type Audience } from '@/components/laser/laser-prices'
 import { SectionTitle } from '@/components/laser/section-title'
 
-const zones = zoneGroups.flatMap((group) => group.zones.map((zone) => ({ ...zone, group: group.tab })))
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
 /** Biggest first, so a small area drawn on top of a big one can still be tapped. */
 const TAP_ORDER = [
   'Full Face', 'Half Face', 'Chin / Cheeks', 'Neck', 'Upper Lip', 'Nostrils', 'Uni Brow',
@@ -59,16 +59,21 @@ export function AudienceToggle({
 /** Hair removal prices, read off a body instead of a table. */
 export function BodyPrices({ audience, onAudience }: { audience: Audience; onAudience: (next: Audience) => void }) {
   const [picked, setPicked] = useState('Under Arm')
-  const zone = zones.find((z) => z.name === picked)!
-  const { view, area, wash } = ZONES[picked]
+  const { catalog } = useLiveTreatments()
+  const { zoneGroups } = getLaserPrices(catalog)
+  const zones = zoneGroups.flatMap((group) => group.zones.map((zone) => ({ ...zone, group: group.tab })))
+  const zone = zones.find((z) => z.name === picked) ?? zones[0]
+  if (!zone) return null
+  const selectedName = zone.name
+  const { view, area, wash } = ZONES[selectedName]
   const group = zoneGroups.find((g) => g.tab === zone.group)!
   const person = audience === 'women' ? 'woman' : 'man'
 
-  const targets = TAP_ORDER.filter((name) => ZONES[name].view === view).map((name) => ({
+  const targets = TAP_ORDER.filter((name) => zones.some((z) => z.name === name) && ZONES[name].view === view).map((name) => ({
     name,
     path: ZONES[name].area[audience],
   }))
-  if (view === 'front') targets.push({ name: 'Full Face', path: HEAD })
+  if (view === 'front' && zones.some((z) => z.name === 'Full Face')) targets.push({ name: 'Full Face', path: HEAD })
   const turnTo: Record<View, { name: string; label: string }> = {
     front: { name: 'Full Back', label: 'See the back' },
     back: { name: 'Under Arm', label: 'See the front' },
@@ -97,7 +102,7 @@ export function BodyPrices({ audience, onAudience }: { audience: Audience; onAud
             camera={cameraFor(zone.group, view)}
             lit={[{ path: area[audience], wash: !!wash?.includes(audience) }]}
             frame={{ w: 1000, h: 880 }}
-            title={`A ${person} with this area lit: ${picked}`}
+            title={`A ${person} with this area lit: ${selectedName}`}
             targets={targets}
             onPick={setPicked}
           />
@@ -114,7 +119,7 @@ export function BodyPrices({ audience, onAudience }: { audience: Audience; onAud
           <div className="flex min-h-[60px] items-center justify-between gap-4" aria-live="polite">
             <div className="min-w-0">
               <h3 className="text-balance text-[17px] font-bold leading-tight">
-                {picked}
+                {selectedName}
                 {'promo' in zone && zone.promo && (
                   <span className="ml-2 inline-block rounded-full bg-[#7B2D8E] px-2 py-0.5 align-middle text-[10px] font-semibold leading-snug text-white">
                     Promo
@@ -159,13 +164,13 @@ export function BodyPrices({ audience, onAudience }: { audience: Audience; onAud
               <label
                 key={z.name}
                 className={`flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold leading-tight transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#7B2D8E] has-[:focus-visible]:ring-offset-2 ${
-                  z.name === picked ? 'bg-[#7B2D8E] text-white' : 'bg-[#F6EEF9] text-[#5A1D6A] hover:bg-[#EBDCF2]'
+                  z.name === selectedName ? 'bg-[#7B2D8E] text-white' : 'bg-[#F6EEF9] text-[#5A1D6A] hover:bg-[#EBDCF2]'
                 }`}
               >
                 <input
                   type="radio"
                   name="laser-zone"
-                  checked={z.name === picked}
+                  checked={z.name === selectedName}
                   onChange={() => setPicked(z.name)}
                   className="sr-only"
                 />

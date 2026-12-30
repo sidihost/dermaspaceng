@@ -1,3 +1,4 @@
+import { getMergedCatalog } from './services-catalog-db'
 /**
  * Server-side Live Knowledge Context Loader for Derma AI
  * ------------------------------------------------------
@@ -37,13 +38,14 @@ export async function buildLiveWebsiteKnowledgePrompt(): Promise<string> {
   }
 
   inFlightLiveContext = (async () => {
-    const [flagsRes, effectiveRes, maintenanceRes, locationsRes, postsRes] =
+    const [flagsRes, effectiveRes, maintenanceRes, locationsRes, postsRes, catalogRes] =
       await Promise.allSettled([
         getAllFlags(),
         getEffectiveFlagMap(),
         getMaintenance(),
         listLocations(),
         getPublishedPosts({ limit: 6 }),
+        getMergedCatalog(),
       ])
 
     const flags = flagsRes.status === 'fulfilled' ? flagsRes.value : []
@@ -63,7 +65,7 @@ export async function buildLiveWebsiteKnowledgePrompt(): Promise<string> {
           }))
         : undefined
 
-    const canonical = buildCanonicalWebsiteFactsPrompt()
+    const canonical = buildCanonicalWebsiteFactsPrompt(catalogRes.status === 'fulfilled' ? catalogRes.value : undefined)
     const liveStatus = formatLiveWebsiteStatus({
       flags,
       effectiveMap,
