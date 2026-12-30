@@ -12,7 +12,7 @@ import { appendAuditEvent } from '@/lib/auth-audit'
 import { rateLimit } from '@/lib/redis'
 import { getCurrentLegalState } from '@/lib/policy-store'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
-import { notifyAdmins } from '@/lib/notifications'
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { recordSignupJourneyEvent } from '@/lib/signup-journey'
 
 
@@ -217,7 +217,10 @@ export async function POST(request: Request) {
     // without waiting for the 60s Redis TTL. Also log an in-app bell item
     // for admins (quiet, no OS push).
     await invalidateAfterSignup().catch(() => {})
-    void notifyAdmins({
+    await notifyAdminAlert({
+      category: 'newUserAlerts',
+      customerName: `${firstName} ${lastName}`.trim(),
+      customerEmail: email.toLowerCase(),
       title: 'New user registered',
       message: `${firstName} ${lastName}`.trim() + ` (${email.toLowerCase()}) created an account.`,
       type: 'system',

@@ -39,13 +39,11 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { requireAdmin } from '@/lib/auth'
 import { sql } from '@/lib/db'
 
-interface NotificationPrefs {
-  emailNotifications: boolean
-  newUserAlerts: boolean
-  complaintAlerts: boolean
-  giftCardAlerts: boolean
-  consultationAlerts: boolean
-}
+import {
+  DEFAULT_ADMIN_NOTIFICATIONS as DEFAULT_NOTIFICATIONS,
+  normaliseAdminNotifications as normaliseNotifications,
+  type AdminNotificationPreferences as NotificationPrefs,
+} from '@/lib/admin-alert-preferences'
 
 interface EmailPrefs {
   supportEmail: string
@@ -56,14 +54,6 @@ interface EmailPrefs {
 interface PrefsPayload {
   notifications: NotificationPrefs
   email: EmailPrefs
-}
-
-const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
-  emailNotifications: true,
-  newUserAlerts: true,
-  complaintAlerts: true,
-  giftCardAlerts: true,
-  consultationAlerts: true,
 }
 
 const DEFAULT_EMAIL: EmailPrefs = {
@@ -113,23 +103,6 @@ async function mergeNotifications(input: unknown, updatedBy: string): Promise<No
     RETURNING value
   `) as Array<{ value: unknown }>
   return normaliseNotifications(rows[0]?.value)
-}
-
-// Coerce + validate an unknown blob into a NotificationPrefs. Anything
-// missing falls back to the existing default. We do NOT throw on bad
-// input — admin tooling should never crash because of a single bad
-// field; we silently coerce to the safest (default) value instead.
-function normaliseNotifications(input: unknown): NotificationPrefs {
-  const o = (input ?? {}) as Record<string, unknown>
-  const bool = (key: keyof NotificationPrefs) =>
-    typeof o[key] === 'boolean' ? (o[key] as boolean) : DEFAULT_NOTIFICATIONS[key]
-  return {
-    emailNotifications: bool('emailNotifications'),
-    newUserAlerts: bool('newUserAlerts'),
-    complaintAlerts: bool('complaintAlerts'),
-    giftCardAlerts: bool('giftCardAlerts'),
-    consultationAlerts: bool('consultationAlerts'),
-  }
 }
 
 function normaliseEmail(input: unknown): EmailPrefs {

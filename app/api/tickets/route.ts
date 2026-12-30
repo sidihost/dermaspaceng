@@ -1,3 +1,4 @@
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
@@ -121,6 +122,15 @@ export async function POST(request: Request) {
         ${priority || 'medium'}
       )
     `
+
+    await notifyAdminAlert({
+      category: 'complaintAlerts',
+      customerName: `${user.first_name} ${user.last_name}`, customerEmail: user.email,
+      title: 'New support ticket',
+      message: `${user.first_name} ${user.last_name}: ${subject}`,
+      referenceType: 'ticket', referenceId: ticketId,
+      actionUrl: '/admin/complaints',
+    })
 
     // Send confirmation email
     let emailSent = false

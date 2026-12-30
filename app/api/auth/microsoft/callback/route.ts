@@ -12,7 +12,7 @@ import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocat
 import { applyAuthUidCookie } from '@/lib/auth-cache-cookie'
 import { getAuthCookieOptions } from '@/lib/cookie-options'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
-import { notifyAdmins } from '@/lib/notifications'
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { createAppealToken } from '@/lib/suspension-appeals'
 import { buildSuspendedSignInPath } from '@/lib/suspension-appeal-constants'
 
@@ -271,7 +271,10 @@ export async function GET(request: NextRequest) {
       profileComplete = false
 
       await invalidateAfterSignup().catch(() => {})
-      void notifyAdmins({
+      await notifyAdminAlert({
+        category: 'newUserAlerts',
+        customerName: firstName || msUser.displayName || 'A new client',
+        customerEmail: email,
         title: 'New user registered',
         message: `${firstName || msUser.displayName || 'A new client'} (${email}) signed up with Microsoft.`,
         type: 'system',

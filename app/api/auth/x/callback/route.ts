@@ -17,7 +17,7 @@ import {
 import { withStaySignedInPrompt } from '@/lib/stay-signed-in'
 import { extractClientIpFromHeaders, resolveLoginLocation } from '@/lib/geolocation'
 import { invalidateAfterSignup } from '@/lib/stats-cache'
-import { notifyAdmins } from '@/lib/notifications'
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { createAppealToken } from '@/lib/suspension-appeals'
 import { normalizePrefillEmail } from '@/lib/suspension-appeal-constants'
 import { appendAuditEvent } from '@/lib/auth-audit'
@@ -338,7 +338,10 @@ export async function GET(request: NextRequest) {
       userEmail = row.email || userEmail
 
       await invalidateAfterSignup().catch(() => {})
-      void notifyAdmins({
+      await notifyAdminAlert({
+        category: 'newUserAlerts',
+        customerName: firstName || xUser.username || 'A new client',
+        customerEmail: userEmail,
         title: 'New user registered',
         message: `${firstName || xUser.username || 'A new client'} (@${xUser.username}) signed up with X.`,
         type: 'system',
