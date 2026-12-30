@@ -14,6 +14,7 @@ import {
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
 import { NotificationPreferences } from '@/components/settings/notification-preferences'
 import { PermissionsPanel } from '@/components/shared/permissions-panel'
+import { CookieSettingsButton } from '@/components/shared/cookie-banner'
 import { DatePicker } from '@/components/ui/date-picker'
 import { startRegistration } from '@simplewebauthn/browser'
 import { AvatarPicker } from '@/components/profile/avatar-picker'
@@ -2497,6 +2498,14 @@ function SettingsPageContent() {
                     initialGuideId={guidePermId}
                     onClose={() => { /* dashboard owns navigation */ }}
                   />
+                  {/* Customers don't see the site footer, so cookie choices live here too. */}
+                  <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-gray-100 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-900">Cookies</p>
+                      <p className="mt-0.5 text-xs text-gray-500">Choose which optional tools can run on this browser</p>
+                    </div>
+                    <CookieSettingsButton className="min-h-11 flex-shrink-0 rounded-full border border-[#7B2D8E] px-4 text-xs font-medium text-[#5A1D6A]" />
+                  </div>
                 </div>
               )}
 

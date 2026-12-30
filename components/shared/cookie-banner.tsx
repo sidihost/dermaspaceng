@@ -50,10 +50,6 @@ export function CookieBanner() {
 
   return (
     <>
-      {/* Also available to signed-in customers, whose site footer is hidden. */}
-      {!visible && ready && !suppressed && (
-        <CookieSettingsButton className="fixed bottom-20 left-3 z-[55] min-h-11 rounded-full border border-[#7B2D8E]/30 bg-white px-4 text-xs font-medium text-[#5A1D6A] md:bottom-4" />
-      )}
       {visible && (
         <section role="dialog" aria-modal="false" aria-live="polite" aria-labelledby="cookie-heading" aria-describedby="cookie-description"
           onKeyDown={event => {
