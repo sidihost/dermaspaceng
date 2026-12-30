@@ -11,12 +11,14 @@ import { SecurityReminder } from '@/components/dashboard/security-reminder'
 // active subscribers (Silver / Gold / Platinum) and short-circuits to
 // null otherwise — the dashboard's "Standard / Upgrade" stat tile
 // already covers that case. Source of truth is /api/auth/me.
+import { TellUsCard } from '@/components/recommendations/tell-us-card'
+import { answeredCount, toCustomerPreferences } from '@/lib/customer-preferences'
 import { MembershipCard, type MembershipBlock } from '@/components/dashboard/membership-card'
 
 
 import { 
   User, Calendar, Heart, Settings, LogOut, Gift, Clock, 
-  MapPin, ChevronRight, Star, ArrowRight, X, MessageSquare, Wallet, Sliders, Ticket,
+  ChevronRight, Star, ArrowRight, MessageSquare, Wallet, Sliders, Ticket,
   Package, Flower2, Trash2, Receipt, Crown, Lightbulb, Cake, Snowflake
 } from 'lucide-react'
 import { getLocalCalendarDate } from '@/lib/birthday'
@@ -48,10 +50,6 @@ import {
   shouldRequireProfileCompletion,
 } from '@/lib/auth-onboarding'
 
-const skinTypes = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive']
-const concerns = ['Acne', 'Aging', 'Hyperpigmentation', 'Dullness', 'Dehydration', 'Uneven Texture']
-const preferredServices = ['Facials', 'Body Treatments', 'Massages', 'Manicure & Pedicure', 'Waxing', 'Laser']
-
 // Butterfly Logo
 function ButterflyLogo({ className = "w-6 h-6" }: { className?: string }) {
   return (
@@ -80,7 +78,11 @@ export default function DashboardPage() {
       router.replace('/dashboard/transactions')
       return
     }
-    if (tabParam && ['overview', 'favorites', 'rewards', 'preferences'].includes(tabParam)) {
+    if (tabParam === 'preferences') {
+      router.replace('/dashboard/preferences')
+      return
+    }
+    if (tabParam && ['overview', 'favorites', 'rewards'].includes(tabParam)) {
       setActiveTab(tabParam)
     }
   }, [])
@@ -112,7 +114,6 @@ export default function DashboardPage() {
      *  tile label below. */
     membership?: MembershipBlock | null
   } | null>(null)
-  const [showPreferences, setShowPreferences] = useState(false)
   const [showAIWelcome, setShowAIWelcome] = useState(false)
   // Avatar intro is shown once to every user (new and existing) so
   // they know they can now pick a curated 3D avatar. Gated by a
@@ -122,13 +123,9 @@ export default function DashboardPage() {
   const [showAvatarIntro, setShowAvatarIntro] = useState(false)
   const [showAvatarPicker, setShowAvatarPicker] = useState(false)
   
-  const [preferences, setPreferences] = useState({
-    skinType: '',
-    concerns: [] as string[],
-    preferredServices: [] as string[],
-    preferredLocation: '',
-    notifications: true
-  })
+  // Only known once /api/auth/me has answered, so the invitation below never
+  // flashes for someone who already told us about their skin.
+  const [needsAnswers, setNeedsAnswers] = useState(false)
   // Favorites are backed by /api/user/favorites (Neon-persisted) and
   // kept in sync across the site via SWR — the same hook powers every
   // FavoriteButton on service / package / treatment cards, so toggles
@@ -204,9 +201,7 @@ export default function DashboardPage() {
           setUser(data.user)
           setCelebrationLinks(data.celebrationLinks ?? {})
 
-          if (data.preferences) {
-            setPreferences(data.preferences)
-          }
+          setNeedsAnswers(answeredCount(toCustomerPreferences(data.preferences)) === 0)
 
           if (!data.welcomeDismissed) {
             setShowAIWelcome(true)
@@ -252,58 +247,6 @@ export default function DashboardPage() {
     }
     checkAuth()
   }, [router])
-
-  const toggleConcern = (concern: string) => {
-    setPreferences(prev => ({
-      ...prev,
-      concerns: prev.concerns.includes(concern)
-        ? prev.concerns.filter(c => c !== concern)
-        : [...prev.concerns, concern]
-    }))
-  }
-
-  const toggleService = (service: string) => {
-    setPreferences(prev => ({
-      ...prev,
-      preferredServices: prev.preferredServices.includes(service)
-        ? prev.preferredServices.filter(s => s !== service)
-        : [...prev.preferredServices, service]
-    }))
-  }
-
-  const savePreferences = async () => {
-    setShowPreferences(false)
-    
-    try {
-      const res = await fetch('/api/user/preferences', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...preferences,
-          skipped: false
-        })
-      })
-      if (!res.ok) {
-        console.error('Failed to save preferences:', await res.text())
-      }
-    } catch (error) {
-      console.error('Failed to save preferences:', error)
-    }
-  }
-
-  const skipPreferences = async () => {
-    setShowPreferences(false)
-    
-    try {
-      await fetch('/api/user/preferences', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skipped: true })
-      })
-    } catch (error) {
-      console.error('Failed to save skip status:', error)
-    }
-  }
 
   const handleAIWelcomeYes = async () => {
     await dismissAIWelcome()
@@ -409,24 +352,8 @@ export default function DashboardPage() {
 
   const handleAIWelcomeNo = async () => {
     await dismissAIWelcome()
-    // Show preferences modal instead
-    setShowPreferences(true)
-  }
-
-  const openPreferencesModal = async () => {
-    // Fetch latest preferences from database
-    try {
-      const res = await fetch('/api/user/preferences')
-      if (res.ok) {
-        const data = await res.json()
-        if (data.preferences) {
-          setPreferences(data.preferences)
-        }
-      }
-    } catch (error) {
-      console.error('Failed to fetch preferences:', error)
-    }
-    setShowPreferences(true)
+    // Next step of the welcome. The avatar intro waits for their return.
+    router.push('/dashboard/preferences')
   }
 
   const handleLogout = async () => {
@@ -583,118 +510,6 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Preferences Modal */}
-      {showPreferences && (
-        <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={skipPreferences} />
-          <div className="relative w-full md:max-w-lg bg-white md:rounded-2xl rounded-t-3xl max-h-[85vh] flex flex-col">
-            <div className="flex-shrink-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">Personalize Your Experience</h2>
-                <p className="text-xs text-gray-500">Help us recommend the best treatments</p>
-              </div>
-              <button onClick={skipPreferences} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100">
-                <X className="w-4 h-4 text-gray-500" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 pb-4 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Skin Type</label>
-                <div className="flex flex-wrap gap-2">
-                  {skinTypes.map(type => (
-                    <button
-                      key={type}
-                      onClick={() => setPreferences(p => ({ ...p, skinType: type }))}
-                      className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                        preferences.skinType === type
-                          ? 'bg-[#7B2D8E] text-white'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Skin Concerns</label>
-                <div className="flex flex-wrap gap-2">
-                  {concerns.map(concern => (
-                    <button
-                      key={concern}
-                      onClick={() => toggleConcern(concern)}
-                      className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                        preferences.concerns.includes(concern)
-                          ? 'bg-[#7B2D8E] text-white'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                    >
-                      {concern}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Interested Services</label>
-                <div className="flex flex-wrap gap-2">
-                  {preferredServices.map(service => (
-                    <button
-                      key={service}
-                      onClick={() => toggleService(service)}
-                      className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                        preferences.preferredServices.includes(service)
-                          ? 'bg-[#7B2D8E] text-white'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                    >
-                      {service}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Preferred Location</label>
-                <div className="grid grid-cols-2 gap-3">
-                  {['Victoria Island', 'Ikoyi'].map(loc => (
-                    <button
-                      key={loc}
-                      onClick={() => setPreferences(p => ({ ...p, preferredLocation: loc }))}
-                      className={`p-3 rounded-xl border text-left transition-colors ${
-                        preferences.preferredLocation === loc
-                          ? 'border-[#7B2D8E] bg-[#7B2D8E]/5'
-                          : 'border-gray-200 hover:border-gray-300'
-                      }`}
-                    >
-                      <MapPin className={`w-4 h-4 mb-1 ${preferences.preferredLocation === loc ? 'text-[#7B2D8E]' : 'text-gray-400'}`} />
-                      <p className="text-sm font-medium text-gray-900">{loc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex-shrink-0 bg-white border-t border-gray-100 p-4 flex gap-3">
-              <button
-                onClick={skipPreferences}
-                className="flex-1 py-3 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors"
-              >
-                Skip
-              </button>
-              <button
-                onClick={savePreferences}
-                className="flex-1 py-3 text-sm font-medium text-white bg-[#7B2D8E] rounded-xl hover:bg-[#6B2278] transition-colors"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      
       {/* Dashboard outer rhythm — third pass after second user
           review. Total vertical real-estate above the fold is what
           matters here: every card was internally fine, but stacked
@@ -806,7 +621,7 @@ export default function DashboardPage() {
                     { id: 'wallet', label: 'Wallet', icon: Wallet, href: '/dashboard/wallet' },
                     { id: 'transactions', label: 'Transactions', icon: Receipt, href: '/dashboard/transactions' },
                     { id: 'favorites', label: 'Saved', icon: Heart, href: '/dashboard/saved' },
-                    { id: 'preferences', label: 'Preferences', icon: Sliders },
+                    { id: 'preferences', label: 'Preferences', icon: Sliders, href: '/dashboard/preferences' },
                     { id: 'support', label: 'Support', icon: Ticket, href: '/dashboard/support' },
                     { id: 'ideas', label: 'Feature Requests', icon: Lightbulb, href: '/feature-requests' },
                     { id: 'settings', label: 'Settings', icon: Settings, href: '/dashboard/settings' },
@@ -874,7 +689,10 @@ export default function DashboardPage() {
   {/* Security Reminder */}
   <SecurityReminder />
 
+  {needsAnswers && <TellUsCard />}
+
   {/* Compact Seasonal & Birthday Cards — proportional to dashboard stat tiles. */}
+
   {showBirthdayCard && celebrationLinks.birthday && (
     <div className="bg-white rounded-xl border border-[#7B2D8E]/20 px-3.5 py-2.5 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2.5 min-w-0">
@@ -1251,70 +1069,6 @@ export default function DashboardPage() {
                   )}
                 </div>
               )}
-
-              {activeTab === 'preferences' && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-3.5 md:p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="font-semibold text-gray-900 text-[14px]">Preferences</h2>
-                    <button 
-                      onClick={openPreferencesModal}
-                      className="text-xs text-[#7B2D8E] font-medium hover:underline"
-                    >
-                      Edit
-                    </button>
-                  </div>
-                  {preferences.skinType || preferences.concerns.length > 0 || preferences.preferredServices.length > 0 || preferences.preferredLocation ? (
-                    <div className="space-y-4">
-                      {preferences.skinType && (
-                        <div>
-                          <p className="text-xs text-gray-500 mb-1">Skin Type</p>
-                          <p className="text-sm font-medium text-gray-900">
-                            {preferences.skinType}
-                          </p>
-                        </div>
-                      )}
-                      {preferences.concerns.length > 0 && (
-                        <div>
-                          <p className="text-xs text-gray-500 mb-1">Skin Concerns</p>
-                          <p className="text-sm text-gray-700">
-                            {preferences.concerns.join(' · ')}
-                          </p>
-                        </div>
-                      )}
-                      {preferences.preferredServices.length > 0 && (
-                        <div>
-                          <p className="text-xs text-gray-500 mb-1">Interested Services</p>
-                          <p className="text-sm text-gray-700">
-                            {preferences.preferredServices.join(' · ')}
-                          </p>
-                        </div>
-                      )}
-                      {preferences.preferredLocation && (
-                        <div>
-                          <p className="text-xs text-gray-500 mb-1">Preferred Location</p>
-                          <div className="flex items-center gap-2">
-                            <MapPin className="w-4 h-4 text-[#7B2D8E]" />
-                            <span className="text-sm text-gray-700">{preferences.preferredLocation}</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-center py-10">
-                      <Settings className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                      <p className="text-sm text-gray-500">No preferences set</p>
-                      <button 
-                        onClick={openPreferencesModal}
-                        className="inline-flex items-center gap-1 text-sm text-[#7B2D8E] font-medium mt-2"
-                      >
-                        Set preferences <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-                )}
-
-              
             </div>
           </div>
         </div>

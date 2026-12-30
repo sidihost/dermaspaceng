@@ -135,6 +135,8 @@ interface WalletInfo {
 interface PreferencesInfo {
   skinType: string | null
   concerns: string[]
+  preferredServices: string[]
+  preferredLocation: string | null
   allergies: string[]
 }
 
@@ -2065,7 +2067,7 @@ export default function AdminUserDetailPage() {
             <h2 className="text-sm font-semibold text-gray-900">Skin profile</h2>
           </div>
 
-          {preferences && (preferences.skinType || preferences.concerns.length > 0 || preferences.allergies.length > 0) ? (
+          {preferences && (preferences.skinType || preferences.concerns.length > 0 || preferences.preferredServices.length > 0 || preferences.preferredLocation || preferences.allergies.length > 0) ? (
             <div className="mt-4 space-y-3">
               <div>
                 <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
@@ -2092,6 +2094,22 @@ export default function AdminUserDetailPage() {
                       </span>
                     ))}
                   </div>
+                </div>
+              )}
+              {preferences.preferredServices.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                    Treatments they enjoy
+                  </p>
+                  <p className="mt-1 text-sm text-gray-900">{preferences.preferredServices.join(', ')}</p>
+                </div>
+              )}
+              {preferences.preferredLocation && (
+                <div>
+                  <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                    Usual branch
+                  </p>
+                  <p className="mt-1 text-sm text-gray-900">{preferences.preferredLocation}</p>
                 </div>
               )}
               {preferences.allergies.length > 0 && (

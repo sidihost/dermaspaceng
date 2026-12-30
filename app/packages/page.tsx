@@ -8,6 +8,7 @@ import Footer from '@/components/layout/footer'
 import { Clock, ArrowRight, Users, User, Heart, Gift, Flower2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useGeo } from '@/lib/geo-context'
+import { tastesInFeature, toCustomerPreferences } from '@/lib/customer-preferences'
 import FavoriteButton from '@/components/favorite-button'
 import {
   CardHangingOrnament,
@@ -142,7 +143,7 @@ const couplePackages: SpaPackage[] = [
   },
 ]
 
-function PackageCard({ pkg, formatPrice }: { pkg: SpaPackage; formatPrice: (amount: number) => string }) {
+function PackageCard({ pkg, formatPrice, enjoys }: { pkg: SpaPackage; formatPrice: (amount: number) => string; enjoys: string[] }) {
   const TypeIcon = pkg.type === 'Couple' ? Users : User
 
   return (
@@ -222,7 +223,15 @@ function PackageCard({ pkg, formatPrice }: { pkg: SpaPackage; formatPrice: (amou
           {pkg.features.map((feature) => (
             <li key={feature} className="flex items-start gap-2">
               <DermaspaceFlowerBullet />
-              <span className="text-xs leading-relaxed text-gray-600">{feature}</span>
+              <span className="text-xs leading-relaxed text-gray-600">
+                {feature}
+                {tastesInFeature(feature, enjoys).length > 0 && (
+                  <span className="ml-1.5 inline-flex items-center gap-1 whitespace-nowrap font-semibold text-derma-600">
+                    <Heart className="h-3 w-3 fill-current" aria-hidden="true" />
+                    You enjoy this
+                  </span>
+                )}
+              </span>
             </li>
           ))}
         </ul>
@@ -267,8 +276,9 @@ export default function PackagesPage() {
     load()
   }, [])
 
-  const isFavoriteCategory = preferences?.preferredServices?.some((p) =>
-    ['packages', 'spa-packages', 'experiences', 'spa'].includes(p)
+  const enjoys = toCustomerPreferences(preferences).preferredServices
+  const hasFavorites = [...singlePackages, ...couplePackages].some((pkg) =>
+    pkg.features.some((feature) => tastesInFeature(feature, enjoys).length > 0)
   )
   const prefersCouple = preferences?.companionType === 'couple'
 
@@ -305,10 +315,10 @@ export default function PackagesPage() {
             </>
           ) : user ? (
             <>
-              {isFavoriteCategory ? (
+              {hasFavorites ? (
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 mb-4">
                   <Heart className="w-3.5 h-3.5 text-white fill-white" />
-                  <span className="text-xs font-medium text-white uppercase tracking-widest">Your Favorite Category</span>
+                  <span className="text-xs font-medium text-white uppercase tracking-widest">Picked for you</span>
                 </div>
               ) : (
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 mb-4">
@@ -327,8 +337,8 @@ export default function PackagesPage() {
               </svg>
 
               <p className="text-sm md:text-base text-white/90 max-w-lg mx-auto">
-                {isFavoriteCategory
-                  ? 'You love our packages — here are the latest tiers tailored to your preferences.'
+                {hasFavorites
+                  ? 'The treatments you told us you enjoy are marked with a heart.'
                   : prefersCouple
                     ? `Couple experiences are up first — because sharing a spa day together beats almost anything else.`
                     : `Curated bundles that combine our signature treatments for deeper relaxation and better value.`}
@@ -388,7 +398,7 @@ export default function PackagesPage() {
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {leadPackages.map((pkg) => (
-              <PackageCard key={`${pkg.name}-${pkg.type}`} pkg={pkg} formatPrice={formatPrice} />
+              <PackageCard key={`${pkg.name}-${pkg.type}`} pkg={pkg} formatPrice={formatPrice} enjoys={enjoys} />
             ))}
           </div>
         </div>
@@ -408,7 +418,7 @@ export default function PackagesPage() {
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {followPackages.map((pkg) => (
-              <PackageCard key={`${pkg.name}-${pkg.type}`} pkg={pkg} formatPrice={formatPrice} />
+              <PackageCard key={`${pkg.name}-${pkg.type}`} pkg={pkg} formatPrice={formatPrice} enjoys={enjoys} />
             ))}
           </div>
         </div>

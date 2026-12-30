@@ -5,6 +5,7 @@ import * as zod from 'zod'
 import { load } from './helpers/route-module'
 import * as actionCard from '../lib/derma-action-card'
 import * as confirmAction from '../lib/derma-confirm-action'
+import * as preferences from '../lib/customer-preferences'
 import * as consultation from '../lib/consultation-mode'
 import * as prompt from '../lib/derma-prompt'
 import * as branchCoordinates from '../lib/branch-coordinates'
@@ -54,6 +55,7 @@ async function dermaTools({
     '@/lib/derma-action-card': actionCard,
     '@/lib/derma-confirm-action': confirmAction,
     '@/lib/derma-prompt': prompt,
+    '@/lib/customer-preferences': preferences,
     '@/lib/email-url': { resolveEmailOrigin: () => 'https://dermaspaceng.com' },
     '@/lib/ai-chain': {
       getChatModelChain: () => [], pickFirstHealthyChatProvider: async () => ({ pick: { name: 'test', model: {} }, healthy: true }),
@@ -144,11 +146,11 @@ test('a top-up starts without a trip over the internet', async () => {
 
 test('preferences are saved as text lists, on a row with an id', async () => {
   const { calls, run } = await dermaTools()
-  assert.equal((await run('updatePreferences', { concerns: ['Acne'] })).success, true)
+  assert.equal((await run('updatePreferences', { concerns: ['acne', 'stretch marks'] })).success, true)
   const saved = calls.queries.find((q) => /INSERT INTO user_preferences/.test(q.text))!
   assert.doesNotMatch(saved.text, /jsonb/)
   assert.match(String(saved.values[0]), /^[0-9a-f-]{36}$/)
-  assert.deepEqual(saved.values[3], ['Acne'])
+  assert.deepEqual(saved.values[3], ['Acne', 'stretch marks'])
 })
 
 test('a password reset says the same for a customer and a stranger', async () => {

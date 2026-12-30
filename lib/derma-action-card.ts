@@ -619,7 +619,7 @@ function failureLinks(action: DermaAction, message: string, d: Data): CardButton
     createSupportTicket: ['Open support', '/dashboard/support'],
     sendPasswordResetEmail: ['Reset it here', '/forgot-password'],
     updateProfile: ['Open settings', '/dashboard/settings'],
-    updatePreferences: ['Open settings', '/dashboard/settings'],
+    updatePreferences: ['See my preferences', '/dashboard/preferences'],
   }
   const hit = where[action]
   return hit ? [{ kind: 'link', label: hit[0], href: hit[1] }] : []
