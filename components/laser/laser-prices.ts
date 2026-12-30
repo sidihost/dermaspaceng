@@ -1,3 +1,6 @@
+import { SERVICES_CATALOG, type CatalogCategory } from '@/lib/services-catalog'
+import { findTreatment, laserDisplayPrice } from '@/lib/catalog-display-prices'
+
 /**
  * What laser treatments cost and how long they take, for one session with VAT
  * included. The body figure, the package cards, the peel tiles and the full
@@ -5,91 +8,114 @@
  */
 export type Audience = 'women' | 'men'
 
-export const zoneGroups = [
+const zoneCopy = [
   {
     title: 'Face and neck',
     tab: 'Face' as const,
     zones: [
-      { name: 'Chin / Cheeks', women: '50,000', men: '55,000', time: '30 min' },
-      { name: 'Neck', women: '35,000', men: '40,000', time: '30 min' },
-      { name: 'Upper Lip', women: '20,000', men: '30,000', time: '20 min' },
-      { name: 'Nostrils', women: '20,000', men: '20,000', time: '20 min' },
-      { name: 'Uni Brow', women: '20,000', men: '20,000', time: '20 min' },
-      { name: 'Half Face', women: '60,000', men: '70,000', time: '30 min' },
-      { name: 'Full Face', women: '80,000', men: '90,000', time: '30 min' },
+      { name: 'Chin / Cheeks', catalogId: 'laser-chin-cheeks' },
+      { name: 'Neck', catalogId: 'laser-neck' },
+      { name: 'Upper Lip', catalogId: 'laser-upper-lip' },
+      { name: 'Nostrils', catalogId: 'laser-nostrils' },
+      { name: 'Uni Brow', catalogId: 'laser-uni-brow' },
+      { name: 'Half Face', catalogId: 'laser-half-face' },
+      { name: 'Full Face', catalogId: 'laser-half-face', facePart: 1 },
     ],
   },
   {
     title: 'Arms and upper body',
     tab: 'Body' as const,
     zones: [
-      { name: 'Under Arm', women: '50,000', men: '55,000', time: '30 min' },
-      { name: 'Half Arm', women: '50,000', men: '60,000', time: '45 min' },
-      { name: 'Full Arm', women: '120,000', men: '125,000', time: '1 hr' },
-      { name: 'Chest', women: '50,000', men: '55,000', time: '30 min' },
-      { name: 'Nipples', women: '30,000', men: '40,000', time: '30 min' },
-      { name: 'Half Belly', women: '30,000', men: '40,000', time: '30 min' },
-      { name: 'Full Belly', women: '40,000', men: '50,000', time: '40 min' },
-      { name: 'Half Back', women: '60,000', men: '70,000', time: '45 min' },
-      { name: 'Full Back', women: '100,000', men: '120,000', time: '45 min' },
+      { name: 'Under Arm', catalogId: 'laser-underarm' },
+      { name: 'Half Arm', catalogId: 'laser-half-arm' },
+      { name: 'Full Arm', catalogId: 'laser-full-arm' },
+      { name: 'Chest', catalogId: 'laser-chest' },
+      { name: 'Nipples', catalogId: 'laser-nipples' },
+      { name: 'Half Belly', catalogId: 'laser-half-belly' },
+      { name: 'Full Belly', catalogId: 'laser-belly' },
+      { name: 'Half Back', catalogId: 'laser-half-back' },
+      { name: 'Full Back', catalogId: 'laser-full-back' },
     ],
   },
   {
     title: 'Bikini area',
     tab: 'Bikini' as const,
     zones: [
-      { name: 'Bikini Line', women: '50,000', men: '60,000', time: '30 min' },
-      { name: 'Brazilian', women: '90,000', men: '105,000', time: '45 min' },
+      { name: 'Bikini Line', catalogId: 'laser-bikini-line' },
+      { name: 'Brazilian', catalogId: 'laser-brazilian' },
       {
-        name: 'Hollywood + Bell Line + Butt Hole',
-        women: '110,000',
-        men: '130,000',
-        time: '45 min',
-        promo: true,
+        name: 'Hollywood + Bell Line + Butt Hole', catalogId: 'laser-hollywood-combo', promo: true,
       },
-      { name: 'Butt Cheeks', women: '60,000', men: '70,000', time: '45 min' },
-      { name: 'Insep', women: '40,000', men: '50,000', time: '30 min' },
+      { name: 'Butt Cheeks', catalogId: 'laser-butt-cheeks' },
+      { name: 'Insep', catalogId: 'laser-insep' },
     ],
   },
   {
     title: 'Legs',
     tab: 'Legs' as const,
     zones: [
-      { name: 'Half Leg', women: '70,000', men: '70,000', time: '45 min' },
-      { name: 'Full Leg', women: '150,000', men: '160,000', time: '1 hr' },
+      { name: 'Half Leg', catalogId: 'laser-half-leg' },
+      { name: 'Full Leg', catalogId: 'laser-full-leg' },
     ],
   },
 ]
 
-export const packageDeals = [
-  { name: 'Full Body', women: '500,000', men: '600,000', time: '2 hr' },
-  { name: 'Half Body', women: '300,000', men: '350,000', time: '1 hr 30 min' },
-  { name: 'Chin + Neck', women: '70,000', men: '90,000', promo: true },
-  { name: 'Full Leg + Bikini Line', women: '160,000', men: '170,000', promo: true },
-  { name: 'Full Arm + Under Arm', women: '130,000', men: '145,000', promo: true },
-  { name: 'Bikini Line + Belly Line', women: '50,000', men: '70,000', promo: true },
-  { name: 'Underarm + Hollywood', women: '140,000', men: '150,000', promo: true },
+const packageCopy = [
+  { name: 'Full Body', catalogId: 'laser-full-body' },
+  { name: 'Half Body', catalogId: 'laser-half-body' },
+  { name: 'Chin + Neck', catalogId: 'laser-chin-neck', promo: true },
+  { name: 'Full Leg + Bikini Line', catalogId: 'laser-full-leg-bikini', promo: true },
+  { name: 'Full Arm + Under Arm', catalogId: 'laser-full-arm-underarm', promo: true },
+  { name: 'Bikini Line + Belly Line', catalogId: 'laser-bikini-belly', promo: true },
+  { name: 'Underarm + Hollywood', catalogId: 'laser-underarm-hollywood', promo: true },
 ]
 
-/** Hollywood carbon peel, one price for women and men. */
-export const peelPrices = [
-  { name: 'Full Face', price: '200,000' },
-  { name: 'Half Face', price: '120,000' },
-  { name: 'Full Neck', price: '60,000' },
-  { name: 'Half Neck', price: '30,000' },
-  { name: 'Full Back', price: '200,000' },
-  { name: 'Half Back', price: '100,000' },
-  { name: 'Under Arm', price: '50,000' },
-  { name: 'Elbow', price: '40,000' },
-  { name: 'Knee', price: '40,000' },
+const peelCopy = [
+  { name: 'Full Face', catalogId: 'full-face-carbon-peel' },
+  { name: 'Half Face', catalogId: 'half-face-carbon-peel' },
+  { name: 'Full Neck', catalogId: 'full-neck-carbon-peel' },
+  { name: 'Half Neck', catalogId: 'half-neck-carbon-peel' },
+  { name: 'Full Back', catalogId: 'full-back-acne-laser' },
+  { name: 'Half Back', catalogId: 'half-back-acne-laser' },
+  { name: 'Under Arm', catalogId: 'underarm-carbon-peel' },
+  { name: 'Elbow', catalogId: 'elbow-carbon-peel' },
+  { name: 'Knee', catalogId: 'knee-carbon-peel' },
 ]
 
-const lowest = (prices: string[]) =>
-  prices.reduce((low, price) => (Number(price.replace(/,/g, '')) < Number(low.replace(/,/g, '')) ? price : low))
 
-/** The "From" price shown for each part of the page. */
-export const fromPrice = {
-  hair: lowest(zoneGroups.flatMap((g) => g.zones.flatMap((z) => [z.women, z.men]))),
-  peel: lowest(peelPrices.map((p) => p.price)),
-  packages: lowest(packageDeals.flatMap((d) => [d.women, d.men])),
+/** The existing body-map labels are presentation only; every amount and time
+ * comes from the same merged catalog as booking and the services pages. */
+export function getLaserPrices(catalog: CatalogCategory[] = SERVICES_CATALOG) {
+  const priced = <T extends { catalogId: string; facePart?: number }>(copy: T[], category: string) =>
+    copy.flatMap((item) => {
+      const treatment = findTreatment(catalog, category, item.catalogId)
+      if (!treatment) return []
+      const display = laserDisplayPrice(treatment)
+      const part = item.facePart ?? 0
+      const amount = (value: string) => value.split(' / ')[part]?.replace('₦', '') ?? 'Ask our team'
+      return [{ ...item, women: amount(display.female), men: amount(display.male), time: display.duration }]
+    })
+  const zoneGroups = zoneCopy.map((g) => ({ ...g, zones: priced(g.zones, 'laser-hair-removal') }))
+    .filter((g) => g.zones.length > 0)
+  const packageDeals = priced(packageCopy, 'laser-package-deals')
+  const peelPrices = peelCopy.flatMap((item) => {
+    const t = findTreatment(catalog, 'hollywood-peel', item.catalogId)
+    return t ? [{ ...item, price: t.priceFrom.toLocaleString('en-NG') }] : []
+  })
+  const lowest = (prices: string[]) => {
+    const values = prices.map((p) => Number(p.replaceAll(',', ''))).filter(Number.isFinite)
+    return values.length ? Math.min(...values).toLocaleString('en-NG') : 'Ask our team'
+  }
+  return {
+    zoneGroups, packageDeals, peelPrices,
+    fromPrice: {
+      hair: lowest(zoneGroups.flatMap((g) => g.zones.flatMap((z) => [z.women, z.men]))),
+      peel: lowest(peelPrices.map((p) => p.price)),
+      packages: lowest(packageDeals.flatMap((d) => [d.women, d.men])),
+    },
+  }
 }
+
+// Pure code fallback for existing imports/tests; client views call getLaserPrices
+// with their live catalog. This is derived data, never a second price list.
+export const { zoneGroups, packageDeals, peelPrices, fromPrice } = getLaserPrices()

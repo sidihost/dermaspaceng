@@ -1,3 +1,6 @@
+import { getMergedCatalog } from '@/lib/services-catalog-db'
+import { findTreatment, laserDisplayPrice } from '@/lib/catalog-display-prices'
+export const dynamic = 'force-dynamic'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import Header from '@/components/layout/header'
@@ -21,12 +24,10 @@ export const metadata: Metadata = {
     'Bundled laser hair removal package deals at Dermaspace Lagos. Save on Full Body, Half Body, Chin + Neck, Full Leg + Bikini Line, and multi-area combos.',
 }
 
-const packageDeals = [
+const packageCopy = [
   {
     name: 'Full Body Laser',
-    female: '₦500,000',
-    male: '₦600,000',
-    duration: '120 mins',
+    catalogId: 'laser-full-body',
     badge: 'Popular',
     description:
       'Head-to-toe permanent laser hair removal in a single scheduled visit with full cooling aftercare.',
@@ -34,9 +35,7 @@ const packageDeals = [
   },
   {
     name: 'Half Body Laser',
-    female: '₦300,000',
-    male: '₦350,000',
-    duration: '90 mins',
+    catalogId: 'laser-half-body',
     badge: 'Best Value',
     description:
       'Choose upper or lower half-body coverage to target multiple zones seamlessly in one visit.',
@@ -44,9 +43,7 @@ const packageDeals = [
   },
   {
     name: 'Chin + Neck Laser',
-    female: '₦70,000',
-    male: '₦90,000',
-    duration: '45 mins',
+    catalogId: 'laser-chin-neck',
     badge: 'Promo',
     description:
       'Targeted lower-face and neck bundle designed to clear recurring beard-line or hormonal hair and ingrowns.',
@@ -54,9 +51,7 @@ const packageDeals = [
   },
   {
     name: 'Full Leg + Bikini Line Laser',
-    female: '₦160,000',
-    male: '₦170,000',
-    duration: '120 mins',
+    catalogId: 'laser-full-leg-bikini',
     badge: 'Promo',
     description:
       'Our favorite holiday-ready pairing for smooth legs and a clean, bump-free bikini perimeter.',
@@ -64,9 +59,7 @@ const packageDeals = [
   },
   {
     name: 'Full Arm + Underarm Laser',
-    female: '₦130,000',
-    male: '₦145,000',
-    duration: '75 mins',
+    catalogId: 'laser-full-arm-underarm',
     badge: 'Promo',
     description:
       'Even, shadow-free underarms paired with full arm laser hair removal at a combined discount.',
@@ -74,9 +67,7 @@ const packageDeals = [
   },
   {
     name: 'Bikini Line + Belly Line Laser',
-    female: '₦50,000',
-    male: '₦70,000',
-    duration: '45 mins',
+    catalogId: 'laser-bikini-belly',
     badge: 'Promo',
     description:
       'Quick torso and bikini-line combination for clean contours with gentle cooling protection.',
@@ -84,9 +75,7 @@ const packageDeals = [
   },
   {
     name: 'Underarm + Hollywood Laser',
-    female: '₦140,000',
-    male: '₦150,000',
-    duration: '60 mins',
+    catalogId: 'laser-underarm-hollywood',
     badge: 'Promo',
     description:
       'Complete intimate Hollywood protocol paired with underarm laser for maximum everyday convenience.',
@@ -94,7 +83,14 @@ const packageDeals = [
   },
 ]
 
-export default function LaserPackageDealsPage() {
+export default async function LaserPackageDealsPage() {
+  const catalog = await getMergedCatalog()
+  const withPrices = <T extends { catalogId: string }>(items: T[]) => items.flatMap((item) => {
+    const treatment = findTreatment(catalog, 'laser-package-deals', item.catalogId)
+    return treatment ? [{ ...item, ...laserDisplayPrice(treatment) }] : []
+  })
+  const packageDeals = withPrices(packageCopy)
+
   return (
     <main>
       <Header />
@@ -111,8 +107,8 @@ export default function LaserPackageDealsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-gray-100 bg-gray-50 p-5 md:p-7">
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
-                src="/images/laser/dermaspace-areas.webp"
-                alt="Leg and underarm laser treatments at Dermaspace"
+                src="/images/laser/dermaspace-therapist.webp"
+                alt="Dermaspace therapist preparing a laser hair removal session"
                 fill
                 quality={90}
                 sizes="(max-width: 1024px) 100vw, 480px"

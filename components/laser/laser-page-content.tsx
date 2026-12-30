@@ -1,5 +1,6 @@
 'use client'
 
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -15,7 +16,7 @@ import { LaserHero } from '@/components/laser/laser-hero'
 import { PackageCard } from '@/components/laser/package-card'
 import { PeelTile } from '@/components/laser/peel-tile'
 import { SectionTitle } from '@/components/laser/section-title'
-import { fromPrice, packageDeals, peelPrices, type Audience } from '@/components/laser/laser-prices'
+import { getLaserPrices, type Audience } from '@/components/laser/laser-prices'
 import {
   BackIcon,
   ElbowIcon,
@@ -41,27 +42,27 @@ const peelIcons: Record<string, LaserIcon> = {
   Knee: KneeIcon,
 }
 
-const treatments = [
+const treatmentCopy = [
   {
     picture: BACK_PICTURE.src,
     href: '#pricing',
     title: 'Laser Hair Removal',
     copy: 'Long-lasting hair reduction for women and men.',
-    from: fromPrice.hair,
+    priceKey: 'hair' as const,
   },
   {
     picture: PEEL_PICTURE.src,
     href: '#carbon-peel',
     title: 'Hollywood Carbon Peel',
     copy: 'A fast facial for clear, glassy skin.',
-    from: fromPrice.peel,
+    priceKey: 'peel' as const,
   },
   {
     picture: FIGURE_PICTURES.women.front,
     href: '#packages',
     title: 'Package Deals',
     copy: 'Treat areas together and save on every session.',
-    from: fromPrice.packages,
+    priceKey: 'packages' as const,
   },
 ]
 
@@ -76,6 +77,9 @@ const plumButton =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-6 text-sm font-semibold text-white outline-none transition-colors hover:bg-[#6B2278] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2'
 
 export default function LaserPageContent() {
+  const { catalog } = useLiveTreatments()
+  const { fromPrice, packageDeals, peelPrices } = getLaserPrices(catalog)
+  const treatments = treatmentCopy.map((t) => ({ ...t, from: fromPrice[t.priceKey] }))
   const {
     isLoggedIn,
     isLoading,

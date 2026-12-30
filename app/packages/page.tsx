@@ -1,5 +1,9 @@
 'use client'
 
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
+import { SERVICES_CATALOG } from '@/lib/services-catalog'
+import { findTreatment, packageDisplayPrice } from '@/lib/catalog-display-prices'
+
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -36,6 +40,7 @@ interface Preferences {
 interface SpaPackage {
   name: string
   type: 'Single' | 'Couple'
+  catalogId: string
   price: number
   originalPrice?: number
   duration: string
@@ -51,13 +56,11 @@ function getTimeGreeting(): string {
   return 'Good evening'
 }
 
-const singlePackages: SpaPackage[] = [
+const singlePackageCopy: Omit<SpaPackage, 'price' | 'duration' | 'originalPrice'>[] = [
   {
     name: 'Gold Experience',
     type: 'Single',
-    originalPrice: 176000,
-    price: 160000,
-    duration: '3 Hours 30 Mins',
+    catalogId: 'gold-experience-single',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Detox Body Scrub (Salt/Sugar) + Steam',
@@ -70,9 +73,7 @@ const singlePackages: SpaPackage[] = [
   {
     name: 'Silver Experience',
     type: 'Single',
-    originalPrice: 126000,
-    price: 120000,
-    duration: '2 Hours 50 Mins',
+    catalogId: 'silver-experience-single',
     // Silver is a "pick one" between the massage OR the body scrub — not
     // both. Explicit OR wording matches the official marketing card.
     features: [
@@ -86,9 +87,7 @@ const singlePackages: SpaPackage[] = [
   {
     name: 'Bronze Experience',
     type: 'Single',
-    originalPrice: 96000,
-    price: 90000,
-    duration: '2 Hours',
+    catalogId: 'bronze-experience-single',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Deep Cleansing Facial',
@@ -98,13 +97,11 @@ const singlePackages: SpaPackage[] = [
   },
 ]
 
-const couplePackages: SpaPackage[] = [
+const couplePackageCopy: typeof singlePackageCopy = [
   {
     name: 'Gold Experience',
     type: 'Couple',
-    originalPrice: 335000,
-    price: 300000,
-    duration: '3 Hours 30 Mins',
+    catalogId: 'gold-experience-couple',
     features: [
       'Couple 1 Hour Deep Tissue Massage/Swedish Massage',
       'Detox Body Scrub (Salt/Sugar) + Steam',
@@ -117,9 +114,7 @@ const couplePackages: SpaPackage[] = [
   {
     name: 'Silver Experience',
     type: 'Couple',
-    originalPrice: 235000,
-    price: 225000,
-    duration: '2 Hours 50 Mins',
+    catalogId: 'silver-experience-couple',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage OR Detox Body Scrub + Steam',
       'Deep Cleansing Facial',
@@ -131,9 +126,7 @@ const couplePackages: SpaPackage[] = [
   {
     name: 'Bronze Experience',
     type: 'Couple',
-    originalPrice: 192000,
-    price: 170000,
-    duration: '2 Hours',
+    catalogId: 'bronze-experience-couple',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Deep Cleansing Facial',
@@ -243,6 +236,14 @@ function PackageCard({ pkg, formatPrice, enjoys }: { pkg: SpaPackage; formatPric
 }
 
 export default function PackagesPage() {
+  const { catalog = SERVICES_CATALOG } = useLiveTreatments()
+  const livePackages = (copy: typeof singlePackageCopy): SpaPackage[] => copy.flatMap((pkg) => {
+    const treatment = findTreatment(catalog, 'experience-packages', pkg.catalogId)
+    return treatment ? [{ ...pkg, ...packageDisplayPrice(treatment) }] : []
+  })
+  const singlePackages = livePackages(singlePackageCopy)
+  const couplePackages = livePackages(couplePackageCopy)
+
   const { formatPrice } = useGeo()
 
   // Auth + preference loading follows the same pattern as the subservice

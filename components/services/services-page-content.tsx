@@ -81,9 +81,9 @@ const serviceCategories = [
     short: 'Laser',
     preferenceKeys: ['Laser'], // Matches dashboard preferences
     description: 'Hair removal and carbon peels for women and men.',
-    image: '/images/laser/dermaspace-leg.webp',
-    thumb: 'object-[50%_27%]',
-    imagePosition: 'object-[50%_27%]',
+    image: '/images/laser/areas/leg.webp',
+    thumb: 'object-[50%_55%]',
+    imagePosition: 'object-[50%_55%]',
     href: '/laser-tech',
     slugs: ['laser-hair-removal', 'laser-package-deals', 'hollywood-peel'],
     show: ['laser-upper-lip', 'laser-full-body', 'full-face-carbon-peel'],

@@ -19,6 +19,7 @@ export function PicksForYou({ preferences, className = '' }: { preferences: Part
   const { catalog = SERVICES_CATALOG } = useLiveTreatments()
   const answers = toCustomerPreferences(preferences)
   const picks = recommendTreatments(catalog, answers)
+  const usedPhotos = new Set<string>()
   if (picks.length === 0) return null
 
   return (
@@ -43,7 +44,7 @@ export function PicksForYou({ preferences, className = '' }: { preferences: Part
       items={picks.map((pick) => ({
         id: pick.id,
         href: pick.href,
-        ...treatmentPhoto(pick.id),
+        ...treatmentPhoto(pick.id, usedPhotos),
         title: pick.name,
         note: pick.reason,
         detail: `From ₦${pick.priceFrom.toLocaleString('en-NG')} · ${pick.duration}`,

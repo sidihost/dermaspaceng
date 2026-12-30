@@ -1,5 +1,6 @@
 import type { Booking, BookingService } from '@/hooks/use-user-personalization'
-import { fromPrice, packageDeals, peelPrices, zoneGroups } from './laser-prices'
+import { SERVICES_CATALOG, type CatalogCategory } from '@/lib/services-catalog'
+import { getLaserPrices, packageDeals, peelPrices, zoneGroups } from './laser-prices'
 import { BACK_PICTURE, PEEL_PICTURE } from './laser-pictures'
 
 const normal = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -20,7 +21,8 @@ export function lastLaserVisit(bookings: Booking[], now = Date.now()) {
 }
 
 /** Suggestions stay within this page's prices and invite consultation, not diagnosis. */
-export function laserSuggestion(concerns: string[]) {
+export function laserSuggestion(concerns: string[], catalog: CatalogCategory[] = SERVICES_CATALOG) {
+  const { fromPrice } = getLaserPrices(catalog)
   if (concerns.some((c) => /hair|ingrown/i.test(c))) return {
     title: 'Laser hair removal', from: fromPrice.hair, picture: BACK_PICTURE.src, href: '#pricing',
     text: 'For your hair concerns. Ask your therapist if it suits you before booking.',
