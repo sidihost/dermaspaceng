@@ -23,6 +23,19 @@ test('every profile step has its own photo, and the reminder uses a different on
   for (const src of photos) assert.ok(!banner.includes(src), src)
 })
 
+test('profile surfaces have four matching corners and the original sans lettering', () => {
+  for (const file of [
+    'app/complete-profile/page.tsx',
+    'components/auth/profile-setup-art.tsx',
+    'components/auth/incomplete-profile-banner.tsx',
+  ]) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(source, /rounded-(?:[trblse]|tl|tr|bl|br|ss|se|es|ee)-/, file)
+    assert.doesNotMatch(source, /rounded-\[[^\]]*_[^\]]*\]/, file)
+    assert.doesNotMatch(source, /font-serif/, file)
+  }
+})
+
 test('the step trail announces progress and adds no visible words', () => {
   const html = renderToStaticMarkup(<StepTrail steps={STEPS} current={1} />)
   assert.match(html, /role="progressbar"/)
