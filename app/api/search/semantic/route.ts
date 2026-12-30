@@ -1,34 +1,36 @@
 // ---------------------------------------------------------------------------
 // /api/search/semantic
 //
-// Public semantic-search endpoint backed by Upstash Vector + the bge-m3
-// embedding model. It's the runtime twin of `recommendByConcern` (the
-// Derma AI tool) — same vector index, same scoring, just exposed as a
-// plain JSON API so non-chat surfaces can use it too:
-//
-//   * The "treatments you might like" rail on /dashboard.
-//   * A search bar on /services and the treatment detail pages.
-//   * Future SDKs / partner integrations.
-//
-// We deliberately keep this OPEN (no auth) — the catalog and blog are
-// already indexed in plain HTML on the public site, so exposing the
-// vector ranking is no incremental data leak. We DO rate-limit
-// implicitly via Upstash Vector's own quota.
+// Public search over treatments and blog articles, used by the phone search
+// sheet and the /services page. No sign-in: everything here is already on
+// public pages.
 //
 // Request:
 //   { "query": "I get spots before my period", "kinds": ["service","blog"], "limit": 6 }
 //
 // Response:
-//   { results: [{ kind, title, summary, url, score, priceFrom, duration, tags }, ...] }
+//   { ok: true, results: SearchHit[] }   (see lib/service-search.ts)
 //
-// Fail-soft: any vector outage returns `{ results: [] }` with status 200
-// so client UIs can simply render "no matches" rather than handle a 5xx.
+// Upstash Vector ranks by meaning. When it is not configured, is down or has
+// nothing, the catalog itself is searched by words, so a visitor always gets
+// an answer for something the spa offers. Names, prices and links come from
+// the live catalog either way.
 // ---------------------------------------------------------------------------
 
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { semanticSearch, type VectorEntryType, type VectorSearchHit } from '@/lib/vector'
-import { getCategoryBySlug } from '@/lib/services-catalog'
+import type { CatalogCategory } from '@/lib/services-catalog'
+import { getMergedCatalog } from '@/lib/services-catalog-db'
+import { getPublishedPosts } from '@/lib/blog'
+import {
+  categoryHit,
+  searchCatalog,
+  searchPosts,
+  treatmentHit,
+  type SearchHit,
+  type SearchablePost,
+} from '@/lib/service-search'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -40,6 +42,47 @@ const Body = z.object({
     .optional(),
   limit: z.number().int().min(1).max(12).optional(),
 })
+
+// People search as they type, so hold the catalog for a minute instead of
+// reading it on every pause. Same lifetime as /api/services-catalog.
+const CATALOG_TTL_MS = 60_000
+let held: { at: number; catalog: Promise<CatalogCategory[]> } | null = null
+
+function loadCatalog(): Promise<CatalogCategory[]> {
+  if (!held || Date.now() - held.at > CATALOG_TTL_MS) {
+    const catalog = getMergedCatalog()
+    held = { at: Date.now(), catalog }
+    catalog.catch(() => {
+      held = null
+    })
+  }
+  return held.catalog
+}
+
+/** Gives an index entry today's name, price and link. Null when the spa no longer offers it. */
+function currentHit(hit: VectorSearchHit, catalog: CatalogCategory[]): SearchHit | null {
+  if (hit.type === 'service' || hit.type === 'service-category') {
+    const [slug, treatmentId] = hit.sourceId.split('/')
+    const category = catalog.find((c) => c.slug === slug)
+    if (!category) return null
+    if (hit.type === 'service-category') return categoryHit(category, hit.score)
+    const treatment = category.treatments.find((t) => t.id === treatmentId)
+    return treatment ? treatmentHit(category, treatment, hit.score) : null
+  }
+  return {
+    kind: hit.type,
+    title: hit.title,
+    summary: hit.summary ?? null,
+    url: hit.url,
+    score: Math.round(hit.score * 100) / 100,
+    tags: hit.tags ?? [],
+    priceFrom: null,
+    duration: null,
+    image: null,
+    category: null,
+    helpsWith: [],
+  }
+}
 
 export async function POST(req: Request) {
   let parsed: z.infer<typeof Body>
@@ -60,34 +103,24 @@ export async function POST(req: Request) {
     parsed.kinds && parsed.kinds.length > 0 ? parsed.kinds : undefined
   const limit = parsed.limit ?? 8
 
-  const vectorHits = await semanticSearch({
-    query: parsed.query,
-    topK: limit,
-    types,
-  }).catch(() => [] as VectorSearchHit[])
+  const [catalog, vectorHits] = await Promise.all([
+    loadCatalog(),
+    semanticSearch({ query: parsed.query, topK: limit, types }).catch(() => [] as VectorSearchHit[]),
+  ])
 
-  const naira = new Intl.NumberFormat('en-NG', {
-    style: 'currency',
-    currency: 'NGN',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })
+  const byMeaning = vectorHits
+    .map((h) => currentHit(h, catalog))
+    .filter((h): h is SearchHit => h !== null)
+    .slice(0, limit)
+  if (byMeaning.length > 0) return NextResponse.json({ ok: true, results: byMeaning })
 
-  const results = vectorHits.slice(0, limit).map((h) => {
-    const slugFromUrl = h.url.match(/^\/services\/([^/#?]+)/)?.[1] ?? ''
-    const category = slugFromUrl ? getCategoryBySlug(slugFromUrl) : undefined
-    return {
-      kind: h.type,
-      title: h.title,
-      summary: h.summary ?? null,
-      url: h.url,
-      score: Math.round(h.score * 100) / 100,
-      tags: h.tags ?? [],
-      priceFrom: typeof h.priceFrom === 'number' ? naira.format(h.priceFrom) : null,
-      duration: h.duration ?? null,
-      image: category?.image ?? null,
-    }
-  })
+  const wants = (kind: VectorEntryType) => !types || types.includes(kind)
+  const posts = wants('blog')
+    ? searchPosts(parsed.query, await getPublishedPosts({ limit: 30 }).catch(() => [] as SearchablePost[]))
+    : []
+  const treatments = wants('service')
+    ? searchCatalog(parsed.query, catalog, Math.max(1, limit - posts.length))
+    : []
 
-  return NextResponse.json({ ok: true, results })
+  return NextResponse.json({ ok: true, results: [...treatments, ...posts].slice(0, limit) })
 }
