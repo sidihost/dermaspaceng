@@ -55,6 +55,7 @@ export async function POST(request: Request) {
             ? 'Too many incorrect attempts. Request a new code to continue.'
             : 'That code is incorrect. Please check and try again.'
       void recordSignupJourneyEvent({
+        request,
         attemptId,
         email: normalizedEmail,
         step: 'verify_email',
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
     if (!user) {
       const msg = 'We could not find an account for this email.'
       void recordSignupJourneyEvent({
+        request,
         attemptId,
         email: normalizedEmail,
         step: 'verify_email',
@@ -96,6 +98,7 @@ export async function POST(request: Request) {
     if (user.is_active === false) {
       const msg = 'This account has been suspended. Please contact support.'
       void recordSignupJourneyEvent({
+        request,
         attemptId,
         userId: String(user.id),
         email: normalizedEmail,
@@ -157,6 +160,7 @@ export async function POST(request: Request) {
     const sessionId = await createSession(userId, userAgent, ipAddress)
 
     void recordSignupJourneyEvent({
+      request,
       attemptId,
       userId,
       email: userEmail,

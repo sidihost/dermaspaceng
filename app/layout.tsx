@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next'
 import { Lexend_Deca, Poppins, Playfair_Display, Geist_Mono } from 'next/font/google'
-import Script from 'next/script'
 import MobileNav from '@/components/layout/mobile-nav'
 import BodyWrapper from '@/components/layout/body-wrapper'
 import ClientShell from '@/components/layout/client-shell'
@@ -19,10 +18,10 @@ import { PushSubscribePromptGate } from '@/components/shared/push-subscribe-prom
 import { PageViewTracker } from '@/components/shared/page-view-tracker'
 import { CookieBanner } from '@/components/shared/cookie-banner'
 import { AuthProvider } from '@/components/auth/auth-provider'
-import { FingerprintClientProvider } from '@/components/providers/fingerprint-client-provider'
+import { ConsentProvider } from '@/components/shared/consent-provider'
+import { ConsentScripts } from '@/components/shared/consent-scripts'
 import { getServerInitialAuth } from '@/lib/server-auth-bootstrap'
 import { Suspense } from 'react'
-import { UMAMI_BEFORE_SEND, UMAMI_BEFORE_SEND_SCRIPT } from '@/lib/umami-before-send'
 import './globals.css'
 
 // Heavy, strictly-below-the-fold widgets (Ambient music, Birthday
@@ -315,10 +314,6 @@ export default async function RootLayout({
           rel="dns-prefetch"
           href="https://hebbkx1anhila5yf.public.blob.vercel-storage.com"
         />
-        <link rel="preconnect" href="https://www.googletagmanager.com" />
-        <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
-        <link rel="preconnect" href="https://analytics.dermaspaceng.com" />
-        <link rel="dns-prefetch" href="https://analytics.dermaspaceng.com" />
         <link rel="icon" href="/favicon.png" type="image/png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
@@ -507,45 +502,8 @@ export default async function RootLayout({
         />
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
-        {/* Third-party analytics load AFTER the page is interactive so
-            they never compete with HTML parse / critical resource
-            scheduling. GTM runs `afterInteractive` so tag firing still
-            happens on first visit; Umami is marketing-tier telemetry
-            and can wait until `lazyOnload` (fires after window `load`). */}
-        <Script
-          id="gtm-bootstrap"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','GTM-M2VSNSQZ');`,
-          }}
-        />
-        {/* Must exist before Umami loads: skips /admin and /staff visits. */}
-        <script dangerouslySetInnerHTML={{ __html: UMAMI_BEFORE_SEND_SCRIPT }} />
-        <Script
-          id="umami-analytics"
-          strategy="lazyOnload"
-          src="https://analytics.dermaspaceng.com/script.js"
-          data-before-send={UMAMI_BEFORE_SEND}
-          data-website-id="445ec8fd-afbf-4be8-a752-231e430eb49c"
-        />
-        {/* Google Tag Manager (noscript) */}
-        <noscript>
-          <iframe 
-            src="https://www.googletagmanager.com/ns.html?id=GTM-M2VSNSQZ"
-            height="0" 
-            width="0" 
-            style={{ display: 'none', visibility: 'hidden' }}
-          />
-        </noscript>
-        {/* End Google Tag Manager (noscript) */}
-        {/* Fingerprint JS agent starts once here, so every client
-            component can read visitor data through `useVisitorData`
-            without loading the agent again. */}
-        <FingerprintClientProvider>
+        <ConsentProvider>
+        <ConsentScripts />
         <AuthProvider initialAuth={initialAuth}>
           <GeoProvider>
           {/* NotifyProvider wraps everything so any component in the
@@ -598,8 +556,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             </BodyWrapper>
             <RootErrorBoundary label="mobile-nav"><MobileNav /></RootErrorBoundary>
             {/* ePrivacy / cookie consent banner — bottom-anchored,
-                self-gated on a localStorage flag so it only ever
-                shows on the first visit, and self-suppressed on
+                self-gated on versioned consent, renewed every six months, and self-suppressed on
                 /admin and /staff. Mounted here at the layout root
                 (rather than inside a page) so it appears on every
                 public surface and so the dismissal flag persists
@@ -614,7 +571,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
                 own error boundary, so a single failure doesn't take
                 down the rest of the chrome. */}
             <ClientShell />
-            {/* Logs every public route change to /api/track/pageview so
+            {/* Logs consented public route changes to /api/track/pageview so
                 the admin user-detail page can render a real "Pages
                 visited" timeline. Wrapped in Suspense because
                 useSearchParams forces the tracker into a Suspense
@@ -625,14 +582,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           </NotifyProvider>
         </GeoProvider>
         </AuthProvider>
-        </FingerprintClientProvider>
-        {/* Note: GTM (`gtm-bootstrap`) and Umami (`umami-analytics`)
-            are loaded ONCE at the top of <body>, immediately after
-            <noscript>. A duplicate set used to live here too, which
-            booted GTM twice (causing duplicate `gtm.js` parses and
-            duplicate dataLayer.push of `gtm.start`) and double-fired
-            Umami pageviews. Removed — analytics initialise exactly
-            once now. */}
+        </ConsentProvider>
       </body>
     </html>
   )

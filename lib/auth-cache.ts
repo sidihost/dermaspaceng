@@ -228,7 +228,13 @@ interface Envelope {
 }
 
 function isBrowser(): boolean {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
+  try {
+    return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
+  } catch {
+    // Accessing the property itself can throw when browser storage is blocked.
+    // Do not let display caching prevent the visitor making a cookie choice.
+    return false
+  }
 }
 
 /**

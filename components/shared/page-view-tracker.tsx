@@ -2,18 +2,24 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
+import { useConsent } from './consent-provider'
 
 /**
  * <PageViewTracker />
  *
- * Logs every client-side route change to /api/track/pageview.
+ * Logs consented client-side route changes to /api/track/pageview.
  */
 export function PageViewTracker() {
+  const { consent } = useConsent()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const lastLoggedRef = useRef<string>('')
 
   useEffect(() => {
+    if (!consent?.analytics) {
+      lastLoggedRef.current = ''
+      return
+    }
     if (!pathname) return
 
     const skip =
@@ -61,7 +67,7 @@ export function PageViewTracker() {
     } catch {
       /* ignore */
     }
-  }, [pathname, searchParams])
+  }, [pathname, searchParams, consent?.analytics])
 
   return null
 }

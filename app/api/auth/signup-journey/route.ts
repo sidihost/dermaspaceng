@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { consentFromCookie } from '@/lib/cookie-consent'
 import { rateLimit } from '@/lib/redis'
 import { extractClientIpFromHeaders } from '@/lib/geolocation'
 import { recordSignupJourneyEvent } from '@/lib/signup-journey'
@@ -10,6 +11,7 @@ const NO_STORE_HEADERS = {
 }
 
 export async function POST(request: Request) {
+  if (!consentFromCookie(request.headers.get('cookie') || '')?.analytics) return new NextResponse(null, { status: 204 })
   try {
     const ip =
       extractClientIpFromHeaders(request.headers) ||
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
     }
 
     const recorded = await recordSignupJourneyEvent({
+      request,
       attemptId: typeof body.attemptId === 'string' ? body.attemptId : null,
       email: typeof body.email === 'string' ? body.email : null,
       fullName: typeof body.fullName === 'string' ? body.fullName : null,
