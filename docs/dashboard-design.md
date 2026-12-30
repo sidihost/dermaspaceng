@@ -1,31 +1,18 @@
-# Dashboard refresh
+# Dashboard look
 
-The account is a repeat-use surface: return to care, find a relevant treatment, manage a visit.
-Keep the existing Lexend typography, plum tokens, rounded surfaces and familiar navigation.
-No gradients, shadows, sparkle/zap icons, new library or duplicated treatment photography.
+The dashboard keeps its wording and its section order: welcome, menu, security
+reminder, recommendations, stats, quick actions, feature requests, activity.
+New sections reuse wording the site already has. This note covers only the look.
 
-## Structure
-
-1. Solid brand-plum welcome: personal identity and one appointment action.
-2. Existing navigation, visually quieter on a neutral surface.
-3. Personal recommendations from saved answers, with an editable explanation.
-4. Bookings, points, membership and familiar quick actions; activity below.
-
-## Direction and references
-
-Calm, personal care rather than a dense admin console. The existing membership card
-anchors solid plum and rounded geometry. The site's treatment showcase anchors the
-photo-plus-readable-list hierarchy; this dashboard uses only one photo to avoid
-repetition and keeps three picks rather than a homepage-scale six.
-Apple Health's glanceable section hierarchy and Things' quiet navigation inform
-workflow clarity, not their colors or identity.
-
-Existing tokens: derma-600 welcome, derma-50 recommendation surface, derma-200 dividers,
-gray-900 headings, gray-600 supporting copy; 20/24/30px primary hierarchy, 12/14px
-supporting text, 20/24px panel padding, 16px outer radius and 12px nested radius.
-The deliberate signature is a single relevant treatment photograph with a best-match
-label, paired with two compact text recommendations, not a uniform card grid.
-
-The dashboard and preference editor share useAuth's update broadcast: saved answers
-revalidate the auth cache without copying preferences into another local state.
-Prices use the existing live catalog hook and its existing static-catalog fallback.
+- **Colour:** the existing `derma` scale. Solid `derma-600` welcome, `derma-50` behind
+  the recommendations, `derma-100` for the feature request card, white elsewhere with
+  a `derma-200` hairline. No shadows, no gradients.
+- **Signature:** the butterfly from the logo behind the welcome, and the petal corner
+  from the homepage's treatment photos (one large corner, three small) on the avatar,
+  icon tiles and photos.
+- **Type:** Playfair (`font-serif`) for the greeting and the recommendations heading, as
+  on the homepage. Lexend everywhere else. Supporting text is at least 13px.
+- **Photos:** one large photo for the best match, small ones for the other two. A photo
+  never repeats; when treatments share one, only the best match shows it.
+- **Icons:** Lucide, as before. No sparkle or zap icons.
+- **Touch:** buttons and menu items are at least 44px tall.

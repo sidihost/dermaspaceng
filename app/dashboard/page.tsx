@@ -11,7 +11,10 @@ import { SecurityReminder } from '@/components/dashboard/security-reminder'
 // active subscribers (Silver / Gold / Platinum) and short-circuits to
 // null otherwise — the dashboard's "Standard / Upgrade" stat tile
 // already covers that case. Source of truth is /api/auth/me.
-import { DashboardForYou } from '@/components/dashboard/for-you'
+import { TellUsCard } from '@/components/recommendations/tell-us-card'
+import { DashboardPicks } from '@/components/dashboard/for-you'
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
+import { answeredCount, toCustomerPreferences, type CustomerPreferences } from '@/lib/customer-preferences'
 import { MembershipCard, type MembershipBlock } from '@/components/dashboard/membership-card'
 
 
@@ -122,6 +125,9 @@ export default function DashboardPage() {
   const [showAvatarIntro, setShowAvatarIntro] = useState(false)
   const [showAvatarPicker, setShowAvatarPicker] = useState(false)
   
+  // Only known once /api/auth/me has answered, so the invitation below never
+  // flashes for someone who already told us about their skin.
+  const [savedAnswers, setSavedAnswers] = useState<CustomerPreferences | null>(null)
   // Favorites are backed by /api/user/favorites (Neon-persisted) and
   // kept in sync across the site via SWR — the same hook powers every
   // FavoriteButton on service / package / treatment cards, so toggles
@@ -197,6 +203,7 @@ export default function DashboardPage() {
           setUser(data.user)
           setCelebrationLinks(data.celebrationLinks ?? {})
 
+          setSavedAnswers(toCustomerPreferences(data.preferences))
 
           if (!data.welcomeDismissed) {
             setShowAIWelcome(true)
@@ -521,17 +528,16 @@ export default function DashboardPage() {
           actions in a single viewport. */}
       <div className="py-2.5 md:py-3 lg:py-6 px-3 md:px-4 lg:px-6 xl:px-8">
         <div className="max-w-7xl mx-auto">
-          {/* Welcome Header — bumped to a richer hero card on desktop
-              so the dashboard doesn't feel like a mobile page that
-              was inflated to fit a 1440px monitor. Mobile chrome is
-              untouched (p-2.5, small avatar, compact row). */}
-          <div className="bg-derma-600 rounded-2xl p-4 md:p-6 lg:p-8 mb-4 lg:mb-6">
-            <div className="flex items-center justify-between gap-3 lg:gap-6">
-              <div className="flex items-center gap-2.5 lg:gap-4 min-w-0">
+          {/* Welcome Header — solid brand purple with the logo's butterfly
+              behind it. Same content and row layout at every size. */}
+          <div className="relative overflow-hidden rounded-3xl bg-derma-600 p-4 sm:p-6 lg:px-9 lg:py-10 mb-3 lg:mb-6">
+            <BrandButterfly className="pointer-events-none absolute -right-5 -top-5 size-36 text-derma-700 sm:right-52 sm:-top-6 sm:size-44 lg:right-72 lg:-top-9 lg:size-60" />
+            <div className="relative flex items-center justify-between gap-3 lg:gap-6">
+              <div className="flex items-center gap-3.5 lg:gap-6 min-w-0">
                 <button
                   type="button"
                   onClick={() => setShowAvatarPicker(true)}
-                  className="w-10 h-10 md:w-11 md:h-11 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl bg-[#7B2D8E] flex items-center justify-center text-white font-semibold text-sm lg:text-lg flex-shrink-0 overflow-hidden focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]"
+                  className="size-14 lg:size-20 rounded-[1.6rem_0.9rem_0.9rem_0.9rem] lg:rounded-[2.25rem_1.25rem_1.25rem_1.25rem] bg-white flex items-center justify-center text-derma-600 font-semibold text-lg lg:text-2xl flex-shrink-0 overflow-hidden focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   aria-label="Change avatar"
                 >
                   <UserAvatar
@@ -546,18 +552,17 @@ export default function DashboardPage() {
                   />
                 </button>
                 <div className="min-w-0 leading-tight">
-                  <p className="mb-1 text-xs font-medium text-derma-100">Your Dermaspace</p>
-                  <h1 className="text-xl md:text-2xl lg:text-3xl tracking-tight font-semibold text-white truncate">
-                    Welcome back, {user?.firstName}.
+                  <h1 className="font-serif text-[1.7rem] max-[359px]:text-[1.4rem] sm:text-3xl lg:text-[2.75rem] font-medium leading-[1.15] tracking-[-0.01em] text-white truncate">
+                    Welcome, {user?.firstName}!
                   </h1>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:mt-1">
-                    <p className="text-xs lg:text-sm text-derma-100 truncate">
+                    <p className="text-[13px] lg:text-[15px] text-derma-100 truncate">
                       {formatAccountSubtitle(user)}
                     </p>
                     {shouldPromptEmailVerification(user) && (
                       <Link
                         href={`/verify-email?email=${encodeURIComponent(getVisibleEmail(user))}&send=1`}
-                        className="inline-flex min-h-11 items-center text-xs font-semibold text-white underline underline-offset-2 hover:decoration-white transition-colors shrink-0"
+                        className="-my-3 py-3 text-[13px] font-semibold text-white underline underline-offset-4 decoration-derma-300 hover:decoration-white transition-colors shrink-0"
                       >
                         Verify your email
                       </Link>
@@ -567,16 +572,15 @@ export default function DashboardPage() {
               </div>
               <Link
                 href="/booking"
-                className="hidden sm:inline-flex min-h-11 items-center gap-2 px-5 py-3 bg-white text-derma-700 text-sm font-semibold rounded-xl hover:bg-derma-50 transition-colors flex-shrink-0"
+                className="hidden sm:inline-flex min-h-12 items-center gap-2 px-5 lg:px-6 bg-white text-derma-700 text-sm lg:text-[15px] font-semibold rounded-2xl hover:bg-derma-100 transition-colors flex-shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
               >
                 <Calendar className="w-4 h-4" />
                 Book appointment
               </Link>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-derma-100">Your treatments, bookings and care, all in one place.</p>
             <Link
               href="/booking"
-              className="sm:hidden mt-4 flex min-h-11 items-center justify-center gap-2 w-full py-3 bg-white text-derma-700 text-sm font-semibold rounded-xl hover:bg-derma-50"
+              className="relative sm:hidden mt-4 flex min-h-12 items-center justify-center gap-2 w-full bg-white text-derma-700 text-[15px] font-semibold rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <Calendar className="w-4 h-4" />
               Book Appointment
@@ -588,7 +592,7 @@ export default function DashboardPage() {
               active members; legacy/non-members see nothing here
               (the Member stat tile below handles their CTA). */}
           {user?.membership?.tier && user.membership.status === 'active' && (
-            <div className="mb-2.5">
+            <div className="mb-3 lg:mb-6">
                 <MembershipCard
                   membership={user.membership}
                   firstName={user.firstName}
@@ -601,8 +605,8 @@ export default function DashboardPage() {
           <div className="flex flex-col lg:flex-row gap-3 lg:gap-5 xl:gap-6">
             {/* Sidebar */}
             <div className="lg:w-60 xl:w-64 flex-shrink-0">
-              <div className="bg-gray-50 rounded-2xl p-2 lg:sticky lg:top-20">
-                <div className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1 lg:mx-0 lg:px-0 scrollbar-hide">
+              <div className="bg-white rounded-3xl border border-derma-200/70 p-2 lg:p-2.5 lg:sticky lg:top-20">
+                <div className="flex lg:flex-col gap-1 overflow-x-auto -mx-1 px-1 lg:mx-0 lg:px-0 scrollbar-hide">
                   {[
                     { id: 'overview', label: 'Overview', icon: User },
                     { id: 'ai', label: 'Derma AI', icon: null, isAI: true },
@@ -627,9 +631,9 @@ export default function DashboardPage() {
                       <Link
                         key={item.id}
                         href={item.href}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors whitespace-nowrap flex-shrink-0 text-gray-600 hover:bg-gray-50"
+                        className="group flex min-h-11 items-center gap-2.5 px-3.5 rounded-2xl text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 text-gray-700 hover:bg-derma-50 hover:text-derma-700"
                       >
-                        {item.icon && <item.icon className="w-4 h-4" />}
+                        {item.icon && <item.icon className="w-[18px] h-[18px] text-derma-500 group-hover:text-derma-600" />}
                         <span className="flex items-center gap-2">
                           {item.label}
                           {item.id === 'support' && supportUnread > 0 && (
@@ -646,44 +650,44 @@ export default function DashboardPage() {
                     <button
                       key={item.id}
                       onClick={() => setActiveTab(item.id)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
+                      className={`flex min-h-11 items-center gap-2.5 px-3.5 rounded-2xl text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
                         activeTab === item.id
-                          ? 'bg-[#7B2D8E] text-white'
-                          : 'text-gray-600 hover:bg-gray-50'
+                          ? 'bg-derma-600 text-white'
+                          : 'text-gray-700 hover:bg-derma-50 hover:text-derma-700'
                       }`}
                     >
                       {item.isAI ? (
-                        <ButterflyLogo className="w-4 h-4" />
+                        <ButterflyLogo className={`w-[18px] h-[18px] ${activeTab === item.id ? '' : 'text-derma-500'}`} />
                       ) : item.icon ? (
-                        <item.icon className="w-4 h-4" />
+                        <item.icon className="w-[18px] h-[18px]" />
                       ) : null}
                       {item.label}
                     </button>
                     )
                   ))}
                   
+                  <span className="hidden lg:block h-px mx-3.5 my-1 bg-derma-200/70" aria-hidden="true" />
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-[13.5px] font-medium text-gray-600 hover:bg-gray-50 transition-colors whitespace-nowrap flex-shrink-0 lg:mt-1.5 lg:border-t lg:border-gray-100 lg:pt-2.5"
+                    className="flex min-h-11 items-center gap-2.5 px-3.5 rounded-2xl text-sm font-medium text-gray-700 hover:bg-derma-50 hover:text-derma-700 transition-colors whitespace-nowrap flex-shrink-0"
                   >
-                    <LogOut className="w-4 h-4" />
+                    <LogOut className="w-[18px] h-[18px] text-derma-500" />
                     Sign Out
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Main Content — `space-y-2.5` (was 3, originally 6).
-                Dashboard cards already have generous internal padding;
-                10px between cards is the tightest rhythm that still
-                reads as "separate sections" rather than a wall of
-                white. Combined with the trimmed welcome header this
-                puts stats + Quick Actions + the top of Activity in a
-                single viewport on a 6.1" phone. */}
-            <div className="flex-1 min-w-0 space-y-4 lg:space-y-5">
+            {/* Main Content */}
+            <div className="flex-1 min-w-0 space-y-3 lg:space-y-5">
 {activeTab === 'overview' && (
   <>
-  <DashboardForYou />
+  {/* Security Reminder */}
+  <SecurityReminder />
+
+  {/* The invitation until they answer, then the treatments their answers pick. */}
+  {savedAnswers && answeredCount(savedAnswers) === 0 && <TellUsCard />}
+  {savedAnswers && <DashboardPicks preferences={savedAnswers} />}
 
   {/* Compact Seasonal & Birthday Cards — proportional to dashboard stat tiles. */}
 
@@ -779,47 +783,45 @@ export default function DashboardPage() {
     </div>
   )}
   
-                  {/* Stats Grid — tighter padding + tighter inner
-                      gap so three small cards fit on a phone without
-                      pushing the rest of the dashboard down. */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-2.5">
-                    <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
-                      <div className="flex items-center gap-2 mb-1">
-                        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                          <Calendar className="w-4 h-4 text-[#7B2D8E]" />
+                  {/* Stats Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 lg:gap-4">
+                    <div className="bg-white rounded-3xl border border-derma-200/70 p-4 lg:p-5">
+                      <div className="flex flex-col items-start gap-3 mb-3 xl:flex-row xl:items-center">
+                        <div className="size-12 rounded-[1.4rem_0.8rem_0.8rem_0.8rem] bg-derma-100 flex items-center justify-center flex-shrink-0">
+                          <Calendar className="w-[22px] h-[22px] text-derma-600" />
                         </div>
                         <div className="min-w-0">
                           {/* No hard-coded count here: this page does not
                               load bookings, so the tile links to the real
                               list instead of showing a made-up "0". */}
-                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">Bookings</p>
-                          <p className="text-[11px] text-gray-500 leading-tight">Upcoming &amp; past</p>
+                          <p className="text-xl lg:text-2xl font-semibold tracking-tight text-gray-900 leading-tight">Bookings</p>
+                          <p className="mt-0.5 text-[13px] text-gray-600 leading-tight">Upcoming &amp; past</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] font-medium">
-                        <Link href="/dashboard/bookings" className="text-[#7B2D8E] hover:underline">
+                      <div className="flex flex-wrap items-center gap-x-2 text-[13px] font-semibold">
+                        <Link href="/dashboard/bookings" className="-my-2 py-2 text-[13px] text-derma-600 font-semibold underline decoration-derma-300 underline-offset-4 hover:decoration-derma-600 whitespace-nowrap">
                           View all
                         </Link>
-                        <span className="text-gray-300" aria-hidden="true">·</span>
-                        <Link href="/booking" className="text-[#7B2D8E] hover:underline">
+                        <span className="text-derma-300" aria-hidden="true">·</span>
+                        <Link href="/booking" className="-my-2 py-2 text-[13px] text-derma-600 font-semibold underline decoration-derma-300 underline-offset-4 hover:decoration-derma-600 whitespace-nowrap">
                           Book now
                         </Link>
                       </div>
                     </div>
                     
-                    <div className="bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
-                      <div className="flex items-center gap-2 mb-1">
-                        <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                          <Star className="w-4 h-4 text-[#7B2D8E]" />
+                    <div className="bg-white rounded-3xl border border-derma-200/70 p-4 lg:p-5">
+                      <div className="flex flex-col items-start gap-3 mb-3 xl:flex-row xl:items-center">
+                        <div className="size-12 rounded-[1.4rem_0.8rem_0.8rem_0.8rem] bg-derma-100 flex items-center justify-center flex-shrink-0">
+                          <Star className="w-[22px] h-[22px] text-derma-600" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-base md:text-lg font-bold text-gray-900 leading-tight tabular-nums">
+                          <p className="text-xl lg:text-2xl font-semibold tracking-tight text-gray-900 leading-tight tabular-nums">
                             {(user?.membership?.glowPoints ?? 0).toLocaleString('en-NG')}
                           </p>
-                          <p className="text-[11px] text-gray-500 leading-tight">Glow Points</p>
+                          <p className="mt-0.5 text-[13px] text-gray-600 leading-tight">Glow Points</p>
                         </div>
                       </div>
-                      <Link href="/membership" className="text-[11px] text-[#7B2D8E] font-medium hover:underline">
+                      <Link href="/membership" className="block w-fit -my-2 py-2 text-[13px] text-derma-600 font-semibold underline decoration-derma-300 underline-offset-4 hover:decoration-derma-600">
                         Earn more
                       </Link>
                     </div>
@@ -832,27 +834,27 @@ export default function DashboardPage() {
                         ? tier.charAt(0).toUpperCase() + tier.slice(1)
                         : 'Standard'
                       return (
-                        <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-gray-100 p-2.5 md:p-3">
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="w-8 h-8 rounded-lg bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
+                        <div className="col-span-2 sm:col-span-1 bg-white rounded-3xl border border-derma-200/70 p-4 lg:p-5">
+                          <div className="flex items-center gap-3 mb-3 sm:flex-col sm:items-start xl:flex-row xl:items-center">
+                            <div className="size-12 rounded-[1.4rem_0.8rem_0.8rem_0.8rem] bg-derma-100 flex items-center justify-center flex-shrink-0">
                               {isActive ? (
-                                <Crown className="w-4 h-4 text-[#7B2D8E]" />
+                                <Crown className="w-[22px] h-[22px] text-derma-600" />
                               ) : (
-                                <Gift className="w-4 h-4 text-[#7B2D8E]" />
+                                <Gift className="w-[22px] h-[22px] text-derma-600" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-base md:text-lg font-bold text-gray-900 leading-tight">
+                              <p className="text-xl lg:text-2xl font-semibold tracking-tight text-gray-900 leading-tight">
                                 {tierLabel}
                               </p>
-                              <p className="text-[11px] text-gray-500 leading-tight">
+                              <p className="mt-0.5 text-[13px] text-gray-600 leading-tight">
                                 {isActive ? 'Active member' : 'Member'}
                               </p>
                             </div>
                           </div>
                           <Link
                             href={isActive ? '/dashboard/wallet' : '/membership'}
-                            className="text-[11px] text-[#7B2D8E] font-medium hover:underline"
+                            className="block w-fit -my-2 py-2 text-[13px] text-derma-600 font-semibold underline decoration-derma-300 underline-offset-4 hover:decoration-derma-600"
                           >
                             {isActive ? 'View wallet' : 'Upgrade'}
                           </Link>
@@ -861,34 +863,34 @@ export default function DashboardPage() {
                     })()}
                   </div>
 
-                  <SecurityReminder />
-
-                  {/* Quick Actions — even tighter on the third pass.
-                      Heading + grid now share 8px of breathing room,
-                      and the card itself drops to 12/14px padding so
-                      the three CTA tiles sit just under the stats
-                      without an empty band beneath them. */}
-                  <div className="bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5">
-                    <h2 className="font-semibold text-gray-900 text-[14px] mb-2.5">Quick Actions</h2>
-                    <div className="grid grid-cols-3 gap-2">
-                      <Link href="/booking" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/[0.03] transition-colors text-center">
-                        <Calendar className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
-                        <p className="text-xs md:text-[13px] font-medium text-gray-900">Book</p>
+                  {/* Quick Actions */}
+                  <div className="bg-white rounded-3xl border border-derma-200/70 p-4 lg:p-5">
+                    <h2 className="font-semibold text-gray-900 text-base lg:text-lg mb-3 lg:mb-4">Quick Actions</h2>
+                    <div className="grid grid-cols-3 gap-2.5 lg:gap-4">
+                      <Link href="/booking" className="group px-2 py-4 lg:py-6 rounded-2xl bg-derma-50 hover:bg-derma-100 transition-colors text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600">
+                        <span className="mx-auto mb-2.5 flex size-12 items-center justify-center rounded-full bg-white text-derma-600 transition-colors group-hover:bg-derma-600 group-hover:text-white">
+                          <Calendar className="w-[22px] h-[22px]" />
+                        </span>
+                        <p className="text-[13px] sm:text-sm font-semibold text-gray-900">Book</p>
                       </Link>
-                      <Link href="/gift-cards" className="p-2.5 md:p-3 rounded-xl border border-gray-100 hover:border-[#7B2D8E]/30 hover:bg-[#7B2D8E]/[0.03] transition-colors text-center">
-                        <Gift className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
-                        <p className="text-xs md:text-[13px] font-medium text-gray-900">Gift Cards</p>
+                      <Link href="/gift-cards" className="group px-2 py-4 lg:py-6 rounded-2xl bg-derma-50 hover:bg-derma-100 transition-colors text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600">
+                        <span className="mx-auto mb-2.5 flex size-12 items-center justify-center rounded-full bg-white text-derma-600 transition-colors group-hover:bg-derma-600 group-hover:text-white">
+                          <Gift className="w-[22px] h-[22px]" />
+                        </span>
+                        <p className="text-[13px] sm:text-sm font-semibold text-gray-900">Gift Cards</p>
                       </Link>
                       <Link
                         href="/dashboard/support"
-                        className={`relative p-2.5 md:p-3 rounded-xl border transition-colors text-center ${
+                        className={`group relative px-2 py-4 lg:py-6 rounded-2xl transition-colors text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600 ${
                           supportUnread > 0
-                            ? 'border-[#7B2D8E]/40 bg-[#7B2D8E]/5 hover:bg-[#7B2D8E]/10'
-                            : 'border-gray-100 hover:border-[#7B2D8E]/30'
+                            ? 'bg-derma-200 hover:bg-derma-300'
+                            : 'bg-derma-50 hover:bg-derma-100'
                         }`}
                       >
-                        <Ticket className="w-5 h-5 text-[#7B2D8E] mx-auto mb-1.5" />
-                        <p className="text-xs md:text-[13px] font-medium text-gray-900">
+                        <span className="mx-auto mb-2.5 flex size-12 items-center justify-center rounded-full bg-white text-derma-600 transition-colors group-hover:bg-derma-600 group-hover:text-white">
+                          <Ticket className="w-[22px] h-[22px]" />
+                        </span>
+                        <p className="text-[13px] sm:text-sm font-semibold text-gray-900">
                           {supportUnread > 0 ? (
                             <>
                               <span className="text-[#7B2D8E] font-semibold tabular-nums">
@@ -907,26 +909,26 @@ export default function DashboardPage() {
                   {/* Feature Requests promo — gives signed-in clients a
                       clear, on-brand entry point to the product roadmap
                       board (previously only linkable from the footer).
-                      Flat white card, hairline border, brand purple — no
-                      gradient or shadow, per house style. */}
+                      Flat brand tint, no gradient or shadow, per house
+                      style. */}
                   <Link
                     href="/feature-requests"
-                    className="group flex items-center gap-3 bg-white rounded-2xl border border-gray-100 p-3 md:p-3.5 hover:border-[#7B2D8E]/30 transition-colors"
+                    className="group flex flex-wrap items-center gap-x-3.5 gap-y-1 bg-derma-100 rounded-3xl p-4 lg:p-5 hover:bg-derma-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-[#7B2D8E]/10 flex items-center justify-center flex-shrink-0">
-                      <Lightbulb className="w-5 h-5 text-[#7B2D8E]" />
+                    <div className="size-12 rounded-[1.4rem_0.8rem_0.8rem_0.8rem] bg-derma-600 flex items-center justify-center flex-shrink-0">
+                      <Lightbulb className="w-[22px] h-[22px] text-white" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold text-gray-900 leading-tight">
+                    <div className="min-w-0 flex-1 basis-[calc(100%-3.875rem)] sm:basis-0">
+                      <p className="text-[15px] font-semibold text-gray-900 leading-tight">
                         Have an idea for Dermaspace?
                       </p>
-                      <p className="text-[11.5px] text-gray-500 leading-snug mt-0.5">
+                      <p className="text-[13px] text-gray-700 leading-snug mt-0.5">
                         Share it, upvote others, and follow it to launch.
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#7B2D8E] flex-shrink-0">
+                    <span className="inline-flex min-h-9 items-center gap-1.5 pl-[3.875rem] text-sm font-semibold text-derma-700 flex-shrink-0 sm:pl-0">
                       Open board
-                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                     </span>
                   </Link>
 
