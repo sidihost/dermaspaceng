@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
-import { useFeatureFlag } from '@/lib/use-feature-flag'
+import { useFeatureFlags } from '@/lib/use-feature-flag'
 import { DISMISS_COOLDOWN_MS, parseStoredTimestamp } from '@/lib/newsletter-popup'
 import { isSignupPopupSuppressedPath, SIGNUP_STORAGE_KEYS, shouldShowSignupPopup, signupScrollProgress } from '@/lib/signup-popup'
 import { useConsent } from './consent-provider'
@@ -23,7 +23,10 @@ function write(key: string, value: string, session = false) {
 export function SignupPopup() {
   const pathname = usePathname()
   const { user, isAuthenticated, isLoading } = useAuth()
-  const signupsEnabled = useFeatureFlag('signups')
+  // Unlike ordinary UI flags, an invitation must fail closed while loading or
+  // unavailable: its destination may be disabled.
+  const flags = useFeatureFlags()
+  const signupsEnabled = flags.signups === true
   const { consent, ready } = useConsent()
   const [open, setOpen] = useState(false)
   const startedAt = useRef<number | null>(null)
@@ -106,7 +109,7 @@ export function SignupPopup() {
   const redirect = `${pathname || '/'}${typeof window === 'undefined' ? '' : window.location.search}`
 
   return (
-    <aside ref={card} role="dialog" aria-modal="false" aria-labelledby="signup-invitation-heading"
+    <aside ref={card} role="dialog" aria-modal="false" aria-live="polite" aria-labelledby="signup-invitation-heading"
       aria-describedby="signup-invitation-description"
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); dismiss() } }}
       className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[75] max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-[2rem] bg-derma-600 p-6 text-white sm:inset-x-auto sm:left-6 sm:w-[390px] sm:p-7 md:bottom-6 md:max-h-[80dvh]">
