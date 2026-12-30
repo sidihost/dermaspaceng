@@ -28,6 +28,7 @@ import { useAuthStep } from '@/components/auth/use-auth-step'
 import type { AuthSceneName } from '@/components/auth/auth-art'
 import { useCurrentLegalState } from '@/hooks/use-current-legal'
 import { commitAuthenticatedUser, getCookieAuthUid } from '@/lib/auth-cache'
+import { consentFromCookie } from '@/lib/cookie-consent'
 import type { SignupEventType, SignupStep } from '@/lib/signup-journey-helpers'
 
 /** Every way in, then short screens instead of one long form. The picture and the sign-up log follow along. */
@@ -259,6 +260,7 @@ function SignUpForm() {
   }
 
   const getAttemptId = () => {
+    if (typeof document === 'undefined' || !consentFromCookie(document.cookie)?.analytics) return ''
     if (!attemptIdRef.current) {
       attemptIdRef.current = getOrCreateSignupAttemptId()
     }

@@ -1,5 +1,6 @@
 'use client'
 
+import { BellRing } from 'lucide-react'
 import { LogoButterfly } from '@/components/previews/preview-parts'
 import { HomeScreenSteps } from './home-screen-steps'
 
@@ -67,8 +68,9 @@ export function PushPromptCard({
             type="button"
             onClick={onEnable}
             disabled={busy}
-            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-full bg-[#7B2D8E] px-4 text-[13px] font-semibold text-white outline-none transition-colors hover:bg-[#5A1D6A] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-60"
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#7B2D8E] px-4 text-[13px] font-semibold text-white outline-none transition-colors hover:bg-[#5A1D6A] focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-60"
           >
+            <BellRing className="size-4 shrink-0" aria-hidden="true" />
             {busy ? 'Turning on…' : 'Turn on notifications'}
           </button>
         )}

@@ -143,8 +143,8 @@ export default function GalleryPage() {
   const { data: meData } = useSWR<{
     user?: {
       firstName?: string
-      preferredLocation?: string
     } | null
+    preferences?: { preferredLocation?: string } | null
   }>('/api/auth/me', fetcher, {
     revalidateOnFocus: false,
     dedupingInterval: 30_000,
@@ -152,8 +152,8 @@ export default function GalleryPage() {
 
   const me = meData?.user ?? null
   const preferredCategory = useMemo(
-    () => categoryFromPreference(me?.preferredLocation),
-    [me?.preferredLocation],
+    () => categoryFromPreference(meData?.preferences?.preferredLocation),
+    [meData?.preferences?.preferredLocation],
   )
 
   const [category, setCategory] = useState<Category>('All')

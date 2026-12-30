@@ -1,14 +1,11 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   X,
   ArrowRight,
-  Search,
-  TrendingUp,
   Flower2,
   Bath,
   Droplets,
@@ -24,60 +21,29 @@ import {
   Settings,
   Wallet,
   Clock,
-  Loader2,
   LogOut,
-  CalendarClock,
-  Star,
-  LayoutDashboard,
-  LayoutGrid,
   BookOpen,
   Lightbulb,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
-import { DermaAIMark } from '@/components/shared/derma-ai-mark'
+import { SearchSheet } from '@/components/search/search-sheet'
+import {
+  AccountBarIcon,
+  BookBarIcon,
+  HomeBarIcon,
+  SearchBarIcon,
+  ServicesBarIcon,
+} from '@/components/layout/bottom-bar-icons'
+import { activeBottomBarTab, type BottomBarTab } from '@/lib/bottom-bar-tab'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { logoutAndRedirect } from '@/lib/logout'
 import { formatAccountSubtitle } from '@/lib/auth-onboarding'
 
-// Semantic search hits returned by /api/search/semantic. Same shape
-// the desktop SemanticServiceSearch component uses — keeping them in
-// sync means we get treatment, category and blog matches for free.
-interface SemanticHit {
-  kind: 'service' | 'service-category' | 'blog' | 'faq'
-  itemId?: string
-  title: string
-  summary: string | null
-  url: string
-  score: number
-  tags: string[]
-  priceFrom: string | null
-  duration: string | null
-  image?: string | null
-  matchReason?: string | null
-}
-
-const KIND_LABEL: Record<SemanticHit['kind'], string> = {
-  service: 'Treatment',
-  'service-category': 'Category',
-  blog: 'Tip',
-  faq: 'FAQ',
-}
-
-// Per-kind glyph used as a small visual anchor on each result row.
-// The previous design only had a tiny "TREATMENT" text chip on the left
-// of every row, which made the list feel like a wall of text. Giving each
-// match a 40×40 brand-tinted icon tile gives users something to scan
-// against — Flower2 for an actual treatment, LayoutGrid for a category
-// landing page, BookOpen for an article tip, MessageCircleQuestion for
-// an FAQ. We deliberately reuse icons that are already loaded for the
-// services menu, so this costs zero extra bundle weight.
-const KIND_ICON: Record<SemanticHit['kind'], typeof Flower2> = {
-  service: Flower2,
-  'service-category': LayoutGrid,
-  blog: BookOpen,
-  faq: MessageCircleQuestion,
-}
+// Shared by the five bottom bar tabs so icons and labels line up.
+const BAR_TAB =
+  'flex max-w-[72px] flex-1 flex-col items-center gap-1 rounded-xl py-1.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white'
+const BAR_LABEL = 'whitespace-nowrap text-[10px] leading-[15px]'
 
 interface UserData {
   firstName: string
@@ -118,10 +84,6 @@ export default function MobileNav() {
   const pathname = usePathname() ?? ''
   const router = useRouter()
   const [showSearch, setShowSearch] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [semanticResults, setSemanticResults] = useState<SemanticHit[] | null>(null)
-  const [semanticLoading, setSemanticLoading] = useState(false)
-  const latestSearchRef = useRef(0)
   const [showServices, setShowServices] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
 
@@ -176,61 +138,6 @@ export default function MobileNav() {
   // use under the hood.
   useScrollLock(showSearch || showServices || showProfile)
 
-  // Debounced semantic search. Fires /api/search/semantic 280ms after
-  // the user stops typing — we use the same backend the /services AI
-  // search uses, so a query like "breakouts before my period" surfaces
-  // relevant treatments and blog tips by *meaning*, not keyword. Short
-  // / empty queries clear the panel without firing a request.
-  useEffect(() => {
-    const trimmed = searchQuery.trim()
-    if (!showSearch || trimmed.length < 2) {
-      setSemanticResults(null)
-      setSemanticLoading(false)
-      return
-    }
-    const requestId = Date.now()
-    latestSearchRef.current = requestId
-    setSemanticLoading(true)
-    const handle = setTimeout(async () => {
-      try {
-        const res = await fetch('/api/search/semantic', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            query: trimmed,
-            limit: 8,
-            kinds: ['service', 'service-category', 'blog'],
-          }),
-        })
-        if (!res.ok) throw new Error('search failed')
-        const data = (await res.json()) as { results?: SemanticHit[] }
-        if (latestSearchRef.current !== requestId) return
-        setSemanticResults(data.results ?? [])
-      } catch {
-        if (latestSearchRef.current !== requestId) return
-        setSemanticResults([])
-      } finally {
-        if (latestSearchRef.current === requestId) {
-          setSemanticLoading(false)
-        }
-      }
-    }, 280)
-    return () => clearTimeout(handle)
-  }, [searchQuery, showSearch])
-
-  const searchItems = [
-    { name: 'Laser Tech', href: '/laser-tech', tag: 'Advanced' },
-    { name: 'Laser Hair Removal', href: '/laser-tech', tag: 'Popular' },
-    { name: 'Facial Treatments', href: '/services/facial-treatments', tag: 'Popular' },
-    { name: 'Body Treatments', href: '/services/body-treatments', tag: 'Relaxing' },
-    { name: 'Nail Care', href: '/services/nail-care', tag: null },
-    { name: 'Waxing', href: '/services/waxing', tag: null },
-    { name: 'Packages', href: '/packages', tag: 'Best Value' },
-    { name: 'Book Appointment', href: '/booking', tag: null },
-    { name: 'Membership', href: '/membership', tag: 'VIP' },
-    { name: 'Free Consultation', href: '/consultation', tag: null },
-  ]
-
   // Services drop-up sheet entries. Grouped so the CTA-critical
   // conversion links (Consult, Survey) live inside a dedicated
   // "Personal" row at the top; treatments live below it, and
@@ -271,21 +178,16 @@ export default function MobileNav() {
     },
   ]
 
-  // Tap-to-fill suggestions for the empty-state. Phrased as concerns
-  // (not categories) so they showcase what semantic search is good at.
-  const popularSearches = [
-    'Bridal glow',
-    'Acne breakouts',
-    'Stress relief',
-    'Hair removal',
-    'Melasma',
-  ]
-
-  const trimmedQuery = searchQuery.trim()
-  const showSemanticPanel = trimmedQuery.length >= 2
-
-  const isActive = (path: string) => pathname === path
-  const isPath = (prefix: string) => pathname.startsWith(prefix)
+  const activeTab = activeBottomBarTab(
+    pathname,
+    showSearch ? 'search' : showServices ? 'services' : showProfile ? 'account' : null,
+  )
+  const tabClass = (tab: BottomBarTab) =>
+    `${BAR_TAB} ${
+      activeTab === tab && tab !== 'search'
+        ? 'bg-white/15 font-semibold text-white'
+        : 'font-medium text-derma-200'
+    }`
 
   // Hide bottom nav on auth pages, admin/staff consoles, AND the
   // maintenance / offline splashes. The maintenance page is shown
@@ -326,329 +228,7 @@ export default function MobileNav() {
 
   return (
     <>
-      {/* Search bottom sheet
-          Previously a full-screen white page, which felt heavy on
-          mobile — users said it "took over the phone". It's now a
-          drop-up sheet (matches the Services sheet) so the page
-          underneath stays partially visible and the keyboard surfaces
-          the input without burying the rest of the UI. The hits
-          below the input are powered by semantic search
-          (`/api/search/semantic`, Upstash Vector, bge-m3 embeddings),
-          so a query like "stress + back pain" surfaces the right
-          massages and the related blog tip — not just keyword-matched
-          titles. Signed-in users get a greeting + "Your shortcuts"
-          rail at the top of the empty state. */}
-      {showSearch && (
-        <div
-          className="fixed inset-0 z-[60] md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Search"
-        >
-          <div
-            className="absolute inset-0 bg-black/40 animate-[derma-backdrop-in_0.2s_ease-out]"
-            onClick={() => {
-              setShowSearch(false)
-              setSearchQuery('')
-            }}
-          />
-          <div
-            className="absolute left-0 right-0 bottom-0 bg-white rounded-t-3xl shadow-2xl overflow-hidden flex flex-col animate-[derma-sheet-up_0.28s_ease-out]"
-            style={{ maxHeight: '88vh', paddingBottom: 'env(safe-area-inset-bottom)' }}
-          >
-            {/* Drag handle */}
-            <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mt-3 shrink-0" />
-
-            {/* Header — input + close. No gradient banner, just a
-                clean app-style surface with brand purple accents. */}
-            <div className="shrink-0 px-5 pt-3 pb-3 border-b border-gray-100">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-gray-900">
-                  {user ? `Search, ${user.firstName}` : 'Search'}
-                </h2>
-                <button
-                  onClick={() => {
-                    setShowSearch(false)
-                    setSearchQuery('')
-                  }}
-                  className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors"
-                  aria-label="Close search"
-                >
-                  <X className="w-5 h-5 text-gray-700" />
-                </button>
-              </div>
-              <div className="relative mt-3">
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
-                  <Search className="w-4 h-4 text-gray-400" />
-                </div>
-                <input
-                  // We deliberately use `type="text"` (NOT `type="search"`)
-                  // so Webkit/Blink don't render their built-in clear
-                  // button — the small unstyled blue X that was appearing
-                  // INSIDE the input next to our brand-purple Clear
-                  // button. `role="searchbox"` keeps the field announced
-                  // as a search input to assistive tech, and
-                  // `inputMode="search"` still gets the on-screen
-                  // keyboard a Search-coloured submit key.
-                  type="text"
-                  role="searchbox"
-                  inputMode="search"
-                  enterKeyHint="search"
-                  placeholder={user ? `What can we help with today?` : 'Describe your concern…'}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-11 pl-10 pr-9 text-[15px] bg-gray-100 rounded-full focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#7B2D8E]/30 transition-all placeholder:text-gray-400"
-                  autoFocus
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-                    aria-label="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              {/* Subtle "AI search" badge — same visual hint the
-                  desktop /services page uses, so users know typing
-                  here gets them more than a literal title match. */}
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-[#7B2D8E]/80">
-                {semanticLoading ? (
-                  <Loader2 className="w-3 h-3 animate-spin" aria-hidden />
-                ) : (
-                  <DermaAIMark className="w-3 h-3" />
-                )}
-                <span>{semanticLoading ? 'Searching…' : 'Derma AI · find by concern, not category'}</span>
-              </div>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-5 overscroll-contain">
-              {/* Empty state: personalized shortcuts (signed-in only)
-                  + trending chips + quick links. Pure text, no
-                  thumbnails — keeps the sheet feeling like an app
-                  surface, not a catalog. */}
-              {!showSemanticPanel && (
-                <>
-                  {/* Personalized shortcuts — only when signed in.
-                      Uses the same destinations as the Profile sheet
-                      so users get a consistent mental model for
-                      "things tied to me". */}
-                  {user && (
-                    <div className="mb-5">
-                      <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2.5">
-                        Your shortcuts
-                      </p>
-                      <div className="grid grid-cols-4 gap-2">
-                        {[
-                          // Bookings & Transactions are now real
-                          // dedicated pages, not query-driven dashboard
-                          // tabs — see /dashboard/bookings and
-                          // /dashboard/transactions. The mobile shortcut
-                          // links go straight there so users land in
-                          // the correct surface in a single tap.
-                          { icon: CalendarClock, label: 'Bookings', href: '/dashboard/bookings' },
-                          { icon: Wallet, label: 'Wallet', href: '/dashboard/wallet' },
-                          { icon: Star, label: 'Favorites', href: '/dashboard?tab=favorites' },
-                          { icon: LayoutDashboard, label: 'Account', href: '/dashboard' },
-                        ].map(({ icon: Icon, label, href }) => (
-                          <Link
-                            key={label}
-                            href={href}
-                            onClick={() => {
-                              setShowSearch(false)
-                              setSearchQuery('')
-                            }}
-                            className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[#7B2D8E]/[0.06] hover:bg-[#7B2D8E]/[0.12] active:bg-[#7B2D8E]/[0.16] transition-colors"
-                          >
-                            <span className="w-9 h-9 rounded-xl bg-white text-[#7B2D8E] flex items-center justify-center shadow-sm">
-                              <Icon className="w-4 h-4" />
-                            </span>
-                            <span className="text-[11px] font-medium text-gray-800 leading-tight text-center">
-                              {label}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="mb-5">
-                    <div className="flex items-center gap-1.5 mb-3">
-                      <TrendingUp className="w-3.5 h-3.5 text-[#7B2D8E]" aria-hidden />
-                      <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wider">
-                        {user ? 'Try asking' : 'Try'}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {popularSearches.map((term) => (
-                        <button
-                          key={term}
-                          type="button"
-                          onClick={() => setSearchQuery(term)}
-                          className="px-3.5 py-1.5 text-[12.5px] font-medium text-[#7B2D8E] bg-[#7B2D8E]/[0.08] rounded-full hover:bg-[#7B2D8E]/[0.14] transition-colors"
-                        >
-                          {term}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                  <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                    Quick links
-                  </p>
-                  <div className="divide-y divide-gray-100 bg-gray-50 rounded-2xl overflow-hidden">
-                    {searchItems.map((item) => (
-                      <Link
-                        key={item.name}
-                        href={item.href}
-                        onClick={() => {
-                          setShowSearch(false)
-                          setSearchQuery('')
-                        }}
-                        className="flex items-center justify-between px-4 py-3.5 hover:bg-[#7B2D8E]/[0.05] active:bg-[#7B2D8E]/[0.08] transition-colors group"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[14.5px] font-medium text-gray-900 group-hover:text-[#7B2D8E] transition-colors truncate">
-                            {item.name}
-                          </span>
-                          {item.tag && (
-                            <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase bg-[#7B2D8E]/[0.12] text-[#7B2D8E] rounded flex-shrink-0">
-                              {item.tag}
-                            </span>
-                          )}
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-[#7B2D8E] group-hover:translate-x-0.5 transition-all flex-shrink-0" />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* Live AI results */}
-            {showSemanticPanel && (
-              <div>
-                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                  Results
-                </p>
-
-                {/* Initial spinner — only show when we don't have
-                    any results to display yet. Once we have stale
-                    results, prefer to keep them on screen and only
-                    flicker the badge in the header. */}
-                {semanticLoading && (semanticResults?.length ?? 0) === 0 && (
-                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Reading the catalog…
-                  </div>
-                )}
-
-                {!semanticLoading && (semanticResults?.length ?? 0) === 0 && (
-                  <div className="text-center py-12 px-6">
-                    <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                      <Search className="w-5 h-5 text-gray-400" aria-hidden />
-                    </div>
-                    <p className="text-sm font-medium text-gray-700 mb-1">
-                      No matches yet
-                    </p>
-                    <p className="text-xs text-gray-500 max-w-[260px] mx-auto mb-4">
-                      Try rephrasing — the AI search works best when you describe
-                      what you&apos;re feeling, not just a treatment name.
-                    </p>
-                    <Link
-                      href="/services"
-                      onClick={() => {
-                        setShowSearch(false)
-                        setSearchQuery('')
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#7B2D8E] hover:underline"
-                    >
-                      Browse all services
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                )}
-
-                {(semanticResults?.length ?? 0) > 0 && (
-                  <ul className="space-y-2" role="listbox" aria-label="Matching results">
-                    {semanticResults!.map((r) => {
-                      const KindIcon = KIND_ICON[r.kind]
-                      return (
-                        <li key={`${r.kind}:${r.url}`} role="option" aria-selected={false}>
-                          <Link
-                            href={r.url}
-                            onClick={() => {
-                              setShowSearch(false)
-                              setSearchQuery('')
-                            }}
-                            className="group flex items-start gap-3 px-3 py-3 bg-gray-50 hover:bg-[#7B2D8E]/[0.05] active:bg-[#7B2D8E]/[0.08] rounded-xl transition-colors"
-                          >
-                            {r.image ? (
-                              <span className="relative flex-shrink-0 w-12 h-12 rounded-xl overflow-hidden border border-gray-100 bg-[#FAF6FB]">
-                                <Image
-                                  src={r.image}
-                                  alt={r.title}
-                                  fill
-                                  sizes="48px"
-                                  referrerPolicy="no-referrer"
-                                  className="object-cover object-[center_22%]"
-                                />
-                              </span>
-                            ) : (
-                              <span
-                                aria-hidden
-                                className="flex-shrink-0 w-12 h-12 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center group-hover:bg-[#7B2D8E]/15 transition-colors"
-                              >
-                                <KindIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-                              </span>
-                            )}
-                            <div className="min-w-0 flex-1">
-                              {/* Kind eyebrow — keeps the "this is a
-                                  treatment vs an article" distinction
-                                  the chip used to convey, but as an
-                                  inline label the eye reads BEFORE the
-                                  title, not as a left-column block. */}
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7B2D8E]/80 leading-none mb-1">
-                                {KIND_LABEL[r.kind]}
-                              </p>
-                              <p className="text-[14px] font-medium text-gray-900 group-hover:text-[#7B2D8E] transition-colors leading-snug">
-                                {r.title}
-                              </p>
-                              {r.summary && (
-                                <p className="mt-0.5 text-[12px] text-gray-500 leading-relaxed line-clamp-2">
-                                  {r.summary}
-                                </p>
-                              )}
-                              {(r.priceFrom || r.duration) && (
-                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
-                                  {r.priceFrom && (
-                                    <span>
-                                      From{' '}
-                                      <span className="font-semibold text-[#7B2D8E]">
-                                        {r.priceFrom}
-                                      </span>
-                                    </span>
-                                  )}
-                                  {r.duration && <span>· {r.duration}</span>}
-                                </div>
-                              )}
-                            </div>
-                            <ArrowRight className="w-4 h-4 mt-3 text-gray-300 group-hover:text-[#7B2D8E] group-hover:translate-x-0.5 transition-all flex-shrink-0" />
-                          </Link>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </div>
-            )}
-            </div>
-          </div>
-        </div>
-      )}
+      <SearchSheet open={showSearch} onClose={() => setShowSearch(false)} signedIn={Boolean(user)} />
 
       {/* Services drop-up sheet */}
       {showServices && (
@@ -867,19 +447,15 @@ export default function MobileNav() {
           }}
         >
           <div className="flex items-end justify-around">
-            {/* Home */}
             <Link
               href="/"
               aria-label="Home"
+              aria-current={activeTab === 'home' ? 'page' : undefined}
               onClick={closeAll}
-              className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                isActive('/') ? 'bg-white/15' : ''
-              }`}
+              className={tabClass('home')}
             >
-              <svg className={`w-5 h-5 ${isActive('/') ? 'text-white' : 'text-white/70'}`} fill={isActive('/') ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={isActive('/') ? 0 : 1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-              </svg>
-              <span className={`text-[10px] font-medium ${isActive('/') ? 'text-white' : 'text-white/70'}`}>Home</span>
+              <HomeBarIcon active={activeTab === 'home'} />
+              <span className={BAR_LABEL}>Home</span>
             </Link>
 
             {/* Services — signed-in users get the rich drop-up sheet
@@ -893,75 +469,52 @@ export default function MobileNav() {
                 onClick={() => { setShowProfile(false); setShowServices(true) }}
                 aria-label="Open services menu"
                 aria-expanded={showServices}
-                className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                  showServices || isPath('/services') || isPath('/packages') || isPath('/laser-tech') || isPath('/survey') || isPath('/consultation') || isPath('/free-consultation')
-                    ? 'bg-white/15'
-                    : ''
-                }`}
+                className={tabClass('services')}
               >
-                <Flower2 className={`w-5 h-5 ${showServices ? 'text-white' : 'text-white/70'}`} strokeWidth={showServices ? 2.25 : 1.5} />
-                <span className={`text-[10px] font-medium ${showServices ? 'text-white' : 'text-white/70'}`}>Services</span>
+                <ServicesBarIcon active={activeTab === 'services'} />
+                <span className={BAR_LABEL}>Services</span>
               </button>
             ) : (
               <Link
                 href="/services"
                 onClick={closeAll}
                 aria-label="Services"
-                className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                  isPath('/services') || isPath('/packages') || isPath('/laser-tech')
-                    ? 'bg-white/15'
-                    : ''
-                }`}
+                aria-current={activeTab === 'services' ? 'page' : undefined}
+                className={tabClass('services')}
               >
-                <Flower2 className={`w-5 h-5 ${isPath('/services') ? 'text-white' : 'text-white/70'}`} strokeWidth={isPath('/services') ? 2.25 : 1.5} />
-                <span className={`text-[10px] font-medium ${isPath('/services') ? 'text-white' : 'text-white/70'}`}>Services</span>
+                <ServicesBarIcon active={activeTab === 'services'} />
+                <span className={BAR_LABEL}>Services</span>
               </Link>
             )}
 
-            {/* Search (centre elevated) */}
+            {/* Search (centre elevated). The plum rim keeps the white
+                circle visible where it rises over a white page. */}
             <button
               type="button"
               onClick={() => { closeAll(); setShowSearch(true) }}
               aria-label="Search"
-              className="flex flex-col items-center gap-1 -mt-5"
+              aria-expanded={showSearch}
+              className={`${tabClass('search')} -mt-6`}
             >
-              <div className="w-12 h-12 rounded-full bg-white shadow-lg flex items-center justify-center">
-                <svg className="w-5 h-5 text-[#7B2D8E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-              <span className="text-[10px] font-medium text-white/70">Search</span>
+              <span className="-mb-[3px] flex h-[50px] w-[50px] items-center justify-center rounded-full border-[3px] border-[#7B2D8E] bg-white text-[#7B2D8E]">
+                <SearchBarIcon />
+              </span>
+              <span className={BAR_LABEL}>Search</span>
             </button>
 
-            {/* Book */}
             <Link
               href="/booking"
               aria-label="Book appointment"
+              aria-current={activeTab === 'book' ? 'page' : undefined}
               onClick={closeAll}
-              className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                isActive('/booking') ? 'bg-white/15' : ''
-              }`}
+              className={tabClass('book')}
             >
-              <svg className={`w-5 h-5 ${isActive('/booking') ? 'text-white' : 'text-white/70'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isActive('/booking') ? 0 : 1.5}>
-                {isActive('/booking') ? (
-                  <>
-                    <rect x="3" y="4" width="18" height="18" rx="2" fill="currentColor" />
-                    <path d="M8 2v4M16 2v4" stroke="white" strokeWidth="2" strokeLinecap="round" />
-                    <path d="M9 13l2 2 4-4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </>
-                ) : (
-                  <>
-                    <rect x="3" y="4" width="18" height="18" rx="2" />
-                    <path d="M8 2v4M16 2v4M3 10h18" />
-                    <path d="M9 15l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                  </>
-                )}
-              </svg>
-              <span className={`text-[10px] font-medium ${isActive('/booking') ? 'text-white' : 'text-white/70'}`}>Book</span>
+              <BookBarIcon active={activeTab === 'book'} />
+              <span className={BAR_LABEL}>Book</span>
             </Link>
 
             {/* Profile slot — two clean server-hydrated states:
-                • signed in → avatar with brand-purple ring.
+                • signed in → avatar with a white ring.
                 • signed out → Sign in glyph immediately (never flashes "Profile"). */}
             {user ? (
               <button
@@ -969,41 +522,36 @@ export default function MobileNav() {
                 onClick={() => { setShowServices(false); setShowProfile(true) }}
                 aria-label="Open profile menu"
                 aria-expanded={showProfile}
-                className="flex flex-col items-center gap-1 py-1 px-2"
+                className={tabClass('account')}
               >
+                {/* 28px photo in the 24px icon row, so labels line up. */}
                 <span
-                  className="relative w-7 h-7 rounded-full p-[2px] flex items-center justify-center"
-                  style={{
-                    background:
-                      'conic-gradient(from 180deg at 50% 50%, #FFFFFF 0deg, #F3D6FF 90deg, #FFFFFF 180deg, #D9A7F2 270deg, #FFFFFF 360deg)',
-                  }}
+                  className={`-my-0.5 flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 bg-[#7B2D8E] text-[10px] font-bold text-white ${
+                    activeTab === 'account' ? 'border-white' : 'border-derma-200'
+                  }`}
                 >
-                  <span className="w-full h-full rounded-full bg-[#7B2D8E] overflow-hidden flex items-center justify-center text-[10px] font-bold text-white">
-                    <UserAvatar
-                      avatarUrl={user.avatarUrl}
-                      firstName={user.firstName}
-                      lastName={user.lastName}
-                      role={user.role}
-                      gender={user.gender}
-                      sizePx={56}
-                      priority
-                      fallback={initials}
-                    />
-                  </span>
+                  <UserAvatar
+                    avatarUrl={user.avatarUrl}
+                    firstName={user.firstName}
+                    lastName={user.lastName}
+                    role={user.role}
+                    gender={user.gender}
+                    sizePx={56}
+                    priority
+                    fallback={initials}
+                  />
                 </span>
-                <span className="text-[10px] font-medium text-white/70">Profile</span>
+                <span className={BAR_LABEL}>Profile</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => { closeAll(); router.push('/signin') }}
                 aria-label="Sign in"
-                className="flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all"
+                className={tabClass('account')}
               >
-                <div className="w-7 h-7 rounded-full border-2 border-white/60 flex items-center justify-center">
-                  <User className="w-4 h-4 text-white/80" />
-                </div>
-                <span className="text-[10px] font-medium text-white/70">Sign in</span>
+                <AccountBarIcon active={activeTab === 'account'} />
+                <span className={BAR_LABEL}>Sign in</span>
               </button>
             )}
           </div>

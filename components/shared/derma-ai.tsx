@@ -17,7 +17,7 @@ import {
 import { HAPTICS } from '@/lib/haptics'
 import { shakeFeedbackEnabled, setShakeFeedbackEnabled, requestShakePermission, onShake } from '@/lib/use-shake-to-feedback'
 import { useNotify } from './notify'
-import { clearCachedUser } from '@/lib/auth-cache'
+import { broadcastUserUpdated, clearCachedUser } from '@/lib/auth-cache'
 import { logoutAndRedirect } from '@/lib/logout'
 import { useAuth } from '@/hooks/use-auth'
 import Image from 'next/image'
@@ -5453,6 +5453,8 @@ export default function DermaAI({
                 input: toolCallId ? toolCalls[toolCallId]?.input : undefined,
               }
               toolResults.push(finished)
+              // Picks, booking and the rest of the open site follow at once.
+              if (toolName === 'updatePreferences' && output.success === true) broadcastUserUpdated()
               setRunningAction((running) =>
                 running && running.id === toolCallId ? { ...running, tool: finished, isDone: true } : running,
               )

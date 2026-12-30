@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { CookieSettingsButton } from '@/components/shared/cookie-banner'
 import Image from 'next/image'
 import { Phone, Mail, MapPin, Clock } from 'lucide-react'
 import { ChristmasLogoHat } from '@/components/shared/christmas-logo-hat'
@@ -311,6 +312,7 @@ export default function Footer() {
               </p>
               <ul className="flex items-center gap-4 sm:gap-5 text-xs">
                 <li>
+                  <CookieSettingsButton className="mr-4 text-white/60 hover:text-white transition-colors" />
                   <Link href="/privacy" className="text-white/60 hover:text-white transition-colors">
                     Privacy Policy
                   </Link>

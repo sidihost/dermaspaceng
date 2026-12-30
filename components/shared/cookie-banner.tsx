@@ -1,130 +1,102 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Cookie } from 'lucide-react'
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
+import { useConsent } from './consent-provider'
+import { NO_OPTIONAL_CONSENT, OPEN_COOKIE_SETTINGS, type ConsentChoices } from '@/lib/cookie-consent'
 
-/**
- * Cookie consent banner.
- *
- * Renders a small bottom-anchored banner the first time a visitor
- * lands on the site. Once they accept (or dismiss), we persist a
- * flag in localStorage so the banner never reappears for that
- * browser — same UX every major SaaS site uses for ePrivacy /
- * cookie notices.
- *
- * Storage:
- *   - localStorage["ds.cookies.consent"] === "accepted" | "dismissed"
- *
- * Visibility rules:
- *   - Only mounts on the client (SSR returns null) so there's no
- *     hydration mismatch when the flag is missing on the server.
- *   - Hidden on `/admin`, `/staff`, `/offline`, and `/maintenance`.
- *   - 600ms entrance delay so the banner doesn't fight the
- *     preloader / hero paint on first visit.
- *
- * Styling sticks to the brand palette: white card, brand-purple
- * accent on the icon + accept button, soft gray dismiss. No
- * gradients, no third-party widgets.
- */
-const STORAGE_KEY = 'ds.cookies.consent'
+const purposes: { key: keyof ConsentChoices; title: string; description: string }[] = [
+  { key: 'analytics', title: 'Analytics & page history', description: 'Umami, Google Analytics and Microsoft Clarity help measure visits. Includes signup-step analytics and page history linked to your signed-in profile for staff.' },
+  { key: 'marketing', title: 'Marketing & third-party chat', description: 'Allows advertising pixels (Meta and TikTok) and Tawk chat when enabled. Google Tag Manager and custom scripts require both analytics and marketing.' },
+  { key: 'device', title: 'Device recognition', description: 'Allows Fingerprint to recognise this browser on the integration-check page. It is not needed to book or sign in.' },
+]
+const action = 'min-h-11 sm:min-w-36 rounded-full border border-[#7B2D8E] px-5 py-2.5 text-sm font-medium text-[#5A1D6A] hover:bg-[#F8F2FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]'
+
+export function CookieSettingsButton({ className }: { className?: string }) {
+  return <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))}>Cookie settings</button>
+}
 
 export function CookieBanner() {
   const pathname = usePathname()
-  const [visible, setVisible] = useState(false)
-
-  const isSuppressed =
-    Boolean(pathname?.startsWith('/admin')) ||
-    Boolean(pathname?.startsWith('/staff')) ||
-    Boolean(pathname?.startsWith('/offline')) ||
-    Boolean(pathname?.startsWith('/maintenance')) ||
-    Boolean(pathname?.startsWith('/blocked'))
+  const { consent, ready, save } = useConsent()
+  const [opened, setOpened] = useState(false)
+  const [customise, setCustomise] = useState(false)
+  const [choices, setChoices] = useState<ConsentChoices>(NO_OPTIONAL_CONSENT)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
+  const suppressed = /^\/(admin|staff|offline|maintenance|blocked)(\/|$)/.test(pathname || '')
+  const visible = ready && (opened || (!consent && !suppressed))
 
   useEffect(() => {
-    // SSR safety + suppression on admin/staff/system status surfaces.
-    if (typeof window === 'undefined' || isSuppressed) return
-
-    let stored: string | null = null
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY)
-    } catch {
-      // localStorage unavailable (private mode in some browsers).
-      // We still show the banner — they can dismiss it per visit.
+    const open = () => {
+      returnFocus.current = document.activeElement as HTMLElement
+      setChoices(consent || NO_OPTIONAL_CONSENT)
+      setCustomise(true)
+      setOpened(true)
     }
+    window.addEventListener(OPEN_COOKIE_SETTINGS, open)
+    return () => window.removeEventListener(OPEN_COOKIE_SETTINGS, open)
+  }, [consent])
+  useEffect(() => { if (opened) heading.current?.focus() }, [opened])
 
-    if (stored === 'accepted' || stored === 'dismissed') return
-
-    // Small delay so the banner doesn't pop in over the preloader.
-    const timer = window.setTimeout(() => setVisible(true), 600)
-    return () => window.clearTimeout(timer)
-  }, [isSuppressed])
-
-  const persist = (value: 'accepted' | 'dismissed') => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, value)
-    } catch {
-      // Swallow — we already control the in-memory state below.
-    }
-    try {
-      window.dispatchEvent(new Event('ds:cookies-settled'))
-    } catch {
-      // Ignore if CustomEvent/Event fails
-    }
-    setVisible(false)
+  const choose = (value: ConsentChoices) => {
+    save(value)
+    setOpened(false)
+    setCustomise(false)
+    returnFocus.current?.focus()
   }
 
-  if (!visible || isSuppressed) return null
-
   return (
-    <div
-      role="dialog"
-      aria-live="polite"
-      aria-label="Cookie consent"
-      className="fixed inset-x-0 bottom-0 z-[60] px-3 pb-3 sm:pb-4 sm:px-4 pointer-events-none"
-    >
-      <div className="mx-auto max-w-3xl pointer-events-auto">
-        <div className="rounded-2xl border border-[#7B2D8E]/15 bg-white shadow-[0_12px_40px_-12px_rgba(17,24,39,0.18)] p-3.5 sm:p-4">
-          <div className="flex items-start gap-3">
-            <span className="hidden sm:inline-flex w-9 h-9 rounded-xl bg-[#7B2D8E]/10 text-[#7B2D8E] items-center justify-center flex-shrink-0">
-              <Cookie className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-gray-900 leading-tight">
-                We use cookies
-              </p>
-              <p className="mt-1 text-[12px] text-gray-600 leading-relaxed">
-                Dermaspace uses cookies to keep you signed in, remember
-                your preferences and improve the booking experience.
-                Read our{' '}
-                <Link
-                  href="/privacy"
-                  className="text-[#7B2D8E] font-medium hover:underline"
-                >
-                  Privacy Policy
-                </Link>
-                .
-              </p>
+    <>
+      {visible && (
+        <section role="dialog" aria-modal="false" aria-live="polite" aria-labelledby="cookie-heading" aria-describedby="cookie-description"
+          onKeyDown={event => {
+            if (event.key === 'Escape' && opened && consent) {
+              setOpened(false)
+              returnFocus.current?.focus()
+            }
+          }}
+          className="fixed inset-x-0 bottom-0 z-[80] max-h-[85dvh] overflow-hidden border-t border-[#7B2D8E]/25 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-gray-900 sm:px-8 sm:pt-6">
+          <div className="mx-auto flex max-h-[calc(85dvh-3rem)] max-w-5xl flex-col">
+            <div className="min-h-0 overflow-y-auto">
+            <div className="grid grid-cols-[2rem_1fr] items-start gap-x-3 sm:grid-cols-[3rem_1fr] sm:gap-x-4">
+              <BrandButterfly className="mt-0.5 h-7 w-8 text-[#7B2D8E] sm:row-span-3 sm:h-10 sm:w-12" />
+                <h2 id="cookie-heading" ref={heading} tabIndex={-1} className="text-lg font-semibold leading-snug text-[#5A1D6A] outline-none sm:text-xl">Your privacy, your choice</h2>
+                <p id="cookie-description" className="col-span-2 mt-3 max-w-3xl text-sm sm:col-span-1 sm:col-start-2 sm:mt-2 leading-relaxed text-gray-600">
+                  Essential cookies keep sign-in and bookings working. With your permission, we also measure visits, use marketing tools or recognise your device. Optional tools stay off until you choose.
+                </p>
+                <p className="col-span-2 mt-2 text-xs leading-relaxed text-gray-600 sm:col-span-1 sm:col-start-2">
+                  Change your mind anytime in Cookie settings. Your choice lasts 6 months.{' '}
+                  <Link href="/cookies" className="font-medium text-[#5A1D6A] underline underline-offset-2">Cookies & privacy</Link>
+                </p>
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => persist('dismissed')}
-                className="px-3 py-1.5 text-[12px] font-medium text-gray-600 hover:text-gray-900 rounded-full transition-colors"
-              >
-                Dismiss
-              </button>
-              <button
-                type="button"
-                onClick={() => persist('accepted')}
-                className="px-4 py-1.5 text-[12px] font-semibold text-white bg-[#7B2D8E] hover:bg-[#5A1D6A] rounded-full transition-colors"
-              >
-                Accept
-              </button>
+            {customise && (
+              <div className="mt-5 grid gap-4 border-t border-gray-200 pt-4 sm:grid-cols-2">
+                <div><p className="text-sm font-semibold">Essential cookies <span className="ml-2 text-xs font-normal text-gray-500">Always on</span></p><p className="mt-1 text-xs leading-relaxed text-gray-600">Sign-in, security, bookings and saving this choice. Not used for advertising.</p></div>
+                {purposes.map(purpose => (
+                  <label key={purpose.key} className="flex cursor-pointer items-start gap-3">
+                    <input type="checkbox" checked={choices[purpose.key]}
+                      onChange={event => setChoices(value => ({ ...value, [purpose.key]: event.target.checked }))}
+                      className="mt-1 h-5 w-5 shrink-0 accent-[#7B2D8E]" />
+                    <span><span className="text-sm font-semibold">{purpose.title}</span><span className="mt-1 block text-xs leading-relaxed text-gray-600">{purpose.description}</span></span>
+                  </label>
+                ))}
+              </div>
+            )}
+            </div>
+            <div className="mt-4 grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
+              <button type="button" className={action} onClick={() => choose(NO_OPTIONAL_CONSENT)}>Reject optional</button>
+              <button type="button" className={action} onClick={() => choose({ analytics: true, marketing: true, device: true })}>Accept all</button>
+              {customise
+                ? <button type="button" className={`${action} col-span-2`} onClick={() => choose(choices)}>Save preferences</button>
+                : <button type="button" className={`${action} col-span-2 border-transparent underline underline-offset-4`} onClick={() => { setChoices(consent || NO_OPTIONAL_CONSENT); setCustomise(true) }}>Choose cookies</button>}
+              {opened && consent && <button type="button" className={`${action} col-span-2 border-transparent`} onClick={() => { setOpened(false); returnFocus.current?.focus() }}>Close settings</button>}
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+        </section>
+      )}
+    </>
   )
 }

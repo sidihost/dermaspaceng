@@ -27,6 +27,7 @@ import {
   TransactionRowContent,
 } from '@/components/wallet/transaction-visuals'
 import { parseTransactionSummary } from '@/lib/wallet-ui'
+import type { WalletTotals } from '@/lib/wallet'
 
 interface Transaction {
   id: number
@@ -59,6 +60,7 @@ const fetcher = (url: string) =>
     return r.json() as Promise<{
       success: boolean
       transactions: Transaction[]
+      totals?: WalletTotals
     }>
   })
 
@@ -89,8 +91,8 @@ function formatRelativeDate(dateString: string): string {
 export default function TransactionsContent() {
   const [filter, setFilter] = React.useState<FilterKey>('all')
   const { data, error, isLoading, mutate } = useSWR<
-    { success: boolean; transactions: Transaction[] } | { unauthenticated: true }
-  >('/api/wallet/transactions?limit=200', fetcher, {
+    { success: boolean; transactions: Transaction[]; totals?: WalletTotals } | { unauthenticated: true }
+  >('/api/wallet/transactions?limit=200&totals=1', fetcher, {
     revalidateOnFocus: true,
     dedupingInterval: 30_000,
   })
@@ -173,16 +175,7 @@ export default function TransactionsContent() {
     refund: transactions.filter((t) => t.type === 'refund').length,
   }
 
-  // Aggregate totals — money in (completed credits + refunds) and
-  // money spent (completed debits). We only count `completed` so a
-  // failed/abandoned debit doesn't inflate either side.
-  const completed = transactions.filter((t) => t.status === 'completed')
-  const totalIn = completed
-    .filter((t) => t.type === 'credit' || t.type === 'refund')
-    .reduce((s, t) => s + t.amount, 0)
-  const totalOut = completed
-    .filter((t) => t.type === 'debit')
-    .reduce((s, t) => s + t.amount, 0)
+  const totals = data && 'totals' in data ? data.totals : undefined
 
   return (
     <>
@@ -220,15 +213,7 @@ export default function TransactionsContent() {
           {/* Summary tiles — quick read of money flow without opening
               individual rows. Hidden from screen readers if there's no
               data, since "₦0 in" carries no meaning in that case. */}
-          {transactions.length > 0 && (
-            <MoneySummary
-              className="mt-6"
-              moneyIn={totalIn}
-              moneyOut={totalOut}
-              inNote={`${counts.credit + counts.refund} credit${counts.credit + counts.refund === 1 ? '' : 's'}`}
-              outNote={`${counts.debit} payment${counts.debit === 1 ? '' : 's'}`}
-            />
-          )}
+          {totals && transactions.length > 0 && <MoneySummary className="mt-6" totals={totals} />}
 
           {/* Filter pills */}
           <div className="mt-6 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scrollbar-hide">

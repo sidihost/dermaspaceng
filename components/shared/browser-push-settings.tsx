@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { BellOff, BellRing, Smartphone } from 'lucide-react'
+import { BellOff, BellRing, CircleHelp, RefreshCw, Send, Smartphone } from 'lucide-react'
 import { connectBrowserPush } from '@/lib/browser-push'
 import { currentPushPromptMode } from '@/lib/push-prompt-helpers'
 import { HomeScreenSteps } from './home-screen-steps'
@@ -98,7 +98,7 @@ export function BrowserPushSettings({
   const silent = device === 'connected' && !alertsOn
   const Icon = device === 'connected' && alertsOn ? BellRing : device === 'install' ? Smartphone : BellOff
   const detail = message || (silent ? 'Push alerts are switched off below, so nothing is sent here.' : text)
-  const button = 'inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-full px-5 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto'
+  const button = 'inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#7B2D8E] focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto'
 
   return (
     <section aria-label="Alerts on this device" className="rounded-xl bg-[#FAF6FB] p-4 sm:p-5">
@@ -114,16 +114,21 @@ export function BrowserPushSettings({
         </div>
         {(device === 'off' || device === 'failed') && (
           <button type="button" disabled={busy} onClick={() => void connect()} className={`${button} bg-[#7B2D8E] text-white hover:bg-[#5A1D6A]`}>
+            {device === 'failed'
+              ? <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+              : <BellRing className="size-4 shrink-0" aria-hidden="true" />}
             {busy ? 'Connecting…' : device === 'failed' ? 'Try again' : 'Turn on alerts'}
           </button>
         )}
         {device === 'connected' && alertsOn && (
           <button type="button" disabled={busy} onClick={() => void sendTest()} className={`${button} border border-[#7B2D8E] bg-white text-[#7B2D8E] hover:bg-[#F1E6F5]`}>
+            <Send className="size-4 shrink-0" aria-hidden="true" />
             {busy ? 'Sending…' : 'Send a test'}
           </button>
         )}
         {device === 'blocked' && onBlockedHelp && (
           <button type="button" onClick={onBlockedHelp} className={`${button} border border-[#7B2D8E] bg-white text-[#7B2D8E] hover:bg-[#F1E6F5]`}>
+            <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
             Show me how
           </button>
         )}

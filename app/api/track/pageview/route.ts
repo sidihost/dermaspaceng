@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { sql } from '@/lib/db'
+import { consentFromCookie } from '@/lib/cookie-consent'
 
 /**
  * POST /api/track/pageview
@@ -16,6 +17,10 @@ import { sql } from '@/lib/db'
  * the endpoint never fails the calling page navigation.
  */
 export async function POST(request: NextRequest) {
+  // Check before parsing or touching the database; UI gating alone is not enough.
+  if (!consentFromCookie(request.headers.get('cookie') || '')?.analytics) {
+    return new NextResponse(null, { status: 204 })
+  }
   try {
     const body = (await request.json().catch(() => ({}))) as {
       path?: string

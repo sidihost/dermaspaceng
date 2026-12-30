@@ -1,4 +1,5 @@
 import { sql } from '@/lib/db'
+import { consentFromCookie } from '@/lib/cookie-consent'
 import {
   sanitizeSignupEventInput,
   type RawSignupJourneyRow,
@@ -49,6 +50,7 @@ export async function ensureSignupJourneySchema(): Promise<void> {
 }
 
 export interface RecordSignupJourneyParams {
+  request?: Pick<Request, 'headers'>
   attemptId?: string | null
   userId?: string | null
   email?: string | null
@@ -70,6 +72,7 @@ export interface RecordSignupJourneyParams {
 export async function recordSignupJourneyEvent(
   params: RecordSignupJourneyParams,
 ): Promise<boolean> {
+  if (!consentFromCookie(params.request?.headers.get('cookie') || '')?.analytics) return false
   try {
     const fallbackAttempt =
       !params.attemptId && params.email

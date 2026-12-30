@@ -141,7 +141,7 @@ test('device card shows the save failure, then the exact safe test error, then a
   const { react, render } = hooks()
   const api = load('components/shared/browser-push-settings.tsx', {
     react, 'react/jsx-runtime': jsxRuntime,
-    'lucide-react': { BellOff: 'off', BellRing: 'on', Smartphone: 'phone' },
+    'lucide-react': { BellOff: 'off', BellRing: 'on', Smartphone: 'phone', CircleHelp: 'help', RefreshCw: 'retry', Send: 'send' },
     './home-screen-steps': { HomeScreenSteps: 'steps' },
     '@/lib/push-prompt-helpers': { currentPushPromptMode: () => 'browser' },
     '@/lib/browser-push': { connectBrowserPush: async () => {
@@ -159,8 +159,12 @@ test('device card shows the save failure, then the exact safe test error, then a
   })
   const view = (alertsOn = true) => render(() => api.BrowserPushSettings({ alertsOn, onConnected: () => { connected++ } }))
   const click = async (label: string) => {
-    const button = find(view(), (n) => n.type === 'button' && n.props.children === label)
+    const button = find(view(), (n) => n.type === 'button' && [n.props.children].flat(Infinity).includes(label))
     assert.ok(button, `no "${label}" button`)
+    const icon = find(button, (n) => ['retry', 'send'].includes(n.type))
+    assert.ok(icon, `no action icon on "${label}"`)
+    assert.equal(icon.props['aria-hidden'], 'true')
+    assert.match(icon.props.className, /size-4 shrink-0/)
     button.props.onClick()
     await tick()
   }
@@ -296,4 +300,94 @@ test('the wallet top-ups switch silences the push, never the bell entry, and a f
     assert.equal(sent.length, 1)
     assert.equal(sent[0].push, expected)
   }
+})
+
+
+test('notification opt-in and blocked help keep their labels with decorative action icons', async () => {
+  for (const permission of ['default', 'denied']) {
+    const { react, render } = hooks()
+    let helpOpened = 0
+    const { BrowserPushSettings } = load('components/shared/browser-push-settings.tsx', {
+      react, 'react/jsx-runtime': jsxRuntime,
+      'lucide-react': { BellOff: 'off', BellRing: 'on', Smartphone: 'phone', CircleHelp: 'help', RefreshCw: 'retry', Send: 'send' },
+      './home-screen-steps': { HomeScreenSteps: 'steps' },
+      '@/lib/push-prompt-helpers': { currentPushPromptMode: () => 'browser' },
+      '@/lib/browser-push': { connectBrowserPush: async () => ({}) },
+    }, {
+      Notification: { permission },
+      window: { addEventListener() {}, removeEventListener() {} },
+    })
+    const view = () => render(() => BrowserPushSettings({ onBlockedHelp: () => { helpOpened++ } }))
+    view()
+    await tick()
+    const button = find(view(), (n) => n.type === 'button')
+    assert.ok(button)
+    const label = permission === 'default' ? 'Turn on alerts' : 'Show me how'
+    assert.ok([button.props.children].flat(Infinity).includes(label))
+    assert.match(button.props.className, /min-h-11/)
+    assert.match(button.props.className, /gap-2/)
+    const icon = find(button, (n) => n.type === (permission === 'default' ? 'on' : 'help'))
+    assert.equal(icon.props['aria-hidden'], 'true')
+    if (permission === 'denied') {
+      button.props.onClick()
+      assert.equal(helpOpened, 1)
+    }
+  }
+})
+
+test('the notification pop-up shows the same decorative bell, including while turning on', () => {
+  const { PushPromptCard } = load('components/shared/push-prompt-card.tsx', {
+    'react/jsx-runtime': jsxRuntime,
+    'lucide-react': { BellRing: 'bell' },
+    '@/components/previews/preview-parts': { LogoButterfly: 'butterfly' },
+    './home-screen-steps': { HomeScreenSteps: 'steps' },
+  })
+  for (const busy of [false, true]) {
+    let enabled = 0
+    const view = PushPromptCard({ now: new Date('2026-12-30T10:00:00Z'), busy, onEnable: () => { enabled++ }, onDismiss() {} })
+    const button = find(view, (n) => n.type === 'button')
+    assert.equal(button.props.disabled, busy)
+    assert.ok(button.props.children.includes(busy ? 'Turning on…' : 'Turn on notifications'))
+    const icon = find(button, (n) => n.type === 'bell')
+    assert.equal(icon.props['aria-hidden'], 'true')
+    assert.match(icon.props.className, /size-4 shrink-0/)
+    if (!busy) {
+      button.props.onClick()
+      assert.equal(enabled, 1)
+    }
+  }
+  const install = PushPromptCard({ mode: 'ios-install', now: new Date(), busy: false, onEnable() {}, onDismiss() {} })
+  assert.equal(find(install, (n) => n.type === 'bell'), undefined)
+})
+
+
+test('the notifications permission-row Allow button also has the bell and still requests permission', async () => {
+  const { react, render } = hooks()
+  let granted = 0
+  const Notification = { permission: 'default', requestPermission: async () => { Notification.permission = 'granted'; return 'granted' } }
+  const { PermissionsPanel } = load('components/shared/permissions-panel.tsx', {
+    react: { ...react, useMemo: (fn: any) => fn() },
+    'react/jsx-runtime': jsxRuntime,
+    'lucide-react': { Bell: 'bell', BellRing: 'ring', Camera: 'camera', Mic: 'mic', MapPin: 'pin', Calendar: 'calendar', Check: 'check', ExternalLink: 'external', Copy: 'copy', RefreshCw: 'refresh', ChevronUp: 'up' },
+    '@/lib/browser-push': { syncBrowserPushSubscription: async () => true },
+    './browser-push-settings': { BrowserPushSettings: 'settings' },
+  }, {
+    Notification, navigator: {},
+    window: { addEventListener() {}, removeEventListener() {} },
+    document: { addEventListener() {}, removeEventListener() {} },
+  })
+  const view = () => render(() => PermissionsPanel({ onClose() {}, onNotificationGranted: () => { granted++ } }))
+  view()
+  await tick()
+  const row = find(view(), (n) => n.props?.id === 'permission-notifications')
+  const button = find(row, (n) => n.type === 'button')
+  assert.ok(button.props.children.includes('Allow'))
+  const icon = find(button, (n) => n.type === 'ring')
+  assert.equal(icon.props['aria-hidden'], 'true')
+  assert.match(icon.props.className, /shrink-0/)
+  button.props.onClick()
+  await tick()
+  assert.equal(granted, 1)
+  const allowed = find(view(), (n) => n.props?.id === 'permission-notifications')
+  assert.equal(find(allowed, (n) => n.type === 'button'), undefined)
 })

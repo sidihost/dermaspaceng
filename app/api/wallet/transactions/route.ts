@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { getUserTransactions, formatCurrency } from '@/lib/wallet'
+import { getUserTransactions, getUserWalletTotals, formatCurrency } from '@/lib/wallet'
 
 // GET /api/wallet/transactions - Get user's transaction history
+// `totals=1` adds money in and spent across the whole history, not just this page.
 export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentUser()
@@ -16,6 +17,7 @@ export async function GET(request: NextRequest) {
     const offset = parseInt(searchParams.get('offset') || '0', 10)
     
     const transactions = await getUserTransactions(user.id, limit, offset)
+    const totals = searchParams.get('totals') === '1' ? await getUserWalletTotals(user.id) : undefined
     
     // Format transactions for display
     const formattedTransactions = transactions.map(tx => ({
@@ -35,6 +37,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       transactions: formattedTransactions,
+      totals,
     })
   } catch (error) {
     console.error('Get transactions error:', error)
