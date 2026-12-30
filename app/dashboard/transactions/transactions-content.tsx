@@ -17,25 +17,15 @@
 import * as React from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowDownLeft,
-  ArrowUpRight,
-  RotateCcw,
-  Wallet,
-  Gift,
-  Calendar,
-  CreditCard,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  AlertCircle,
-  Plus,
-} from 'lucide-react'
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
 import PageLoader from '@/components/shared/page-loader'
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
+import {
+  MoneySummary,
+  TransactionRowContent,
+} from '@/components/wallet/transaction-visuals'
 import { parseTransactionSummary } from '@/lib/wallet-ui'
 
 interface Transaction {
@@ -72,15 +62,6 @@ const fetcher = (url: string) =>
     }>
   })
 
-function formatCurrency(amount: number, currency: string = 'NGN'): string {
-  return new Intl.NumberFormat('en-NG', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
-
 function formatRelativeDate(dateString: string): string {
   const date = new Date(dateString)
   const now = new Date()
@@ -103,30 +84,6 @@ function formatRelativeDate(dateString: string): string {
     day: 'numeric',
     year: now.getFullYear() !== date.getFullYear() ? 'numeric' : undefined,
   })
-}
-
-function transactionIcon(tx: Transaction) {
-  const desc = (tx.description ?? '').toLowerCase()
-  if (desc.includes('wallet funding')) return Wallet
-  if (desc.includes('gift card')) return Gift
-  if (desc.includes('booking') || desc.includes('appointment')) return Calendar
-  if (tx.type === 'credit') return ArrowDownLeft
-  if (tx.type === 'debit') return ArrowUpRight
-  if (tx.type === 'refund') return RotateCcw
-  return CreditCard
-}
-
-function statusBadge(status: Transaction['status']) {
-  switch (status) {
-    case 'completed':
-      return { Icon: CheckCircle2, className: 'text-[#7B2D8E]' }
-    case 'pending':
-      return { Icon: Clock, className: 'text-derma-500' }
-    case 'failed':
-      return { Icon: XCircle, className: 'text-derma-500' }
-    case 'cancelled':
-      return { Icon: AlertCircle, className: 'text-gray-400' }
-  }
 }
 
 export default function TransactionsContent() {
@@ -230,30 +187,30 @@ export default function TransactionsContent() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-white overflow-x-clip">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 min-w-0">
+      <main className="min-h-screen overflow-x-clip bg-derma-50">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 min-w-0">
           {/* Breadcrumb */}
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-[#7B2D8E] transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-11 text-sm font-medium text-gray-600 hover:text-[#7B2D8E] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to dashboard
           </Link>
 
           {/* Header */}
-          <div className="mt-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div className="mt-2 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 tracking-tight">
                 Transactions
               </h1>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm text-gray-600">
                 Every wallet credit, debit, and refund on your Dermaspace account.
               </p>
             </div>
             <Link
               href="/dashboard/wallet"
-              className="inline-flex items-center justify-center gap-2 self-start sm:self-auto px-5 h-10 rounded-full bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#6B2278] transition-colors"
+              className="inline-flex items-center justify-center gap-2 self-start sm:self-auto px-5 h-11 rounded-full bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#6B2278] transition-colors"
             >
               <Plus className="w-4 h-4" />
               Top up wallet
@@ -264,35 +221,18 @@ export default function TransactionsContent() {
               individual rows. Hidden from screen readers if there's no
               data, since "₦0 in" carries no meaning in that case. */}
           {transactions.length > 0 && (
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-3.5 sm:p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Money in
-                </p>
-                <p className="mt-1.5 text-lg sm:text-2xl font-bold text-[#7B2D8E] truncate tabular-nums">
-                  +{formatCurrency(totalIn)}
-                </p>
-                <p className="mt-0.5 text-[11px] text-gray-500 truncate">
-                  {counts.credit + counts.refund} credit{counts.credit + counts.refund === 1 ? '' : 's'}
-                </p>
-              </div>
-              <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-3.5 sm:p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Spent
-                </p>
-                <p className="mt-1.5 text-lg sm:text-2xl font-bold text-gray-900 truncate tabular-nums">
-                  &minus;{formatCurrency(totalOut)}
-                </p>
-                <p className="mt-0.5 text-[11px] text-gray-500 truncate">
-                  {counts.debit} payment{counts.debit === 1 ? '' : 's'}
-                </p>
-              </div>
-            </div>
+            <MoneySummary
+              className="mt-6"
+              moneyIn={totalIn}
+              moneyOut={totalOut}
+              inNote={`${counts.credit + counts.refund} credit${counts.credit + counts.refund === 1 ? '' : 's'}`}
+              outNote={`${counts.debit} payment${counts.debit === 1 ? '' : 's'}`}
+            />
           )}
 
           {/* Filter pills */}
           <div className="mt-6 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scrollbar-hide">
-            <div className="inline-flex bg-gray-100 rounded-full p-1 gap-1">
+            <div className="inline-flex gap-2">
               {FILTERS.map(({ key, label }) => {
                 const active = filter === key
                 const count = counts[key]
@@ -301,20 +241,15 @@ export default function TransactionsContent() {
                     key={key}
                     type="button"
                     onClick={() => setFilter(key)}
-                    className={`inline-flex items-center gap-2 px-3.5 h-9 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                    aria-pressed={active}
+                    className={`inline-flex cursor-pointer items-center gap-2 px-4 h-11 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${
                       active
-                        ? 'bg-white text-[#7B2D8E] border border-[#7B2D8E]/20'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'bg-[#7B2D8E] text-white'
+                        : 'bg-white text-gray-700 hover:bg-derma-100'
                     }`}
                   >
                     {label}
-                    <span
-                      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold ${
-                        active
-                          ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
-                          : 'bg-gray-200 text-gray-600'
-                      }`}
-                    >
+                    <span className={`tabular-nums font-medium ${active ? 'text-white/85' : 'text-gray-500'}`}>
                       {count}
                     </span>
                   </button>
@@ -324,16 +259,16 @@ export default function TransactionsContent() {
           </div>
 
           {/* List */}
-          <div className="mt-6">
+          <div className="mt-4">
             {error ? (
-              <div className="rounded-2xl border border-derma-500 bg-derma-200/40 p-5 text-sm text-derma-950 font-semibold">
+              <div className="rounded-3xl bg-derma-100 p-5 text-sm text-derma-950 font-semibold">
                 We couldn&apos;t load your transactions. Refresh the page or
                 try again in a moment.
               </div>
             ) : filtered.length === 0 ? (
               <EmptyState filter={filter} />
             ) : (
-              <ul className="rounded-2xl border border-gray-100 bg-white divide-y divide-gray-100 overflow-hidden">
+              <ul className="rounded-3xl bg-white p-2 sm:p-3">
                 {filtered.map((tx) => (
                   <TransactionRow key={tx.id} tx={tx} />
                 ))}
@@ -368,10 +303,8 @@ function EmptyState({ filter }: { filter: FilterKey }) {
   }
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-8 sm:p-12 text-center">
-      <div className="w-14 h-14 rounded-2xl bg-[#7B2D8E]/10 text-[#7B2D8E] flex items-center justify-center mx-auto mb-4">
-        <Wallet className="w-7 h-7" />
-      </div>
+    <div className="rounded-3xl bg-white p-8 sm:p-12 text-center">
+      <BrandButterfly className="mx-auto mb-5 h-20 w-20 text-derma-200" />
       <h2 className="text-base sm:text-lg font-semibold text-gray-900">
         {copy[filter].title}
       </h2>
@@ -380,7 +313,7 @@ function EmptyState({ filter }: { filter: FilterKey }) {
       </p>
       <Link
         href="/dashboard/wallet"
-        className="mt-5 inline-flex items-center justify-center gap-2 px-5 h-10 rounded-full bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#6B2278] transition-colors"
+        className="mt-5 inline-flex items-center justify-center gap-2 px-5 h-11 rounded-full bg-[#7B2D8E] text-white text-sm font-semibold hover:bg-[#6B2278] transition-colors"
       >
         Top up your wallet
         <ArrowRight className="w-4 h-4" />
@@ -390,86 +323,27 @@ function EmptyState({ filter }: { filter: FilterKey }) {
 }
 
 function TransactionRow({ tx }: { tx: Transaction }) {
-  const Icon = transactionIcon(tx)
   // Deep link to the full detail page when the row has a reference.
   const reference = tx.payment_reference || tx.reference || null
-  const isIncoming = tx.type === 'credit' || tx.type === 'refund'
-  const sign = isIncoming ? '+' : '\u2212'
-  const tone = isIncoming ? 'text-[#7B2D8E]' : 'text-gray-900'
-  const iconTone = isIncoming
-    ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
-    : 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
-
-  const status = statusBadge(tx.status)
-  const StatusIcon = status?.Icon
-
-  const parsed = parseTransactionSummary(tx.description, tx.type, reference)
-  const description = parsed.title
-
-  const rowInner = (
-    <div className="flex items-start sm:items-center gap-2.5 sm:gap-4 min-w-0 max-w-full">
-        <div
-          className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 sm:mt-0 ${iconTone}`}
-        >
-          <Icon className="w-5 h-5" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2 sm:gap-3 min-w-0">
-            <p className="flex-1 min-w-0 text-[14px] sm:text-[14.5px] font-semibold text-gray-900 leading-snug break-words [overflow-wrap:anywhere]">
-              {description}
-            </p>
-            <p className={`text-[14px] sm:text-[14.5px] font-semibold tabular-nums whitespace-nowrap flex-shrink-0 ${tone}`}>
-              {sign}
-              {tx.formattedAmount ?? formatCurrency(tx.amount, tx.currency)}
-            </p>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-gray-500">
-            <span>{formatRelativeDate(tx.created_at)}</span>
-            <span aria-hidden="true">&middot;</span>
-            <span className="capitalize">
-              {tx.payment_method === 'paystack'
-                ? 'Card'
-                : tx.payment_method.replace('_', ' ')}
-            </span>
-            {parsed.referenceTag && (
-              <>
-                <span aria-hidden="true" className="hidden sm:inline">&middot;</span>
-                <span className="hidden sm:inline font-mono text-[11px] text-gray-400 truncate max-w-[170px]">
-                  {parsed.referenceTag}
-                </span>
-              </>
-            )}
-            {StatusIcon && status && (
-              <>
-                <span aria-hidden="true">&middot;</span>
-                <span className={`inline-flex items-center gap-1 ${status.className}`}>
-                  <StatusIcon className="w-3 h-3" />
-                  <span className="capitalize">{tx.status}</span>
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+  const row = (
+    <TransactionRowContent
+      transaction={tx}
+      date={formatRelativeDate(tx.created_at)}
+      showChevron={Boolean(reference)}
+    />
   )
 
-  if (reference) {
-    return (
-      <li>
-        <Link
-          href={`/dashboard/transactions/${encodeURIComponent(reference)}`}
-          className="block px-4 sm:px-5 py-4 hover:bg-gray-50/60 transition-colors"
-          aria-label={`View details for ${description}`}
-        >
-          {rowInner}
-        </Link>
-      </li>
-    )
-  }
+  if (!reference) return <li className="px-2 py-3.5 sm:px-3">{row}</li>
 
   return (
-    <li className="px-4 sm:px-5 py-4 hover:bg-gray-50/60 transition-colors">
-      {rowInner}
+    <li>
+      <Link
+        href={`/dashboard/transactions/${encodeURIComponent(reference)}`}
+        className="block rounded-2xl px-2 py-3.5 transition-colors hover:bg-derma-50 focus-visible:outline-2 focus-visible:outline-[#7B2D8E] sm:px-3"
+        aria-label={`View details for ${parseTransactionSummary(tx.description, tx.type, reference).title}`}
+      >
+        {row}
+      </Link>
     </li>
   )
 }
