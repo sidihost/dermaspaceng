@@ -260,3 +260,21 @@ describe('two open tabs sharing the cache', () => {
     assert.equal(JSON.parse(store.get(KEY)!).user.firstName, 'Ada')
   })
 })
+
+
+it('blocked localStorage property does not crash the page before cookie consent', () => {
+  const g = globalThis as Record<string, unknown>
+  const previous = g.window
+  g.window = Object.defineProperty({}, 'localStorage', {
+    get() { throw new Error('SecurityError: storage blocked') },
+  })
+  try {
+    assert.equal(readCachedUser(), null)
+    assert.doesNotThrow(() => clearLocalUserStorageOnly())
+    assert.doesNotThrow(() => clearCachedUser())
+    assert.doesNotThrow(() => writeCachedUser({ id: 'fake-user', firstName: 'Test' }))
+  } finally {
+    if (previous === undefined) delete g.window
+    else g.window = previous
+  }
+})

@@ -2,6 +2,9 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { useVisitorData } from '@fingerprint/react'
+import { useConsent } from '@/components/shared/consent-provider'
+import { CookieSettingsButton } from '@/components/shared/cookie-banner'
+import { FingerprintClientProvider } from '@/components/providers/fingerprint-client-provider'
 import {
   AlertCircle,
   Check,
@@ -124,9 +127,17 @@ function MissingConfiguration() {
 }
 
 export default function FingerprintVerification() {
+  const { consent } = useConsent()
+  if (!consent?.device) return (
+    <section className="mx-auto max-w-3xl px-6 py-24">
+      <h1 className="text-2xl font-semibold text-[#5A1D6A]">Device recognition is off</h1>
+      <p className="mt-3 text-sm text-gray-600">This optional check uses Fingerprint to recognise your browser. Enable Device recognition in Cookie settings to run it. Sign-in and bookings work without it.</p>
+      <CookieSettingsButton className="mt-5 min-h-11 rounded-full border border-[#7B2D8E] px-5 text-sm text-[#5A1D6A]" />
+    </section>
+  )
   if (!FINGERPRINT_CONFIG) return <MissingConfiguration />
 
-  return <FingerprintVerificationContent config={FINGERPRINT_CONFIG} />
+  return <FingerprintClientProvider><FingerprintVerificationContent config={FINGERPRINT_CONFIG} /></FingerprintClientProvider>
 }
 
 function FingerprintVerificationContent({ config }: { config: FingerprintConfig }) {

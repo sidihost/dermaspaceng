@@ -10,6 +10,9 @@ import {
   type PublicActivePlugin,
 } from '@/lib/plugins'
 
+import { useConsent } from './consent-provider'
+import { canActivatePlugin, NO_OPTIONAL_CONSENT } from '@/lib/cookie-consent'
+
 const EXCLUDED_PREFIXES = ['/admin', '/staff', '/blocked', '/maintenance', '/api']
 
 function isExcludedRoute(pathname: string | null): boolean {
@@ -22,6 +25,7 @@ function isExcludedRoute(pathname: string | null): boolean {
 function injectExternalScript(id: string, src: string): void {
   if (typeof document === 'undefined') return
   if (document.querySelector(`script[data-derma-plugin="${CSS.escape(id)}"]`)) return
+  if (Array.from(document.scripts).some(script => script.src === src)) return
   const script = document.createElement('script')
   script.src = src
   script.async = true
@@ -181,6 +185,7 @@ function activateScriptPlugin(plugin: PublicActivePlugin): void {
 }
 
 export default function PluginRuntime() {
+  const { consent } = useConsent()
   const pathname = usePathname()
   const excluded = isExcludedRoute(pathname)
   const [plugins, setPlugins] = useState<PublicActivePlugin[]>([])
@@ -209,11 +214,12 @@ export default function PluginRuntime() {
   useEffect(() => {
     if (excluded || plugins.length === 0) return
     for (const plugin of plugins) {
+      if (!canActivatePlugin(plugin.slug, plugin.kind, consent || NO_OPTIONAL_CONSENT)) continue
       if (injectedSlugsRef.current.has(plugin.slug)) continue
       injectedSlugsRef.current.add(plugin.slug)
       activateScriptPlugin(plugin)
     }
-  }, [excluded, plugins])
+  }, [excluded, plugins, consent])
 
   if (excluded || plugins.length === 0) return null
 

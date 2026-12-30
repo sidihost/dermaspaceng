@@ -37,6 +37,7 @@ export async function POST(request: Request) {
     if (!emailLimit.ok || !ipLimit.ok) {
       const msg = 'Too many code requests. Please wait a few minutes and try again.'
       void recordSignupJourneyEvent({
+        request,
         attemptId,
         email: normalizedEmail,
         step: 'verify_email',
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
         await storeOtp(normalizedEmail, otp)
         await sendSignupOtpEmail(normalizedEmail, user.first_name, otp)
         void recordSignupJourneyEvent({
+          request,
           attemptId,
           email: normalizedEmail,
           step: 'verify_email',
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
         console.error('resend OTP send failed:', sendErr)
         const msg = 'We could not send the code right now. Please try again.'
         void recordSignupJourneyEvent({
+          request,
           attemptId,
           email: normalizedEmail,
           step: 'verify_email',

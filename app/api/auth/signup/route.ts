@@ -25,6 +25,7 @@ export async function POST(request: Request) {
 
   const logSignupError = (errorCode: string, errorMessage: string, httpStatus: number) => {
     void recordSignupJourneyEvent({
+      request,
       attemptId,
       email: emailForLog,
       fullName: fullNameForLog,
@@ -284,6 +285,7 @@ export async function POST(request: Request) {
       otpSentOk = false
       console.error('signup OTP send failed:', otpErr)
       void recordSignupJourneyEvent({
+        request,
         attemptId,
         userId: user.id,
         email: emailForLog,
@@ -299,6 +301,7 @@ export async function POST(request: Request) {
 
     if (otpSentOk) {
       void recordSignupJourneyEvent({
+        request,
         attemptId,
         userId: user.id,
         email: emailForLog,
