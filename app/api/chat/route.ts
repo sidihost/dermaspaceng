@@ -52,6 +52,7 @@ import { MEMBERSHIP_PLANS, formatNgn, formatGlowPoints } from '@/lib/membership-
 import { getChatMemberships } from '@/lib/chat-memberships'
 import {
   WEBSITE_FACTS,
+  livePackageFacts,
   formatServicesCatalogForAI,
   searchMergedCatalogForAI,
 } from '@/lib/derma-knowledge'
@@ -446,7 +447,7 @@ const tools = {
     execute: async () => {
       return {
         success: true,
-        packages: WEBSITE_FACTS.packages.map((p) => ({
+        packages: (livePackageFacts(await getMergedCatalog())).map((p) => ({
           name: `${p.name} (${p.type})`,
           type: p.type,
           duration: p.duration,
@@ -578,7 +579,7 @@ const tools = {
       if (topic === 'packages') {
         return {
           ...base,
-          packages: WEBSITE_FACTS.packages.map((p) => ({
+          packages: (livePackageFacts(await getMergedCatalog())).map((p) => ({
             ...p,
             price: formatNgn(p.priceNaira),
           })),
@@ -596,7 +597,7 @@ const tools = {
         mission: WEBSITE_FACTS.mission,
         founders: WEBSITE_FACTS.founders,
         coreAreas: WEBSITE_FACTS.coreAreas,
-        packages: WEBSITE_FACTS.packages.map((p) => ({
+        packages: (livePackageFacts(await getMergedCatalog())).map((p) => ({
           ...p,
           price: formatNgn(p.priceNaira),
         })),

@@ -1,5 +1,9 @@
 'use client'
 
+import { useLiveTreatments } from '@/components/previews/use-live-treatments'
+import { SERVICES_CATALOG } from '@/lib/services-catalog'
+import { findTreatment, packageDisplayPrice } from '@/lib/catalog-display-prices'
+
 import Link from 'next/link'
 import { ArrowRight, Clock, User, Flower2 } from 'lucide-react'
 import SectionHeader from '@/components/shared/section-header'
@@ -14,13 +18,11 @@ import {
   PackagePriceCompare,
 } from '@/components/packages/package-flyer-elements'
 
-const packages = [
+const packageCopy = [
   {
     name: 'Bronze Experience',
     type: 'Single',
-    originalPrice: 96000,
-    price: 90000,
-    duration: '2 Hours',
+    catalogId: 'bronze-experience-single',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Deep Cleansing Facial',
@@ -31,9 +33,7 @@ const packages = [
   {
     name: 'Silver Experience',
     type: 'Single',
-    originalPrice: 126000,
-    price: 120000,
-    duration: '2 Hours 50 Mins',
+    catalogId: 'silver-experience-single',
     // Silver is a "pick one" between the massage OR the body scrub — not
     // both. Explicit OR wording matches the official marketing card.
     features: [
@@ -47,9 +47,7 @@ const packages = [
   {
     name: 'Gold Experience',
     type: 'Single',
-    originalPrice: 176000,
-    price: 160000,
-    duration: '3 Hours 30 Mins',
+    catalogId: 'gold-experience-single',
     features: [
       '1 Hour Deep Tissue Massage/Swedish Massage',
       'Detox Body Scrub (Salt/Sugar) + Steam',
@@ -62,6 +60,12 @@ const packages = [
 ]
 
 export default function PackagesSection() {
+  const { catalog = SERVICES_CATALOG } = useLiveTreatments()
+  const packages = packageCopy.flatMap((pkg) => {
+    const treatment = findTreatment(catalog, 'experience-packages', pkg.catalogId)
+    return treatment ? [{ ...pkg, ...packageDisplayPrice(treatment) }] : []
+  })
+
   const { formatPrice } = useGeo()
 
   return (

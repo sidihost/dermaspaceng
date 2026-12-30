@@ -27,12 +27,9 @@
 //
 // Schema
 // ------
-// We deliberately keep this catalog plain TypeScript instead of moving
-// it into Postgres — the data is small, changes rarely, and ships with
-// the deploy so we never serve stale prices on a cache miss. When the
-// catalog grows (per-branch pricing, dynamic availability), promote it
-// to a `services` table and re-export the same shape from a
-// Postgres-backed loader.
+// This file is the reviewed seed/fallback price list. Production reads merge
+// service_treatments_ext / service_categories_ext over it, so admin edits win.
+// scripts/seed-service-prices.ts safely loads all 114 treatments after approval.
 //
 // Pricing source
 // --------------
@@ -898,7 +895,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Permanent Reduction, Safely Delivered",
     description:
       "FDA-cleared diode and Nd:YAG laser hair removal for women and men. Female pricing shown — male pricing available at the spa.",
-    image: "/images/laser/dermaspace-leg.webp",
+    image: "/images/laser/areas/leg.webp",
     treatments: [
       {
         id: "laser-chin-cheeks",
@@ -1089,7 +1086,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Bigger Areas, Bigger Savings",
     description:
       "Pre-bundled laser hair removal packages covering multiple areas in one session at a discounted rate.",
-    image: "/images/laser/dermaspace-areas.webp",
+    image: "/images/laser/dermaspace-therapist.webp",
     treatments: [
       {
         id: "laser-full-body",
