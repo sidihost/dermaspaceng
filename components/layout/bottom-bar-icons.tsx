@@ -2,8 +2,9 @@
  * Icons for the phone bottom bar, drawn as one set on a 24 x 24 grid.
  *
  * Every tab has two drawings: a 1.75 outline when it is not selected and a
- * solid shape when it is. Details in the solid shapes (door, tick, petal gaps)
- * are real holes, so the bar shows through whatever colour sits behind them.
+ * solid shape when it is. Details in the solid shapes (door, tick, petal and
+ * wing gaps) are real holes, so the bar shows through whatever colour sits
+ * behind them.
  */
 interface BarIconProps {
   active?: boolean
@@ -83,16 +84,21 @@ export function BookBarIcon({ active }: BarIconProps) {
   )
 }
 
+/** The Dermaspace butterfly with its wings open, for signing in. */
 export function AccountBarIcon({ active }: BarIconProps) {
   return active ? (
     <svg {...solid}>
-      <circle cx="12" cy="7.7" r="4.7" />
-      <path d="M12 13.7c4.6 0 7.9 2.7 8.4 6.2.1.7-.4 1.2-1.1 1.2H4.7c-.7 0-1.2-.5-1.1-1.2.5-3.5 3.8-6.2 8.4-6.2Z" />
+      <path d="M11.3 12.7C11.2 8.2 7.9 4 3.5 3.6 1.9 3.5.9 4.7 1 6.3c.4 4.6 3.6 7.8 7.7 7.7 1.2 0 2.1-.5 2.6-1.3Z" />
+      <path d="M12.7 12.7C12.8 8.2 16.1 4 20.5 3.6 22.1 3.5 23.1 4.7 23 6.3c-.4 4.6-3.6 7.8-7.7 7.7-1.2 0-2.1-.5-2.6-1.3Z" />
+      <path d="M11.3 14.3c-.7.6-1.5.9-2.5 1-2.9.2-4.6 1.7-4.4 3.7.3 2.4 3 3.3 4.9 1.8 1.5-1.2 2.1-3.5 2-6.5Z" />
+      <path d="M12.7 14.3c.7.6 1.5.9 2.5 1 2.9.2 4.6 1.7 4.4 3.7-.3 2.4-3 3.3-4.9 1.8-1.5-1.2-2.1-3.5-2-6.5Z" />
     </svg>
   ) : (
     <svg {...outline}>
-      <circle cx="12" cy="7.75" r="3.9" />
-      <path d="M12 14.5c4 0 6.9 2.2 7.5 5.1.1.4-.2.65-.6.65H5.1c-.4 0-.7-.25-.6-.65.6-2.9 3.5-5.1 7.5-5.1Z" />
+      <path d="M12 12.2C11.5 8.2 8.3 5 4.2 4.6 2.8 4.5 1.9 5.4 2 6.8c.3 4 3 6.7 6.9 6.7" />
+      <path d="M12 12.2C12.5 8.2 15.7 5 19.8 4.6 21.2 4.5 22.1 5.4 22 6.8c-.3 4-3 6.7-6.9 6.7" />
+      <path d="M8.9 13.5c-2.5.1-4.1 1.6-3.9 3.7.3 2.4 2.8 3.5 4.7 2.1C11.3 18.1 12 15.6 12 12.2" />
+      <path d="M15.1 13.5c2.5.1 4.1 1.6 3.9 3.7-.3 2.4-2.8 3.5-4.7 2.1C12.7 18.1 12 15.6 12 12.2" />
     </svg>
   )
 }
