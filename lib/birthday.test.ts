@@ -8,6 +8,7 @@ import {
   formatNairaCompact,
   getBirthdaySeenKey,
   getIntroSlideCopy,
+  hasRecapHistory,
   isBirthdayOnCalendarDate,
   isBirthdayTodayLagos,
   type RecapPayload,
