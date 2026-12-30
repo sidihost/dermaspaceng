@@ -9,9 +9,8 @@ import { naira } from '@/components/previews/preview-data'
 import { useLiveTreatments } from '@/components/previews/use-live-treatments'
 import { SERVICES_CATALOG } from '@/lib/services-catalog'
 import PersonalizedHero from './personalized-hero'
-import RecommendedForYou from './recommended-for-you'
+import { canPickFor, PicksForYou } from '@/components/recommendations/picks-for-you'
 import QuickRebook from './quick-rebook'
-import SkinCareTips from './skin-care-tips'
 import ServiceCTA from './service-cta'
 // Semantic search bar — sits right under the hero so visitors who
 // browse by concern (not by category name) have a clear entry point
@@ -99,7 +98,6 @@ export default function ServicesPageContent() {
     recentBookings,
     recentServices,
     lastVisitDate,
-    skinTips,
     getGreetingMessage,
     getPersonalizedSubtitle,
   } = useUserPersonalization()
@@ -151,14 +149,8 @@ export default function ServicesPageContent() {
       <SemanticServiceSearch />
 
       {/* Recommended For You Section - Only for logged-in users with preferences */}
-      {isLoggedIn && !isLoading && preferences && (
-        <RecommendedForYou
-          skinType={preferences.skinType}
-          concerns={preferences.concerns}
-          preferredServices={preferences.preferredServices}
-          tips={skinTips}
-          pageType="services"
-        />
+      {isLoggedIn && !isLoading && preferences && canPickFor(preferences) && (
+        <PicksForYou preferences={preferences} />
       )}
 
       {/* Quick Rebook Section - Only for logged-in users with booking history */}
@@ -212,7 +204,7 @@ export default function ServicesPageContent() {
                       className={`object-cover ${category.imagePosition} transition-transform duration-700 motion-safe:group-hover:scale-[1.03]`}
                     />
                     {favourite && (
-                      <span className="absolute left-3 top-3 rounded-full bg-[#7B2D8E] px-3 py-1 text-xs font-semibold text-white">
+                      <span className={`absolute left-3 top-3 rounded-full bg-[#7B2D8E] px-3 py-1 text-xs font-semibold text-white ${flip ? "" : "md:left-14"}`}>
                         Your favourite
                       </span>
                     )}
@@ -273,11 +265,6 @@ export default function ServicesPageContent() {
           </div>
         </div>
       </section>
-
-      {/* Skin Care Tips Section - Only for logged-in users */}
-      {isLoggedIn && !isLoading && skinTips.length > 0 && (
-        <SkinCareTips skinType={preferences?.skinType} tips={skinTips} pageType="services" />
-      )}
 
       {/* CTA Section */}
       <ServiceCTA />

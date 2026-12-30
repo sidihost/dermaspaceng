@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies, headers } from 'next/headers'
 import { randomBytes, randomUUID } from 'crypto'
 import { sql } from '@/lib/db'
+import { canonicalAnswers } from '@/lib/customer-preferences'
 import {
   sendConsultationConfirmation,
   sendPasswordResetEmail,
@@ -1700,13 +1701,18 @@ const tools = {
         }
         const userId = sessions[0].user_id
 
+        // Saved in the preferences page's own words, so an "acne" said in
+        // chat shows as ticked there and reaches everything that matches on it.
+        const savedConcerns = concerns ? canonicalAnswers(concerns) : null
+        const savedServices = preferredServices ? canonicalAnswers(preferredServices) : null
+
         // `concerns` and `preferred_services` are text arrays, saved the same
         // way as /api/user/preferences does.
         await sql`
           INSERT INTO user_preferences (
             id, user_id, skin_type, concerns, preferred_services, preferred_location, notifications
           ) VALUES (
-            ${randomUUID()}, ${userId}, ${skinType ?? null}, ${concerns ?? null}, ${preferredServices ?? null}, ${preferredLocation ?? null}, true
+            ${randomUUID()}, ${userId}, ${skinType ?? null}, ${savedConcerns}, ${savedServices}, ${preferredLocation ?? null}, true
           )
           ON CONFLICT (user_id) DO UPDATE SET
             skin_type = COALESCE(EXCLUDED.skin_type, user_preferences.skin_type),
@@ -1728,7 +1734,7 @@ const tools = {
           message: changed.length
             ? `Updated your ${changed.join('; ')}.`
             : 'Preferences saved.',
-          link: '/dashboard/settings',
+          link: '/dashboard/preferences',
         }
       } catch (error) {
         console.error('updatePreferences error:', error)

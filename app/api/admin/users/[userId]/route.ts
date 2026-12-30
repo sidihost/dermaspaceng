@@ -310,7 +310,7 @@ export async function GET(
         SELECT COUNT(*)::int AS count FROM user_favorites WHERE user_id = ${userId}
       `, [{ count: 0 }]),
       safe(() => sql`
-        SELECT skin_type, skin_concerns, allergies
+        SELECT skin_type, concerns, skin_concerns, preferred_services, preferred_location, allergies
         FROM user_preferences
         WHERE user_id = ${userId}
         LIMIT 1
@@ -491,9 +491,17 @@ export async function GET(
       preferences: prefRow
         ? {
             skinType: (prefRow.skin_type as string) ?? null,
-            concerns: Array.isArray(prefRow.skin_concerns)
-              ? (prefRow.skin_concerns as string[])
+            // Customers' answers live in `concerns`; `skin_concerns` is the
+            // older column and only fills in when there is nothing newer.
+            concerns: Array.isArray(prefRow.concerns)
+              ? (prefRow.concerns as string[])
+              : Array.isArray(prefRow.skin_concerns)
+                ? (prefRow.skin_concerns as string[])
+                : [],
+            preferredServices: Array.isArray(prefRow.preferred_services)
+              ? (prefRow.preferred_services as string[])
               : [],
+            preferredLocation: (prefRow.preferred_location as string) || null,
             allergies: Array.isArray(prefRow.allergies)
               ? (prefRow.allergies as string[])
               : [],

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { getPersonalizedTips, getPersonalizedLaserTips, type SkinTip } from '@/lib/skin-tips'
+import { toCustomerPreferences } from '@/lib/customer-preferences'
 import { useAuth } from '@/hooks/use-auth'
 
 interface User {
@@ -107,25 +107,11 @@ export function useUserPersonalization() {
     : null
   const preferences: Preferences | null = authPreferences
     ? {
-        skinType: authPreferences.skinType ?? '',
-        concerns: Array.isArray(authPreferences.concerns) ? authPreferences.concerns : [],
-        preferredServices: Array.isArray(authPreferences.preferredServices)
-          ? authPreferences.preferredServices
-          : [],
-        preferredLocation: authPreferences.preferredLocation ?? '',
+        ...toCustomerPreferences(authPreferences),
         notifications: authPreferences.notifications !== false,
       }
     : null
   const recentBookings = bookingData?.bookings || []
-
-  // Get personalized tips based on user preferences
-  const skinTips: SkinTip[] = preferences 
-    ? getPersonalizedTips(preferences.skinType, preferences.concerns)
-    : []
-
-  const laserTips: SkinTip[] = preferences
-    ? getPersonalizedLaserTips(preferences.concerns)
-    : []
 
   // Get unique recently booked services for quick rebook
   const recentServices = recentBookings
@@ -169,11 +155,9 @@ export function useUserPersonalization() {
     recentBookings,
     recentServices,
     lastVisitDate,
-    skinTips,
-    laserTips,
     getGreetingMessage,
     getPersonalizedSubtitle
   }
 }
 
-export type { User, Preferences, Booking, BookingService, SkinTip }
+export type { User, Preferences, Booking, BookingService }
