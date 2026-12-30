@@ -19,6 +19,7 @@ import { syncBrowserPushSubscription } from '@/lib/browser-push'
 import { BrowserPushSettings } from './browser-push-settings'
 import {
   Bell,
+  BellRing,
   Camera,
   Mic,
   MapPin,
@@ -402,6 +403,7 @@ export function PermissionsPanel({
                         onClick={() => void onRequest(r)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7B2D8E] text-white text-[11.5px] font-semibold hover:bg-[#5A1D6A] transition-colors disabled:opacity-60"
                       >
+                        {r.id === 'notifications' && <BellRing className="size-3.5 shrink-0" aria-hidden="true" />}
                         {isPending ? 'Requesting…' : 'Allow'}
                       </button>
                     ) : state === 'denied' ? (
