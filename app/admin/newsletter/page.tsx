@@ -19,6 +19,7 @@
  *      Composer offers Save Draft / Send Test / Send to All.
  */
 
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import useSWR, { mutate as globalMutate } from 'swr'
 import {
@@ -1331,13 +1332,17 @@ function CampaignPreview({
         />
         {ctaLabel && ctaUrl && (
           <div className="mt-4">
-            <span className="inline-block px-4 py-2 bg-[#7B2D8E] text-white text-[13px] font-semibold rounded-lg">
-              {ctaLabel}
+            <span className="inline-flex max-w-full rounded-[28px] border border-[#CDB0D9] p-[3px]">
+              <span className="inline-flex min-w-0 items-center justify-center gap-2 rounded-[26px] bg-[#7B2D8E] px-6 py-2.5 text-center text-[13px] font-semibold text-white">
+                <BrandButterfly className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 break-words">{ctaLabel}</span>
+              </span>
             </span>
           </div>
         )}
       </div>
-      <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-100 text-[10.5px] text-gray-500 leading-relaxed">
+      <div className="px-4 py-3 bg-[#F7F1FA] text-center text-[10.5px] text-[#4A4150] leading-relaxed">
+        <BrandButterfly className="mx-auto mb-1 h-5 w-5 text-[#7B2D8E]" />
         <p>
           Victoria Island · 237b Muri Okunola St, Lagos
           <br />
