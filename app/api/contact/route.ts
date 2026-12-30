@@ -1,3 +1,4 @@
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { sendFormConfirmation } from '@/lib/email'
@@ -95,6 +96,15 @@ export async function POST(request: Request) {
         VALUES (${name}, ${email}, ${phone || null}, ${subject || null}, ${message})
       `
     }
+
+    await notifyAdminAlert({
+      category: 'complaintAlerts',
+      customerName: name, customerEmail: email,
+      title: 'New contact message',
+      message: `${name}: ${subject || 'General inquiry'}`,
+      referenceType: 'contact',
+      actionUrl: '/admin/complaints',
+    })
 
     // Send confirmation email to user
     const firstName = name.split(' ')[0]

@@ -16,7 +16,7 @@ async function dermaTools({
   booking = null as Record<string, unknown> | null,
 } = {}) {
   let tools: Record<string, any> = {}
-  const calls = { queries: [] as Array<{ text: string; values: unknown[] }>, cancelled: [] as any[], funded: [] as any[], mails: [] as any[] }
+  const calls = { queries: [] as Array<{ text: string; values: unknown[] }>, cancelled: [] as any[], funded: [] as any[], mails: [] as any[], alerts: [] as any[] }
   const sql = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join('?').replace(/\s+/g, ' ')
     calls.queries.push({ text, values })
@@ -37,12 +37,13 @@ async function dermaTools({
       headers: async () => new Headers(),
     },
     '@/lib/db': { sql },
+    '@/lib/admin-alerts': { notifyAdminAlert: async (alert: any) => { calls.alerts.push(alert) } },
     '@/lib/email': {
       sendPasswordResetEmail: async (to: string) => { calls.mails.push(to); return true },
       sendTicketConfirmation: async () => true, sendSignupOtpEmail: async () => true, sendConsultationConfirmation: async () => true,
     },
     '@/lib/signup-otp': {}, '@/lib/vector': {}, '@/lib/live-chat': {}, '@/lib/membership-plans': {},
-    '@/lib/chat-memberships': {}, '@/lib/derma-knowledge': {}, '@/lib/services-catalog-db': {}, '@/lib/consultation-ai': {},
+    '@/lib/chat-memberships': {}, '@/lib/derma-knowledge': {}, '@/lib/services-catalog-db': {}, '@/lib/consultation-ai': { generateConsultationAnalysis: async () => null },
     '@/lib/notifications': { getUserNotifications: async () => [], notifyUser: async () => {} },
     '@/lib/redis': { invalidateUserMe: async () => {}, rateLimit: async () => ({ ok: true }) },
     '@/lib/profile-history': { logProfileChanges: async () => {} },
@@ -161,4 +162,26 @@ test('visitors keep the open tools and never get the account ones', async () => 
   const { tools } = await dermaTools({ signedIn: false })
   for (const open of ['showLocationsMap', 'getServices', 'sendPasswordResetEmail', 'joinBookingWaitlist']) assert.ok(tools[open], open)
   for (const account of ['getBookings', 'getWalletBalance', 'cancelBooking', 'updateProfile', 'bookConsultation']) assert.equal(tools[account], undefined, account)
+})
+
+
+test('chat support, callback and consultation creations each notify the matching team alert once', async () => {
+  const { calls, run } = await dermaTools()
+  assert.equal((await run('createSupportTicket', {
+    category: 'other', subject: 'Fixture support',
+    message: 'This is a synthetic support ticket for the automated test.',
+  })).success, true)
+  assert.equal(calls.alerts.length, 1)
+  assert.equal(calls.alerts[0].category, 'complaintAlerts')
+  assert.equal((await run('requestCallback', { reason: 'Fixture callback' })).success, true)
+  assert.equal(calls.alerts.length, 2)
+  assert.equal(calls.alerts[1].category, 'complaintAlerts')
+  // A Wednesday safely in the future satisfies the real consultation calendar.
+  assert.equal((await run('bookConsultation', {
+    firstName: 'Fixture', lastName: 'Client', email: 'fixture@example.invalid',
+    phone: '00000000000', location: 'Ikoyi', appointmentDate: '2030-01-02', appointmentTime: '10:00',
+  })).success, true)
+  assert.equal(calls.alerts.length, 3)
+  assert.equal(calls.alerts[2].category, 'consultationAlerts')
+  assert.ok(calls.queries.some(q => /INSERT INTO consultations/.test(q.text)))
 })

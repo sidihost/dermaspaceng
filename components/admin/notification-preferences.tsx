@@ -51,13 +51,13 @@ export function AdminNotificationPreferences() {
       {saved ? (
         <>
           <PreferenceGroup title="Team email" description="These choices apply to every admin and save as you make them.">
-            <PreferenceRow title="Email notifications" description="Deliver admin alerts to your inbox" {...row('emailNotifications')} />
+            <PreferenceRow title="Email notifications" description="Send enabled alert types to the team's notification mailbox. Bell and browser alerts stay on." {...row('emailNotifications')} />
           </PreferenceGroup>
-          <PreferenceGroup title="Alert types">
+          <PreferenceGroup title="Alert types" description="Shared by admins and staff. Choose which new-item alerts the team receives. Replies, live chat and security messages stay on.">
             <PreferenceRow title="New user registrations" description="When someone signs up" {...row('newUserAlerts')} />
-            <PreferenceRow title="New complaints" description="When a complaint is submitted" {...row('complaintAlerts')} />
-            <PreferenceRow title="Gift card requests" description="When someone redeems or requests a gift card" {...row('giftCardAlerts')} />
-            <PreferenceRow title="Consultation bookings" description="When a new consultation is booked" {...row('consultationAlerts')} />
+            <PreferenceRow title="New complaints" description="New support tickets, contact messages and callback requests" {...row('complaintAlerts')} />
+            <PreferenceRow title="Gift card requests" description="New gift card requests and paid orders; not redemptions" {...row('giftCardAlerts')} />
+            <PreferenceRow title="Consultation bookings" description="When a new consultation is requested, online or through chat" {...row('consultationAlerts')} />
           </PreferenceGroup>
         </>
       ) : (

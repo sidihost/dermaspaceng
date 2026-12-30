@@ -1,3 +1,5 @@
+import { notifyAdminAlert } from './admin-alerts'
+import { readAdminNotificationPreferences, adminAlertEmailAllowed } from './admin-alert-preferences'
 import QRCode from 'qrcode'
 import { sendTransactionalEmail, type EmailAttachment } from './email-transport'
 import { buildGiftCardVerificationUrl } from './gift-card-code-helpers'
@@ -1357,12 +1359,25 @@ export function buildGiftCardRequestToAdminEmailHtml(data: GiftCardRequestToAdmi
 }
 
 export async function sendGiftCardRequestToAdmin(data: GiftCardRequestToAdminEmailData): Promise<boolean> {
-  return sendEmail({
-    to: 'admin@dermaspaceng.com',
-    subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${data.senderName || 'Not provided'}`,
-    sender: 'team',
-    html: buildGiftCardRequestToAdminEmailHtml(data),
+  let emailSent = true
+  await notifyAdminAlert({
+    category: 'giftCardAlerts',
+    title: data.isPaid ? 'Paid gift card order' : 'New gift card request',
+    message: `${data.senderName || 'A customer'} requested a gift card for N${data.amount.toLocaleString()}.`,
+    referenceType: 'gift_card',
+    actionUrl: '/admin/gift-cards',
+    sendEmail: async () => {
+      emailSent = false
+      emailSent = await sendEmail({
+        to: 'admin@dermaspaceng.com',
+        subject: `${data.isPaid ? 'Paid Gift Card Order' : 'New Gift Card Request'} - N${data.amount.toLocaleString()} - ${data.senderName || 'Not provided'}`,
+        sender: 'team',
+        html: buildGiftCardRequestToAdminEmailHtml(data),
+      })
+    },
   })
+  // A suppressed alert is intentional, not a failed customer transaction.
+  return emailSent
 }
 
 // Gift card confirmation to user
@@ -2265,16 +2280,26 @@ export async function sendStatusUpdateNotification(data: {
 // Admin notification for new requests
 export async function sendAdminNewRequestNotification(data: {
   adminEmail: string
-  requestType: 'gift_card' | 'complaint' | 'consultation' | 'survey'
+  requestType: 'gift_card' | 'complaint' | 'consultation' | 'survey' | 'registration'
   customerName: string
   customerEmail: string
   details: string
+  actionUrl?: string
 }): Promise<boolean> {
+  const category = {
+    gift_card: 'giftCardAlerts', complaint: 'complaintAlerts',
+    consultation: 'consultationAlerts', registration: 'newUserAlerts',
+  } as const
+  if (data.requestType !== 'survey') {
+    const prefs = await readAdminNotificationPreferences()
+    if (!adminAlertEmailAllowed(prefs, category[data.requestType])) return true
+  }
   const typeLabels = {
     gift_card: 'Gift Card Request',
-    complaint: 'New Complaint',
+    complaint: 'Complaint',
     consultation: 'Consultation Request',
-    survey: 'Survey Response'
+    survey: 'Survey Response',
+    registration: 'User Registration',
   }
   
   const content = `
@@ -2290,21 +2315,21 @@ export async function sendAdminNewRequestNotification(data: {
           <table role="presentation" cellspacing="0" cellpadding="0">
             <tr>
               <td style="padding: 4px 0; font-size: 14px; color: #666; width: 80px;">Name:</td>
-              <td style="padding: 4px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${data.customerName}</td>
+              <td style="padding: 4px 0; font-size: 14px; color: #1a1a1a; font-weight: 500;">${escapeHtml(data.customerName)}</td>
             </tr>
             <tr>
               <td style="padding: 4px 0; font-size: 14px; color: #666;">Email:</td>
-              <td style="padding: 4px 0; font-size: 14px; color: #1a1a1a;">${data.customerEmail}</td>
+              <td style="padding: 4px 0; font-size: 14px; color: #1a1a1a;">${escapeHtml(data.customerEmail)}</td>
             </tr>
           </table>
           <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #e5e7eb;">
-            <p style="margin: 0; font-size: 14px; color: #4a4a4a;">${data.details}</p>
+            <p style="margin: 0; font-size: 14px; color: #4a4a4a;">${escapeHtml(data.details)}</p>
           </div>
         </td>
       </tr>
     </table>
     
-    ${renderEmailButton(`${PUBLIC_ORIGIN}/admin/${data.requestType === 'gift_card' ? 'gift-cards' : data.requestType === 'complaint' ? 'complaints' : data.requestType + 's'}`, 'View in Admin Dashboard', PUBLIC_ORIGIN)}
+    ${renderEmailButton(`${PUBLIC_ORIGIN}${data.actionUrl?.startsWith('/admin/') ? data.actionUrl : '/admin/' + (data.requestType === 'gift_card' ? 'gift-cards' : data.requestType === 'complaint' ? 'complaints' : data.requestType === 'registration' ? 'users' : data.requestType + 's')}`, 'View in Admin Dashboard', PUBLIC_ORIGIN)}
   `
   
   return sendEmail({

@@ -247,6 +247,7 @@ test('the push switch shows off when either table is off, and a half-saved chang
 test('changing an admin switch keeps the other switches and the saved email identity', async () => {
   const writes: any[] = []
   const route = load('app/api/admin/preferences/route.ts', {
+    '@/lib/admin-alert-preferences': load('lib/admin-alert-preferences.ts', { './db': { sql: async () => [] } }),
     'next/server': { NextResponse },
     '@/lib/auth': { requireAdmin: async () => ({ id: 'admin' }) },
     '@/lib/db': { sql: async (parts: string[], ...values: any[]) => {

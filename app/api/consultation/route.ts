@@ -1,3 +1,4 @@
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { sendConsultationConfirmation } from '@/lib/email'
@@ -136,6 +137,15 @@ export async function POST(request: Request) {
         ${aiAnalysis ? new Date().toISOString() : null}
       )
     `
+
+    await notifyAdminAlert({
+      category: 'consultationAlerts',
+      customerName: `${firstName} ${lastName}`, customerEmail: email,
+      title: 'New consultation request',
+      message: `${firstName} ${lastName} requested ${appointmentDate} at ${time}.`,
+      referenceType: 'consultation', referenceId: id,
+      actionUrl: `/admin/consultations/${id}`,
+    })
 
     // Send confirmation email with dashboard CTA for registered users or
     // private tracking link for anonymous visitors.

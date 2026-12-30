@@ -1,10 +1,10 @@
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { timingSafeEqualStrings } from '@/lib/server-secrets'
 import {
   sendTicketConfirmation,
   sendCustomerReplyAlert,
-  sendAdminNewRequestNotification,
 } from '@/lib/email'
 
 // ============================================================================
@@ -400,7 +400,7 @@ export async function POST(request: NextRequest) {
   const cleanedSubject = parsed.subject.replace(TICKET_CODE_REGEX, '').replace(/^\s*(re|fwd|fw):\s*/i, '').trim() || '(no subject)'
 
   try {
-    await sql`
+    const inserted = await sql`
       INSERT INTO support_tickets (
         ticket_id, user_id, email, name, category, subject, message,
         priority, source, external_message_id
@@ -417,7 +417,11 @@ export async function POST(request: NextRequest) {
         ${parsed.messageId}
       )
       ON CONFLICT (external_message_id) DO NOTHING
+      RETURNING ticket_id
     `
+    if (inserted.length === 0) {
+      return NextResponse.json({ ok: true, deduped: true })
+    }
   } catch (err) {
     console.error('inbound: ticket insert failed:', err)
     return NextResponse.json(
@@ -442,14 +446,12 @@ export async function POST(request: NextRequest) {
 
   // Ping the admin inbox so staff see the ticket the moment it lands.
   try {
-    const adminRecipients =
-      process.env.ADMIN_NOTIFICATIONS_EMAIL || 'hello@dermaspaceng.com'
-    await sendAdminNewRequestNotification({
-      adminEmail: adminRecipients,
-      requestType: 'complaint',
-      customerName: full,
-      customerEmail: parsed.fromEmail,
+    await notifyAdminAlert({
+      category: 'complaintAlerts', title: 'New email support ticket',
+      customerName: full, customerEmail: parsed.fromEmail,
       details: `From inbound email • Ticket ${ticketId}\nSubject: ${cleanedSubject}\n\n${messageBody.slice(0, 1500)}${messageBody.length > 1500 ? '…' : ''}`,
+      message: `${full}: ${cleanedSubject}`,
+      referenceType: 'ticket', referenceId: ticketId, actionUrl: '/admin/complaints',
     })
   } catch (err) {
     console.error('inbound: admin notification failed:', err)

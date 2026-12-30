@@ -1,3 +1,4 @@
+import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { streamText, tool, stepCountIs, type ModelMessage } from 'ai'
 import { z } from 'zod'
 import { NextRequest, NextResponse } from 'next/server'
@@ -1009,6 +1010,14 @@ const tools = {
           )
         `
 
+        await notifyAdminAlert({
+          category: 'consultationAlerts', title: 'New consultation request',
+          customerName: `${firstName} ${lastName}`, customerEmail: email,
+          message: `${firstName} ${lastName} requested ${appointmentDate} at ${appointmentTime}.`,
+          referenceType: 'consultation', referenceId: id,
+          actionUrl: `/admin/consultations/${id}`,
+        })
+
         const formattedDate = new Date(`${appointmentDate}T00:00:00.000Z`).toLocaleDateString('en-US', {
           weekday: 'long',
           year: 'numeric',
@@ -1141,6 +1150,13 @@ const tools = {
             ${priority ?? 'medium'}
           )
         `
+
+        await notifyAdminAlert({
+          category: 'complaintAlerts', title: 'New support ticket',
+          customerName: `${user.first_name} ${user.last_name}`, customerEmail: user.email,
+          message: `${user.first_name} ${user.last_name}: ${subject}`,
+          referenceType: 'ticket', referenceId: ticketId, actionUrl: '/admin/complaints',
+        })
 
         // The same confirmation email as the support page. Best-effort.
         await sendTicketConfirmation({
@@ -1887,6 +1903,13 @@ const tools = {
             ${message}, 'high'
           )
         `
+
+        await notifyAdminAlert({
+          category: 'complaintAlerts', title: 'New callback request',
+          customerName: `${user.first_name} ${user.last_name}`, customerEmail: user.email,
+          message: `${user.first_name} ${user.last_name}: ${reason}`,
+          referenceType: 'ticket', referenceId: ticketId, actionUrl: '/admin/complaints',
+        })
 
         return {
           success: true,
