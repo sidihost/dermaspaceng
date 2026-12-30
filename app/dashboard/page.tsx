@@ -525,7 +525,7 @@ export default function DashboardPage() {
               so the dashboard doesn't feel like a mobile page that
               was inflated to fit a 1440px monitor. Mobile chrome is
               untouched (p-2.5, small avatar, compact row). */}
-          <div className="bg-derma-600 rounded-2xl p-5 md:p-6 lg:p-8 mb-4 lg:mb-6">
+          <div className="bg-derma-600 rounded-2xl p-4 md:p-6 lg:p-8 mb-4 lg:mb-6">
             <div className="flex items-center justify-between gap-3 lg:gap-6">
               <div className="flex items-center gap-2.5 lg:gap-4 min-w-0">
                 <button
@@ -573,7 +573,7 @@ export default function DashboardPage() {
                 Book appointment
               </Link>
             </div>
-            <p className="mt-4 text-sm leading-relaxed text-derma-100">A little time for you. Your treatments, bookings and care, all in one place.</p>
+            <p className="mt-3 text-sm leading-relaxed text-derma-100">Your treatments, bookings and care, all in one place.</p>
             <Link
               href="/booking"
               className="sm:hidden mt-4 flex min-h-11 items-center justify-center gap-2 w-full py-3 bg-white text-derma-700 text-sm font-semibold rounded-xl hover:bg-derma-50"
@@ -683,9 +683,6 @@ export default function DashboardPage() {
             <div className="flex-1 min-w-0 space-y-4 lg:space-y-5">
 {activeTab === 'overview' && (
   <>
-  {/* Security Reminder */}
-  <SecurityReminder />
-
   <DashboardForYou />
 
   {/* Compact Seasonal & Birthday Cards — proportional to dashboard stat tiles. */}
@@ -863,6 +860,8 @@ export default function DashboardPage() {
                       )
                     })()}
                   </div>
+
+                  <SecurityReminder />
 
                   {/* Quick Actions — even tighter on the third pass.
                       Heading + grid now share 8px of breathing room,

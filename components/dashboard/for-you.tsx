@@ -92,7 +92,7 @@ export function DashboardPicks({
 }
 
 /** Uses the same auth cache and live menu as the rest of the site.
- * Preference autosaves broadcast user-updated, so open dashboards refresh too. */
+ * Preference autosaves invalidate that cache; returning here uses fresh answers. */
 export function DashboardForYou() {
   const { preferences, isLoading, isAuthenticated } = useAuth()
   const { catalog = SERVICES_CATALOG } = useLiveTreatments()

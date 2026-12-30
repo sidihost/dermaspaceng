@@ -27,5 +27,5 @@ The deliberate signature is a single relevant treatment photograph with a best-m
 label, paired with two compact text recommendations, not a uniform card grid.
 
 The dashboard and preference editor share useAuth's update broadcast: saved answers
-revalidate recommendations without copying preferences into another local state.
+revalidate the auth cache without copying preferences into another local state.
 Prices use the existing live catalog hook and its existing static-catalog fallback.
