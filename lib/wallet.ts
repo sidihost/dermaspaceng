@@ -94,11 +94,18 @@ export async function getOrCreateWallet(userId: number | string): Promise<Wallet
   const newWallet = await query<Wallet>(
     `INSERT INTO wallets (user_id, balance, currency)
      VALUES ($1, 0, 'NGN')
+     ON CONFLICT (user_id) DO NOTHING
      RETURNING *`,
     [userId]
   )
+  if (newWallet.rows.length > 0) return newWallet.rows[0]
 
-  return newWallet.rows[0]
+  // Another first request created it between our SELECT and INSERT.
+  const existing = await query<Wallet>(
+    'SELECT * FROM wallets WHERE user_id = $1',
+    [userId]
+  )
+  return existing.rows[0]
 }
 
 export async function getWalletBalance(userId: number | string): Promise<number> {
@@ -718,13 +725,21 @@ export async function getOrCreateWalletSettings(userId: number | string): Promis
   // Create default settings
   const newSettings = await query<WalletSettings>(
     `WITH ins AS (
-       INSERT INTO wallet_settings (user_id) VALUES ($1) RETURNING *
+       INSERT INTO wallet_settings (user_id) VALUES ($1)
+       ON CONFLICT (user_id) DO NOTHING
+       RETURNING *
      )
      SELECT ${SELECT_COLS} FROM ins`,
     [userId]
   )
-  
-  return newSettings.rows[0]
+  if (newSettings.rows.length > 0) return newSettings.rows[0]
+
+  // Another first request created them between our SELECT and INSERT.
+  const existing = await query<WalletSettings>(
+    `SELECT ${SELECT_COLS} FROM wallet_settings WHERE user_id = $1`,
+    [userId]
+  )
+  return existing.rows[0]
 }
 
 export async function updateWalletSettings(

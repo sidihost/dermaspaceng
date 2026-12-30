@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Wallet, Plus, Minus, Loader2, AlertCircle } from 'lucide-react'
+import { Plus, Minus, Loader2, AlertCircle } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
 
 interface FundWalletModalProps {
   open: boolean
@@ -117,60 +118,43 @@ export function FundWalletModal({
   
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl">
-            <Wallet className="h-5 w-5 text-primary" />
-            Fund Your Wallet
+      <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto rounded-3xl border-0 p-0 shadow-none sm:max-w-md">
+        <DialogHeader className="relative gap-0 overflow-hidden bg-derma-100 px-5 pb-6 pt-5 text-left sm:px-6">
+          <BrandButterfly className="pointer-events-none absolute -bottom-8 -right-3 h-36 w-36 rotate-6 text-derma-200" />
+          <DialogTitle className="relative pr-8 text-lg font-semibold text-gray-900">
+            Add money
           </DialogTitle>
-          <DialogDescription>
-            Add money to your Dermaspace wallet to make quick payments
+          <DialogDescription className="relative mt-0.5 pr-8 text-sm text-gray-600">
+            To your Dermaspace wallet
           </DialogDescription>
+          <p
+            className="relative mt-5 text-4xl font-semibold leading-tight tracking-tight tabular-nums text-[#7B2D8E] [overflow-wrap:anywhere]"
+            aria-live="polite"
+          >
+            {formatCurrency(amount)}
+          </p>
         </DialogHeader>
-        
-        <div className="space-y-6">
-          {/* Current Balance */}
-          <div className="rounded-xl bg-[#F7F2FA] border border-[#7B2D8E]/15 p-4">
-            <p className="text-sm text-gray-600">Current Balance</p>
-            <p className="text-2xl font-bold text-gray-900 tabular-nums">{formatCurrency(currentBalance)}</p>
-          </div>
-          
-          {/* Amount Selection */}
+
+        <div className="space-y-5 px-5 pb-6 pt-5 sm:px-6">
           <div className="space-y-3">
-            <label className="text-sm font-medium text-foreground">Select Amount</label>
-            
-            {/* Preset Amounts */}
-            <div className="grid grid-cols-3 gap-2">
+            <p id="fund-amount-label" className="text-sm font-medium text-gray-900">
+              Choose an amount
+            </p>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="fund-amount-label">
               {PRESET_AMOUNTS.map((preset) => (
-                <button
+                <AmountButton
                   key={preset}
-                  type="button"
+                  selected={amount === preset && !isCustom}
                   onClick={() => handlePresetSelect(preset)}
-                  className={cn(
-                    'rounded-lg border-2 py-3 text-sm font-medium transition-all',
-                    amount === preset && !isCustom
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border hover:border-primary/50 hover:bg-muted/50 text-foreground'
-                  )}
                 >
                   {formatCurrency(preset)}
-                </button>
+                </AmountButton>
               ))}
-              <button
-                type="button"
-                onClick={() => setIsCustom(true)}
-                className={cn(
-                  'rounded-lg border-2 py-3 text-sm font-medium transition-all',
-                  isCustom
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border hover:border-primary/50 hover:bg-muted/50 text-foreground'
-                )}
-              >
+              <AmountButton selected={isCustom} onClick={() => setIsCustom(true)}>
                 Custom
-              </button>
+              </AmountButton>
             </div>
-            
-            {/* Custom Amount Input */}
+
             {isCustom && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
@@ -178,69 +162,77 @@ export function FundWalletModal({
                 exit={{ opacity: 0, height: 0 }}
                 className="space-y-2"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 pt-1">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
+                    aria-label="Take off ₦1,000"
+                    className="h-12 w-12 rounded-full bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]"
                     onClick={() => adjustAmount(-1000)}
                     disabled={amount <= 100}
                   >
                     <Minus className="h-4 w-4" />
                   </Button>
                   <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">N</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600">₦</span>
                     <Input
                       type="text"
+                      inputMode="numeric"
+                      aria-label="Custom amount in naira"
                       value={customAmount || amount.toString()}
                       onChange={(e) => handleCustomAmountChange(e.target.value)}
-                      className="pl-8 text-center text-lg font-semibold"
+                      className="h-12 rounded-full border-derma-300 px-9 text-center text-lg font-semibold shadow-none md:text-lg"
                       placeholder="Enter amount"
                     />
                   </div>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
+                    aria-label="Add ₦1,000"
+                    className="h-12 w-12 rounded-full bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]"
                     onClick={() => adjustAmount(1000)}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-center text-xs text-muted-foreground">
-                  Min: N100 | Max: N10,000,000
+                <p className="text-center text-xs text-gray-600">
+                  From ₦100 to ₦10,000,000
                 </p>
               </motion.div>
             )}
           </div>
-          
-          {/* New Balance Preview */}
-          <div className="rounded-lg border border-dashed border-primary/30 bg-primary/5 p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">New Balance After Funding</span>
-              <span className="text-lg font-bold text-primary">
-                {formatCurrency(currentBalance + amount)}
-              </span>
+
+          <dl className="space-y-2.5 border-t border-gray-100 pt-4 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-gray-600">Balance now</dt>
+              <dd className="font-medium tabular-nums text-gray-900">{formatCurrency(currentBalance)}</dd>
             </div>
-          </div>
-          
-          {/* Error Message */}
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-gray-600">Balance after</dt>
+              <dd className="font-semibold tabular-nums text-[#7B2D8E]">
+                {formatCurrency(currentBalance + amount)}
+              </dd>
+            </div>
+          </dl>
+
           {error && (
             <motion.div
+              role="alert"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+              className="flex items-center gap-2 rounded-2xl bg-derma-100 p-3.5 text-sm font-semibold text-derma-900"
             >
-              <AlertCircle className="h-4 w-4" />
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />
               {error}
             </motion.div>
           )}
-          
-          {/* Fund Button */}
+
           <Button
             onClick={handleFundWallet}
             disabled={isLoading || amount < 100}
-            className="w-full gap-2"
+            className="h-12 w-full gap-2 rounded-full bg-[#7B2D8E] text-sm font-semibold text-white shadow-none hover:bg-derma-800"
             size="lg"
           >
             {isLoading ? (
@@ -249,19 +241,41 @@ export function FundWalletModal({
                 Processing...
               </>
             ) : (
-              <>
-                <Wallet className="h-4 w-4" />
-                Fund {formatCurrency(amount)}
-              </>
+              <>Add {formatCurrency(amount)}</>
             )}
           </Button>
-          
-          {/* Security Note */}
-          <p className="text-center text-xs text-muted-foreground">
+
+          <p className="text-center text-xs leading-relaxed text-gray-600">
             Secured by Paystack. Your payment information is encrypted and secure.
           </p>
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function AmountButton({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={cn(
+        'h-12 cursor-pointer rounded-full text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]',
+        selected
+          ? 'bg-[#7B2D8E] text-white'
+          : 'bg-derma-50 text-gray-900 hover:bg-derma-100',
+      )}
+    >
+      {children}
+    </button>
   )
 }

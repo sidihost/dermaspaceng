@@ -12,12 +12,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  RotateCcw,
   Wallet,
-  Gift,
-  Calendar,
   CreditCard,
   Landmark,
   Banknote,
@@ -37,14 +32,19 @@ import {
   DrawerTitle,
   DrawerDescription,
 } from '@/components/ui/drawer'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   downloadTransactionReceiptImage,
   downloadTransactionReceiptPdf,
   resolveTransactionGiftCard,
 } from '@/lib/receipt-pdf'
-import { ReceiptCrownBand } from '@/components/receipt/receipt-chrome'
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
+import {
+  TransactionIcon,
+  TransactionStatus,
+  transactionAmountTone,
+  transactionSign,
+} from './transaction-visuals'
 import { GiftCardPreview } from '@/components/gift-cards/gift-card-preview'
 import {
   findGiftCardDesignById,
@@ -143,29 +143,18 @@ function formatDateTime(dateString: string) {
   })
 }
 
-const STATUS_META: Record<
-  TransactionDetail['status'],
-  { label: string; chip: string; note?: string }
-> = {
-  completed: {
-    label: 'Completed',
-    chip: 'bg-[#7B2D8E] text-white',
-  },
-  pending: {
-    label: 'Pending',
-    chip: 'bg-[#F7F2FA] text-[#7B2D8E] border border-[#7B2D8E]/25',
-    note: 'Waiting for confirmation from your bank. Your wallet will be credited automatically once it clears.',
-  },
-  failed: {
-    label: 'Failed',
-    chip: 'bg-gray-100 text-gray-700 border border-gray-200',
-  },
-  cancelled: {
-    label: 'Cancelled',
-    chip: 'bg-gray-100 text-gray-600',
-    note: 'This payment was cancelled before it completed. No money left your account.',
-  },
+const STATUS_NOTE: Partial<Record<TransactionDetail['status'], string>> = {
+  pending:
+    'Waiting for confirmation from your bank. Your wallet will be credited automatically once it clears.',
+  cancelled:
+    'This payment was cancelled before it completed. No money left your account.',
 }
+
+const ACTION =
+  'inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E] disabled:opacity-60'
+const PRIMARY = `${ACTION} bg-[#7B2D8E] text-white hover:bg-derma-800`
+const SOFT = `${ACTION} bg-derma-100 text-[#7B2D8E] hover:bg-derma-200`
+const QUIET = `${ACTION} text-gray-700 hover:bg-gray-100`
 
 function methodLabel(method: TransactionDetail['payment_method']) {
   switch (method) {
@@ -194,18 +183,6 @@ function MethodIcon({
   return <CreditCard className={cls} />
 }
 
-function TypeIcon({ tx }: { tx: TransactionDetail }) {
-  const desc = (tx.description ?? '').toLowerCase()
-  if (resolveTransactionGiftCard(tx) || desc.includes('gift card'))
-    return <Gift className="h-5 w-5" />
-  if (desc.includes('wallet funding')) return <Wallet className="h-5 w-5" />
-  if (desc.includes('booking') || desc.includes('appointment'))
-    return <Calendar className="h-5 w-5" />
-  if (tx.type === 'credit') return <ArrowDownLeft className="h-5 w-5" />
-  if (tx.type === 'debit') return <ArrowUpRight className="h-5 w-5" />
-  return <RotateCcw className="h-5 w-5" />
-}
-
 export function TransactionDetailSheet({
   transaction: tx,
   open,
@@ -229,8 +206,6 @@ export function TransactionDetailSheet({
       )
     : null
   const reference = tx.payment_reference || tx.reference || ''
-  const status = STATUS_META[tx.status]
-  const isIncoming = tx.type === 'credit' || tx.type === 'refund'
   const canRetry =
     tx.type === 'credit' &&
     (tx.status === 'failed' || tx.status === 'cancelled')
@@ -271,25 +246,19 @@ export function TransactionDetailSheet({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[90dvh]">
+      <DrawerContent className="max-h-[90dvh] border-0 data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-t-0">
         <div className="mx-auto w-full max-w-md overflow-y-auto px-4 pb-6">
-          <div className="mt-2 overflow-hidden rounded-xl border border-[#7B2D8E]/20 bg-white">
-            <ReceiptCrownBand />
-            <DrawerHeader className="px-4 pt-4 pb-4 text-center bg-[#F7F2FA]/60 border-b border-dashed border-[#7B2D8E]/20">
-              <div className="flex justify-center">
-                <div
-                  className={cn(
-                    'flex h-11 w-11 items-center justify-center rounded-xl border border-[#7B2D8E]/20',
-                    isIncoming
-                      ? 'bg-[#7B2D8E] text-white'
-                      : 'bg-white text-[#7B2D8E]',
-                  )}
-                >
-                  <TypeIcon tx={tx} />
-                </div>
-              </div>
+          <div className="mt-3 overflow-hidden rounded-3xl bg-derma-50">
+            <DrawerHeader className="relative gap-0 overflow-hidden bg-derma-100 px-5 py-6 text-center md:gap-0 md:text-center">
+              <BrandButterfly className="pointer-events-none absolute -right-5 -top-5 h-28 w-28 rotate-6 text-derma-200" />
+              <span className="relative mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
+                <TransactionIcon
+                  type={tx.type}
+                  description={effectiveGiftCard ? 'gift card' : tx.description}
+                />
+              </span>
 
-              <DrawerTitle className="mt-2.5 text-sm font-semibold text-gray-900 text-balance break-words [overflow-wrap:anywhere]">
+              <DrawerTitle className="relative mt-3 text-sm font-medium text-gray-700 text-balance break-words [overflow-wrap:anywhere]">
                 {tx.description ||
                   (tx.type === 'credit'
                     ? 'Wallet funding'
@@ -303,32 +272,29 @@ export function TransactionDetailSheet({
 
               <p
                 className={cn(
-                  'mt-1 text-2xl font-bold tracking-tight tabular-nums',
-                  tx.status === 'failed' || tx.status === 'cancelled'
-                    ? 'text-gray-400'
-                    : 'text-[#7B2D8E]',
+                  'relative mt-1 text-4xl font-semibold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]',
+                  transactionAmountTone(tx),
                 )}
               >
-                {isIncoming ? '+' : '\u2212'}
+                {transactionSign(tx.type)}
                 {tx.formattedAmount ?? formatCurrency(tx.amount, tx.currency)}
               </p>
 
-              <div className="mt-2 flex justify-center">
-                <span
+              <div className="relative mt-3 flex justify-center">
+                <TransactionStatus
+                  status={tx.status}
                   className={cn(
-                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold',
-                    status.chip,
+                    'rounded-full px-3 py-1 font-semibold',
+                    tx.status !== 'failed' && 'bg-white text-derma-800',
                   )}
-                >
-                  {status.label}
-                </span>
+                />
               </div>
             </DrawerHeader>
 
             {effectiveGiftCard &&
               resolvedGiftCardDesign &&
               resolvedGiftCardFont && (
-                <div className="p-3.5 bg-[#FBF9FC] border-b border-gray-100">
+                <div className="p-4 pb-1">
                   <GiftCardPreview
                     design={resolvedGiftCardDesign}
                     amountText={
@@ -344,7 +310,7 @@ export function TransactionDetailSheet({
               )}
 
             {/* Details */}
-            <div className="divide-y divide-gray-100">
+            <div className="px-1 py-2">
               <Row label="Payment method">
                 <span className="inline-flex items-center gap-1.5 text-gray-900">
                   <MethodIcon method={tx.payment_method} />
@@ -429,55 +395,53 @@ export function TransactionDetailSheet({
 
           {/* Contextual note for pending / cancelled / failed */}
           {(tx.status === 'pending' || tx.status === 'cancelled') && (
-            <p className="mt-3 rounded-xl bg-[#F7F2FA] border border-[#7B2D8E]/15 px-3.5 py-2.5 text-xs text-gray-600 leading-relaxed text-pretty">
+            <p className="mt-3 rounded-2xl bg-derma-50 px-4 py-3 text-sm text-gray-700 leading-relaxed text-pretty">
               {tx.status === 'pending' && tx.type === 'debit'
                 ? 'Waiting for confirmation from Paystack. Your order will be finalized automatically once payment clears.'
-                : status.note}
+                : STATUS_NOTE[tx.status]}
             </p>
           )}
           {tx.status === 'failed' && tx.error_message && (
-            <p className="mt-3 rounded-xl bg-gray-50 border border-gray-200 px-3.5 py-2.5 text-xs text-gray-700 leading-relaxed text-pretty">
+            <p className="mt-3 rounded-2xl bg-derma-50 px-4 py-3 text-sm font-medium text-derma-900 leading-relaxed text-pretty">
               {tx.error_message}
             </p>
           )}
 
-          {/* Actions (compact h-8 download/print controls) */}
+          {/* Actions */}
           <div className="mt-4 flex flex-col gap-2">
             {tx.status === 'pending' && reference && (
               <Link
                 href={`/dashboard/wallet/payment-status?reference=${encodeURIComponent(reference)}`}
                 onClick={() => onOpenChange(false)}
+                className={PRIMARY}
               >
-                <Button size="sm" className="w-full h-8 gap-1.5 bg-[#7B2D8E] hover:bg-[#5A1D6A] text-xs">
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Check payment status
-                </Button>
+                <RefreshCw className="h-4 w-4" />
+                Check payment status
               </Link>
             )}
             {canRetry && (
               <Link
                 href={`/dashboard/wallet?fund=${tx.amount}`}
                 onClick={() => onOpenChange(false)}
+                className={PRIMARY}
               >
-                <Button size="sm" className="w-full h-8 gap-1.5 bg-[#7B2D8E] hover:bg-[#5A1D6A] text-xs">
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Try again
-                </Button>
+                <RefreshCw className="h-4 w-4" />
+                Try again
               </Link>
             )}
             {tx.status === 'completed' && reference && (
               <>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={handleDownloadImage}
                     disabled={downloadingImage}
-                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#7B2D8E]/30 bg-white px-2.5 text-xs font-semibold text-[#7B2D8E] hover:bg-[#F7F2FA] disabled:opacity-60 cursor-pointer"
+                    className={SOFT}
                   >
                     {downloadingImage ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <ImageIcon className="h-3.5 w-3.5" />
+                      <ImageIcon className="h-4 w-4" />
                     )}
                     <span>{downloadingImage ? 'Saving…' : 'Image'}</span>
                   </button>
@@ -485,32 +449,31 @@ export function TransactionDetailSheet({
                     type="button"
                     onClick={handleDownloadPdf}
                     disabled={downloadingPdf}
-                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-[#7B2D8E] px-2.5 text-xs font-semibold text-white hover:bg-[#5A1D6A] disabled:opacity-60 cursor-pointer"
+                    className={PRIMARY}
                   >
                     {downloadingPdf ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-4 w-4" />
                     )}
                     <span>{downloadingPdf ? 'Saving…' : 'PDF'}</span>
                   </button>
                   <Link
                     href={`/dashboard/transactions/${encodeURIComponent(reference)}?print=1`}
                     onClick={() => onOpenChange(false)}
-                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]"
+                    className={SOFT}
                   >
-                    <Printer className="h-3.5 w-3.5" />
+                    <Printer className="h-4 w-4" />
                     <span>Print</span>
                   </Link>
                 </div>
                 <Link
                   href={`/dashboard/transactions/${encodeURIComponent(reference)}`}
                   onClick={() => onOpenChange(false)}
+                  className={SOFT}
                 >
-                  <Button variant="outline" size="sm" className="w-full h-8 gap-1.5 border-gray-200 text-xs">
-                    View full receipt &amp; invoice
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
+                  View full receipt &amp; invoice
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </>
             )}
@@ -518,16 +481,15 @@ export function TransactionDetailSheet({
               <Link
                 href="/dashboard/transactions"
                 onClick={() => onOpenChange(false)}
+                className={QUIET}
               >
-                <Button variant="outline" size="sm" className="w-full h-8 gap-1.5 border-gray-200 text-xs">
-                  View all transactions
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
+                View all transactions
+                <ArrowRight className="h-4 w-4" />
               </Link>
             )}
           </div>
 
-          <p className="mt-3 text-center text-[11px] text-gray-400">
+          <p className="mt-3 text-center text-xs leading-relaxed text-gray-600">
             Need help with this transaction? Contact support and quote the
             reference above.
           </p>
@@ -545,8 +507,8 @@ function Row({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-      <span className="text-gray-500 flex-shrink-0">{label}</span>
+    <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+      <span className="text-gray-600 flex-shrink-0">{label}</span>
       {children}
     </div>
   )

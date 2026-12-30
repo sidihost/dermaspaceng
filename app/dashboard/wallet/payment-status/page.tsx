@@ -42,10 +42,8 @@ import {
   downloadTransactionReceiptImage,
   downloadTransactionReceiptPdf,
 } from '@/lib/receipt-pdf'
-import {
-  ReceiptActionButtons,
-  ReceiptCrownBand,
-} from '@/components/receipt/receipt-chrome'
+import { ReceiptActionButtons } from '@/components/receipt/receipt-chrome'
+import { BrandButterfly } from '@/components/shared/brand-butterfly'
 
 const POLL_INTERVAL_MS = 4000
 const MAX_POLLS = 8
@@ -207,7 +205,7 @@ function PaymentStatusContent() {
         <StatusBadge tone="neutral">
           <X className="h-8 w-8" />
         </StatusBadge>
-        <h1 className="mt-5 text-xl sm:text-2xl font-bold text-gray-900 text-balance">
+        <h1 className="mt-5 text-xl sm:text-2xl font-semibold text-gray-900 text-balance">
           We couldn&apos;t find that payment
         </h1>
         <p className="mt-2 text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
@@ -217,7 +215,7 @@ function PaymentStatusContent() {
         </p>
         <div className="mt-6 flex flex-col sm:flex-row gap-2 justify-center">
           <Link href="/dashboard/wallet">
-            <Button size="sm" className="w-full sm:w-auto h-8 px-3 text-xs gap-1.5 rounded-lg bg-[#7B2D8E] hover:bg-[#5A1D6A]">
+            <Button size="sm" className="w-full sm:w-auto h-11 px-5 text-sm gap-1.5 rounded-full shadow-none bg-[#7B2D8E] hover:bg-[#5A1D6A]">
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to wallet
             </Button>
@@ -289,7 +287,7 @@ function PaymentStatusContent() {
         </StatusBadge>
       )}
 
-      <h1 className="mt-5 text-xl sm:text-2xl font-bold text-gray-900 text-balance">
+      <h1 className="mt-5 text-xl sm:text-2xl font-semibold text-gray-900 text-balance">
         {headline}
       </h1>
       <p className="mt-2 text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
@@ -301,10 +299,10 @@ function PaymentStatusContent() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.12, duration: 0.25 }}
-          className="mt-5 rounded-2xl border border-[#7B2D8E]/15 bg-[#7B2D8E]/5 px-4 py-3.5 text-left"
+          className="mt-5 rounded-2xl bg-derma-50 px-4 py-3.5 text-left"
         >
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#7B2D8E] ring-1 ring-[#7B2D8E]/10">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#7B2D8E]">
               <Wallet className="h-4 w-4" />
             </div>
             <div>
@@ -322,11 +320,11 @@ function PaymentStatusContent() {
 
       {/* Amount */}
       <p
-        className={`mt-6 text-4xl sm:text-5xl font-bold tracking-tight ${
+        className={`mt-5 text-4xl sm:text-5xl font-semibold tracking-tight ${
           tx.status === 'completed'
             ? 'text-[#7B2D8E]'
             : tx.status === 'failed'
-              ? 'text-gray-400 line-through decoration-2'
+              ? 'text-gray-500 line-through decoration-2'
               : 'text-gray-900'
         }`}
       >
@@ -334,15 +332,17 @@ function PaymentStatusContent() {
       </p>
 
       {/* Details card */}
-      <div className="mt-7 rounded-2xl border border-gray-100 bg-gray-50/60 text-left divide-y divide-gray-100 overflow-hidden">
+      <div className="mt-6 rounded-2xl bg-derma-50 py-2 text-left">
         <DetailRow label="Status">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
               tx.status === 'completed'
                 ? 'bg-[#7B2D8E] text-white'
                 : tx.status === 'pending'
-                  ? 'bg-[#F7F2FA] text-[#7B2D8E] border border-[#7B2D8E]/20'
-                  : 'bg-gray-100 text-gray-700'
+                  ? 'bg-derma-200 text-derma-800'
+                  : tx.status === 'failed'
+                    ? 'bg-derma-800 text-white'
+                    : 'bg-white text-gray-700'
             }`}
           >
             {tx.status}
@@ -382,7 +382,7 @@ function PaymentStatusContent() {
       {/* Pending escape hatch: the customer knows they cancelled even
           when Paystack is still reporting the charge as pending. */}
       {isPending && (
-        <div className="mt-5 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-left">
+        <div className="mt-5 rounded-2xl bg-derma-50 px-4 py-3 text-left">
           <p className="text-xs text-gray-600 leading-relaxed">
             Cancelled this payment on the Paystack page? You can mark it as
             cancelled now — we&apos;ll double-check with Paystack first, so a
@@ -410,7 +410,7 @@ function PaymentStatusContent() {
       <div className="mt-6 flex flex-col gap-2.5">
         {tx.status === 'completed' && reference && (
           <ReceiptActionButtons
-            className="justify-center"
+            className="justify-center [&_button]:h-11 [&_button]:rounded-full [&_button]:px-4 [&_button]:text-sm"
             downloadingPdf={downloadingPdf}
             downloadingImage={downloadingImage}
             onDownloadImage={async () => {
@@ -443,7 +443,7 @@ function PaymentStatusContent() {
         <div className="flex flex-wrap gap-2 justify-center">
           {tx.status === 'completed' && reference && (
             <Link href={`/dashboard/transactions/${encodeURIComponent(reference)}`}>
-              <Button variant="outline" size="sm" className="h-8 px-3 text-xs rounded-lg gap-1.5 border-gray-200 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]">
+              <Button variant="outline" size="sm" className="h-11 px-4 text-sm rounded-full gap-1.5 shadow-none border-0 bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]">
                 <Receipt className="h-3.5 w-3.5" />
                 View Receipt
               </Button>
@@ -451,7 +451,7 @@ function PaymentStatusContent() {
           )}
           {(tx.status === 'cancelled' || tx.status === 'failed') && (
             <Link href={`/dashboard/wallet?fund=${tx.amount}`}>
-              <Button size="sm" className="h-8 px-3 text-xs rounded-lg gap-1.5 bg-[#7B2D8E] hover:bg-[#5A1D6A]">
+              <Button size="sm" className="h-11 px-4 text-sm rounded-full gap-1.5 shadow-none bg-[#7B2D8E] hover:bg-[#5A1D6A]">
                 <RefreshCw className="h-3.5 w-3.5" />
                 Try again
               </Button>
@@ -461,10 +461,10 @@ function PaymentStatusContent() {
             <Button
               size="sm"
               variant={isPending ? 'default' : 'outline'}
-              className={`h-8 px-3 text-xs rounded-lg gap-1.5 ${
+              className={`h-11 px-4 text-sm rounded-full gap-1.5 shadow-none ${
                 isPending
                   ? 'bg-[#7B2D8E] hover:bg-[#5A1D6A]'
-                  : 'border-gray-200 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]'
+                  : 'border-0 bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]'
               }`}
             >
               <Wallet className="h-3.5 w-3.5" />
@@ -472,7 +472,7 @@ function PaymentStatusContent() {
             </Button>
           </Link>
           <Link href="/dashboard/transactions">
-            <Button size="sm" variant="outline" className="h-8 px-3 text-xs rounded-lg gap-1.5 border-gray-200 hover:border-[#7B2D8E]/30 hover:text-[#7B2D8E]">
+            <Button size="sm" variant="outline" className="h-11 px-4 text-sm rounded-full gap-1.5 shadow-none border-0 bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]">
               Transactions
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
@@ -481,7 +481,7 @@ function PaymentStatusContent() {
       </div>
 
       {/* Trust note */}
-      <p className="mt-6 text-[11px] text-gray-400 leading-relaxed">
+      <p className="mt-6 text-xs text-gray-600 leading-relaxed">
         Payments are processed securely by Paystack. Dermaspace never sees or
         stores your card details.
       </p>
@@ -491,17 +491,19 @@ function PaymentStatusContent() {
 
 function StatusShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-[#F7F5F9] flex flex-col">
+    <main className="min-h-screen bg-derma-50 flex flex-col">
       <Header />
       <div className="flex-1 flex items-center justify-center px-4 py-8">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="w-full max-w-md rounded-2xl bg-white border border-[#7B2D8E]/20 overflow-hidden text-center"
+          className="w-full max-w-md relative overflow-hidden rounded-3xl bg-white text-center"
         >
-          <ReceiptCrownBand />
-          <div className="p-6 sm:p-8">{children}</div>
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 overflow-hidden bg-derma-100">
+            <BrandButterfly className="absolute -right-4 -top-3 h-32 w-32 rotate-6 text-derma-200" />
+          </div>
+          <div className="relative px-5 pb-7 pt-14 sm:px-8 sm:pb-8">{children}</div>
         </motion.div>
       </div>
       <Footer />
@@ -518,14 +520,14 @@ function StatusBadge({
 }) {
   const tones: Record<typeof tone, string> = {
     success: 'bg-[#7B2D8E] text-white',
-    error: 'bg-gray-100 text-gray-800 border border-gray-200',
+    error: 'bg-gray-100 text-gray-800',
     neutral: 'bg-gray-100 text-gray-600',
-    pending: 'bg-[#F7F2FA] text-[#7B2D8E] border border-[#7B2D8E]/25',
+    pending: 'bg-derma-200 text-[#7B2D8E]',
   }
   return (
     <div className="flex justify-center">
       <div
-        className={`flex h-16 w-16 items-center justify-center rounded-full ${tones[tone]}`}
+        className={`flex h-20 w-20 items-center justify-center rounded-full ring-8 ring-white ${tones[tone]}`}
       >
         {children}
       </div>
@@ -541,7 +543,7 @@ function DetailRow({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 sm:px-5 py-3 text-sm">
+    <div className="flex items-center justify-between gap-4 px-4 sm:px-5 py-2.5 text-sm">
       <span className="text-gray-500 flex-shrink-0">{label}</span>
       {children}
     </div>
