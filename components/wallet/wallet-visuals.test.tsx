@@ -68,3 +68,15 @@ test('wallet screens use no gradients, raised shadows, sparkle or zap icons', ()
     assert.doesNotMatch(source, /gradient|\bshadow-(?!none)|Sparkle|\bZap\b/, file)
   }
 })
+
+test('a wallet top-up names its channel once and keeps every word on screen', () => {
+  const html = renderToStaticMarkup(
+    <TransactionRowContent
+      transaction={tx({ type: 'credit', description: 'Wallet funding via Paystack', payment_method: 'paystack' })}
+      date="Yesterday"
+    />,
+  )
+  assert.match(html, />Wallet funding</)
+  assert.equal(html.match(/Paystack/g)?.length, 1)
+  assert.doesNotMatch(html, /truncate|line-clamp/)
+})

@@ -361,10 +361,10 @@ function PaymentStatusContent() {
           <button
             type="button"
             onClick={copyReference}
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-gray-900 hover:text-[#7B2D8E] transition-colors"
+            className="inline-flex items-center gap-1.5 font-mono text-[13px] text-gray-900 hover:text-[#7B2D8E] transition-colors"
             aria-label="Copy payment reference"
           >
-            <span className="truncate max-w-[160px] sm:max-w-none">{reference}</span>
+            <span className="break-all text-right">{reference}</span>
             {copied ? (
               <Check className="h-3.5 w-3.5 text-[#7B2D8E] flex-shrink-0" />
             ) : (
@@ -374,7 +374,7 @@ function PaymentStatusContent() {
         </DetailRow>
         {tx.status === 'failed' && tx.error_message && (
           <DetailRow label="Reason">
-            <span className="text-gray-700 text-xs">{tx.error_message}</span>
+            <span className="text-gray-700 text-[13px]">{tx.error_message}</span>
           </DetailRow>
         )}
       </div>

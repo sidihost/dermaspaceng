@@ -330,10 +330,10 @@ export function TransactionDetailSheet({
                   <button
                     type="button"
                     onClick={() => copy(reference, 'ref')}
-                    className="inline-flex items-center gap-1.5 font-mono text-xs text-gray-900 hover:text-[#7B2D8E] transition-colors min-w-0"
+                    className="inline-flex items-center gap-1.5 font-mono text-[13px] text-gray-900 hover:text-[#7B2D8E] transition-colors min-w-0"
                     aria-label="Copy reference"
                   >
-                    <span className="truncate max-w-[150px]">{reference}</span>
+                    <span className="break-all text-right">{reference}</span>
                     {copiedField === 'ref' ? (
                       <Check className="h-3.5 w-3.5 text-[#7B2D8E] flex-shrink-0" />
                     ) : (
@@ -347,10 +347,10 @@ export function TransactionDetailSheet({
                   <button
                     type="button"
                     onClick={() => copy(tx.paystack_reference!, 'psref')}
-                    className="inline-flex items-center gap-1.5 font-mono text-xs text-gray-900 hover:text-[#7B2D8E] transition-colors min-w-0"
+                    className="inline-flex items-center gap-1.5 font-mono text-[13px] text-gray-900 hover:text-[#7B2D8E] transition-colors min-w-0"
                     aria-label="Copy processor reference"
                   >
-                    <span className="truncate max-w-[150px]">
+                    <span className="break-all text-right">
                       {tx.paystack_reference}
                     </span>
                     {copiedField === 'psref' ? (
@@ -366,10 +366,10 @@ export function TransactionDetailSheet({
                   <button
                     type="button"
                     onClick={() => copy(tx.invoice!.invoice_number, 'inv')}
-                    className="inline-flex items-center gap-1.5 font-mono text-xs text-gray-900 hover:text-[#7B2D8E] transition-colors min-w-0"
+                    className="inline-flex items-center gap-1.5 font-mono text-[13px] text-gray-900 hover:text-[#7B2D8E] transition-colors min-w-0"
                     aria-label="Copy invoice number"
                   >
-                    <span className="truncate max-w-[150px]">
+                    <span className="break-all text-right">
                       {tx.invoice.invoice_number}
                     </span>
                     {copiedField === 'inv' ? (
@@ -382,7 +382,7 @@ export function TransactionDetailSheet({
               )}
               {effectiveGiftCard?.recipient_name && (
                 <Row label="Recipient">
-                  <span className="text-gray-900 text-right truncate max-w-[180px]">
+                  <span className="text-gray-900 text-right [overflow-wrap:anywhere]">
                     {effectiveGiftCard.recipient_name}
                     {effectiveGiftCard.occasion
                       ? ` · ${effectiveGiftCard.occasion}`
