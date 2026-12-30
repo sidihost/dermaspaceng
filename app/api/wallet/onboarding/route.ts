@@ -67,19 +67,16 @@ export async function POST() {
 
     const userId = sessions[0].user_id
 
-    // Get user info for email
-    const users = await sql`
-      SELECT email, first_name FROM users WHERE id = ${userId}
+    // Only the request that flips the flag sends the welcome email, so two
+    // open tabs cannot send it twice.
+    const newlyOnboarded = await sql`
+      UPDATE users SET wallet_onboarding_seen = TRUE
+      WHERE id = ${userId} AND wallet_onboarding_seen IS NOT TRUE
+      RETURNING email, first_name
     `
 
-    // Update user's wallet onboarding status
-    await sql`
-      UPDATE users SET wallet_onboarding_seen = TRUE WHERE id = ${userId}
-    `
-
-    // Send wallet welcome email
-    if (users.length > 0) {
-      const user = users[0]
+    if (newlyOnboarded.length > 0) {
+      const user = newlyOnboarded[0]
       await sendWalletWelcomeEmail({
         email: user.email,
         firstName: user.first_name
