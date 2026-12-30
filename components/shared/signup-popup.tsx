@@ -109,7 +109,7 @@ export function SignupPopup() {
     <aside ref={card} role="dialog" aria-modal="false" aria-labelledby="signup-invitation-heading"
       aria-describedby="signup-invitation-description"
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); dismiss() } }}
-      className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[75] max-h-[80dvh] overflow-y-auto rounded-[2rem] bg-derma-600 p-6 text-white sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[390px] sm:p-7">
+      className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[75] max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-[2rem] bg-derma-600 p-6 text-white sm:inset-x-auto sm:left-6 sm:w-[390px] sm:p-7 md:bottom-6 md:max-h-[80dvh]">
       <button type="button" aria-label="Close sign-up invitation" onClick={dismiss}
         className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
         <X className="size-5" aria-hidden="true" />
