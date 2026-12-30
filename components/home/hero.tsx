@@ -9,7 +9,7 @@ import { ChristmasHeroIllustration } from './christmas-hero-illustration'
 import { NewYearHeroIllustration } from './new-year-hero-illustration'
 import { getHeroSeasonalSlide, getNewYearEdition } from '@/lib/celebrations'
 import { getLagosCalendarDate } from '@/lib/birthday'
-import { getSwipeStep, getThumbnailOrigin } from '@/lib/hero-slider'
+import { getRimPearls, getSwipeStep, getThumbnailOrigin } from '@/lib/hero-slider'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
 // The slide also switches itself off after Dec 30 (Africa/Lagos).
@@ -31,7 +31,11 @@ interface HeroSlide {
   festive?: boolean
   /** Which seasonal artwork a festive slide shows (defaults to Christmas) */
   theme?: 'christmas' | 'new-year'
-  /** Photo slides: size and position of the picture, so the faces stay clear of the circle */
+  /** Photo slides: the wide version of the picture, with more room beside the person */
+  wide?: string
+  /** Photo slides: cut-out of the part that steps in front of the circle (desktop) */
+  front?: string
+  /** Photo slides: size and position of both, so every face stays whole and clear of the circle */
   frame?: string
   /** Photo slides: crop of the small arch in the rail */
   thumb?: string
@@ -69,7 +73,9 @@ const BASE_SLIDES: HeroSlide[] = [
   {
     image: '/images/hero-1.jpg',
     thumb: 'object-[45%_30%] scale-110',
-    frame: 'top-[-24vw] h-[100vw] w-full sm:top-[-16%] sm:h-[120%] lg:top-0 lg:h-full [&>img]:object-[0%_22%] 2xl:[&>img]:object-[0%_30%]',
+    wide: '/images/hero-wide-1.jpg',
+    front: '/images/hero-front-1.webp',
+    frame: 'aspect-[3072/1664] h-[112vw] left-[-19.3vw] top-[-4.9vw] max-[389px]:h-[115.9vw] max-[389px]:left-[-23.5vw] max-[389px]:top-[-5.1vw] max-[349px]:h-[93.3vw] max-[349px]:left-0 max-[349px]:top-[-4.9vw] sm:h-[602px] sm:left-[calc(0%+12px)] sm:top-[-38px] md:h-[885px] md:left-[calc(48%-540px)] md:top-[-38px] lg:h-[calc(1.625*var(--h))] lg:[--h:max(600px,31vw)] lg:left-[calc(98px-1.293*var(--h))] lg:top-[min(-10px,470px-0.8*var(--h))]',
     eyebrow: 'Skin Care',
     title: 'Skin that feels',
     highlight: 'like yours',
@@ -81,7 +87,9 @@ const BASE_SLIDES: HeroSlide[] = [
   {
     image: '/images/hero-2.jpg',
     thumb: 'object-[22%_50%] scale-110',
-    frame: 'top-[-43vw] h-[118vw] w-[118vw] max-[389px]:top-[-50vw] sm:top-[-35%] sm:h-[135%] sm:w-full lg:top-[-22%] lg:h-[130%] xl:top-0 xl:h-full [&>img]:object-[0%_60%]',
+    wide: '/images/hero-wide-2.jpg',
+    front: '/images/hero-front-2.webp',
+    frame: 'aspect-[2048/1664] h-[181.3vw] left-[-64.3vw] top-[-27.5vw] max-[389px]:h-[199vw] max-[389px]:left-[-80.4vw] max-[389px]:top-[-30.3vw] max-[349px]:h-[142.7vw] max-[349px]:left-[-29.6vw] max-[349px]:top-[-21.8vw] sm:h-[804px] sm:left-[calc(30%-279px)] sm:top-[-122px] md:h-[1163px] md:left-[calc(25%-479px)] md:top-[-76px] lg:h-[calc(1.625*var(--h))] lg:[--h:max(660px,51.5vw)] lg:left-[calc(85px-1.029*var(--h))] lg:top-[min(-6px,470px-0.72*var(--h))]',
     eyebrow: 'Body & Spa',
     title: 'An afternoon',
     highlight: 'off your shoulders',
@@ -93,7 +101,9 @@ const BASE_SLIDES: HeroSlide[] = [
   {
     image: '/images/hero-3.jpg',
     thumb: 'object-[62%_50%] scale-110',
-    frame: 'top-[-32vw] h-[115vw] w-[115vw] sm:top-0 sm:h-full sm:w-full [&>img]:object-[0%_25%] 2xl:[&>img]:object-[0%_42%]',
+    wide: '/images/hero-wide-3.jpg',
+    front: '/images/hero-front-3.webp',
+    frame: 'aspect-[2560/1664] h-[116.6vw] left-[-24.2vw] top-[-3.7vw] max-[389px]:h-[125.2vw] max-[389px]:left-[-33.4vw] max-[389px]:top-[-4vw] max-[349px]:h-[101.4vw] max-[349px]:left-[-8.2vw] max-[349px]:top-[-3.3vw] sm:h-[602px] sm:left-[calc(0%+14px)] sm:top-[-34px] md:h-[802px] md:left-[calc(0%-87px)] md:top-[-25px] lg:h-[calc(1.625*var(--h))] lg:[--h:max(590px,37vw)] lg:max-xl:[--h:520px] lg:left-[calc(98px-1.107*var(--h))] lg:top-[min(-6px,462px-0.79*var(--h))]',
     eyebrow: 'Therapy',
     title: 'A therapist who',
     highlight: 'knows your skin',
@@ -155,7 +165,7 @@ function AnimatedText({
                     className={`inline-block ${italic ? 'italic' : ''}`}
                     style={{
                       animationName: 'hero-char-in',
-                      animationDuration: '600ms',
+                      animationDuration: '420ms',
                       animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
                       animationFillMode: 'both',
                       animationDelay: `${baseDelay + (wordStart + i) * step}ms`,
@@ -174,35 +184,100 @@ function AnimatedText({
   )
 }
 
+/** Rim pearls per layout: where the circle's edge is in view differs. */
+const RIM_PEARLS = [
+  { className: 'sm:hidden', pearls: getRimPearls(36, -100, -36, 495) },
+  { className: 'hidden sm:block lg:hidden', pearls: getRimPearls(36, -50, 5, 496) },
+  { className: 'hidden lg:block', pearls: getRimPearls(34, -34, 15, 488.9) },
+]
+
 /**
- * The solid plum circle that holds the words on photo slides, with a deep plum
- * rim and two hairline rings that ripple outward once per slide. It is placed
- * relative to the text block, so the words stay on it however they wrap.
+ * The solid plum circle that holds the words on photo slides. Its deep plum
+ * rim carries pearls that light up one by one while the slide's time runs, and
+ * hairline rings ripple outward once per slide. It is placed relative to the
+ * text block, so the words stay on it however they wrap.
  */
-function HeroCircle({ visible, rippleKey }: { visible: boolean; rippleKey: number }) {
+function HeroCircle({
+  visible,
+  slideKey,
+  isRunning,
+}: {
+  visible: boolean
+  slideKey: number
+  isRunning: boolean
+}) {
   return (
     <div
       aria-hidden="true"
-      className={`absolute -z-10 pointer-events-none transition-opacity duration-500 left-[calc(74px-98vw)] top-[-26px] size-[196vw] sm:left-[-360px] sm:top-[-166px] sm:size-[1000px] lg:left-[-473px] lg:top-[-284px] lg:size-[1120px] ${
-        visible ? 'opacity-100' : 'opacity-0'
+      className={`absolute -z-10 pointer-events-none transition-opacity duration-500 left-[calc(74px-98vw)] top-[-26px] size-[196vw] sm:left-[-470px] sm:top-[-166px] sm:size-[1000px] lg:left-[-473px] lg:top-[-284px] lg:size-[1120px] ${
+        visible ? 'opacity-100' : 'opacity-0 delay-300'
       }`}
     >
-      <div key={rippleKey}>
+      <div key={slideKey}>
         <span className="hero-ripple-wave absolute -inset-2 lg:-inset-[26px] rounded-full border border-white" />
-        <span className="hero-ripple absolute -inset-[26px] lg:-inset-[62px] rounded-full border border-white/50 [animation-delay:120ms]" />
-        <span className="hero-ripple absolute -inset-[17px] lg:-inset-[44px] rounded-full border border-white/80" />
+        <span className="hero-ripple hidden sm:block absolute -inset-[26px] lg:-inset-[62px] rounded-full border border-white/50 [animation-delay:120ms]" />
+        <span className="hero-ripple hidden sm:block absolute -inset-[17px] lg:-inset-[44px] rounded-full border border-white/80" />
       </div>
       <span className="absolute -inset-2 lg:-inset-[26px] rounded-full bg-[#5A1D6A]" />
       <span className="absolute inset-0 rounded-full bg-[#7B2D8E]" />
-      <svg viewBox="0 0 1120 1120" className="hidden lg:block absolute inset-0 size-full overflow-visible">
-        <path id="hero-circle-rim" d="M560 -9.5 A569.5 569.5 0 0 1 1129.5 560" fill="none" />
-        <text className="text-[10px] font-medium uppercase tracking-[0.5em]" fill="#F5ECF8">
-          <textPath href="#hero-circle-rim" startOffset="65%">
-            Dermaspace · Estd. 2019
-          </textPath>
-        </text>
-      </svg>
+      {/* Very wide screens: plum all the way to the left edge */}
+      <span className="hidden lg:block absolute inset-y-0 right-1/2 w-screen bg-[#7B2D8E]" />
+      {visible &&
+        RIM_PEARLS.map(({ className, pearls }) => (
+          <svg
+            key={className}
+            viewBox="0 0 1000 1000"
+            className={`absolute -left-2 -top-2 size-[calc(100%+16px)] lg:-left-[26px] lg:-top-[26px] lg:size-[calc(100%+52px)] overflow-visible ${className}`}
+          >
+            {pearls.map((pearl, i) => (
+              <circle key={i} cx={pearl.x} cy={pearl.y} r="2.6" fill="#9B4DB0" />
+            ))}
+            <g key={slideKey} fill="#FFFFFF">
+              {pearls.map((pearl, i) => (
+                <circle
+                  key={i}
+                  cx={pearl.x}
+                  cy={pearl.y}
+                  r="3"
+                  style={{
+                    animation: `hero-pearl 260ms ease-out ${Math.round((i / pearls.length) * SLIDE_DURATION_MS)}ms both`,
+                    animationPlayState: isRunning ? 'running' : 'paused',
+                  }}
+                />
+              ))}
+            </g>
+          </svg>
+        ))}
     </div>
+  )
+}
+
+/** Small drawings for the seasonal slides' arches: the bridge and the tree. */
+function SeasonThumb({ theme }: { theme: HeroSlide['theme'] }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 56 96"
+      preserveAspectRatio="xMidYMax slice"
+      className="absolute inset-0 size-full bg-[#40144D]"
+    >
+      <circle cx="28" cy="58" r="25" fill="#7B2D8E" />
+      {theme === 'new-year' ? (
+        <>
+          <path d="M28 40L2 78M28 45L10 78M28 50L18 78M28 40L54 78M28 45L46 78M28 50L38 78" stroke="#E9D5FF" strokeWidth="1" />
+          <path d="M28 32L23 80H26.5L28 58L29.5 80H33Z" fill="#FFFFFF" />
+          <path d="M0 82H56V96H0Z" fill="#2C0D34" />
+          <path d="M0 78H56V81H0Z" fill="#F5ECF8" />
+        </>
+      ) : (
+        <>
+          <path d="M28 34L38 52H18Z" fill="#FFFFFF" />
+          <path d="M23 50H33L43 68H13Z" fill="#D8B4FE" />
+          <path d="M20 66H36L48 84H8Z" fill="#FFFFFF" />
+          <path d="M0 86Q28 78 56 86V96H0Z" fill="#F5ECF8" />
+        </>
+      )}
+    </svg>
   )
 }
 
@@ -231,12 +306,14 @@ export default function Hero() {
 
   const showChristmasSlide = seasonalSlide === 'christmas'
 
+  const newYearEdition = useMemo(
+    () => getNewYearEdition(getLagosCalendarDate(seasonNow)),
+    [seasonNow],
+  )
+
   const newYearSlide = useMemo(
-    () =>
-      seasonalSlide === 'new-year'
-        ? buildNewYearSlide(getNewYearEdition(getLagosCalendarDate(seasonNow)).targetYear)
-        : null,
-    [seasonalSlide, seasonNow],
+    () => (seasonalSlide === 'new-year' ? buildNewYearSlide(newYearEdition.targetYear) : null),
+    [seasonalSlide, newYearEdition],
   )
 
   const slides = useMemo(
@@ -348,9 +425,9 @@ export default function Hero() {
   const firstPhotoSlideIndex = slides.findIndex((s) => !s.festive)
 
   // Duration to finish the character stagger before drawing the underline
-  const titleStepMs = 28
-  const highlightDelay = active.title.length * titleStepMs + 180
-  const underlineDelay = highlightDelay + active.highlight.length * titleStepMs + 120
+  const titleStepMs = 12
+  const highlightDelay = active.title.length * titleStepMs
+  const underlineDelay = highlightDelay + active.highlight.length * titleStepMs
 
   return (
     <section
@@ -389,7 +466,7 @@ export default function Hero() {
         if (step === 1) nextSlide()
         else if (step === -1) prevSlide()
       }}
-      className="relative h-[500px] sm:h-[520px] lg:h-[560px] bg-white overflow-hidden touch-pan-y touch-pinch-zoom"
+      className="relative h-[500px] sm:h-[520px] lg:h-[560px] bg-white overflow-hidden supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
       {/* Slides. The one that is leaving stays in place underneath, so the new
           one opens over it. */}
@@ -397,7 +474,7 @@ export default function Hero() {
         <div
           ref={stageRef}
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 left-0 sm:left-[474px] lg:left-[max(570px,calc(50%-70px))] pointer-events-none"
+          className="absolute inset-y-0 right-0 left-0 lg:left-[max(570px,calc(50%-70px))] pointer-events-none"
         />
         {slides.map((slide, index) => {
           const isActiveSlide = index === safeSlideIndex
@@ -414,7 +491,9 @@ export default function Hero() {
                 }`}
               >
                 {slide.theme === 'new-year' ? (
-                  <NewYearHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
+                  <NewYearHeroIllustration
+                    year={newYearEdition.targetYear}
+                    active={isActiveSlide && isInView && !isDocHidden} />
                 ) : (
                   <ChristmasHeroIllustration active={isActiveSlide && isInView && !isDocHidden} />
                 )}
@@ -426,21 +505,19 @@ export default function Hero() {
           return (
             <div
               key={slide.eyebrow}
-              className={`absolute inset-y-0 right-0 left-0 sm:left-[474px] lg:left-[max(570px,calc(50%-70px))] overflow-hidden pointer-events-none ${layer} ${
+              className={`absolute inset-y-0 right-0 left-0 lg:left-[max(570px,calc(50%-70px))] overflow-hidden pointer-events-none ${layer} ${
                 isActiveSlide && hasMoved ? 'hero-photo-open' : ''
               }`}
             >
-              <div className={`absolute left-0 ${slide.frame}`}>
+              <div className={`absolute max-w-none ${slide.frame}`}>
                 <Image
-                  src={slide.image}
+                  src={slide.wide ?? slide.image}
                   alt={slide.title}
                   fill
                   quality={90}
-                  sizes="(min-width: 1024px) 60vw, 118vw"
+                  sizes="(min-width: 1024px) max(1600px, 100vw), (min-width: 640px) 1100px, 120vw"
                   referrerPolicy="no-referrer"
-                  className={`object-cover transition-transform duration-[6000ms] ease-out motion-reduce:transition-none ${
-                    isActiveSlide ? 'scale-[1.03]' : 'scale-100'
-                  }`}
+                  className="object-cover"
                   priority={index === firstPhotoSlideIndex && isActiveSlide}
                 />
               </div>
@@ -448,22 +525,6 @@ export default function Hero() {
           )
         })}
       </div>
-
-      {/* Left edge vertical wordmark: seasonal slides only, and only where the
-          page margin is wide enough to hold it. Photo slides carry it on the circle. */}
-      {active.festive && (
-        <div
-          aria-hidden="true"
-          className="hidden min-[1400px]:flex absolute left-5 top-0 bottom-24 items-center pointer-events-none"
-        >
-          <span
-            className="text-[10px] font-medium uppercase tracking-[0.5em] text-white/70 whitespace-nowrap"
-            style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
-          >
-            Dermaspace · Estd. 2019
-          </span>
-        </div>
-      )}
 
       {/* Right edge rail of arch thumbnails (desktop only, interactive) */}
       <div className="hidden lg:flex absolute right-3 xl:right-6 top-0 bottom-[73px] z-20 flex-col items-center justify-center gap-2.5">
@@ -486,13 +547,7 @@ export default function Hero() {
               }`}
             >
               {slide.festive ? (
-                <span className="absolute inset-0 flex items-center justify-center text-[#F5ECF8]">
-                  {slide.theme === 'new-year' ? (
-                    <Clock aria-hidden="true" className="w-5 h-5" />
-                  ) : (
-                    <Snowflake aria-hidden="true" className="w-5 h-5" />
-                  )}
-                </span>
+                <SeasonThumb theme={slide.theme} />
               ) : (
                 <Image
                   src={slide.image}
@@ -516,16 +571,41 @@ export default function Hero() {
 
       {/* Main Content */}
       <div className="hero-copy relative z-10 h-full flex flex-col">
+        {/* The person in the photo, in front of the circle and behind the words */}
+        <div aria-hidden="true" className="hidden lg:block absolute right-0 top-0 bottom-[73px] left-[max(570px,calc(50%-70px))] -z-[5] pointer-events-none">
+          {slides.map((slide, index) => {
+            const isActiveSlide = index === safeSlideIndex
+            if (!slide.front || (!isActiveSlide && !isWarm)) return null
+            return (
+              <div
+                key={slide.front}
+                className={`absolute max-w-none transition-opacity duration-200 ${slide.frame} ${
+                  !isActiveSlide ? 'opacity-0' : prevSlideIndex !== null ? 'hero-front-in' : ''
+                }`}
+              >
+                <Image
+                  src={slide.front}
+                  alt=""
+                  fill
+                  sizes="max(1600px, 100vw)"
+                  referrerPolicy="no-referrer"
+                  className="object-cover"
+                />
+              </div>
+            )
+          })}
+        </div>
+
         <div
-          className={`flex-1 min-h-0 flex sm:items-center ${active.festive ? 'items-center' : 'items-end'}`}
+          className={`flex-1 min-h-0 flex sm:items-center ${active.festive ? 'items-start' : 'items-end'}`}
         >
           <div
             className={`w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 sm:py-8 ${
-              active.festive ? 'py-5' : 'pb-1'
+              active.festive ? 'pt-6' : 'pb-1'
             }`}
           >
             <div className="relative max-w-2xl">
-              <HeroCircle visible={!active.festive} rippleKey={safeSlideIndex} />
+              <HeroCircle visible={!active.festive} slideKey={safeSlideIndex} isRunning={isRunning} />
 
               {/* Eyebrow */}
               <div
@@ -647,26 +727,22 @@ export default function Hero() {
                 <p
                   className="text-sm sm:text-base text-white/85 max-w-md leading-relaxed"
                   style={{
-                    animation: `hero-char-in 700ms ease-out ${underlineDelay + 150}ms both`,
+                    animation: 'hero-copy-in 320ms ease-out 60ms both',
                   }}
                 >
                   {active.description}
                 </p>
               </div>
 
-              {/* CTA Buttons */}
+              {/* CTA Buttons: they stay put between slides, so they can always be tapped */}
               <div
-                key={`cta-${safeSlideIndex}`}
                 className={`flex flex-wrap items-center gap-y-2 sm:gap-3 mb-3 sm:mb-5 ${
-                  active.festive ? 'gap-x-2' : 'gap-x-1.5'
+                  active.festive ? 'gap-x-2' : 'gap-x-1.5 max-[389px]:-mr-2 max-[389px]:gap-x-1'
                 }`}
-                style={{
-                  animation: `hero-char-in 700ms ease-out ${underlineDelay + 280}ms both`,
-                }}
               >
                 <button
                   onClick={scrollToBooking}
-                  className="group relative inline-flex items-center gap-2 pl-5 pr-2 py-2 bg-white hover:bg-[#F5ECF8] text-[#7B2D8E] text-sm font-semibold rounded-full transition-colors duration-300 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white"
+                  className="group relative inline-flex items-center gap-2 pl-5 pr-2 max-[389px]:gap-1.5 max-[389px]:pl-3.5 max-[389px]:pr-1.5 py-2 bg-white hover:bg-[#F5ECF8] text-[#7B2D8E] text-sm font-semibold rounded-full transition-colors duration-300 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white"
                 >
                   <span className="relative">Book Appointment</span>
                   <span className="relative flex items-center justify-center w-8 h-8 rounded-full bg-[#7B2D8E] text-white transition-transform duration-300 group-hover:translate-x-0.5">
@@ -675,7 +751,9 @@ export default function Hero() {
                 </button>
                 <Link
                   href={active.secondaryHref}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-white text-sm font-semibold rounded-full border border-white/60 hover:bg-white/10 hover:border-white transition-all duration-300 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white"
+                  className={`inline-flex items-center gap-2 px-5 max-[389px]:px-3 py-2.5 text-white text-sm font-semibold rounded-full border border-white/60 hover:border-white transition-colors duration-300 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white ${
+                    active.festive ? 'bg-[#40144D] hover:bg-[#5A1D6A]' : 'hover:bg-white/10'
+                  }`}
                 >
                   {active.secondaryLabel}
                 </Link>
@@ -683,11 +761,7 @@ export default function Hero() {
 
               {/* Trust Indicators - Hidden on mobile */}
               <div
-                key={`trust-${safeSlideIndex}`}
-                className="hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2"
-                style={{
-                  animation: `hero-char-in 700ms ease-out ${underlineDelay + 400}ms both`,
-                }}
+                className="hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2 max-w-[480px] lg:max-w-none"
               >
                 <div className="flex items-center gap-2">
                   <div className="flex -space-x-2">
@@ -746,7 +820,7 @@ export default function Hero() {
                   </span>
                 </div>
 
-                <span aria-hidden="true" className="h-4 w-px bg-white/25" />
+                <span aria-hidden="true" className="hidden lg:block h-4 w-px bg-white/25" />
 
                 <div className="flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-white/80" />
@@ -804,6 +878,14 @@ export default function Hero() {
                   </button>
                 ))}
               </div>
+
+              {/* Wordmark, where the bar has room for it */}
+              <span
+                aria-hidden="true"
+                className="hidden lg:block text-[10px] font-medium uppercase tracking-[0.5em] text-[#7B2D8E] whitespace-nowrap"
+              >
+                Dermaspace · Estd. 2019
+              </span>
 
               {/* Navigation Arrows */}
               <div className="flex items-center gap-2">

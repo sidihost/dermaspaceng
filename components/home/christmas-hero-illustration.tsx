@@ -2,206 +2,222 @@
 
 import type { CSSProperties } from 'react'
 import { useMemo } from 'react'
-import {
-  buildTreeTierPaths,
-  generateFestiveSnowflakes,
-  sampleGarlandLights,
-} from '@/lib/christmas-hero-math'
-import { CrystalLattice, ScallopValance, SnowyForestHills } from '@/components/shared/festive-patterns'
+import { generateFestiveSnowflakes } from '@/lib/christmas-hero-math'
+import { buildScallopTier, hangLights } from '@/lib/hero-slider'
 
 interface ChristmasHeroIllustrationProps {
   active?: boolean
 }
 
-const TONE_FILL: Record<'white' | 'lilac' | 'orchid', string> = {
-  white: 'rgba(255, 255, 255, 0.86)',
-  lilac: 'rgba(233, 213, 255, 0.82)',
-  orchid: 'rgba(216, 180, 254, 0.72)',
-}
+/** The tree's skirts, top to bottom: half width above, half width below, y above, y below, scallops. */
+const TIERS = [
+  buildScallopTier(3, 30, -350, -290, 4),
+  buildScallopTier(16, 52, -304, -240, 5),
+  buildScallopTier(32, 74, -256, -188, 6),
+  buildScallopTier(50, 98, -206, -134, 7),
+  buildScallopTier(70, 124, -154, -78, 8),
+  buildScallopTier(92, 152, -100, -18, 9),
+]
+const TIER_TONES = [
+  ['#FFFFFF', '#E9D5FF'],
+  ['#D8B4FE', '#9B4DB0'],
+] as const
+const BAUBLE_TONES = ['#7B2D8E', '#FFFFFF', '#40144D']
 
-/**
- * Geometric 6-arm snow crystal (pure flat SVG strokes, no Zap/Sparkles glyphs).
- */
-function CrystalGlyph({ size, color }: { size: number; color: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <g stroke={color} strokeWidth="1.6" strokeLinecap="round">
-        <line x1="12" y1="2" x2="12" y2="22" />
-        <line x1="3.34" y1="7" x2="20.66" y2="17" />
-        <line x1="20.66" y1="7" x2="3.34" y2="17" />
-        <polyline points="9.5,5 12,7.5 14.5,5" />
-        <polyline points="9.5,19 12,16.5 14.5,19" />
-      </g>
-    </svg>
-  )
-}
-
-/* ------------------------------------------------------------------
- * Tree geometry (computed once at module load; pure + deterministic so
- * server and browser render identical SVG).
- * Drawn in the desktop tableau's coordinate space (viewBox 0 0 420 450).
- * ------------------------------------------------------------------ */
-const TREE_CX = 210
-
-const TREE_TIERS = [
-  // bottom → top, so each upper tier overlaps the one beneath it
-  buildTreeTierPaths(TREE_CX, 186, 344, 106, 6),
-  buildTreeTierPaths(TREE_CX, 128, 262, 80, 4),
-  buildTreeTierPaths(TREE_CX, 84, 186, 54, 4),
+/** Light strings from the tip of the tree up to the edge of the slide. */
+const STRINGS = [
+  hangLights({ x: 0, y: -372 }, { x: -430, y: -480 }, 58, 17),
+  hangLights({ x: 0, y: -372 }, { x: -250, y: -480 }, 40, 11),
+  hangLights({ x: 0, y: -372 }, { x: 250, y: -480 }, 40, 11),
+  hangLights({ x: 0, y: -372 }, { x: 430, y: -480 }, 58, 17),
+  hangLights({ x: 0, y: -372 }, { x: 760, y: -470 }, 96, 28),
+]
+const CORNER_STRINGS = [
+  hangLights({ x: 0, y: -6 }, { x: 150, y: 62 }, 26, 9),
+  hangLights({ x: 52, y: -6 }, { x: 150, y: 24 }, 18, 6),
 ]
 
-const GARLANDS = [
-  { from: { x: 180, y: 148 }, control: { x: 210, y: 172 }, to: { x: 240, y: 148 }, lights: 4 },
-  { from: { x: 158, y: 220 }, control: { x: 210, y: 252 }, to: { x: 262, y: 220 }, lights: 6 },
-  { from: { x: 138, y: 298 }, control: { x: 210, y: 336 }, to: { x: 282, y: 298 }, lights: 8 },
-].map((g) => ({
-  ...g,
-  d: `M${g.from.x} ${g.from.y} Q${g.control.x} ${g.control.y} ${g.to.x} ${g.to.y}`,
-  points: sampleGarlandLights(g.from, g.control, g.to, g.lights),
-}))
-
-const LIGHT_FILLS = ['#7B2D8E', '#9B4DB0', '#5A1D6A']
-
-const TREE_BAUBLES: Array<{ x: number; y: number; r: number; fill: string }> = [
-  { x: 196, y: 126, r: 5.5, fill: '#9B4DB0' },
-  { x: 228, y: 136, r: 4.5, fill: '#5A1D6A' },
-  { x: 186, y: 196, r: 6, fill: '#5A1D6A' },
-  { x: 236, y: 204, r: 5.5, fill: '#7B2D8E' },
-  { x: 176, y: 254, r: 6, fill: '#7B2D8E' },
-  { x: 246, y: 250, r: 6, fill: '#9B4DB0' },
-  { x: 210, y: 284, r: 5, fill: '#7B2D8E' },
-  { x: 166, y: 282, r: 6.5, fill: '#9B4DB0' },
-  { x: 256, y: 278, r: 6, fill: '#5A1D6A' },
-  { x: 148, y: 326, r: 7, fill: '#5A1D6A' },
-  { x: 272, y: 322, r: 7, fill: '#7B2D8E' },
+/** Pines on the far hill: x, foot, height. */
+const PINES: Array<[number, number, number]> = [
+  [-292, 6, 52], [-258, 2, 74], [-222, 0, 46], [214, 0, 60], [250, 4, 84], [288, 8, 54], [330, 10, 70],
+  [470, 14, 56], [530, 14, 40], [590, 14, 62], [-1010, 12, 56], [-1060, 12, 40],
 ]
 
-/**
- * The tree, its gifts, the serum bottle and the candle on the plinth.
- * Shared by the desktop tableau and the compact mobile vignette so both
- * read as the same scene.
- */
-function TreeScene({ active }: { active: boolean }) {
+function LightString({
+  string,
+  active,
+  offset = 0,
+}: {
+  string: ReturnType<typeof hangLights>
+  active: boolean
+  offset?: number
+}) {
   return (
     <g>
-      {/* Tiers: flat two-tone frost (left #F5ECF8, right #E9D5FF) with a lilac hairline edge */}
-      {TREE_TIERS.map((tier, i) => (
-        <g key={i}>
-          <path d={tier.full} fill="#F5ECF8" stroke="#D8B4FE" strokeWidth="1.2" strokeLinejoin="round" />
-          <path d={tier.rightHalf} fill="#E9D5FF" />
-        </g>
-      ))}
-
-      {/* Garlands with twinkling lights */}
-      {GARLANDS.map((g, gi) => (
-        <g key={gi}>
-          <path d={g.d} stroke="#9B4DB0" strokeWidth="1.2" strokeLinecap="round" />
-          {g.points.map((p, pi) => (
-            <circle
-              key={pi}
-              cx={p.x}
-              cy={p.y}
-              r={2.6}
-              fill={LIGHT_FILLS[(gi + pi) % LIGHT_FILLS.length]}
-              className={active ? 'christmas-twinkle' : undefined}
-              style={{ animationDelay: `${((gi * 3 + pi * 7) % 12) * 0.25}s` }}
-            />
-          ))}
-        </g>
-      ))}
-
-      {/* Baubles on the branches, each with a small flat highlight */}
-      {TREE_BAUBLES.map((b, i) => (
-        <g key={i}>
-          <circle cx={b.x} cy={b.y} r={b.r} fill={b.fill} />
-          <circle cx={b.x - b.r * 0.35} cy={b.y - b.r * 0.35} r={b.r * 0.28} fill="#FFFFFF" fillOpacity="0.85" />
-        </g>
-      ))}
-
-      {/* Snow-crystal topper (six arms, never a four-point star) */}
-      <g className={active ? 'christmas-topper-glow' : undefined}>
-        <circle cx={TREE_CX} cy="70" r="17" stroke="#E9D5FF" strokeOpacity="0.7" strokeWidth="1" />
-      </g>
-      <g stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round">
-        <line x1={TREE_CX} y1="58" x2={TREE_CX} y2="82" />
-        <line x1="199.6" y1="64" x2="220.4" y2="76" />
-        <line x1="220.4" y1="64" x2="199.6" y2="76" />
-        <polyline points="206.5,61 210,64.5 213.5,61" strokeWidth="1.4" />
-        <polyline points="206.5,79 210,75.5 213.5,79" strokeWidth="1.4" />
-      </g>
-      <circle cx={TREE_CX} cy="70" r="3" fill="#FFFFFF" />
-
-      {/* Architectural plinth */}
-      <rect x="72" y="382" width="276" height="44" rx="6" fill="#5A1D6A" />
-      <rect x="72" y="382" width="276" height="6" rx="3" fill="#9B4DB0" />
-
-      {/* Apothecary serum bottle (left) */}
-      <g>
-        <rect x="92" y="330" width="34" height="52" rx="8" fill="#F5ECF8" />
-        <rect x="97" y="344" width="24" height="22" rx="3" fill="#FFFFFF" stroke="#D8B4FE" strokeWidth="1" />
-        <line x1="102" y1="352" x2="116" y2="352" stroke="#7B2D8E" strokeWidth="2" strokeLinecap="round" />
-        <line x1="105" y1="358" x2="113" y2="358" stroke="#9B4DB0" strokeWidth="1.5" strokeLinecap="round" />
-        <rect x="102" y="321" width="14" height="10" rx="3" fill="#9B4DB0" />
-        <rect x="105" y="309" width="8" height="13" rx="4" fill="#5A1D6A" />
-      </g>
-
-      {/* Signature Dermaspace gift box (white, purple ribbon) */}
-      <g>
-        <rect x="146" y="336" width="58" height="46" rx="3" fill="#FFFFFF" />
-        <rect x="190" y="336" width="14" height="46" rx="2" fill="#E9D5FF" />
-        <rect x="142" y="326" width="66" height="13" rx="3.5" fill="#F5ECF8" />
-        <rect x="190" y="326" width="18" height="13" rx="2" fill="#D8B4FE" />
-        <rect x="169" y="326" width="11" height="56" fill="#7B2D8E" />
-        <rect x="142" y="352" width="48" height="9" fill="#7B2D8E" />
-        <rect x="190" y="352" width="14" height="9" fill="#5A1D6A" />
-        <path d="M174.5 326 C161 308, 148 317, 163 326 Z" fill="#5A1D6A" />
-        <path d="M174.5 326 C188 308, 201 317, 186 326 Z" fill="#D8B4FE" />
-        <circle cx="174.5" cy="325" r="4.5" fill="#5A1D6A" />
-      </g>
-
-      {/* Second gift (orchid, frost ribbon) */}
-      <g>
-        <rect x="212" y="350" width="46" height="32" rx="3" fill="#9B4DB0" />
-        <rect x="246" y="350" width="12" height="32" rx="2" fill="#7B2D8E" />
-        <rect x="209" y="342" width="52" height="11" rx="3" fill="#5A1D6A" />
-        <rect x="232" y="342" width="7" height="40" fill="#F5ECF8" />
-        <path d="M235.5 342 C227 330, 219 336, 229 342 Z" fill="#F5ECF8" />
-        <path d="M235.5 342 C244 330, 252 336, 242 342 Z" fill="#E9D5FF" />
-        <circle cx="235.5" cy="341.5" r="3" fill="#F5ECF8" />
-      </g>
-
-      {/* Candle (right) */}
-      <g>
-        <rect x="285" y="344" width="30" height="38" rx="5" fill="#E9D5FF" />
-        <rect x="290" y="352" width="20" height="3.5" rx="1.75" fill="#7B2D8E" />
-        <line x1="300" y1="338" x2="300" y2="344" stroke="#5A1D6A" strokeWidth="1.6" />
-        <path
-          d="M300 318 C305 326, 305 335, 300 338 C295 335, 295 326, 300 318 Z"
-          fill="#FFFFFF"
-          className={active ? 'christmas-flame-flicker' : undefined}
+      <path d={string.d} fill="none" stroke="#D8B4FE" strokeOpacity="0.7" strokeWidth="1.2" />
+      {string.lights.map((light, i) => (
+        <circle
+          key={i}
+          cx={light.x}
+          cy={light.y}
+          r={i % 2 ? 3 : 4}
+          fill={i % 3 === 1 ? '#D8B4FE' : '#FFFFFF'}
+          className={active ? 'christmas-twinkle' : undefined}
+          style={{ animationDelay: `${((offset + i * 5) % 12) * -0.25}s` }}
         />
-      </g>
+      ))}
     </g>
   )
 }
 
+/** Six-arm snow crystal. */
+function Crystal({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M12 2V22M3.3 7L20.7 17M20.7 7L3.3 17M9.5 5L12 7.5L14.5 5M9.5 19L12 16.5L14.5 19"
+        stroke="#E9D5FF"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+/** The butterfly from the Dermaspace mark, resting on the tip of the tree. */
+function TreeButterfly() {
+  const wings = (
+    <>
+      <path d="M1.5 -2C4 -16 16 -26 27 -25C29 -13 20 -1 5 2Z" fill="#FFFFFF" />
+      <path d="M3 3C12 0 20 3 22 10C16 18 6 15 1.5 6Z" fill="#D8B4FE" />
+      <path d="M1 -8C3 -14 5 -17 9 -19" fill="none" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+    </>
+  )
+  return (
+    <g transform="translate(0 -366)">
+      <circle cy="-4" r="38" fill="none" stroke="#E9D5FF" strokeOpacity="0.7" strokeWidth="1.2" />
+      {wings}
+      <g transform="scale(-1 1)">{wings}</g>
+      <path d="M0 -9V14" stroke="#40144D" strokeWidth="3.4" strokeLinecap="round" />
+    </g>
+  )
+}
+
+function Gifts() {
+  return (
+    <g>
+      {/* Tall white box, plum ribbon */}
+      <path d="M-176 -58h62v66h-62z" fill="#FFFFFF" />
+      <path d="M-132 -58h18v66h-18z" fill="#E9D5FF" />
+      <path d="M-181 -70h72v14h-72z" fill="#E9D5FF" />
+      <path d="M-154 -70h12V8h-12z" fill="#7B2D8E" />
+      <path d="M-148 -70C-172 -96 -184 -78 -148 -70C-124 -96 -112 -78 -148 -70Z" fill="none" stroke="#7B2D8E" strokeWidth="5" strokeLinejoin="round" />
+      {/* Low plum box */}
+      <path d="M-122 -26h50V12h-50z" fill="#7B2D8E" />
+      <path d="M-126 -34h58v10h-58z" fill="#9B4DB0" />
+      <path d="M-102 -34h10v46h-10z" fill="#F5ECF8" />
+      {/* Round box with a lid */}
+      <path d="M74 -32h64V4c0 7-64 7-64 0z" fill="#9B4DB0" />
+      <path d="M70 -44h72v13h-72z" fill="#D8B4FE" />
+      <path d="M101 -44h10V9h-10z" fill="#FFFFFF" />
+      <path d="M106 -45C88 -66 76 -52 106 -45C124 -66 136 -52 106 -45Z" fill="none" stroke="#FFFFFF" strokeWidth="4.4" strokeLinejoin="round" />
+    </g>
+  )
+}
+
+/** Arched lantern with a candle. */
+function Lantern({ active }: { active: boolean }) {
+  return (
+    <g transform="translate(172 8)">
+      <path d="M-20 0V-44a20 20 0 0 1 40 0V0z" fill="#2C0D34" />
+      <path d="M-14 -6V-43a14 14 0 0 1 28 0V-6z" fill="#7B2D8E" />
+      <path d="M-6 -6v-16h12v16z" fill="#F5ECF8" />
+      <path
+        d="M0 -40C5 -33 5 -27 0 -24C-5 -27 -5 -33 0 -40Z"
+        fill="#FFFFFF"
+        className={active ? 'christmas-flame-flicker' : undefined}
+      />
+      <circle cy="-69" r="5" fill="none" stroke="#2C0D34" strokeWidth="2.6" />
+    </g>
+  )
+}
+
+/** The whole scene, drawn around the foot of the tree (0,0), so CSS can stand it anywhere. */
+function ChristmasNight({ active }: { active: boolean }) {
+  return (
+    <svg width="2" height="2" viewBox="0 0 2 2" className="block overflow-visible">
+      <defs>
+        <clipPath id="hero-tree-shade">
+          <rect x="0" y="-420" width="220" height="440" />
+        </clipPath>
+      </defs>
+
+      {/* Rings of plum light behind the tree */}
+      <g className={active ? 'hero-dawn' : undefined}>
+        <circle cy="-160" r="330" fill="#5A1D6A" />
+        <circle cy="-160" r="238" fill="#7B2D8E" />
+        <circle cy="-160" r="284" fill="none" stroke="#D8B4FE" strokeOpacity="0.35" strokeWidth="1" />
+      </g>
+
+      <g className="hidden lg:block">
+        {STRINGS.map((string, i) => (
+          <LightString key={i} string={string} active={active} offset={i * 3} />
+        ))}
+      </g>
+
+      {/* Hills and pines */}
+      <path d="M-3000 14C-1400 -4 -700 18 -420 10C-240 4 -120 -14 60 -12C260 -10 420 16 700 12C1300 4 2000 12 3000 8V300H-3000Z" fill="#9B4DB0" />
+      {PINES.map(([x, foot, h], i) => (
+        <path
+          key={i}
+          d={`M${x} ${foot - h}l${h * 0.2} ${h * 0.36}h${-h * 0.09}l${h * 0.19} ${h * 0.36}h${-h * 0.1}l${h * 0.14} ${h * 0.28}h${-h * 0.68}l${h * 0.14} ${-h * 0.28}h${-h * 0.1}l${h * 0.19} ${-h * 0.36}h${-h * 0.09}z`}
+          fill={i % 3 === 1 ? '#2C0D34' : '#40144D'}
+        />
+      ))}
+      <path d="M-3000 24C-1200 14 -760 28 -460 20C-260 14 -160 -2 0 -2C180 -2 300 18 560 22C1000 28 1600 14 3000 22V300H-3000Z" fill="#E9D5FF" />
+      <ellipse cx="0" cy="13" rx="196" ry="8" fill="#D8B4FE" />
+
+      {/* Tree: scalloped skirts with pearls, light over orchid */}
+      <path d="M-13 -30h26v42h-26z" fill="#40144D" />
+      {[...TIERS].reverse().map((tier, r) => {
+        const index = TIERS.length - 1 - r
+        const [light, shade] = TIER_TONES[index % 2]
+        return (
+          <g key={index} className={active ? 'hero-tier-in' : undefined} style={{ animationDelay: `${120 + index * 90}ms` }}>
+            <path d={tier.d} fill={light} />
+            <path d={tier.d} fill={shade} clipPath="url(#hero-tree-shade)" />
+            {tier.garland.map((p, i) => (
+              <circle
+                key={i}
+                cx={p.x}
+                cy={p.y}
+                r="2.7"
+                fill={index % 2 ? '#FFFFFF' : '#7B2D8E'}
+                className={active ? 'christmas-twinkle' : undefined}
+                style={{ animationDelay: `${((index * 3 + i * 5) % 12) * -0.25}s` }}
+              />
+            ))}
+            {tier.joins.map((p, i) => (
+              <g key={i}>
+                <path d={`M${p.x} ${p.y}v7`} stroke="#F5ECF8" strokeWidth="1.4" />
+                <circle cx={p.x} cy={p.y + 12} r="5.6" fill={BAUBLE_TONES[(i + index) % 3]} stroke="#D8B4FE" strokeWidth="1" />
+              </g>
+            ))}
+          </g>
+        )
+      })}
+      <TreeButterfly />
+      <Gifts />
+      <Lantern active={active} />
+    </svg>
+  )
+}
+
 /**
- * ChristmasHeroIllustration
- * -------------------------
- * Flat Dermaspace Christmas tableau for the hero slider: a frosted tree
- * with twinkling garland lights and a snow-crystal topper, gifts, the
- * serum bottle and a candle on the plinth, framed by the sanctuary arch
- * with hanging ornaments and a crescent moon.
- * Uses Dermaspace's exact site palette (#7B2D8E, #5A1D6A, #3E104B, #9B4DB0,
- * #D8B4FE, #E9D5FF, #F5ECF8, #FFFFFF), zero gradients, zero shadows and
- * zero Sparkles/Zap icons. Every animation is CSS transform/opacity, frozen
- * when the slide is not active and off under prefers-reduced-motion.
+ * Christmas slide: a tree of scalloped skirts and pearls with the Dermaspace
+ * butterfly on its tip, under strings of light on a snowy night. Flat plum
+ * only: no gradient, no shadow. Motion runs only while the slide shows and is
+ * off under reduced motion.
  */
 export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllustrationProps) {
   const snowflakes = useMemo(() => generateFestiveSnowflakes(8, 20261225), [])
@@ -210,186 +226,39 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
     <div
       data-testid="christmas-hero-illustration"
       aria-hidden="true"
-      className="relative w-full h-full overflow-hidden bg-[#7B2D8E] select-none"
+      className="absolute inset-x-0 top-0 bottom-[73px] overflow-hidden bg-[#40144D] select-none"
     >
-      {/* Harlequin lattice with six-arm snow crystals across the whole slide (faint, behind the text) */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <CrystalLattice lineOpacity={0.08} crystalOpacity={0.26} />
+      <svg viewBox="0 0 150 90" className="lg:hidden absolute right-0 top-0 w-[64px] min-[380px]:w-[128px] sm:w-[190px] h-auto overflow-visible">
+        {CORNER_STRINGS.map((string, i) => (
+          <LightString key={i} string={string} active={active} offset={i * 4} />
+        ))}
+      </svg>
+
+      <div className="absolute bottom-[24px] left-[calc(100%-98px)] scale-[0.46] sm:bottom-[16px] sm:left-[calc(100%-104px)] sm:scale-[0.58] md:left-[calc(100%-140px)] md:scale-[0.8] lg:bottom-[34px] lg:left-[calc(max(0px,50%-640px)+min(932px,100%-150px))] lg:scale-100">
+        <ChristmasNight active={active} />
       </div>
 
-      {/* Snowy hills with an evergreen forest along the bottom, above the slide bar */}
-      <div className="absolute inset-x-0 bottom-[74px] h-[64px] sm:h-[44px] lg:h-[52px] overflow-hidden pointer-events-none">
-        <SnowyForestHills height={64} treeHeight={20} className="sm:hidden" />
-        {/* Lower on tablet & desktop so the trust row stays on plain purple */}
-        <SnowyForestHills height={44} treeHeight={13} className="hidden sm:block lg:hidden" />
-        <SnowyForestHills height={52} treeHeight={15} className="hidden lg:block" />
-      </div>
-
-      {/* Two-tone scalloped valance with pearls along the top edge */}
-      <ScallopValance />
-      {/* Desktop (lg+): sanctuary arch tableau on the right */}
-      <div className="hidden lg:flex absolute inset-x-0 top-0 bottom-[74px] right-[3%] xl:right-[9%] pt-4 pb-2 items-end justify-end pointer-events-none">
-        <svg viewBox="0 0 420 450" className="h-full max-h-[360px] xl:max-h-[435px] w-auto block" fill="none">
-          {/* Sanctuary arch linework */}
-          <path
-            d="M44 450 V206 C44 96 122 24 210 24 C298 24 376 96 376 206 V450"
-            stroke="#D8B4FE"
-            strokeOpacity="0.6"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M64 450 V210 C64 114 130 46 210 46 C290 46 356 114 356 210 V450"
-            stroke="#5A1D6A"
-            strokeWidth="1.35"
-          />
-
-          {/* Crescent moon (two flat circles) and a quiet night sky */}
-          <circle cx="146" cy="96" r="12" fill="#F5ECF8" />
-          <circle cx="151.5" cy="91.5" r="10.5" fill="#7B2D8E" />
-          <circle cx="274" cy="104" r="2.2" fill="#FFFFFF" fillOpacity="0.8" />
-          <circle cx="252" cy="80" r="1.6" fill="#E9D5FF" fillOpacity="0.75" />
-          <circle cx="168" cy="120" r="1.6" fill="#F5ECF8" fillOpacity="0.6" />
-          <circle cx="96" cy="250" r="1.8" fill="#E9D5FF" fillOpacity="0.6" />
-          <circle cx="328" cy="246" r="1.8" fill="#FFFFFF" fillOpacity="0.6" />
-
-          {/* Left hanging plum bauble with a snow-crystal motif */}
-          <g className={active ? 'christmas-sway-a' : undefined}>
-            <line x1="104" y1="68" x2="104" y2="146" stroke="#E9D5FF" strokeWidth="1.25" />
-            <rect x="97" y="144" width="14" height="7" rx="2.5" fill="#E9D5FF" />
-            <path d="M104 144 C96 136, 88 140, 96 146 Z" fill="#D8B4FE" />
-            <path d="M104 144 C112 136, 120 140, 112 146 Z" fill="#D8B4FE" />
-            <circle cx="104" cy="176" r="25" fill="#5A1D6A" stroke="#E9D5FF" strokeWidth="1.3" />
-            <g stroke="#F5ECF8" strokeWidth="1.5" strokeLinecap="round">
-              <line x1="104" y1="163" x2="104" y2="189" />
-              <line x1="92.7" y1="169.5" x2="115.3" y2="182.5" />
-              <line x1="115.3" y1="169.5" x2="92.7" y2="182.5" />
-              <circle cx="104" cy="176" r="3.2" fill="#5A1D6A" stroke="#F5ECF8" strokeWidth="1.4" />
-            </g>
-          </g>
-
-          {/* Right finial drop ornament */}
-          <g className={active ? 'christmas-sway-b' : undefined} style={{ animationDelay: '0.8s' }}>
-            <line x1="316" y1="68" x2="316" y2="138" stroke="#E9D5FF" strokeWidth="1.25" />
-            <rect x="310" y="136" width="12" height="6" rx="2" fill="#FFFFFF" />
-            <path
-              d="M316 142 C336 156, 340 182, 316 208 C292 182, 296 156, 316 142 Z"
-              fill="#F5ECF8"
-              stroke="#D8B4FE"
-              strokeWidth="1.3"
-            />
-            <path d="M301 172 H331" stroke="#9B4DB0" strokeWidth="1.4" />
-            <circle cx="316" cy="172" r="4" fill="#7B2D8E" />
-          </g>
-
-          <TreeScene active={active} />
-        </svg>
-      </div>
-
-      {/* Phones & tablets: hanging-ornament garland top right + compact tree
-          vignette beside the buttons, clear of the headline and trust row */}
-      <div className="lg:hidden absolute inset-0 bottom-[74px] pointer-events-none overflow-hidden">
-        <svg viewBox="0 0 190 90" className="absolute top-3 right-2 w-[132px] min-[380px]:w-[176px] h-auto block" fill="none">
-          <path
-            d="M12 10 C54 4, 126 12, 184 54"
-            stroke="#D8B4FE"
-            strokeOpacity="0.65"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M36 22 C76 16, 134 24, 184 68"
-            stroke="#5A1D6A"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-
-          {/* Leaves and pearl berries along the garland */}
-          <ellipse cx="64" cy="14" rx="7" ry="3.2" transform="rotate(-14 64 14)" fill="#5A1D6A" />
-          <ellipse cx="78" cy="17" rx="6.5" ry="3" transform="rotate(18 78 17)" fill="#9B4DB0" />
-          <circle cx="90" cy="12" r="2.2" fill="#F5ECF8" fillOpacity="0.9" />
-          <ellipse cx="136" cy="22" rx="6.5" ry="3" transform="rotate(24 136 22)" fill="#5A1D6A" />
-          <circle cx="146" cy="27" r="2" fill="#F5ECF8" fillOpacity="0.9" />
-
-          {/* Small drop crystal */}
-          <g className={active ? 'christmas-sway-a' : undefined}>
-            <line x1="36" y1="8" x2="36" y2="30" stroke="#E9D5FF" strokeWidth="1.1" />
-            <path d="M36 30 L42 40 L36 52 L30 40 Z" fill="#5A1D6A" stroke="#E9D5FF" strokeWidth="1.15" />
-            <circle cx="36" cy="40" r="2" fill="#FFFFFF" />
-          </g>
-
-          {/* Frost bauble */}
-          <g className={active ? 'christmas-sway-b' : undefined}>
-            <line x1="112" y1="12" x2="112" y2="28" stroke="#F5ECF8" strokeWidth="1.15" />
-            <rect x="107" y="27" width="10" height="4.5" rx="1.8" fill="#5A1D6A" />
-            <circle cx="112" cy="48" r="17" fill="#F5ECF8" />
-            <path d="M95.5 46 H128.5" stroke="#9B4DB0" strokeWidth="1.3" />
-            <path d="M96.5 53 H127.5" stroke="#D8B4FE" strokeWidth="1.1" />
-            <circle cx="105" cy="41" r="2.6" fill="#FFFFFF" />
-          </g>
-
-          {/* Plum snow-crystal bauble */}
-          <g className={active ? 'christmas-sway-a' : undefined} style={{ animationDelay: '0.6s' }}>
-            <line x1="160" y1="30" x2="160" y2="46" stroke="#E9D5FF" strokeWidth="1.1" />
-            <rect x="155.5" y="45" width="9" height="4" rx="1.6" fill="#E9D5FF" />
-            <circle cx="160" cy="65" r="16" fill="#5A1D6A" stroke="#E9D5FF" strokeWidth="1.2" />
-            <g stroke="#F5ECF8" strokeWidth="1.15" strokeLinecap="round">
-              <line x1="160" y1="56" x2="160" y2="74" />
-              <line x1="152.2" y1="60.5" x2="167.8" y2="69.5" />
-              <line x1="167.8" y1="60.5" x2="152.2" y2="69.5" />
-              <circle cx="160" cy="65" r="1.8" fill="#5A1D6A" stroke="#F5ECF8" strokeWidth="1" />
-            </g>
-          </g>
-
-          <circle cx="76" cy="40" r="1.8" fill="#E9D5FF" fillOpacity="0.75" />
-          <circle cx="142" cy="44" r="1.6" fill="#FFFFFF" fillOpacity="0.8" />
-        </svg>
-
-        {/* Compact tree vignette (same scene, cropped to the tree and plinth) */}
-        <svg
-          viewBox="68 52 284 376"
-          className="absolute bottom-2 right-3 w-[112px] min-[380px]:w-[122px] md:w-[150px] md:right-6 h-auto block"
-          fill="none"
+      {snowflakes.map((flake, i) => (
+        <span
+          key={i}
+          style={
+            {
+              left: `${flake.xPercent}%`,
+              top: `${flake.topOffsetPercent}%`,
+              '--flake-dur': `${flake.durationSec}s`,
+              '--flake-delay': `${flake.delaySec}s`,
+              '--flake-drift': `${flake.driftPx}px`,
+            } as CSSProperties
+          }
+          className={`absolute block ${active ? 'christmas-flake-fall' : 'opacity-0'}`}
         >
-          <TreeScene active={active} />
-        </svg>
-      </div>
-
-      {/* Deterministic drifting snowflakes */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {snowflakes.map((flake, i) => {
-          const fill = TONE_FILL[flake.tone]
-          const style = {
-            left: `${flake.xPercent}%`,
-            top: `${flake.topOffsetPercent}%`,
-            '--flake-dur': `${flake.durationSec}s`,
-            '--flake-delay': `${flake.delaySec}s`,
-            '--flake-drift': `${flake.driftPx}px`,
-          } as CSSProperties
-
-          return (
-            <span
-              key={i}
-              style={style}
-              className={`absolute block ${active ? 'christmas-flake-fall' : 'opacity-0'} ${
-                i > 7 ? 'hidden md:block' : ''
-              }`}
-            >
-              {flake.variant === 'crystal' ? (
-                <CrystalGlyph size={flake.sizePx} color={fill} />
-              ) : (
-                <span
-                  className="block rounded-full"
-                  style={{
-                    width: flake.sizePx,
-                    height: flake.sizePx,
-                    backgroundColor: fill,
-                  }}
-                />
-              )}
-            </span>
-          )
-        })}
-      </div>
+          {flake.variant === 'crystal' ? (
+            <Crystal size={flake.sizePx} />
+          ) : (
+            <span className="block rounded-full bg-[#E9D5FF]" style={{ width: flake.sizePx, height: flake.sizePx }} />
+          )}
+        </span>
+      ))}
     </div>
   )
 }

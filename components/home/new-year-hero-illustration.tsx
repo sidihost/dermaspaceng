@@ -1,155 +1,217 @@
 'use client'
 
-import {
-  DecoScaleLattice,
-  NewYearSkyline,
-  PearlBurst,
-  PearlBurstShape,
-  ScallopValance,
-} from '@/components/shared/festive-patterns'
+import { buildFirework, getDigitPath } from '@/lib/hero-slider'
 
 interface NewYearHeroIllustrationProps {
+  /** The year being welcomed, written in the sky in lights */
+  year: number
   active?: boolean
 }
 
-const CLOCK_TICKS = Array.from({ length: 12 }, (_, i) => {
-  const a = (i * 30 * Math.PI) / 180
-  const major = i % 3 === 0
-  const r1 = major ? 24 : 27
-  return {
-    x1: Number((80 + Math.sin(a) * r1).toFixed(2)),
-    y1: Number((150 - Math.cos(a) * r1).toFixed(2)),
-    x2: Number((80 + Math.sin(a) * 31).toFixed(2)),
-    y2: Number((150 - Math.cos(a) * 31).toFixed(2)),
-    major,
-  }
+const DECK_HALF = 3000
+const CABLES = Array.from({ length: 12 }, (_, i) => {
+  const reach = 46 + i * 21
+  const mastY = -(218 + i * 7.2)
+  return { reach, mastY: Number(mastY.toFixed(1)) }
 })
+const PIERS = [-900, -780, -660, -540, -420, -300, 300, 420, 540, 660, 780, 900, 1020]
 
-/**
- * Deco clock tower a minute before midnight: plum tower with lit windows,
- * a frost clock face, a spire with a pearl. Drawn in a 160 x 300 box so the
- * same scene serves the desktop tableau and the phone vignette.
- */
-function ClockTower({ active }: { active: boolean }) {
+/** Skyline towers behind the bridge: x, width, height, windows across, tone. */
+const TOWERS: Array<[number, number, number, number, 'near' | 'far']> = [
+  [-292, 34, 66, 3, 'far'],
+  [-252, 26, 104, 2, 'near'],
+  [-220, 44, 58, 4, 'far'],
+  [-170, 30, 128, 3, 'near'],
+  [-134, 40, 84, 4, 'far'],
+  [-88, 28, 54, 2, 'near'],
+  [58, 36, 74, 3, 'far'],
+  [100, 28, 118, 2, 'near'],
+  [168, 42, 92, 4, 'far'],
+  [216, 30, 62, 3, 'near'],
+  [252, 34, 134, 3, 'far'],
+  [292, 46, 78, 4, 'near'],
+  [344, 30, 112, 2, 'far'],
+  [380, 48, 56, 4, 'near'],
+  [434, 32, 96, 3, 'far'],
+  [472, 40, 68, 4, 'near'],
+  [518, 28, 122, 2, 'far'],
+  [552, 48, 60, 4, 'near'],
+]
+
+const WINDOWS = TOWERS.flatMap(([x, width, height, across], t) => {
+  const gap = width / (across + 1)
+  return Array.from({ length: Math.floor((height - 16) / 13) * across }, (_, i) => ({
+    x: Number((x + gap * ((i % across) + 1) - 2).toFixed(1)),
+    y: -height + 10 + Math.floor(i / across) * 13,
+    on: (i * 7 + t * 5) % 11 < 5,
+  })).filter((w) => w.on)
+})
+const WINDOW_PATH = WINDOWS.map((w) => `M${w.x} ${w.y}h4v6h-4z`).join('')
+
+/** Lights lying on the lagoon: x, y, width. */
+const GLINTS: Array<[number, number, number]> = [
+  [-250, 18, 34], [-176, 26, 58], [-96, 16, 40], [-40, 24, 80], [-22, 33, 44], [66, 17, 46],
+  [108, 28, 64], [190, 20, 38], [262, 30, 54], [330, 18, 42], [420, 26, 50], [510, 19, 36],
+  [-360, 28, 44], [-470, 20, 60], [-600, 30, 48], [-720, 21, 40], [-850, 27, 56], [620, 28, 44],
+]
+
+const BURSTS = [
+  buildFirework(14, 4, 100),
+  buildFirework(16, 4, 100),
+  buildFirework(12, 3, 100),
+]
+
+/** A firework made of pearls that opens, hangs in the sky and fades. */
+function Firework({
+  className,
+  kind,
+  tone,
+  tip,
+  delay,
+  active,
+}: {
+  className: string
+  kind: 0 | 1 | 2
+  tone: string
+  tip: string
+  delay: number
+  active: boolean
+}) {
+  const rings = BURSTS[kind]
+  return (
+    <svg viewBox="-110 -110 220 220" className={`absolute overflow-visible ${className}`}>
+      <g className={active ? 'hero-burst' : undefined} style={{ animationDelay: `${delay}s` }}>
+        {rings.map((d, i) => (
+          <path key={i} d={d} fill={i === rings.length - 1 ? tip : tone} />
+        ))}
+        <circle r="3.6" fill={tip} />
+      </g>
+    </svg>
+  )
+}
+
+/** The year in lights, the way drone shows write it: every stroke is a row of pearls. */
+function YearInLights({ year, active }: { year: number; active: boolean }) {
+  const digits = String(year).split('')
+  return (
+    <svg viewBox={`-6 -6 ${digits.length * 76} 112`} className="block w-full h-auto overflow-visible">
+      {digits.map((digit, i) => (
+        <g key={i} transform={`translate(${i * 76} 0)`}>
+          <path
+            d={getDigitPath(digit)}
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="6.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray="0 10.4"
+            className={active ? 'hero-year-in' : undefined}
+            style={{ animationDelay: `${300 + i * 180}ms` }}
+          />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+/** Danfo, the Lagos minibus, crossing the bridge into the new year. */
+function Danfo() {
   return (
     <g>
-      {/* Spire and cap */}
-      <path d="M80 34 L96 92 H64 Z" fill="#3E104B" stroke="#D8B4FE" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M80 34 L96 92 H80 Z" fill="#5A1D6A" />
-      <line x1="80" y1="14" x2="80" y2="34" stroke="#E9D5FF" strokeWidth="1.4" />
-      <circle cx="80" cy="12" r="4" fill="#F5ECF8" className={active ? 'christmas-twinkle' : undefined} />
-      <rect x="54" y="90" width="52" height="16" rx="3" fill="#9B4DB0" />
-      <path d="M58 98 H102" stroke="#F5ECF8" strokeWidth="1.2" />
-
-      {/* Tower body */}
-      <rect x="46" y="104" width="68" height="190" rx="4" fill="#5A1D6A" />
-      <rect x="80" y="104" width="34" height="190" rx="2" fill="#3E104B" />
-      {/* Deco fan above the clock */}
-      <path d="M58 118 A22 22 0 0 1 102 118" stroke="#D8B4FE" strokeWidth="1.2" fill="none" />
-      <path d="M64 118 A16 16 0 0 1 96 118" stroke="#E9D5FF" strokeOpacity="0.7" strokeWidth="1" fill="none" />
-
-      {/* Clock face */}
-      <circle cx="80" cy="150" r="36" fill="#7B2D8E" />
-      <circle cx="80" cy="150" r="32" fill="#F5ECF8" stroke="#E9D5FF" strokeWidth="1.2" />
-      <g stroke="#7B2D8E" strokeLinecap="round">
-        {CLOCK_TICKS.map((t, i) => (
-          <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} strokeWidth={t.major ? 2.4 : 1.3} />
-        ))}
-      </g>
-      {/* 11:58 — hour hand just short of twelve, minute hand two minutes to */}
-      <line x1="80" y1="150" x2="78.6" y2="132" stroke="#3E104B" strokeWidth="3" strokeLinecap="round" />
-      <line x1="80" y1="150" x2="77" y2="124" stroke="#5A1D6A" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="80" cy="150" r="3.2" fill="#9B4DB0" />
-
-      {/* Lit windows */}
-      <g fill="#D8B4FE">
-        <rect x="56" y="200" width="8" height="12" rx="2" />
-        <rect x="72" y="200" width="8" height="12" rx="2" fillOpacity="0.55" />
-        <rect x="88" y="200" width="8" height="12" rx="2" fill="#F5ECF8" />
-        <rect x="56" y="228" width="8" height="12" rx="2" fillOpacity="0.55" />
-        <rect x="72" y="228" width="8" height="12" rx="2" fill="#F5ECF8" />
-        <rect x="88" y="228" width="8" height="12" rx="2" fillOpacity="0.55" />
-      </g>
-      {/* Arched door and plinth */}
-      <path d="M70 294 V272 A10 10 0 0 1 90 272 V294 Z" fill="#9B4DB0" />
-      <rect x="30" y="288" width="100" height="10" rx="3" fill="#9B4DB0" />
-      <rect x="30" y="288" width="100" height="3" rx="1.5" fill="#E9D5FF" />
+      <path d="M2 -5V-15a4 4 0 0 1 4-4H31c3 0 5 2 6 5l2 5v4z" fill="#F5ECF8" />
+      <path d="M2 -9.5H38.5" stroke="#7B2D8E" strokeWidth="2.4" />
+      <path d="M6 -16.5h6v4H6zM14.5 -16.5h6v4h-6zM23 -16.5h6v4h-6zM31.5 -16.5c2 0 3 1.6 3.6 4h-3.6z" fill="#40144D" />
+      <circle cx="10" cy="-4" r="3.6" fill="#2C0D34" stroke="#D8B4FE" strokeWidth="1.4" />
+      <circle cx="31" cy="-4" r="3.6" fill="#2C0D34" stroke="#D8B4FE" strokeWidth="1.4" />
     </g>
   )
 }
 
 /**
- * NewYearHeroIllustration
- * -----------------------
- * Flat New Year tableau for the hero slider: deco fish-scale lattice, pearl
- * valance, pearl-ring fireworks with streamers, a clock tower at a minute to
- * midnight and a night skyline with lit windows.
- * Brand palette only, zero gradients, zero shadows, no Sparkles/Zap shapes;
- * motion reuses the `.christmas-*` classes (off under reduced motion) and is
- * frozen while the slide is not showing.
+ * The Lekki-Ikoyi bridge at midnight. Drawn around the foot of its pylon
+ * (0,0 = where the pylon meets the deck), so CSS can stand it anywhere.
  */
-export function NewYearHeroIllustration({ active = true }: NewYearHeroIllustrationProps) {
+function LagosNight({ active }: { active: boolean }) {
+  return (
+    <svg width="2" height="2" viewBox="0 0 2 2" className="block overflow-visible">
+      {/* Rings of plum light in the sky */}
+      <g className={active ? 'hero-dawn' : undefined}>
+        <circle cy="-160" r="330" fill="#5A1D6A" />
+        <circle cy="-160" r="238" fill="#7B2D8E" />
+        <circle cy="-160" r="284" fill="none" stroke="#D8B4FE" strokeOpacity="0.35" strokeWidth="1" />
+      </g>
+
+      {/* Skyline */}
+      {TOWERS.map(([x, width, height, , tone]) => (
+        <rect key={x} x={x} y={-height} width={width} height={height} rx="2" fill={tone === 'near' ? '#2C0D34' : '#40144D'} />
+      ))}
+      <path d="M-155 -128V-158M114 -118V-140M269 -134V-160M532 -122V-146" stroke="#40144D" strokeWidth="2.4" strokeLinecap="round" />
+      <path d={WINDOW_PATH} fill="#D8B4FE" />
+
+      {/* Lagoon */}
+      <rect x={-DECK_HALF} y="-2" width={DECK_HALF * 2} height="240" fill="#2C0D34" />
+      {GLINTS.map(([x, y, width], i) => (
+        <path
+          key={i}
+          d={`M${x} ${y}h${width}`}
+          stroke={i % 3 === 0 ? '#D8B4FE' : '#7B2D8E'}
+          strokeWidth="2"
+          strokeLinecap="round"
+          className={active ? 'hero-glint' : undefined}
+          style={{ animationDelay: `${(i % 6) * 0.5}s` }}
+        />
+      ))}
+
+      {/* Bridge: piers, cables, pylon, deck */}
+      <path d={PIERS.map((x) => `M${x - 6} 4h12l-2 26h-8z`).join('')} fill="#5A1D6A" />
+      <g stroke="#E9D5FF" strokeWidth="1.15" strokeLinecap="round">
+        {CABLES.map((c) => (
+          <g key={c.reach}>
+            <path d={`M0 ${c.mastY}L${-c.reach} 0`} pathLength={1} className={active ? 'hero-cable' : undefined} />
+            <path d={`M0 ${c.mastY}L${c.reach} 0`} pathLength={1} className={active ? 'hero-cable' : undefined} />
+          </g>
+        ))}
+      </g>
+      <path d="M0 -318L-6 -206C-10 -140 -34 -62 -36 4L-22 40H-11L-22 4C-21 -52 -8 -112 0 -158Z" fill="#FFFFFF" />
+      <path d="M0 -318L6 -206C10 -140 34 -62 36 4L22 40H11L22 4C21 -52 8 -112 0 -158Z" fill="#D8B4FE" />
+      <path d="M-25 -30H25" stroke="#FFFFFF" strokeWidth="5" />
+      <circle cy="-322" r="4" fill="#FFFFFF" className={active ? 'christmas-twinkle' : undefined} />
+      <rect x={-DECK_HALF} y="-2" width={DECK_HALF * 2} height="7" fill="#F5ECF8" />
+      <rect x={-DECK_HALF} y="5" width={DECK_HALF * 2} height="4" fill="#9B4DB0" />
+      <g className={active ? 'hero-drive' : undefined} style={{ transform: 'translateX(118px)' }}>
+        <Danfo />
+      </g>
+    </svg>
+  )
+}
+
+/**
+ * New Year slide: midnight over Lagos. The year is written in the sky above
+ * the Lekki-Ikoyi bridge, pearl fireworks open around it and a danfo drives
+ * across. Flat plum only: no gradient, no shadow. Every motion is transform,
+ * opacity or dash offset, runs only while the slide shows, and is off under
+ * reduced motion (see `hero-*` in globals.css).
+ */
+export function NewYearHeroIllustration({ year, active = true }: NewYearHeroIllustrationProps) {
   return (
     <div
       data-testid="new-year-hero-illustration"
       aria-hidden="true"
-      className="relative w-full h-full overflow-hidden bg-[#7B2D8E] select-none"
+      className="absolute inset-x-0 top-0 bottom-[73px] overflow-hidden bg-[#40144D] select-none"
     >
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <DecoScaleLattice opacity={0.1} />
+      <div className="absolute bottom-[26px] left-[calc(100%-64px)] scale-[0.56] sm:bottom-[16px] sm:left-[calc(100%-84px)] sm:scale-[0.62] md:left-[calc(100%-130px)] md:scale-[0.86] lg:bottom-[36px] lg:left-[calc(max(0px,50%-640px)+min(932px,100%-134px))] lg:scale-100">
+        <LagosNight active={active} />
       </div>
 
-      {/* Night skyline along the bottom, above the slide bar */}
-      <div className="absolute inset-x-0 bottom-[74px] h-[60px] sm:h-[40px] lg:h-[48px] overflow-hidden pointer-events-none">
-        <NewYearSkyline height={60} className="sm:hidden" />
-        <NewYearSkyline height={40} className="hidden sm:block lg:hidden" />
-        <NewYearSkyline height={48} className="hidden lg:block" />
+      <Firework className="right-[-18px] top-[92px] w-[72px] sm:right-[132px] sm:top-[96px] sm:w-[96px] md:right-[180px] md:w-[150px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+500px)] lg:top-[64px] lg:w-[210px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={0} active={active} />
+      <Firework className="hidden min-[360px]:block right-[86px] top-[104px] w-[54px] sm:right-[-20px] sm:top-[110px] sm:w-[90px] md:right-[-30px] md:top-[120px] md:w-[140px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+1012px)] lg:top-[116px] lg:w-[172px]" kind={1} tone="#E9D5FF" tip="#FFFFFF" delay={-1.7} active={active} />
+      <Firework className="hidden lg:block lg:left-[calc(max(0px,50%-640px)+704px)] top-[178px] w-[104px]" kind={2} tone="#E9D5FF" tip="#FFFFFF" delay={-3.1} active={active} />
+      <Firework className="hidden min-[1500px]:block left-[calc(50%+660px)] top-[36px] w-[230px]" kind={1} tone="#D8B4FE" tip="#FFFFFF" delay={-2.4} active={active} />
+      <Firework className="hidden min-[1700px]:block left-[calc(50%-920px)] top-[120px] w-[190px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={-4.2} active={active} />
+
+      <div className="absolute right-4 top-[46px] w-[min(140px,calc(100vw-242px))] sm:right-[42px] sm:top-[34px] sm:w-[176px] lg:right-auto lg:top-[30px] lg:left-[calc(max(0px,50%-640px)+min(932px,100%-134px)-116px)] lg:w-[232px]">
+        <YearInLights year={year} active={active} />
       </div>
-
-      <ScallopValance outer="#5A1D6A" inner="#D8B4FE" />
-
-      {/* Desktop (lg+): arch tableau with the clock tower and fireworks */}
-      <div className="hidden lg:flex absolute inset-x-0 top-0 bottom-[74px] right-[3%] xl:right-[9%] pt-4 items-end justify-end pointer-events-none">
-        <svg viewBox="0 0 420 450" className="h-full max-h-[360px] xl:max-h-[435px] w-auto block" fill="none">
-          <path
-            d="M44 450 V206 C44 96 122 24 210 24 C298 24 376 96 376 206 V450"
-            stroke="#D8B4FE"
-            strokeOpacity="0.6"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M64 450 V210 C64 114 130 46 210 46 C290 46 356 114 356 210 V450"
-            stroke="#5A1D6A"
-            strokeWidth="1.35"
-          />
-          <g transform="translate(130 140)">
-            <ClockTower active={active} />
-          </g>
-          {/* Pearl-ring fireworks inside the arch */}
-          <PearlBurstShape cx={112} cy={118} r={34} tone="#F5ECF8" animated={active} />
-          <PearlBurstShape cx={318} cy={112} r={42} tone="#E9D5FF" animated={active} delay={0.8} />
-          <PearlBurstShape cx={316} cy={236} r={24} tone="#D8B4FE" animated={active} delay={1.6} />
-          <PearlBurstShape cx={104} cy={240} r={22} tone="#D8B4FE" animated={active} delay={1.2} />
-          <PearlBurstShape cx={210} cy={70} r={16} tone="#F5ECF8" animated={active} delay={2} />
-        </svg>
-      </div>
-
-      {/* Phones & tablets: fireworks top right, clock tower bottom right */}
-      <div className="lg:hidden absolute inset-0 bottom-[74px] pointer-events-none overflow-hidden">
-        <div className="absolute top-3 right-2 flex items-start gap-1">
-          <PearlBurst className="hidden min-[420px]:block w-9 h-9 mt-6" tone="#D8B4FE" animated={active} />
-          <PearlBurst className="w-11 h-11 min-[380px]:w-14 min-[380px]:h-14" animated={active} />
-          <PearlBurst className="w-10 h-10 mt-9" tone="#E9D5FF" animated={active} />
-        </div>
-        <svg
-          viewBox="0 0 160 300"
-          className="absolute bottom-1 right-4 w-[74px] min-[380px]:w-[80px] md:w-[96px] md:right-8 h-auto block"
-          fill="none"
-        >
-          <ClockTower active={active} />
-        </svg>
-      </div>
-
     </div>
   )
 }
