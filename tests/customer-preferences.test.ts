@@ -4,7 +4,7 @@ import { load } from './helpers/route-module'
 import * as helpers from '../lib/auth-bootstrap-helpers'
 import * as prefs from '../lib/customer-preferences'
 import { createPreferenceSaver, type SaveResult } from '../lib/preference-saver'
-import { recommendTreatments } from '../lib/recommend-treatments'
+import { describeAnswers, recommendTreatments } from '../lib/recommend-treatments'
 import { SERVICES_CATALOG } from '../lib/services-catalog'
 
 const answers = (patch: Partial<prefs.CustomerPreferences> = {}) => ({ ...prefs.EMPTY_PREFERENCES, ...patch })
@@ -145,4 +145,13 @@ test('a treatment only offered at the other branch is left out', () => {
   const catalog = [{ ...SERVICES_CATALOG[0], treatments: [{ ...SERVICES_CATALOG[0].treatments[1], availableLocations: ['vi'] }] }]
   assert.equal(recommendTreatments(catalog, answers({ concerns: ['Acne'], preferredLocation: 'Ikoyi' })).length, 0)
   assert.equal(recommendTreatments(catalog, answers({ concerns: ['Acne'], preferredLocation: 'Victoria Island' })).length, 1)
+})
+
+test('the section says which answers the treatments were chosen for', () => {
+  const none = { skinType: '', concerns: [], preferredServices: [], preferredLocation: '' }
+  assert.equal(describeAnswers({ ...none, skinType: 'Dry' }), 'dry skin')
+  assert.equal(
+    describeAnswers({ ...none, skinType: 'Combination', concerns: ['Acne', 'Hyperpigmentation'], preferredServices: ['Massages'] }),
+    'acne, dark spots, combination skin and massages',
+  )
 })

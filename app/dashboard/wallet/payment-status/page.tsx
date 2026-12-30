@@ -203,12 +203,12 @@ function PaymentStatusContent() {
     return (
       <StatusShell>
         <StatusBadge tone="neutral">
-          <X className="h-8 w-8" />
+          <X className="h-6 w-6" />
         </StatusBadge>
-        <h1 className="mt-5 text-xl sm:text-2xl font-semibold text-gray-900 text-balance">
+        <h1 className="mt-3 text-lg sm:text-xl font-semibold text-gray-900 text-balance">
           We couldn&apos;t find that payment
         </h1>
-        <p className="mt-2 text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
+        <p className="mt-1 text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
           The payment reference is missing or doesn&apos;t belong to your
           account. If you were charged, your money is safe — contact support
           with your bank statement and we&apos;ll trace it.
@@ -263,34 +263,34 @@ function PaymentStatusContent() {
             animate={{ scale: 1 }}
             transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.1 }}
           >
-            <Check className="h-8 w-8" strokeWidth={3} />
+            <Check className="h-6 w-6" strokeWidth={3} />
           </motion.span>
         </StatusBadge>
       )}
       {tx.status === 'cancelled' && (
         <StatusBadge tone="neutral">
-          <X className="h-8 w-8" strokeWidth={2.5} />
+          <X className="h-6 w-6" strokeWidth={2.5} />
         </StatusBadge>
       )}
       {tx.status === 'failed' && (
         <StatusBadge tone="error">
-          <X className="h-8 w-8" strokeWidth={2.5} />
+          <X className="h-6 w-6" strokeWidth={2.5} />
         </StatusBadge>
       )}
       {isPending && (
         <StatusBadge tone="pending">
           {stillChecking ? (
-            <RefreshCw className="h-7 w-7 animate-spin" />
+            <RefreshCw className="h-6 w-6 animate-spin" />
           ) : (
-            <Clock className="h-8 w-8" />
+            <Clock className="h-6 w-6" />
           )}
         </StatusBadge>
       )}
 
-      <h1 className="mt-5 text-xl sm:text-2xl font-semibold text-gray-900 text-balance">
+      <h1 className="mt-3 text-lg sm:text-xl font-semibold text-gray-900 text-balance">
         {headline}
       </h1>
-      <p className="mt-2 text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
+      <p className="mt-1 text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
         {subcopy}
       </p>
 
@@ -320,7 +320,7 @@ function PaymentStatusContent() {
 
       {/* Amount */}
       <p
-        className={`mt-5 text-4xl sm:text-5xl font-semibold tracking-tight ${
+        className={`mt-3 text-3xl sm:text-4xl font-semibold tracking-tight ${
           tx.status === 'completed'
             ? 'text-[#7B2D8E]'
             : tx.status === 'failed'
@@ -332,7 +332,7 @@ function PaymentStatusContent() {
       </p>
 
       {/* Details card */}
-      <div className="mt-6 rounded-2xl bg-derma-50 py-2 text-left">
+      <div className="mt-4 rounded-2xl bg-derma-50 py-1.5 text-left">
         <DetailRow label="Status">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
@@ -407,7 +407,7 @@ function PaymentStatusContent() {
       )}
 
       {/* Actions */}
-      <div className="mt-6 flex flex-col gap-2.5">
+      <div className="mt-4 flex flex-col gap-2">
         {tx.status === 'completed' && reference && (
           <ReceiptActionButtons
             className="justify-center [&_button]:h-11 [&_button]:rounded-full [&_button]:px-4 [&_button]:text-sm"
@@ -481,7 +481,7 @@ function PaymentStatusContent() {
       </div>
 
       {/* Trust note */}
-      <p className="mt-6 text-xs text-gray-600 leading-relaxed">
+      <p className="mt-4 text-xs text-gray-600 leading-relaxed">
         Payments are processed securely by Paystack. Dermaspace never sees or
         stores your card details.
       </p>
@@ -500,10 +500,10 @@ function StatusShell({ children }: { children: React.ReactNode }) {
           transition={{ duration: 0.25 }}
           className="w-full max-w-md relative overflow-hidden rounded-3xl bg-white text-center"
         >
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 overflow-hidden bg-derma-100">
-            <BrandButterfly className="absolute -right-4 -top-3 h-32 w-32 rotate-6 text-derma-200" />
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-16 overflow-hidden bg-derma-100">
+            <BrandButterfly className="absolute -right-4 -top-3 h-24 w-24 rotate-6 text-derma-200" />
           </div>
-          <div className="relative px-5 pb-7 pt-14 sm:px-8 sm:pb-8">{children}</div>
+          <div className="relative px-5 pb-5 pt-8 sm:px-6 sm:pb-6">{children}</div>
         </motion.div>
       </div>
       <Footer />
@@ -527,7 +527,7 @@ function StatusBadge({
   return (
     <div className="flex justify-center">
       <div
-        className={`flex h-20 w-20 items-center justify-center rounded-full ring-8 ring-white ${tones[tone]}`}
+        className={`flex h-14 w-14 items-center justify-center rounded-full ring-4 ring-white ${tones[tone]}`}
       >
         {children}
       </div>
@@ -543,7 +543,7 @@ function DetailRow({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 sm:px-5 py-2.5 text-sm">
+    <div className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
       <span className="text-gray-500 flex-shrink-0">{label}</span>
       {children}
     </div>

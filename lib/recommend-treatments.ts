@@ -119,3 +119,14 @@ export function recommendTreatments(catalog: CatalogCategory[], preferences: Cus
   }
   return picks
 }
+
+/** The customer's answers as one phrase: "acne, dark spots and combination skin". */
+export function describeAnswers(preferences: CustomerPreferences): string {
+  const says = [
+    ...new Set([
+      ...answersAboutSkin(preferences).map((a) => a.says),
+      ...preferences.preferredServices.filter((s) => IN_SERVICE[s]).map((s) => s.toLowerCase()),
+    ]),
+  ]
+  return says.length > 1 ? `${says.slice(0, -1).join(', ')} and ${says.at(-1)}` : (says[0] ?? 'you')
+}

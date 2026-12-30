@@ -74,7 +74,7 @@ const SETUP_STEPS = [
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 const HEADER_BUTTON =
-  'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white text-gray-800 transition-colors hover:bg-derma-100 hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]'
+  'relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white text-gray-800 transition-colors before:absolute before:-inset-0.5 hover:bg-derma-100 hover:text-[#7B2D8E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]'
 
 function WalletDashboardContent() {
   const router = useRouter()
@@ -287,21 +287,21 @@ function WalletDashboardContent() {
     const ready = setupStep >= SETUP_STEPS.length
     return (
       <main className="flex min-h-screen items-center justify-center bg-derma-50 px-4 py-10">
-        <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-white">
-          <div className="relative overflow-hidden bg-[#7B2D8E] px-6 pb-8 pt-9 text-center text-white">
-            <BrandButterfly className="pointer-events-none absolute -right-8 -top-6 h-44 w-44 rotate-6 text-derma-500/45" />
-            <span className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-white text-[#7B2D8E]">
-              <BrandButterfly className="h-14 w-14" />
+        <div className="w-full max-w-xs overflow-hidden rounded-3xl bg-white">
+          <div className="relative overflow-hidden bg-[#7B2D8E] px-5 pb-5 pt-6 text-center text-white">
+            <BrandButterfly className="pointer-events-none absolute -right-6 -top-5 h-32 w-32 rotate-6 text-derma-500/45" />
+            <span className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#7B2D8E]">
+              <BrandButterfly className="h-8 w-8" />
             </span>
-            <h1 className="relative mt-6 text-2xl font-semibold tracking-tight" aria-live="polite">
+            <h1 className="relative mt-3 text-lg font-semibold tracking-tight" aria-live="polite">
               {ready ? 'Your wallet is ready' : 'Setting up your wallet'}
             </h1>
-            <p className="relative mt-1.5 text-sm text-white/85">
+            <p className="relative mt-0.5 text-xs text-white/85">
               {ready ? 'Welcome to Dermaspace Wallet' : 'This only takes a moment'}
             </p>
           </div>
 
-          <ol className="space-y-1 p-4 sm:p-5">
+          <ol className="p-3">
             {SETUP_STEPS.map(({ Icon, text }, index) => {
               const done = index < setupStep
               const current = index === setupStep
@@ -309,14 +309,14 @@ function WalletDashboardContent() {
                 <li
                   key={text}
                   aria-current={current ? 'step' : undefined}
-                  className={`flex items-center gap-3.5 rounded-2xl p-3 transition-colors ${current ? 'bg-derma-50' : ''}`}
+                  className={`flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors ${current ? 'bg-derma-50' : ''}`}
                 >
                   <span
-                    className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full transition-colors ${
+                    className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors ${
                       done || current ? 'bg-derma-100 text-[#7B2D8E]' : 'bg-gray-100 text-gray-500'
                     }`}
                   >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span
                     className={`flex-1 text-sm font-medium ${done || current ? 'text-gray-900' : 'text-gray-500'}`}
@@ -328,9 +328,9 @@ function WalletDashboardContent() {
                       initial={{ scale: 0.6, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       transition={{ duration: 0.2 }}
-                      className="flex h-6 w-6 items-center justify-center rounded-full bg-[#7B2D8E] text-white"
+                      className="flex h-5 w-5 items-center justify-center rounded-full bg-[#7B2D8E] text-white"
                     >
-                      <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="Done" />
+                      <Check className="h-3 w-3" strokeWidth={3} aria-label="Done" />
                     </motion.span>
                   )}
                   {current && (
@@ -358,9 +358,9 @@ function WalletDashboardContent() {
       <main className="min-h-screen bg-derma-50">
         <Header />
         <div className="mx-auto max-w-md px-4 py-16">
-          <div className="rounded-3xl bg-white px-6 py-10 text-center" role="alert">
-            <BrandButterfly className="mx-auto h-20 w-20 text-derma-200" />
-            <h1 className="mt-5 text-xl font-semibold tracking-tight text-gray-900">
+          <div className="rounded-3xl bg-white px-6 py-7 text-center" role="alert">
+            <BrandButterfly className="mx-auto h-14 w-14 text-derma-200" />
+            <h1 className="mt-3 text-lg font-semibold tracking-tight text-gray-900">
               We couldn&apos;t open your wallet
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-gray-600">
@@ -372,7 +372,7 @@ function WalletDashboardContent() {
                 setIsLoading(true)
                 setAttempt((n) => n + 1)
               }}
-              className="mt-6 h-12 gap-2 rounded-full bg-[#7B2D8E] px-6 text-sm font-semibold text-white shadow-none hover:bg-derma-800"
+              className="mt-4 h-11 gap-2 rounded-full bg-[#7B2D8E] px-6 text-sm font-semibold text-white shadow-none hover:bg-derma-800"
             >
               <RefreshCw className="h-4 w-4" />
               Try again
@@ -420,10 +420,10 @@ function WalletDashboardContent() {
         )}
       </AnimatePresence>
       
-      <div className="px-4 pb-10 pt-5 md:pt-8">
+      <div className="px-4 pb-8 pt-4 md:pt-6">
         <div className="mx-auto min-w-0 max-w-5xl">
           {/* Header */}
-          <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
+          <div className="mb-3.5 flex items-center justify-between gap-3 sm:mb-5">
             <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/dashboard"
@@ -432,7 +432,7 @@ function WalletDashboardContent() {
               >
                 <ArrowLeft className="h-5 w-5" />
               </Link>
-              <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
+              <h1 className="truncate text-lg font-semibold tracking-tight text-gray-900 sm:text-xl">
                 My Wallet
               </h1>
             </div>
@@ -456,7 +456,7 @@ function WalletDashboardContent() {
             </div>
           </div>
 
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-5">
+          <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-4">
             {/* Wallet Card */}
             {wallet && (
               <WalletCard
@@ -480,19 +480,19 @@ function WalletDashboardContent() {
               />
             )}
 
-            <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:space-y-5">
+            <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:space-y-4">
               {totals && <MoneySummary totals={totals} currency={wallet.currency || 'NGN'} />}
 
               {/* Budget Progress (if set) */}
               {totals && monthlyBudget && (
-                <div className="rounded-3xl bg-white p-5 sm:p-6">
+                <div className="rounded-2xl bg-white p-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <h2 className="text-sm font-semibold text-gray-900">Monthly Budget</h2>
                     <span className="text-sm font-semibold tabular-nums text-[#7B2D8E]">
                       {Math.round(budgetUsed * 100)}%
                     </span>
                   </div>
-                  <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-derma-100">
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-derma-100">
                     <div
                       className={`h-full rounded-full transition-all ${
                         budgetUsed >= 0.9
@@ -504,7 +504,7 @@ function WalletDashboardContent() {
                       style={{ width: `${Math.min(budgetUsed * 100, 100)}%` }}
                     />
                   </div>
-                  <p className="mt-3 text-xs tabular-nums text-gray-600">
+                  <p className="mt-2 text-xs tabular-nums text-gray-600">
                     {formatWalletCurrency(totals.spentThisMonth)} of {formatWalletCurrency(monthlyBudget)} used this month
                   </p>
                 </div>
@@ -512,9 +512,9 @@ function WalletDashboardContent() {
             </div>
 
             {/* Recent Transactions */}
-            <div className="min-w-0 self-start rounded-3xl bg-white lg:col-start-1 lg:row-start-2">
-              <div className="flex min-w-0 items-center justify-between gap-2 px-4 pb-1 pt-3 sm:px-6 sm:pt-4">
-                <h2 className="truncate text-base font-semibold text-gray-900">Recent Transactions</h2>
+            <div className="min-w-0 self-start rounded-2xl bg-white lg:col-start-1 lg:row-start-2">
+              <div className="flex min-w-0 items-center justify-between gap-2 px-4 pt-1.5 sm:px-6 sm:pt-2.5">
+                <h2 className="truncate text-[15px] font-semibold text-gray-900">Recent Transactions</h2>
                 {transactions.length > 0 && (
                   <Link
                     href="/dashboard/transactions"
