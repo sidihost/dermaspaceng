@@ -25,6 +25,7 @@ import {
   BookOpen,
   Lightbulb,
 } from 'lucide-react'
+import { hasMobileBottomNav } from '@/lib/mobile-navigation'
 import { useAuth } from '@/hooks/use-auth'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
 import { SearchSheet } from '@/components/search/search-sheet'
@@ -189,27 +190,8 @@ export default function MobileNav() {
         : 'font-medium text-derma-200'
     }`
 
-  // Hide bottom nav on auth pages, admin/staff consoles, AND the
-  // maintenance / offline splashes. The maintenance page is shown
-  // to logged-out visitors during a downtime window — surfacing the
-  // bottom rail there would expose nav items (search, services,
-  // booking, profile) the user can't actually use, which the
-  // product team flagged as confusing on mobile.
-  const authPages = [
-    '/signin',
-    '/signup',
-    '/logout',
-    '/forgot-password',
-    '/reset-password',
-    '/appeal',
-    '/complete-profile',
-    '/verify-email',
-    '/offline',
-    '/maintenance',
-  ]
-  const hiddenPages = [...authPages, '/admin', '/staff', '/blocked']
-  const isHiddenPage = hiddenPages.some((page) => pathname.startsWith(page))
-  if (isHiddenPage) return null
+  // Share the route policy with BodyWrapper and PageLoader.
+  if (!hasMobileBottomNav(pathname)) return null
 
   // Render the bottom nav and its Sign in / Profile slot immediately
   // without waiting for `/api/auth/me` to settle over the network:

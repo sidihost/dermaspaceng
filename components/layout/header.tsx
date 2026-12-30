@@ -4,9 +4,15 @@ import { useState, useEffect, useRef } from 'react'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
 import Link from 'next/link'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { isDashboardRoute } from '@/lib/mobile-navigation'
+import { SearchSheet } from '@/components/search/search-sheet'
 import { 
   X, 
+  Home,
+  Search,
+  BookOpen,
+  Lightbulb,
   ChevronRight, 
   ChevronDown, 
   User, 
@@ -190,6 +196,8 @@ const desktopNavLinks: DesktopNavGroup[] = [
 
 export default function Header() {
   const router = useRouter()
+  const isDashboard = isDashboardRoute(usePathname())
+  const [showSearch, setShowSearch] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { user, isLoading: isAuthLoading } = useAuth()
@@ -228,7 +236,18 @@ export default function Header() {
   // `body.style.overflow = 'hidden'` toggle caused a visible
   // horizontal "shake" on desktop (scrollbar gutter snapping in/out)
   // and a scroll-position reset on iOS when the mobile menu opened.
-  useScrollLock(isMobileMenuOpen)
+  useScrollLock(isMobileMenuOpen || showSearch)
+
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMobileMenuOpen(false)
+        setShowProfileDropdown(false)
+      }
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [])
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -335,14 +354,14 @@ export default function Header() {
           <div className="max-w-6xl mx-auto px-4">
             <div className="flex items-center justify-between h-14">
               {/* Logo */}
-              <Link href="/" className="relative inline-flex items-center flex-shrink-0 group py-1">
+              <Link href="/" className={cn("relative inline-flex items-center group py-1", isDashboard ? "min-w-0" : "flex-shrink-0")}>
                 <ChristmasLogoHat className="w-5.5 h-5.5 -top-2 left-0.5 sm:w-6 sm:h-6 sm:-top-2.5 sm:left-0.5" />
                 <Image
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Dermaspace-9.png-EdcQ7u5ESh5sPzpgMsL9Sep8NnY0iu.webp"
                   alt="Dermaspace"
                   width={120}
                   height={36}
-                  className="h-8 w-auto"
+                  className={cn('h-8 w-auto', isDashboard && 'min-w-0 max-w-full object-contain object-left')}
                   priority
                 />
               </Link>
@@ -358,9 +377,30 @@ export default function Header() {
                   its natural width. The bell stays compact (w-9 h-9)
                   and the avatar pill keeps its iOS-style padding. */}
               <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                {isDashboard && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileDropdown(false)
+                      setIsMobileMenuOpen(true)
+                    }}
+                    className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#7B2D8E]/5 md:hidden"
+                    aria-label="Open menu"
+                    aria-expanded={isMobileMenuOpen}
+                    aria-controls="header-mobile-menu"
+                  >
+                    <div className="flex flex-col gap-1" aria-hidden="true">
+                      <span className="w-4 h-0.5 rounded-full bg-[#7B2D8E]" />
+                      <span className="w-3 h-0.5 rounded-full bg-[#7B2D8E]" />
+                      <span className="w-4 h-0.5 rounded-full bg-[#7B2D8E]" />
+                    </div>
+                  </button>
+                )}
                 <NotificationBell />
               <div className="relative" ref={mobileProfileDropdownRef}>
                 <button
+                  aria-label="Account menu"
+                  aria-expanded={showProfileDropdown}
                   onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                   className="flex items-center gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#7B2D8E]/5 hover:bg-[#7B2D8E]/10 transition-colors flex-shrink-0"
                 >
@@ -383,7 +423,7 @@ export default function Header() {
 
                 {/* Mobile Profile Dropdown */}
                 {showProfileDropdown && (
-                  <div className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-gray-200 bg-white overflow-hidden z-50">
+                  <div className="absolute top-full right-0 mt-2 w-56 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white z-50">
                     {/* User Info */}
                     <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
                       <p className="text-sm font-semibold text-[#7B2D8E]">{user.firstName} {user.lastName}</p>
@@ -401,7 +441,7 @@ export default function Header() {
                         {user.needsProfileCompletion ? 'Complete Profile' : 'Dashboard'}
                       </Link>
                       <Link
-                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard?tab=appointments'}
+                        href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/bookings'}
                         onClick={() => setShowProfileDropdown(false)}
                         className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                       >
@@ -741,7 +781,7 @@ export default function Header() {
                           {user.needsProfileCompletion ? 'Complete Profile' : 'Dashboard'}
                         </Link>
                         <Link
-                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard?tab=appointments'}
+                          href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard/bookings'}
                           onClick={() => setShowProfileDropdown(false)}
                           className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                         >
@@ -838,7 +878,7 @@ export default function Header() {
       </header>
 
       {/* Mobile Menu Overlay */}
-      <div className={cn(
+      <div id="header-mobile-menu" role="dialog" aria-label="Navigation menu" aria-modal={isMobileMenuOpen || undefined} inert={!isMobileMenuOpen} className={cn(
         'fixed inset-0 z-[100] transition-all duration-300',
         isMobileMenuOpen ? 'visible' : 'invisible'
       )}>
@@ -875,6 +915,40 @@ export default function Header() {
           </div>
 
           <nav className="flex-1 p-4">
+            {isDashboard && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false)
+                    setShowSearch(true)
+                  }}
+                  className="flex items-center gap-3 w-full py-2.5 border-b border-gray-100 text-base font-medium text-gray-900 md:hidden"
+                >
+                  <Search className="w-5 h-5 text-[#7B2D8E]" />
+                  Search
+                </button>
+                {[
+                  { name: 'Home', href: '/', icon: Home },
+                  { name: 'Gift Cards', href: '/gift-cards', icon: Gift },
+                  { name: 'Blog', href: '/blog', icon: BookOpen },
+                  { name: 'Feature Requests', href: '/feature-requests', icon: Lightbulb },
+                ].map(({ name, href, icon: Icon }) => (
+                  <Link
+                    key={name}
+                    href={href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between py-2.5 border-b border-gray-100 text-base font-medium text-gray-900"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className="w-5 h-5 text-[#7B2D8E]" />
+                      {name}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                  </Link>
+                ))}
+              </>
+            )}
             {navLinks.map((link, idx) => {
               const LinkIcon = link.icon
               return (
@@ -1020,6 +1094,8 @@ export default function Header() {
           </div>
         </div>
       </div>
+
+      <SearchSheet open={showSearch} onClose={() => setShowSearch(false)} signedIn={Boolean(user)} />
 
       <style jsx global>{`
         @keyframes slideInRight {

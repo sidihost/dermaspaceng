@@ -253,7 +253,7 @@ export function ServiceWorkerRegister() {
     <>
       {/* Install Prompt */}
       {showInstallPrompt && (
-        <div className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-1/2 md:-translate-x-1/2 md:w-[360px] z-[90] animate-in slide-in-from-bottom duration-300">
+        <div className="fixed bottom-[var(--ds-floating-bottom,6rem)] md:bottom-6 left-4 right-4 md:left-1/2 md:-translate-x-1/2 md:w-[360px] z-[90] animate-in slide-in-from-bottom duration-300">
           <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
             {/* Header — flat brand purple, no gradient */}
             <div className="bg-[#7B2D8E] px-5 py-4 relative">

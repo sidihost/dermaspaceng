@@ -283,7 +283,7 @@ export default function PluginRuntime() {
       )}
 
       {hasFloatingItems && (
-        <div className="fixed bottom-20 md:bottom-6 left-4 z-40 flex flex-col items-start gap-2 pointer-events-none">
+        <div className="fixed bottom-[var(--ds-plugin-bottom,5rem)] md:bottom-6 left-4 z-40 flex flex-col items-start gap-2 pointer-events-none">
           {customWidgets.map((widget) => {
             const href = widget.widgetUrl!.trim()
             const isInternal = href.startsWith('/')
