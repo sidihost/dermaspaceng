@@ -8,7 +8,7 @@ import {
   clearCachedUser,
   hasClientAuthChangedSinceLoad,
   hasNewAuthCookieSinceLoad,
-  writeCachedUser,
+  syncCachedUser,
 } from '@/lib/auth-cache'
 
 const DEFAULT_INITIAL_AUTH: InitialAuthState = {
@@ -80,7 +80,7 @@ export function AuthProvider({
     syncedInitialRef.current = initialAuth
     if (!initialAuth.resolved) return
     if (initialAuth.user) {
-      writeCachedUser(initialAuth.user as unknown as Record<string, unknown>)
+      syncCachedUser(initialAuth.user as unknown as Record<string, unknown>)
     } else if (!initialAuth.hasSessionCookie) {
       clearCachedUser()
     }

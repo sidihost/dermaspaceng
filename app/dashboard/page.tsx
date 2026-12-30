@@ -37,6 +37,7 @@ import {
   broadcastUserUpdated,
   clearCachedUser,
   readCachedUser,
+  syncCachedUser,
   writeCachedUser,
 } from '@/lib/auth-cache'
 import { logoutAndRedirect } from '@/lib/logout'
@@ -196,7 +197,7 @@ export default function DashboardPage() {
             cached.id !== data.user.id ||
             cached.avatarUrl !== data.user.avatarUrl ||
             cached.role !== data.user.role
-          writeCachedUser(data.user)
+          syncCachedUser(data.user)
           if (changed) {
             broadcastUserUpdated()
           }

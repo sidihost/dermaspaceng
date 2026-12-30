@@ -25,6 +25,7 @@ import {
   broadcastUserUpdated,
   clearCachedUser,
   readCachedUser,
+  syncCachedUser,
   writeCachedUser,
 } from '@/lib/auth-cache'
 import {
@@ -552,7 +553,7 @@ function SettingsPageContent() {
           cached.id !== authData.user.id ||
           cached.avatarUrl !== authData.user.avatarUrl ||
           cached.role !== authData.user.role
-        writeCachedUser(authData.user)
+        syncCachedUser(authData.user)
         if (changed) {
           broadcastUserUpdated()
         }

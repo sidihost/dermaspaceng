@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
   readCachedUser,
-  writeCachedUser,
+  syncCachedUser,
   clearCachedUser,
   getCookieAuthUid,
   hasClientAuthChangedSinceLoad,
@@ -50,7 +50,7 @@ const fetcher = async (url: string): Promise<AuthMePayload> => {
   }
   const data = (await res.json()) as AuthMePayload
   if (data?.user) {
-    writeCachedUser(data.user as unknown as Record<string, unknown>)
+    syncCachedUser(data.user as unknown as Record<string, unknown>)
   } else {
     clearCachedUser()
   }

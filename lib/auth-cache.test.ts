@@ -6,6 +6,8 @@ import {
   resolveValidCachedUser,
   readCachedUser,
   commitAuthenticatedUser,
+  syncCachedUser,
+  writeCachedUser,
   clearCachedUser,
   clearLocalUserStorageOnly,
   hasClientAuthChangedSinceLoad,
@@ -187,5 +189,74 @@ describe('commitAuthenticatedUser & readCachedUser browser integration', () => {
     clearCachedUser()
     assert.equal(hasClientAuthChangedSinceLoad(), false)
     assert.equal(parseAuthUidCookie(cookieJar.cookie), null)
+  })
+})
+
+describe('two open tabs sharing the cache', () => {
+  const KEY = 'dermaspace.auth.user.v2'
+  const ada = { id: 'client-99', firstName: 'Ada', lastName: 'Obi', avatarUrl: '/avatars/f1.jpg', role: 'user', phone: '+2348000000000' }
+  const g = globalThis as Record<string, unknown>
+  const origWindow = g.window
+  let store: Map<string, string>
+  let writes: number
+
+  const open = () => {
+    store = new Map()
+    writes = 0
+    g.window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        // A browser tells the other tabs only when the value really changed.
+        setItem: (k: string, v: string) => { if (store.get(k) !== v) writes++; store.set(k, v) },
+        removeItem: (k: string) => { store.delete(k) },
+      },
+    }
+  }
+  const age = (ms: number) => {
+    const env = JSON.parse(store.get(KEY)!)
+    store.set(KEY, JSON.stringify({ ...env, savedAt: env.savedAt - ms }))
+  }
+
+  afterEach(() => {
+    if (origWindow === undefined) delete g.window
+    else g.window = origWindow
+  })
+
+  it('reading the same user again never signals the other tab', () => {
+    open()
+    syncCachedUser(ada)
+    assert.equal(writes, 1)
+    age(60_000)
+    for (let i = 0; i < 50; i++) syncCachedUser({ ...ada })
+    assert.equal(writes, 1)
+  })
+
+  it('a new name, photo or account read from the server still does', () => {
+    open()
+    syncCachedUser(ada)
+    syncCachedUser({ ...ada, firstName: 'Adaeze' })
+    syncCachedUser({ ...ada, firstName: 'Adaeze', avatarUrl: '/avatars/f2.jpg' })
+    syncCachedUser({ ...ada, id: 'client-7' })
+    assert.equal(writes, 4)
+    assert.equal(JSON.parse(store.get(KEY)!).user.id, 'client-7')
+  })
+
+  it('a save by the user signals even when only an uncached field changed', () => {
+    open()
+    syncCachedUser(ada)
+    age(60_000)
+    writeCachedUser({ ...ada, phone: '+2348111111111' })
+    assert.equal(writes, 2)
+  })
+
+  it('an unchanged entry is renewed after a day, and a broken one is replaced', () => {
+    open()
+    syncCachedUser(ada)
+    age(25 * 60 * 60 * 1000)
+    syncCachedUser(ada)
+    assert.equal(writes, 2)
+    store.set(KEY, '{broken')
+    syncCachedUser(ada)
+    assert.equal(JSON.parse(store.get(KEY)!).user.firstName, 'Ada')
   })
 })
