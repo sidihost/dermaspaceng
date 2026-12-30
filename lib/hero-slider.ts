@@ -14,30 +14,6 @@ export function getSwipeStep(deltaX: number, deltaY: number): -1 | 0 | 1 {
   return deltaX < 0 ? 1 : -1
 }
 
-export interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-/**
- * Where the full photo has to start so that it sits exactly on its arch
- * thumbnail: scaled to the thumbnail's height, with the sides clipped to the
- * thumbnail's width. `clip` is in the photo's own pixels.
- */
-export function getThumbnailOrigin(thumb: Box, stage: Box) {
-  if (!thumb.width || !thumb.height || !stage.width || !stage.height) return null
-  const scale = Math.max(thumb.height / stage.height, thumb.width / stage.width)
-  const clip = (stage.width - thumb.width / scale) / 2
-  return {
-    x: thumb.left - stage.left - clip * scale,
-    y: thumb.top - stage.top,
-    scale,
-    clip,
-  }
-}
-
 /** Rounded, so the server and the browser print the same SVG. */
 const round = (value: number) => Number(value.toFixed(2))
 
@@ -74,17 +50,6 @@ const DIGIT_PATHS: Record<string, string> = {
 /** One digit of the year in the New Year sky, drawn in a 60 x 100 box. */
 export function getDigitPath(digit: string): string {
   return DIGIT_PATHS[digit] ?? ''
-}
-
-/**
- * Pearls set along part of the circle's rim, in a 1000 x 1000 box.
- * Angles in degrees: 0 is three o'clock, negative is up.
- */
-export function getRimPearls(count: number, from: number, to: number, radius: number) {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = ((from + ((to - from) * i) / Math.max(1, count - 1)) * Math.PI) / 180
-    return { x: round(500 + Math.cos(angle) * radius), y: round(500 + Math.sin(angle) * radius) }
-  })
 }
 
 /** One skirt of the Christmas tree: its outline, the pearls across it and where baubles hang. */

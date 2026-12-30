@@ -5,9 +5,7 @@ import {
   buildFirework,
   buildScallopTier,
   getDigitPath,
-  getRimPearls,
   getSwipeStep,
-  getThumbnailOrigin,
   hangLights,
 } from './hero-slider'
 
@@ -22,26 +20,10 @@ test('taps and vertical scrolling never change the slide', () => {
   assert.equal(getSwipeStep(70, 60), 0)
 })
 
-test('the photo starts exactly on its thumbnail', () => {
-  const stage = { left: 580, top: 100, width: 700, height: 480 }
-  const thumb = { left: 1200, top: 300, width: 56, height: 72 }
-  const origin = getThumbnailOrigin(thumb, stage)
-  assert.ok(origin)
-  const left = stage.left + origin.x + origin.clip * origin.scale
-  const right = stage.left + origin.x + (stage.width - origin.clip) * origin.scale
-  assert.ok(Math.abs(left - thumb.left) < 0.001)
-  assert.ok(Math.abs(right - (thumb.left + thumb.width)) < 0.001)
-  assert.ok(Math.abs(stage.height * origin.scale - thumb.height) < 0.001)
-})
-
-test('a hidden thumbnail (phones) has no origin', () => {
-  const stage = { left: 0, top: 0, width: 390, height: 426 }
-  assert.equal(getThumbnailOrigin({ left: 0, top: 0, width: 0, height: 0 }, stage), null)
-})
-
-test('the hero keeps its heights and stays flat: no shadow, gradient, sparkle or zap', () => {
+test('every slide has the same height, and the hero stays flat: no shadow, gradient, sparkle or zap', () => {
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  assert.match(hero, /h-\[500px\] sm:h-\[520px\] lg:h-\[560px\]/)
+  assert.match(hero, /min-h-\[618px\] min-\[360px\]:min-h-\[532px\] md:min-h-0/)
+  assert.match(hero, /h-56 sm:h-72 md:order-2 md:h-\[400px\] lg:h-\[430px\]/)
   assert.doesNotMatch(hero, /shadow-|gradient-to|Gradient|gradient\(|Sparkle|\bZap\b|blur-/)
 })
 
@@ -57,13 +39,6 @@ test('a firework is one path per ring, with pearls inside its radius', () => {
 test('every year can be written in lights', () => {
   for (const digit of '0123456789') assert.match(getDigitPath(digit), /^M/)
   assert.equal(getDigitPath('x'), '')
-})
-
-test('rim pearls sit on the circle between the two angles', () => {
-  const pearls = getRimPearls(10, -90, 0, 490)
-  assert.equal(pearls.length, 10)
-  assert.deepEqual(pearls[0], { x: 500, y: 10 })
-  assert.deepEqual(pearls[9], { x: 990, y: 500 })
 })
 
 test('a tree skirt hangs a bauble at every join and stays symmetrical', () => {
@@ -85,7 +60,7 @@ test('seasonal hero artwork stays flat, and every photo slide has its files', ()
     assert.doesNotMatch(art, /shadow-|Gradient|gradient\(|Sparkle|\bZap\b|blur-|rotate\(45/)
   }
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  const files = [...hero.matchAll(/'(\/images\/hero-(?:wide|front)-[^']+)'/g)].map((m) => m[1])
-  assert.equal(files.length, 6)
+  const files = [...hero.matchAll(/'(\/images\/hero-\d[^']+)'/g)].map((m) => m[1])
+  assert.equal(files.length, 3)
   for (const file of files) assert.ok(existsSync(`public${file}`), file)
 })

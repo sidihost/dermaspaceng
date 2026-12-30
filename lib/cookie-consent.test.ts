@@ -73,3 +73,8 @@ test('fingerprint and pageview hook cannot run without their individual purpose'
   assert.ok(tracker.indexOf('if (!consent?.analytics)') < tracker.indexOf("fetch('/api/track/pageview'"))
   assert.match(readFileSync('components/shared/plugin-runtime.tsx', 'utf8'), /!canActivatePlugin/)
 })
+
+test('the cookie choice describes our own visit counter without naming the software', () => {
+  assert.doesNotMatch(readFileSync('components/shared/cookie-banner.tsx', 'utf8'), /umami/i)
+  assert.doesNotMatch(readFileSync('app/cookies/page.tsx', 'utf8'), /umami/i)
+})

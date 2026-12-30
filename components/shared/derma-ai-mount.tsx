@@ -103,6 +103,7 @@ const DermaAI = dynamic(() => import('@/components/shared/derma-ai'), {
 //     otherwise.
 const BLOCKED_PREFIXES = [
   '/signin',
+  '/logout',
   '/signup',
   '/forgot-password',
   '/reset-password',

@@ -12,7 +12,7 @@ export default function CookiesPage() {
       <p className="mt-5 leading-relaxed">Essential cookies support sign-in, security and bookings. Optional tools stay off until you agree. Rejecting them does not affect access to these services.</p>
       <h2 className="mt-8 text-xl font-semibold">Choose each purpose</h2>
       <ul className="mt-4 list-disc space-y-4 pl-5 text-sm leading-relaxed">
-        <li><strong>Analytics & page history:</strong> Umami measures visits. Google Analytics and Microsoft Clarity may also run when enabled by site administrators. Signup-step analytics may include your entered name and email. Page visits can be linked to your signed-in customer profile and viewed by authorised staff.</li>
+        <li><strong>Analytics & page history:</strong> Our own visit counter measures visits. Google Analytics and Microsoft Clarity may also run when enabled by site administrators. Signup-step analytics may include your entered name and email. Page visits can be linked to your signed-in customer profile and viewed by authorised staff.</li>
         <li><strong>Marketing & third-party chat:</strong> Meta and TikTok advertising pixels and Tawk chat may run when enabled. Google Tag Manager and custom script plugins run only if both analytics and marketing are allowed, because they may contain either kind of tracking.</li>
         <li><strong>Device recognition:</strong> Fingerprint identifies this browser only when you visit the integration-check page with this purpose enabled. It is not required for sign-in or booking.</li>
       </ul>
