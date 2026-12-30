@@ -1086,7 +1086,7 @@ export const SERVICES_CATALOG: CatalogCategory[] = [
     tagline: "Bigger Areas, Bigger Savings",
     description:
       "Pre-bundled laser hair removal packages covering multiple areas in one session at a discounted rate.",
-    image: "/images/laser/studio/handpiece.webp",
+    image: "/images/laser/dermaspace-therapist.webp",
     treatments: [
       {
         id: "laser-full-body",

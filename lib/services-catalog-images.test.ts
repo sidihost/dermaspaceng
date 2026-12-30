@@ -35,7 +35,7 @@ test('laser categories use distinct clinical laser imagery', () => {
 
   assert.ok(removal && deals && peel)
   assert.equal(removal.image, '/images/laser/studio/laser-care.webp')
-  assert.equal(deals.image, '/images/laser/studio/handpiece.webp')
+  assert.equal(deals.image, '/images/laser/dermaspace-therapist.webp')
   assert.notEqual(removal.image, '/images/laser-hair-removal-ng.jpg')
   assert.notEqual(deals.image, '/images/laser-hair-removal-ng.jpg')
   assert.notEqual(removal.image, '/images/laser-hero-ng.jpg')

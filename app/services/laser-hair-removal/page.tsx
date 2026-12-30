@@ -198,7 +198,7 @@ export default async function LaserHairRemovalServicePage() {
             <div className="lg:col-span-5 relative aspect-[4/3] rounded-xl overflow-hidden border border-[#7B2D8E]/15 bg-[#7B2D8E]">
               <Image
                 src="/images/laser/studio/laser-care.webp"
-                alt="Laser hair removal on a client&rsquo;s leg at Dermaspace"
+                alt="Illustrative laser hair removal care in a purple treatment studio"
                 fill
                 quality={90}
                 sizes="(max-width: 1024px) 100vw, 480px"
