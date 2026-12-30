@@ -17,6 +17,7 @@ import { UnverifiedEmailBanner } from '@/components/auth/unverified-email-banner
 import { PushSubscribePromptGate } from '@/components/shared/push-subscribe-prompt-gate'
 import { PageViewTracker } from '@/components/shared/page-view-tracker'
 import { CookieBanner } from '@/components/shared/cookie-banner'
+import { SignupPopup } from '@/components/shared/signup-popup'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { ConsentProvider } from '@/components/shared/consent-provider'
 import { ConsentScripts } from '@/components/shared/consent-scripts'
@@ -564,6 +565,7 @@ export default async function RootLayout({
                 so a stale-localStorage edge case can't take down
                 the rest of the layout chrome. */}
             <RootErrorBoundary label="cookie-banner"><CookieBanner /></RootErrorBoundary>
+            <RootErrorBoundary label="signup-popup"><SignupPopup /></RootErrorBoundary>
             {/* ClientShell hosts AmbientMusic, BirthdayCelebration, and
                 the Derma AI mount. Rendered as a client component so
                 those `dynamic(..., { ssr: false })` imports are legal
