@@ -194,7 +194,7 @@ export default function ActivityFeed() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl border border-gray-100 p-4">
+      <div className="bg-white rounded-3xl border border-derma-200/70 p-4">
         <div className="flex items-center justify-center py-6">
           <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
         </div>
@@ -204,27 +204,25 @@ export default function ActivityFeed() {
 
   return (
     <>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        {/* Tabs — trimmed py-3 → py-2.5 to match the tighter
-            dashboard rhythm. The 2px active underline keeps the
-            tab obvious even at the smaller height. */}
-        <div className="flex border-b border-gray-100">
+      <div className="bg-white rounded-3xl border border-derma-200/70 overflow-hidden">
+        {/* Tabs */}
+        <div className="m-2.5 mb-0 flex gap-1 rounded-2xl bg-derma-50 p-1">
           <button
             onClick={() => setActiveTab("activity")}
-            className={`flex-1 px-4 py-2.5 text-[13.5px] font-medium transition-colors ${
+            className={`flex-1 min-h-11 px-3 rounded-xl text-sm font-semibold transition-colors ${
               activeTab === "activity"
-                ? "text-[#7B2D8E] border-b-2 border-[#7B2D8E] bg-[#7B2D8E]/5"
-                : "text-gray-500 hover:text-gray-700"
+                ? "text-derma-700 bg-white"
+                : "text-gray-600 hover:text-derma-700"
             }`}
           >
             My Requests
           </button>
           <button
             onClick={() => setActiveTab("notifications")}
-            className={`flex-1 px-4 py-2.5 text-[13.5px] font-medium transition-colors relative ${
+            className={`flex-1 min-h-11 px-3 rounded-xl text-sm font-semibold transition-colors relative ${
               activeTab === "notifications"
-                ? "text-[#7B2D8E] border-b-2 border-[#7B2D8E] bg-[#7B2D8E]/5"
-                : "text-gray-500 hover:text-gray-700"
+                ? "text-derma-700 bg-white"
+                : "text-gray-600 hover:text-derma-700"
             }`}
           >
             Notifications
@@ -243,12 +241,12 @@ export default function ActivityFeed() {
         <div className="p-3">
           {activeTab === "activity" ? (
             allActivities.length === 0 ? (
-              <div className="text-center py-6">
-                <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2.5">
-                  <Calendar className="w-5 h-5 text-gray-400" />
+              <div className="text-center px-4 py-8 lg:py-10">
+                <div className="size-16 rounded-[1.9rem_1.1rem_1.1rem_1.1rem] bg-derma-100 flex items-center justify-center mx-auto mb-4">
+                  <Calendar className="w-7 h-7 text-derma-600" />
                 </div>
-                <p className="text-gray-500 text-[13.5px]">No requests yet</p>
-                <p className="text-gray-400 text-[11.5px] mt-1">
+                <p className="text-gray-900 text-base font-semibold">No requests yet</p>
+                <p className="text-gray-600 text-[13px] leading-relaxed mt-1 max-w-sm mx-auto text-balance">
                   Your gift card requests, complaints, and consultations will appear here
                 </p>
               </div>
@@ -301,12 +299,12 @@ export default function ActivityFeed() {
             )
           ) : (
             notifications.length === 0 ? (
-              <div className="text-center py-6">
-                <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2.5">
-                  <Bell className="w-5 h-5 text-gray-400" />
+              <div className="text-center px-4 py-8 lg:py-10">
+                <div className="size-16 rounded-[1.9rem_1.1rem_1.1rem_1.1rem] bg-derma-100 flex items-center justify-center mx-auto mb-4">
+                  <Bell className="w-7 h-7 text-derma-600" />
                 </div>
-                <p className="text-gray-500 text-[13.5px]">No notifications</p>
-                <p className="text-gray-400 text-[11.5px] mt-1">
+                <p className="text-gray-900 text-base font-semibold">No notifications</p>
+                <p className="text-gray-600 text-[13px] leading-relaxed mt-1 max-w-sm mx-auto text-balance">
                   You&apos;ll be notified when there are updates to your requests
                 </p>
               </div>
