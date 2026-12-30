@@ -80,6 +80,7 @@ export async function POST(
     // Best-effort operator bell + email alert; never block the customer's reply.
     try {
       await notifyAdmins({
+        push: true,
         title: `Consultation reply · ${customerName}`,
         message: trimmed.slice(0, 140),
         type: 'reply',

@@ -16,6 +16,7 @@
  */
 
 import * as React from 'react'
+import { syncBrowserPushSubscription } from '@/lib/browser-push'
 import {
   isPreviewOrVercelDeploymentHost,
   isServiceWorkerAllowedOrigin,
@@ -25,7 +26,6 @@ import {
   PUSH_PROMPT_DISMISS_KEY,
   evaluatePushPromptEligibility,
   resolvePushPromptTiming,
-  urlBase64ToUint8Array,
 } from '@/lib/push-prompt-helpers'
 import { useNotify } from './notify'
 import { PushPromptCard } from './push-prompt-card'
@@ -39,7 +39,6 @@ export function PushSubscribePrompt({
 }) {
   const notify = useNotify()
   const [show, setShow] = React.useState(false)
-  const [vapidKey, setVapidKey] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [cookieSettled, setCookieSettled] = React.useState(false)
 
@@ -90,6 +89,11 @@ export function PushSubscribePrompt({
           }
         })
         .catch(() => {})
+      return
+    }
+
+    if (hasNotificationApi && Notification.permission === 'granted') {
+      void syncBrowserPushSubscription()
       return
     }
 
@@ -188,7 +192,6 @@ export function PushSubscribePrompt({
       })
 
       if (decision.show) {
-        setVapidKey(publicKey)
         setShow(true)
       }
     }, delayMs)
@@ -217,49 +220,10 @@ export function PushSubscribePrompt({
         return
       }
 
-      if (
-        vapidKey &&
-        'serviceWorker' in navigator &&
-        'PushManager' in window
-      ) {
-        try {
-          const reg = await navigator.serviceWorker.ready
-          const existing = await reg.pushManager.getSubscription()
-          const sub =
-            existing ||
-            (await reg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array(vapidKey) as BufferSource,
-            }))
-          const subRes = await fetch('/api/push/subscribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ subscription: sub.toJSON() }),
-          })
-          if (!subRes.ok) {
-            setShow(false)
-            if (subRes.status === 401) {
-              notify.error(
-                'Sign in required',
-                'Please sign in to enable booking notifications.',
-              )
-            } else {
-              notify.error(
-                'Could not enable notifications',
-                'Please try again from your notification settings.',
-              )
-            }
-            return
-          }
-        } catch {
-          setShow(false)
-          notify.error(
-            'Could not enable notifications',
-            'Please try again from your notification settings.',
-          )
-          return
-        }
+      if (!(await syncBrowserPushSubscription())) {
+        notify.error('Could not enable notifications', 'Your device was not saved. Open notification settings to reconnect and see the error.')
+        setShow(false)
+        return
       }
 
       try {

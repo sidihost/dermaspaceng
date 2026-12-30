@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { BrowserPushSettings } from "@/components/shared/browser-push-settings"
 import { useAuth } from "@/hooks/use-auth"
 
 function formatEditableProfileEmail(rawEmail: string | null | undefined): string {
@@ -485,6 +486,7 @@ export default function AdminSettingsPage() {
 
           {safeActive === "notifications" && (
             <div className="space-y-4">
+              <BrowserPushSettings />
               <Panel
                 title="Global channels"
                 description="Top-level controls for how admins receive alerts"

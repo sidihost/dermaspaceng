@@ -97,6 +97,7 @@ export async function POST(
         user.email ||
         'Customer'
       await notifyAdmins({
+        push: true,
         title: `Customer replied · ${String(ticket.ticket_id)}`,
         message: `${customerName}: ${message.trim().slice(0, 140)}`,
         type: 'reply',

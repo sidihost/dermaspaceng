@@ -16,6 +16,7 @@
  */
 
 import { sql } from './db'
+import { pushSendError } from './push-diagnostics'
 import {
   filterValidPushSubscriptions,
   isPreviewDeploymentEnv,
@@ -117,9 +118,9 @@ async function sendToSubscription(
   webpush: typeof import('web-push'),
   sub: Subscription,
   payload: PushPayload,
-): Promise<{ ok: boolean; expired?: boolean }> {
+): Promise<{ ok: boolean; expired?: boolean; error?: string }> {
   if (!isValidWebPushEndpoint(sub.endpoint)) {
-    return { ok: false, expired: true }
+    return { ok: false, expired: true, error: 'This subscription has expired. Reconnect this device.' }
   }
   const allowedOrigin =
     sub.origin && isServiceWorkerAllowedOrigin(sub.origin, subscriptionFilterOptions())
@@ -143,10 +144,10 @@ async function sendToSubscription(
     const status = (err as { statusCode?: number })?.statusCode
     // 404 / 410 = subscription expired or unsubscribed.
     if (status === 404 || status === 410) {
-      return { ok: false, expired: true }
+      return { ok: false, expired: true, error: 'This subscription has expired. Reconnect this device.' }
     }
     console.error('[push] sendNotification failed', status, err)
-    return { ok: false }
+    return { ok: false, error: pushSendError(status) }
   }
 }
 
@@ -274,4 +275,37 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
     removed += res.removed
   }
   return { sent, removed }
+}
+
+
+/** Explicit self-test: target one endpoint owned by this user, never a broadcast. */
+export async function sendTestPush(userId: string, endpoint: string) {
+  if (isPreviewDeploymentEnv()) return { ok: false, error: 'Push is disabled on preview deployments.' }
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+    return { ok: false, error: 'Server push keys are not configured. Check VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.' }
+  }
+  let webpush: Awaited<ReturnType<typeof loadWebPush>>
+  try {
+    webpush = await loadWebPush()
+  } catch {
+    return { ok: false, error: 'Server VAPID configuration is invalid. Check the public/private key pair and VAPID_SUBJECT.' }
+  }
+  if (!webpush) return { ok: false, error: 'The server push library could not be loaded.' }
+  await ensurePushSchema()
+  const subs = (await sql`
+    SELECT id, endpoint, p256dh, auth, user_id, origin
+    FROM push_subscriptions WHERE user_id = ${userId} AND endpoint = ${endpoint}
+  `) as unknown as Subscription[]
+  const sub = subs[0]
+  if (!sub) return { ok: false, error: 'This browser is not saved for your account. Reconnect this device.' }
+  const { valid } = filterValidPushSubscriptions([sub], subscriptionFilterOptions())
+  if (!valid.length) return { ok: false, error: 'This device has an invalid origin or endpoint. Reconnect on dermaspaceng.com.' }
+  const result = await sendToSubscription(webpush, sub, {
+    title: 'Dermaspace browser test',
+    body: 'Browser notifications are connected on this device.',
+    url: '/dashboard/notifications',
+    tag: 'dermaspace-self-test',
+  })
+  if (result.expired) await deleteSubscriptionById(sub.id)
+  return result
 }

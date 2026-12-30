@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto'
 import { sql, query } from './db'
 import { sendPushToUser, type PushPayload } from './push'
 import { getCanonicalAppOrigin } from './push-origin'
-import { isFeatureEnabled } from './feature-flags'
+import { isUserPushAllowed } from './push-preferences'
 import { resolveReadColumn, ensureNotificationsSchema } from './notifications-column'
 
 export type NotifyOpts = {
@@ -51,6 +51,8 @@ export async function notifyUser(opts: NotifyOpts) {
     audience = 'customer',
   } = opts
 
+  const notifId = randomUUID()
+
   // 1. Insert into the user_notifications table so the bell + page show it.
   //    `ensureNotificationsSchema` runs once per process and is the reason
   //    "notifications never worked" on the legacy 028 schema — it
@@ -67,7 +69,6 @@ export async function notifyUser(opts: NotifyOpts) {
     // catch below swallows the error, customers ended up with an
     // empty bell forever. Generating the UUID in app code guarantees
     // the insert succeeds on every schema variant we've shipped.
-    const notifId = randomUUID()
     await sql`
       INSERT INTO user_notifications (
         id, user_id, title, message, type, reference_type, reference_id,
@@ -86,40 +87,13 @@ export async function notifyUser(opts: NotifyOpts) {
   // 2. Fire a web push (best effort).
   if (push) {
     try {
-      const pushOn = await isFeatureEnabled('push_notifs')
-      if (!pushOn) return
-
-      // Respect per-user preference if present (fail-soft if legacy table missing).
-      let allowPush = true
-      try {
-        const pref = (await sql`
-          SELECT push_enabled FROM notification_preferences WHERE user_id = ${userId}
-        `) as unknown as { push_enabled: boolean }[]
-        if (pref.length > 0) {
-          allowPush = Boolean(pref[0].push_enabled)
-        }
-      } catch {
-        // notification_preferences table may not exist on all setups; fall back to wallet_settings
-      }
-      if (allowPush) {
-        try {
-          const ws = (await sql`
-            SELECT push_notifications FROM wallet_settings WHERE user_id = ${userId}
-          `) as unknown as { push_notifications: boolean }[]
-          if (ws.length > 0 && ws[0].push_notifications === false) {
-            allowPush = false
-          }
-        } catch {
-          // wallet_settings optional
-        }
-      }
-      if (!allowPush) return
+      if (!(await isUserPushAllowed(userId))) return
 
       const payload: PushPayload = {
         title,
         body: message,
         url: actionUrl ? `${appBaseUrl()}${actionUrl}` : `${appBaseUrl()}/dashboard/notifications`,
-        tag: type,
+        tag: `notification-${notifId}`,
       }
       await sendPushToUser(userId, payload)
     } catch (err) {
@@ -141,33 +115,7 @@ export async function sendLiveChatReplyPush(opts: {
   actionUrl?: string
 }) {
   try {
-    const pushOn = await isFeatureEnabled('push_notifs')
-    if (!pushOn) return
-
-    let allowPush = true
-    try {
-      const pref = (await sql`
-        SELECT push_enabled FROM notification_preferences WHERE user_id = ${opts.userId}
-      `) as unknown as { push_enabled: boolean }[]
-      if (pref.length > 0) {
-        allowPush = Boolean(pref[0].push_enabled)
-      }
-    } catch {
-      /* optional table */
-    }
-    if (allowPush) {
-      try {
-        const ws = (await sql`
-          SELECT push_notifications FROM wallet_settings WHERE user_id = ${opts.userId}
-        `) as unknown as { push_notifications: boolean }[]
-        if (ws.length > 0 && ws[0].push_notifications === false) {
-          allowPush = false
-        }
-      } catch {
-        /* optional table */
-      }
-    }
-    if (!allowPush) return
+    if (!(await isUserPushAllowed(opts.userId))) return
 
     await sendPushToUser(opts.userId, {
       title: `${opts.senderName} · Dermaspace`,

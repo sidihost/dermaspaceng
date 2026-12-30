@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { sql } from '@/lib/db'
+import { sql, isDatabaseConfigured } from '@/lib/db'
 import { ensurePushSchema } from '@/lib/push'
 import {
   extractHostname,
@@ -62,6 +62,10 @@ export async function POST(request: NextRequest) {
       { error: 'Push notifications are not available on preview deployments' },
       { status: 403, headers: { 'Cache-Control': 'no-store' } },
     )
+  }
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json({ error: 'Push device storage is not configured' }, { status: 503 })
   }
 
   try {
