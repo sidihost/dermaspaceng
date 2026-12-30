@@ -458,14 +458,17 @@ export function ShareCard({ recap, theme }: { recap: RecapPayload; theme: Occasi
               style={{ borderColor: colors.line }}
             >
               <span className="font-serif text-[8.6cqw] font-bold leading-none lining-nums">{fact.value}</span>
-              <span className="text-[max(10px,3.7cqw)] font-medium" style={{ color: colors.soft }}>
+              <span className="whitespace-nowrap text-[max(10px,3.7cqw)] font-medium" style={{ color: colors.soft }}>
                 {fact.label}
               </span>
             </p>
           ))}
         </div>
         {content.favourite && (
-          <p className="line-clamp-2 text-[max(10px,3.8cqw)] font-medium leading-tight" style={{ color: colors.soft }}>
+          <p
+            className="line-clamp-2 text-[max(10px,3.8cqw)] font-medium leading-tight [@media(max-height:500px)]:hidden"
+            style={{ color: colors.soft }}
+          >
             Favourite: {content.favourite}
           </p>
         )}
