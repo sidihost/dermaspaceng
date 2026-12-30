@@ -28,6 +28,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { UserAvatar } from '@/components/shared/user-avatar'
+import { PortraitRow, ProfileSetupPhoto, StepTrail } from '@/components/auth/profile-setup-art'
 import {
   Phone,
   AtSign,
@@ -42,6 +43,8 @@ import {
   ArrowRight,
   ChevronDown,
   LogOut,
+  PenLine,
+  UserRound,
 } from 'lucide-react'
 
 // Same brand wordmark used in the staff & admin consoles, so the
@@ -74,12 +77,26 @@ const COUNTRY_CODES = [
 ] as const
 
 const STEPS = [
-  { key: 'photo', label: 'Photo' },
-  { key: 'about', label: 'About you' },
-  { key: 'username', label: 'Username' },
-  { key: 'polish', label: 'Polish' },
+  { key: 'photo', label: 'Photo', Icon: Camera },
+  { key: 'about', label: 'About you', Icon: UserRound },
+  { key: 'username', label: 'Username', Icon: AtSign },
+  { key: 'polish', label: 'Polish', Icon: PenLine },
 ] as const
 type StepKey = (typeof STEPS)[number]['key']
+
+const PRIMARY_BUTTON =
+  'ml-auto inline-flex h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#7B2D8E] px-7 text-[15px] font-semibold text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600 disabled:bg-derma-200 disabled:text-derma-700 sm:flex-none sm:min-w-[180px]'
+
+const VISIBILITY_CARD =
+  'flex flex-col items-start gap-3 rounded-2xl border-2 p-3.5 text-left sm:flex-row sm:items-center sm:p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600'
+
+const FIELD_LABEL = 'mb-2 block text-sm font-medium text-gray-800'
+
+const STEP_TITLE = 'text-xl font-semibold tracking-[-0.01em] text-gray-900 sm:text-2xl'
+
+// 16px text also stops iPhones zooming the page when a field is tapped.
+const FIELD =
+  'w-full rounded-2xl border border-derma-200 bg-white px-4 text-base text-gray-900 transition-colors placeholder:text-gray-500 hover:border-derma-300 focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20'
 
 interface MeUser {
   firstName?: string
@@ -299,6 +316,11 @@ export default function CompleteProfilePage() {
     if (stepIndex > 0) setStep(STEPS[stepIndex - 1].key)
   }
 
+  // Each step starts at its heading, wherever the last one was left scrolled.
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [step])
+
   // ---- Submit ----------------------------------------------------------
   const handleSubmit = async () => {
     if (submitting) return
@@ -361,144 +383,176 @@ export default function CompleteProfilePage() {
   const cleanXHandle = (user?.xUsername || '').trim().replace(/^@+/, '')
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      {/* Slim header — no full Header to keep onboarding focused */}
-      <header className="sticky top-0 z-10 border-b border-gray-100 bg-white">
-        <div className="mx-auto flex max-w-xl items-center justify-between px-5 py-3.5">
-          <Link href="/" aria-label="Dermaspace home" className="flex items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={DERMASPACE_LOGO || "/placeholder.svg"}
-              alt="Dermaspace"
-              className="h-7 w-auto"
-            />
-          </Link>
-          <button
-            type="button"
-            onClick={() => logoutAndRedirect('/')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
-          >
-            <LogOut className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-            Sign out
-          </button>
+    <main className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
+      {/* Desktop: the step's photo keeps the left side while the form scrolls. */}
+      <aside className="hidden lg:block">
+        <div className="sticky top-0 h-screen p-5 pr-0">
+          <ProfileSetupPhoto
+            step={stepIndex}
+            avatarUrl={avatarUrl}
+            initials={initials}
+            sizes="(min-width: 1024px) 56vw, 1px"
+            className="h-full"
+            frameClassName="rounded-[2.5rem_2.5rem_15rem_2.5rem]"
+            badgeClassName="bottom-0 right-0 h-36 w-36 border-[8px] text-4xl"
+          />
         </div>
-      </header>
+      </aside>
 
-      <section className="mx-auto max-w-xl px-5 pb-10 pt-4 sm:pt-6">
-        {/* Step counter — gives the user a clear sense of progress
-            before they even read the heading. */}
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7B2D8E]">
-          Step {stepIndex + 1} of {STEPS.length}
-        </p>
-        <h1 className="mt-1.5 text-balance text-[20px] font-bold leading-tight tracking-tight text-gray-900 sm:text-2xl">
-          Let&apos;s finish setting up your account
-        </h1>
-        <p className="mt-1 text-pretty text-[13px] leading-relaxed text-gray-600">
-          A few quick details so we can take care of you the right way.
-        </p>
-
-        <ProgressBar steps={STEPS as unknown as { key: string; label: string }[]} current={stepIndex} />
-
-        <div className="mt-4 rounded-3xl border border-gray-100 bg-white p-5 sm:mt-5 sm:p-6">
-          {step === 'photo' ? (
-            <PhotoStep
-              avatarUrl={avatarUrl}
-              initials={initials}
-              onOpenPicker={() => setShowAvatarPicker(true)}
-              onClear={() => setAvatarUrl(null)}
-            />
-          ) : null}
-
-          {step === 'about' ? (
-            <AboutStep
-              firstName={firstName}
-              lastName={lastName}
-              phone={phone}
-              country={country}
-              showCountry={showCountry}
-              email={needsEmail ? '' : visibleEmail}
-              xHandle={cleanXHandle}
-              needsEmail={needsEmail}
-              newEmail={newEmail}
-              onNewEmail={setNewEmail}
-              onFirstName={setFirstName}
-              onLastName={setLastName}
-              onPhone={(v) => setPhone(v.replace(/[^\d]/g, ''))}
-              onCountry={setCountry}
-              onToggleCountry={() => setShowCountry((v) => !v)}
-            />
-          ) : null}
-
-          {step === 'username' ? (
-            <UsernameStep
-              username={username}
-              available={usernameAvailable}
-              message={usernameMessage}
-              checking={checkingUsername}
-              onChange={(v) => setUsername(v.replace(/[^a-zA-Z0-9_]/g, ''))}
-            />
-          ) : null}
-
-          {step === 'polish' ? (
-            <PolishStep
-              bio={bio}
-              isPublic={isPublic}
-              socials={socials}
-              onBio={setBio}
-              onPublic={setIsPublic}
-              onSocial={(k, v) => setSocials((prev) => ({ ...prev, [k]: v }))}
-            />
-          ) : null}
-
-          {submitError ? (
-            <p className="mt-3 rounded-xl bg-derma-200 px-3 py-2 text-[12px] text-derma-950 font-semibold">
-              {submitError}
-            </p>
-          ) : null}
-
-          <div className="mt-5 flex items-center gap-3 border-t border-gray-100 pt-4">
+      <div className="flex min-h-screen flex-col">
+        {/* Slim header — no full Header to keep onboarding focused */}
+        <header className="sticky top-0 z-10 bg-white">
+          <div className="mx-auto flex max-w-xl items-center justify-between px-5 py-3 sm:py-4 lg:max-w-[680px] lg:px-10 lg:py-4">
+            <Link href="/" aria-label="Dermaspace home" className="flex items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={DERMASPACE_LOGO || "/placeholder.svg"}
+                alt="Dermaspace"
+                className="-ml-2 h-9 w-auto lg:h-11"
+              />
+            </Link>
             <button
               type="button"
-              onClick={goBack}
-              disabled={stepIndex === 0 || submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-40"
+              onClick={() => logoutAndRedirect('/')}
+              className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl bg-derma-50 px-4 text-sm font-medium text-derma-800 transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600"
             >
-              <ArrowLeft className="h-4 w-4" />
-              Back
+              <LogOut className="h-4 w-4 text-[#7B2D8E]" aria-hidden="true" />
+              Sign out
             </button>
-            <span className="ml-auto" />
-            {step !== 'polish' ? (
-              <button
-                type="button"
-                onClick={goNext}
-                disabled={!canAdvance}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B2D8E] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:opacity-40"
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={!canAdvance || submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#7B2D8E] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] disabled:opacity-40"
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Check className="h-4 w-4" />
-                )}
-                Finish
-              </button>
-            )}
           </div>
-        </div>
+        </header>
 
-        <p className="mt-4 text-center text-[12px] leading-relaxed text-gray-500">
-          You can change any of this later from your profile settings.
-        </p>
-      </section>
+        <section className="mx-auto w-full max-w-xl px-5 pb-10 pt-2 lg:max-w-[680px] lg:px-10 lg:pb-6 lg:pt-[clamp(0px,calc(12vh-108px),64px)]">
+          <div className="flex items-stretch gap-4 sm:gap-8">
+            <div className="min-w-0 flex-1 self-center">
+              {/* Step counter — gives the user a clear sense of progress
+                  before they even read the heading. */}
+              <p className="text-sm font-semibold text-[#7B2D8E]">
+                Step {stepIndex + 1} of {STEPS.length}
+              </p>
+              <h1 className="mt-2 text-balance font-serif text-[1.75rem] font-medium leading-[1.12] tracking-[-0.015em] text-derma-950 sm:text-[2.5rem] lg:text-[2.75rem] lg:leading-[1.08] [@media(min-width:1024px)_and_(max-height:820px)]:text-[2rem]">
+                Let&apos;s finish setting up your account
+              </h1>
+              <p className="mt-2.5 text-pretty text-sm leading-relaxed text-gray-600 sm:text-base">
+                A few quick details so we can take care of you the right way.
+              </p>
+            </div>
+            <ProfileSetupPhoto
+              step={stepIndex}
+              avatarUrl={avatarUrl}
+              initials={initials}
+              sizes="(min-width: 1024px) 1px, 320px"
+              className="w-[38%] max-w-[210px] shrink-0 lg:hidden"
+              frameClassName="min-h-[216px] rounded-[1.5rem_1.5rem_1.5rem_5.5rem] sm:min-h-[250px]"
+              badgeClassName="-bottom-1 -left-1 h-[60px] w-[60px] border-4 text-lg"
+            />
+          </div>
+
+          <div className="mt-6 lg:mt-5 [@media(min-width:1024px)_and_(max-height:820px)]:mt-4">
+            <StepTrail steps={STEPS} current={stepIndex} />
+          </div>
+
+          <div className="mt-5 rounded-[3.5rem_1.75rem_1.75rem_1.75rem] bg-derma-50 p-5 pt-7 sm:p-8 lg:mt-5 lg:py-7 [@media(min-width:1024px)_and_(max-height:820px)]:mt-4 [@media(min-width:1024px)_and_(max-height:820px)]:py-5">
+            <div
+              key={step}
+              className="transition-[opacity,translate] duration-500 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
+            >
+              {step === 'photo' ? (
+                <PhotoStep
+                  avatarUrl={avatarUrl}
+                  initials={initials}
+                  gender={user?.gender ?? null}
+                  onOpenPicker={() => setShowAvatarPicker(true)}
+                  onClear={() => setAvatarUrl(null)}
+                />
+              ) : null}
+
+              {step === 'about' ? (
+                <AboutStep
+                  firstName={firstName}
+                  lastName={lastName}
+                  phone={phone}
+                  country={country}
+                  showCountry={showCountry}
+                  email={needsEmail ? '' : visibleEmail}
+                  xHandle={cleanXHandle}
+                  needsEmail={needsEmail}
+                  newEmail={newEmail}
+                  onNewEmail={setNewEmail}
+                  onFirstName={setFirstName}
+                  onLastName={setLastName}
+                  onPhone={(v) => setPhone(v.replace(/[^\d]/g, ''))}
+                  onCountry={setCountry}
+                  onToggleCountry={() => setShowCountry((v) => !v)}
+                />
+              ) : null}
+
+              {step === 'username' ? (
+                <UsernameStep
+                  username={username}
+                  available={usernameAvailable}
+                  message={usernameMessage}
+                  checking={checkingUsername}
+                  onChange={(v) => setUsername(v.replace(/[^a-zA-Z0-9_]/g, ''))}
+                />
+              ) : null}
+
+              {step === 'polish' ? (
+                <PolishStep
+                  bio={bio}
+                  isPublic={isPublic}
+                  socials={socials}
+                  onBio={setBio}
+                  onPublic={setIsPublic}
+                  onSocial={(k, v) => setSocials((prev) => ({ ...prev, [k]: v }))}
+                />
+              ) : null}
+            </div>
+
+            {submitError ? (
+              <p role="alert" className="mt-5 rounded-2xl bg-derma-200 px-4 py-3 text-sm font-semibold text-derma-950">
+                {submitError}
+              </p>
+            ) : null}
+
+            <div className="mt-7 flex items-center gap-3 [@media(min-width:1024px)_and_(max-height:820px)]:mt-5">
+              <button
+                type="button"
+                onClick={goBack}
+                disabled={stepIndex === 0 || submitting}
+                className="inline-flex h-[52px] items-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-semibold text-derma-800 transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600 disabled:bg-white/60 disabled:text-gray-400"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </button>
+              {step !== 'polish' ? (
+                <button type="button" onClick={goNext} disabled={!canAdvance} className={PRIMARY_BUTTON}>
+                  Continue
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={!canAdvance || submitting}
+                  className={PRIMARY_BUTTON}
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Check className="h-4 w-4" />
+                  )}
+                  Finish
+                </button>
+              )}
+            </div>
+          </div>
+
+          <p className="mt-5 text-center text-[13px] leading-relaxed text-gray-600">
+            You can change any of this later from your profile settings.
+          </p>
+        </section>
+      </div>
 
       <AvatarPicker
         open={showAvatarPicker}
@@ -521,102 +575,68 @@ export default function CompleteProfilePage() {
 // every step into its own file.
 // ---------------------------------------------------------------------------
 
-function ProgressBar({
-  steps,
-  current,
-}: {
-  steps: { key: string; label: string }[]
-  current: number
-}) {
-  return (
-    <div
-      className="mt-5 flex items-center gap-1.5"
-      role="progressbar"
-      aria-valuenow={current + 1}
-      aria-valuemin={1}
-      aria-valuemax={steps.length}
-      aria-label={`Step ${current + 1} of ${steps.length}`}
-    >
-      {steps.map((s, i) => {
-        const done = i < current
-        const cur = i === current
-        return (
-          <span
-            key={s.key}
-            className={[
-              'h-1.5 flex-1 rounded-full transition-all duration-300',
-              done
-                ? 'bg-[#7B2D8E]'
-                : cur
-                ? 'bg-[#7B2D8E]'
-                : 'bg-gray-200',
-            ].join(' ')}
-            aria-hidden="true"
-          />
-        )
-      })}
-    </div>
-  )
-}
-
 function PhotoStep({
   avatarUrl,
   initials,
+  gender,
   onOpenPicker,
   onClear,
 }: {
   avatarUrl: string | null
   initials: string
+  gender: 'male' | 'female' | null
   onOpenPicker: () => void
   onClear: () => void
 }) {
   return (
     <div className="text-center">
-      <h2 className="text-base font-bold tracking-tight text-gray-900">
+      <h2 className={STEP_TITLE}>
         Add a profile photo
       </h2>
-      <p className="mx-auto mt-1 max-w-[280px] text-[12px] leading-relaxed text-gray-500">
+      <p className="mx-auto mt-1.5 max-w-[360px] text-balance text-sm leading-relaxed text-gray-600">
         Pick from our curated set — or skip and we&apos;ll show your initials.
       </p>
 
-      <div className="relative mx-auto mt-4 h-20 w-20 sm:h-24 sm:w-24">
-        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#7B2D8E]/10 ring-4 ring-white border border-gray-100 text-2xl font-bold text-[#7B2D8E] sm:text-3xl">
-          <UserAvatar
-            avatarUrl={avatarUrl}
-            sizePx={192}
-            fallback={initials}
-            imgClassName="h-full w-full rounded-full object-cover"
-          />
-        </div>
+      <div className="mt-6 [@media(min-width:1024px)_and_(max-height:820px)]:mt-4">
+        <PortraitRow gender={gender} avatarUrl={avatarUrl} onOpen={onOpenPicker}>
+          <div className="flex h-[124px] w-[124px] items-center justify-center overflow-hidden rounded-full border-[5px] border-white bg-derma-200 text-[2.5rem] font-semibold text-[#7B2D8E] sm:h-40 sm:w-40 sm:text-5xl [@media(min-width:1024px)_and_(max-height:820px)]:h-28 [@media(min-width:1024px)_and_(max-height:820px)]:w-28 [@media(min-width:1024px)_and_(max-height:820px)]:text-4xl">
+            <UserAvatar
+              avatarUrl={avatarUrl}
+              sizePx={320}
+              fallback={initials}
+              imgClassName="h-full w-full rounded-full object-cover"
+            />
+          </div>
 
-        {/* Tap-to-edit camera badge — small affordance pinned to the
-            avatar so it's discoverable even before reading the buttons. */}
-        <button
-          type="button"
-          onClick={onOpenPicker}
-          aria-label={avatarUrl ? 'Change photo' : 'Choose photo'}
-          className="absolute -bottom-1 -right-1 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#7B2D8E] text-white ring-4 ring-white transition-colors hover:bg-[#5A1D6A]"
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-        </button>
+          {/* Tap-to-edit camera badge — small affordance pinned to the
+              avatar so it's discoverable even before reading the buttons. */}
+          <button
+            type="button"
+            onClick={onOpenPicker}
+            aria-label={avatarUrl ? 'Change photo' : 'Choose photo'}
+            className="absolute -bottom-1 right-0 inline-flex h-11 w-11 items-center justify-center rounded-full border-4 border-derma-50 bg-[#7B2D8E] text-white transition-colors hover:bg-[#5A1D6A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600 sm:h-12 sm:w-12"
+          >
+            <Camera className="h-[18px] w-[18px]" aria-hidden="true" />
+          </button>
+        </PortraitRow>
       </div>
 
-      <div className="mt-5 flex flex-col items-center gap-1.5">
+      <div className="mt-6 flex flex-col items-center gap-1 [@media(min-width:1024px)_and_(max-height:820px)]:mt-4">
         <button
           type="button"
           onClick={onOpenPicker}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#7B2D8E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#5A1D6A] sm:w-auto sm:min-w-[200px]"
+          className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#7B2D8E] bg-white px-6 text-[15px] font-semibold text-[#7B2D8E] transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-derma-600 sm:w-auto sm:min-w-[220px]"
         >
-          <Camera className="h-4 w-4" />
+          <Camera className="h-[18px] w-[18px]" />
           {avatarUrl ? 'Change photo' : 'Choose photo'}
         </button>
         {avatarUrl ? (
           <button
             type="button"
             onClick={onClear}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium text-gray-500 transition-colors hover:text-gray-700"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-medium text-gray-600 transition-colors hover:text-derma-800 focus-visible:outline-2 focus-visible:outline-derma-600"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
             Use initials instead
           </button>
         ) : null}
@@ -660,19 +680,19 @@ function AboutStep({
 }) {
   return (
     <div>
-      <h2 className="text-base font-bold text-gray-900">About you</h2>
-      <p className="mt-1 text-[12px] text-gray-500">
+      <h2 className={STEP_TITLE}>About you</h2>
+      <p className="mt-1.5 text-pretty text-sm leading-relaxed text-gray-600">
         We use this to address you in confirmations and reminders.
       </p>
 
-      <div className="mt-3 space-y-2.5">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="mt-6 space-y-5">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4">
           <Field label="First name">
             <input
               type="text"
               value={firstName}
               onChange={(e) => onFirstName(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              className={`${FIELD} h-[52px]`}
               autoComplete="given-name"
             />
           </Field>
@@ -681,7 +701,7 @@ function AboutStep({
               type="text"
               value={lastName}
               onChange={(e) => onLastName(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              className={`${FIELD} h-[52px]`}
               autoComplete="family-name"
             />
           </Field>
@@ -695,39 +715,45 @@ function AboutStep({
               value={newEmail}
               onChange={(e) => onNewEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              className={`${FIELD} h-[52px]`}
               autoComplete="email"
               required
             />
-            <p className="mt-1 text-[11px] text-gray-500">
+            <p className="mt-2 text-[13px] leading-relaxed text-gray-600">
               X doesn&apos;t share your email, so we need it for booking confirmations.
             </p>
           </Field>
         ) : null}
 
-        <Field label="Phone">
+        <div>
+          {/* Not a <Field>: a wrapping label would hand its taps to the country button. */}
+          <label htmlFor="profile-phone" className={FIELD_LABEL}>
+            Phone
+          </label>
           <div className="flex">
             <button
               type="button"
               onClick={onToggleCountry}
-              className="inline-flex items-center gap-1 rounded-l-xl border border-r-0 border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700"
+              aria-expanded={showCountry}
+              className="inline-flex h-[52px] shrink-0 items-center gap-2 rounded-l-2xl border border-r-0 border-derma-200 bg-derma-100 px-4 text-base font-medium text-derma-900 transition-colors hover:bg-derma-200 focus-visible:outline-2 focus-visible:outline-derma-600"
             >
               <span aria-hidden="true">{country.flag}</span>
               <span>{country.dial}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
+              <ChevronDown className={`h-4 w-4 text-derma-600 transition-transform ${showCountry ? 'rotate-180' : ''}`} />
             </button>
             <input
+              id="profile-phone"
               type="tel"
               inputMode="tel"
               value={phone}
               onChange={(e) => onPhone(e.target.value)}
               placeholder="8012345678"
-              className="w-full rounded-r-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              className={`${FIELD} h-[52px] rounded-l-none`}
               autoComplete="tel"
             />
           </div>
           {showCountry ? (
-            <ul className="mt-2 max-h-48 overflow-auto rounded-xl border border-gray-200 bg-white text-sm">
+            <ul className="mt-2 max-h-60 overflow-auto rounded-2xl border border-derma-200 bg-white p-1.5 text-[15px]">
               {COUNTRY_CODES.map((c) => (
                 <li key={c.code}>
                   <button
@@ -736,7 +762,7 @@ function AboutStep({
                       onCountry(c)
                       onToggleCountry()
                     }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-gray-50"
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-derma-50 ${c.code === country.code ? 'bg-derma-100 font-medium text-derma-900' : ''}`}
                   >
                     <span aria-hidden="true">{c.flag}</span>
                     <span className="flex-1">{c.name}</span>
@@ -746,15 +772,15 @@ function AboutStep({
               ))}
             </ul>
           ) : null}
-        </Field>
+        </div>
 
         {email ? (
-          <p className="text-[11px] text-gray-500">
-            Signed in as <span className="font-medium text-gray-700">{email}</span>
+          <p className="text-sm text-gray-600">
+            Signed in as <span className="break-all font-semibold text-derma-800">{email}</span>
           </p>
         ) : xHandle ? (
-          <p className="text-[11px] text-gray-500">
-            Signed in with X <span className="font-medium text-gray-700">(@{xHandle})</span>
+          <p className="text-sm text-gray-600">
+            Signed in with X <span className="font-semibold text-derma-800">(@{xHandle})</span>
           </p>
         ) : null}
       </div>
@@ -777,40 +803,40 @@ function UsernameStep({
 }) {
   return (
     <div>
-      <h2 className="text-base font-bold text-gray-900">Pick your username</h2>
-      <p className="mt-1 text-[12px] text-gray-500">
+      <h2 className={STEP_TITLE}>Pick your username</h2>
+      <p className="mt-1.5 text-pretty text-sm leading-relaxed text-gray-600">
         Your public profile lives at{' '}
-        <span className="font-mono text-gray-700">dermaspaceng.com/{username || 'username'}</span>
+        <span className="inline-block max-w-full break-all font-semibold text-[#7B2D8E]">dermaspaceng.com/{username || 'username'}</span>
       </p>
 
-      <div className="mt-3">
+      <div className="mt-6">
         <Field label="Username">
           <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <AtSign className="h-4 w-4" />
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7B2D8E]">
+              <AtSign className="h-5 w-5" />
             </span>
             <input
               type="text"
               value={username}
               onChange={(e) => onChange(e.target.value)}
               placeholder="yourhandle"
-              className="w-full rounded-xl border border-gray-200 bg-white pl-9 pr-9 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+              className={`${FIELD} h-[60px] pl-12 pr-14 text-lg font-medium`}
               autoComplete="username"
               maxLength={30}
             />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2">
+            <span className="absolute right-4 top-1/2 -translate-y-1/2">
               {checking ? (
-                <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                <Loader2 className="h-5 w-5 animate-spin text-derma-500" />
               ) : available === true ? (
                 // Brand purple instead of green so the success cue stays
                 // on-palette with the rest of Dermaspace. Stroke bumped
-                // and a subtle purple chip backs the icon so it still
+                // and a solid purple chip backs the icon so it still
                 // reads as an unambiguous "yes this is yours" signal.
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#7B2D8E]/10">
-                  <Check className="h-3.5 w-3.5 text-[#7B2D8E]" strokeWidth={3} />
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#7B2D8E]">
+                  <Check className="h-[18px] w-[18px] text-white" strokeWidth={3} />
                 </span>
               ) : available === false ? (
-                <X className="h-4 w-4 text-derma-500" />
+                <X className="h-5 w-5 text-derma-700" />
               ) : null}
             </span>
           </div>
@@ -818,7 +844,7 @@ function UsernameStep({
         {message ? (
           <p
             className={[
-              'mt-1.5 text-[12px]',
+              'mt-2.5 text-sm',
               // Match the icon's brand-purple "available" treatment so the
               // text reinforces the same on-palette signal rather than
               // jumping to a generic green that doesn't appear anywhere
@@ -827,13 +853,13 @@ function UsernameStep({
                 ? 'font-medium text-[#7B2D8E]'
                 : available === false
                 ? 'text-derma-950 font-semibold'
-                : 'text-gray-500',
+                : 'text-gray-600',
             ].join(' ')}
           >
             {message}
           </p>
         ) : (
-          <p className="mt-1.5 text-[12px] text-gray-500">
+          <p className="mt-2.5 text-sm text-gray-600">
             Letters, numbers and underscores. 3–30 characters.
           </p>
         )}
@@ -859,64 +885,70 @@ function PolishStep({
 }) {
   return (
     <div>
-      <h2 className="text-base font-bold text-gray-900">Polish your profile</h2>
-      <p className="mt-1 text-[12px] text-gray-500">
+      <h2 className={STEP_TITLE}>Polish your profile</h2>
+      <p className="mt-1.5 text-pretty text-sm leading-relaxed text-gray-600">
         All optional — skip and you can come back to this later.
       </p>
 
-      <div className="mt-3 space-y-2.5">
+      <div className="mt-6 space-y-5">
         <Field label="Bio">
           <textarea
             rows={2}
             value={bio}
             onChange={(e) => onBio(e.target.value.slice(0, 500))}
             placeholder="A line or two about you, your skin goals, anything we should know."
-            className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+            className={`${FIELD} resize-none py-3 leading-relaxed`}
           />
-          <p className="mt-0.5 text-right text-[10px] text-gray-400">{bio.length}/500</p>
+          <p className="mt-1 text-right text-xs tabular-nums text-gray-500">{bio.length}/500</p>
         </Field>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+          <p className="text-[15px] font-semibold text-gray-900">
             Profile visibility
           </p>
-          <div className="mt-1.5 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <button
               type="button"
               onClick={() => onPublic(true)}
+              aria-pressed={isPublic}
               className={[
-                'flex items-start gap-2 rounded-xl border px-2.5 py-2 text-left',
-                isPublic ? 'border-[#7B2D8E] bg-[#7B2D8E]/5' : 'border-gray-200 bg-white',
+                VISIBILITY_CARD,
+                isPublic ? 'border-[#7B2D8E] bg-white' : 'border-transparent bg-white hover:border-derma-300',
               ].join(' ')}
             >
-              <Globe className="mt-0.5 h-4 w-4 text-[#7B2D8E] shrink-0" />
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[16px_10px_10px_10px] ${isPublic ? 'bg-[#7B2D8E] text-white' : 'bg-derma-100 text-[#7B2D8E]'}`}>
+                <Globe className="h-[18px] w-[18px]" />
+              </span>
               <div>
-                <p className="text-[13px] font-semibold text-gray-900 leading-tight">Public</p>
-                <p className="text-[11px] text-gray-500 leading-tight mt-0.5">Anyone can view</p>
+                <p className="text-[15px] font-semibold text-gray-900 leading-tight">Public</p>
+                <p className="text-[13px] text-gray-600 leading-tight mt-1">Anyone can view</p>
               </div>
             </button>
             <button
               type="button"
               onClick={() => onPublic(false)}
+              aria-pressed={!isPublic}
               className={[
-                'flex items-start gap-2 rounded-xl border px-2.5 py-2 text-left',
-                !isPublic ? 'border-[#7B2D8E] bg-[#7B2D8E]/5' : 'border-gray-200 bg-white',
+                VISIBILITY_CARD,
+                !isPublic ? 'border-[#7B2D8E] bg-white' : 'border-transparent bg-white hover:border-derma-300',
               ].join(' ')}
             >
-              <Lock className="mt-0.5 h-4 w-4 text-[#7B2D8E] shrink-0" />
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[16px_10px_10px_10px] ${!isPublic ? 'bg-[#7B2D8E] text-white' : 'bg-derma-100 text-[#7B2D8E]'}`}>
+                <Lock className="h-[18px] w-[18px]" />
+              </span>
               <div>
-                <p className="text-[13px] font-semibold text-gray-900 leading-tight">Private</p>
-                <p className="text-[11px] text-gray-500 leading-tight mt-0.5">Only you see it</p>
+                <p className="text-[15px] font-semibold text-gray-900 leading-tight">Private</p>
+                <p className="text-[13px] text-gray-600 leading-tight mt-1">Only you see it</p>
               </div>
             </button>
           </div>
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+          <p className="text-[15px] font-semibold text-gray-900">
             Social links
           </p>
-          <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
             {SOCIAL_PLATFORMS.map((p) => (
               <Field key={p.key} label={p.label}>
                 <input
@@ -924,7 +956,7 @@ function PolishStep({
                   value={socials[p.key] || ''}
                   onChange={(e) => onSocial(p.key, e.target.value)}
                   placeholder={p.placeholder}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#7B2D8E] focus:outline-none focus:ring-2 focus:ring-[#7B2D8E]/20"
+                  className={`${FIELD} h-[52px]`}
                 />
               </Field>
             ))}
@@ -938,7 +970,7 @@ function PolishStep({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+      <span className={FIELD_LABEL}>
         {label}
       </span>
       {children}
