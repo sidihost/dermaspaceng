@@ -10,7 +10,7 @@
  *   3. New Year season (Dec 31–Jan 7)
  *
  * Design system compliance:
- *   - Crisp white surface with #7B2D8E rail & hairline border
+ *   - Crisp white surface with the occasion's story artwork in a small arch
  *   - Zero gradients, zero drop-shadow blobs, zero Sparkles/Zap icons
  *   - Purple + white confetti only
  */
@@ -18,10 +18,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowRight, Cake, Clock, Snowflake, X } from 'lucide-react'
+import { ArrowRight, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
-import { HangingBauble } from '@/components/shared/christmas-ornaments'
-import { CrystalLattice, DecoScaleLattice, PearlBurst } from '@/components/shared/festive-patterns'
+import { OccasionScene } from '@/components/celebrations/art'
 import { fetchCurrentLegalState } from '@/lib/legal-current'
 import { getLocalCalendarDate } from '@/lib/birthday'
 import {
@@ -171,6 +170,9 @@ export default function BirthdayCelebration() {
             startVelocity: 20,
             origin: { x: 0.85, y: 0.14 },
             colors,
+            // Falls behind the card, never across its words.
+            zIndex: 59,
+            disableForReducedMotion: true,
           })
         } catch {
           /* non-essential */
@@ -225,54 +227,29 @@ export default function BirthdayCelebration() {
         onMouseLeave={() => setHoverPaused(false)}
         onFocusCapture={() => setHoverPaused(true)}
         onBlurCapture={() => setHoverPaused(false)}
-        className="pointer-events-auto relative w-full max-w-[328px] sm:w-[344px] overflow-hidden rounded-xl border border-[#7B2D8E]/25 bg-white animate-in fade-in slide-in-from-top-2 duration-200"
+        className="pointer-events-auto relative w-full max-w-[328px] sm:w-[344px] overflow-hidden rounded-2xl border border-[#7B2D8E]/30 bg-white animate-in fade-in slide-in-from-top-2 duration-200"
       >
         <div className="flex items-stretch">
-          {banner.occasion === 'christmas' ? (
-            // Christmas: a narrow brand-purple panel with a hanging
-            // ornament, echoing the hero slide. Same compact height.
-            <div
-              className="relative w-11 flex-shrink-0 overflow-hidden bg-[#7B2D8E]"
-              aria-hidden="true"
-            >
-              <CrystalLattice lineOpacity={0.14} crystalOpacity={0.38} />
-              <HangingBauble className="absolute left-1/2 top-0 h-auto w-7 -translate-x-1/2" />
-              <Snowflake className="absolute bottom-2 left-1/2 h-3 w-3 -translate-x-1/2 text-[#E9D5FF]" />
-            </div>
-          ) : banner.occasion === 'new-year' ? (
-            // New Year: the same narrow purple panel with a deco scale
-            // pattern, pearl-ring fireworks and the clock.
-            <div
-              className="relative w-11 flex-shrink-0 overflow-hidden bg-[#7B2D8E]"
-              aria-hidden="true"
-            >
-              <DecoScaleLattice opacity={0.2} />
-              <PearlBurst className="absolute left-1/2 top-1.5 h-9 w-9 -translate-x-1/2" />
-              <Clock className="absolute bottom-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 text-[#E9D5FF]" />
-            </div>
-          ) : (
-            <div className="w-1 flex-shrink-0 bg-[#7B2D8E]" aria-hidden="true" />
-          )}
+          <div
+            className="relative my-2 ml-2 w-[78px] flex-shrink-0 overflow-hidden rounded-b-lg rounded-t-[39px] border-2 border-[#7B2D8E] bg-[#3E104B]"
+            aria-hidden="true"
+          >
+            <OccasionScene occasion={banner.occasion} className="absolute inset-0 h-full w-full" />
+          </div>
 
-          <div className="flex flex-1 items-start gap-2.5 px-3 py-2.5">
-            {banner.occasion === 'birthday' && (
-              <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#7B2D8E]/10">
-                <Cake className="h-3.5 w-3.5 text-[#7B2D8E]" aria-hidden="true" />
-              </div>
-            )}
-
+          <div className="flex min-w-0 flex-1 items-start gap-2 px-3 py-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-gray-900 leading-tight">
+              <p className="font-serif text-balance text-[17px] font-bold leading-tight text-[#5A1D6A] lining-nums pr-5 [overflow-wrap:anywhere] line-clamp-2">
                 {banner.title}
               </p>
-              <p className="mt-0.5 text-[11.5px] leading-snug text-gray-500 line-clamp-2">
+              <p className="mt-1 text-[11.5px] leading-snug text-balance text-gray-600 line-clamp-2">
                 {banner.subtitle}
               </p>
-              <div className="mt-1.5 flex items-center gap-2.5">
+              <div className="mt-2 flex items-center gap-2.5">
                 <Link
                   href={banner.primaryCtaHref}
                   onClick={() => setVisible(false)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#5A1D6A] active:scale-[0.98]"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#7B2D8E] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#5A1D6A] active:scale-[0.98]"
                 >
                   {banner.primaryCtaLabel}
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -280,7 +257,7 @@ export default function BirthdayCelebration() {
                 <Link
                   href={banner.secondaryCtaHref}
                   onClick={() => setVisible(false)}
-                  className="text-[11px] font-medium text-gray-500 transition-colors hover:text-[#7B2D8E]"
+                  className="whitespace-nowrap text-[11px] font-medium text-gray-600 transition-colors hover:text-[#7B2D8E]"
                 >
                   {banner.secondaryCtaLabel}
                 </Link>
@@ -291,7 +268,7 @@ export default function BirthdayCelebration() {
               type="button"
               onClick={() => setVisible(false)}
               aria-label={banner.dismissAriaLabel}
-              className="-mr-1 -mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              className="absolute right-2 top-2 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -5,6 +5,7 @@ import { sql } from '@/lib/db'
 import { getBirthdayRecapForUser } from '@/lib/birthday-recap'
 import { hasRecapHistory, type RecapPayload } from '@/lib/birthday'
 import { evaluateCelebrationAccess } from '@/lib/celebration-tokens'
+import { getRecapPhotos } from '@/lib/recap-photos'
 import CelebrationLocked from '@/components/celebrations/celebration-locked'
 import BirthdayWrapped from './birthday-wrapped'
 
@@ -115,5 +116,5 @@ export default async function BirthdayRecapPage({
     )
   }
 
-  return <BirthdayWrapped recap={recap} />
+  return <BirthdayWrapped recap={recap} photos={await getRecapPhotos(recap)} />
 }

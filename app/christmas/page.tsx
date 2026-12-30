@@ -5,6 +5,7 @@ import { getBirthdayRecapForUser } from '@/lib/birthday-recap'
 import { hasRecapHistory, type RecapPayload } from '@/lib/birthday'
 import { getFestiveState } from '@/lib/feature-flags'
 import { evaluateCelebrationAccess } from '@/lib/celebration-tokens'
+import { getRecapPhotos } from '@/lib/recap-photos'
 import CelebrationLocked from '@/components/celebrations/celebration-locked'
 import CelebrationWrapped from '@/components/celebrations/celebration-wrapped'
 
@@ -108,5 +109,5 @@ export default async function ChristmasCelebrationPage({
     )
   }
 
-  return <CelebrationWrapped recap={recap} occasion="christmas" />
+  return <CelebrationWrapped recap={recap} photos={await getRecapPhotos(recap)} occasion="christmas" />
 }
