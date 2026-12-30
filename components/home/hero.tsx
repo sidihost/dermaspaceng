@@ -22,8 +22,6 @@ const festiveFetcher = (url: string) =>
 
 interface HeroSlide {
   image: string
-  /** Which part of the photo stays in view in the full-width photo */
-  position?: string
   eyebrow: string
   title: string
   highlight: string
@@ -65,8 +63,7 @@ function buildNewYearSlide(targetYear: number): HeroSlide {
 
 const BASE_SLIDES: HeroSlide[] = [
   {
-    image: '/images/hero-1.jpg',
-    position: '60% 30%',
+    image: '/images/hero-plum-1.jpg',
     eyebrow: 'Skin Care',
     title: 'Skin that feels',
     highlight: 'like yours',
@@ -76,8 +73,7 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-2.jpg',
-    position: '35% 40%',
+    image: '/images/hero-plum-2.jpg',
     eyebrow: 'Body & Spa',
     title: 'An afternoon',
     highlight: 'off your shoulders',
@@ -87,8 +83,7 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-3.jpg',
-    position: '55% 35%',
+    image: '/images/hero-plum-3.jpg',
     eyebrow: 'Therapy',
     title: 'A therapist who',
     highlight: 'knows your skin',
@@ -265,32 +260,31 @@ export default function Hero() {
         if (step === 1) nextSlide()
         else if (step === -1) prevSlide()
       }}
-      className="relative flex flex-col overflow-hidden bg-derma-950 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
+      className="relative flex flex-col overflow-hidden bg-derma-600 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
-      <div className="relative isolate">
-        {/* One photograph at a time: no repeated thumbnails or decorative crop. */}
+      <div className="relative">
+        {/* Each photo's own backdrop is derma-600, so it runs into the slide with
+            no veil. The person stands on the right; the words get the empty side,
+            or sit under the photo below lg. */}
         {slides.map((slide, index) => !slide.festive && (
           <div
             key={slide.eyebrow}
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 -z-10 transition-opacity duration-500 motion-reduce:transition-none ${index === safeSlideIndex ? 'opacity-100' : 'opacity-0'}`}
+            className={`pointer-events-none absolute right-0 top-0 h-[272px] w-full transition-opacity duration-500 motion-reduce:transition-none sm:h-[400px] lg:-right-24 lg:h-full lg:w-auto lg:aspect-[21/9] xl:right-0 ${index === safeSlideIndex ? 'opacity-100' : 'opacity-0'}`}
           >
             <Image
               src={slide.image}
               alt=""
               fill
               quality={90}
-              sizes="100vw"
+              sizes="(min-width: 1536px) 1400px, (min-width: 1024px) 1220px, (min-width: 640px) 940px, 640px"
               referrerPolicy="no-referrer"
               priority={index === 0 || (index === 1 && !!slides[0].festive)}
-              className="object-cover"
-              style={{ objectPosition: slide.position }}
+              className="object-cover object-right"
             />
-            {/* Solid brand-plum veil keeps small white text readable on bright photos. */}
-            <div className="absolute inset-0 bg-derma-950/70" />
           </div>
         ))}
-        <div className="mx-auto flex min-h-[532px] max-w-7xl items-center px-4 py-12 md:min-h-[480px] md:py-14 lg:min-h-[500px] lg:px-8">
+        <div className="mx-auto flex min-h-[671px] max-w-7xl items-center px-4 pb-6 pt-[292px] min-[360px]:min-h-[556px] sm:min-h-[686px] sm:pt-[424px] lg:min-h-[520px] lg:px-8 lg:py-14 2xl:min-h-[600px]">
           {/* Seasonal scenes keep their existing calendar rules and artwork */}
           {slides.map((slide, index) =>
             slide.festive ? (
@@ -310,15 +304,16 @@ export default function Hero() {
             ) : null,
           )}
 
-          <div className="relative w-full max-w-2xl text-white">
-            <div key={safeSlideIndex} className="min-h-[300px]">
-              <p className="hero-words mb-4 text-sm font-medium text-derma-100">{active.eyebrow}</p>
-              <h1 className="font-serif text-[2.4rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl lg:text-[4rem]">
+          <div
+            className={`w-full text-white lg:relative lg:max-w-[34rem] ${active.festive ? 'max-lg:absolute max-lg:inset-x-0 max-lg:top-6 max-lg:px-4 md:max-lg:top-20' : 'relative'}`}
+          >
+            <div key={safeSlideIndex} className="min-h-[214px] min-[360px]:min-h-[172px] lg:min-h-[212px] xl:min-h-[240px]">
+              <h1 className="font-serif text-[2.4rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl lg:text-[3.25rem] xl:text-[4rem]">
                 <span className="hero-line">
                   <span>{active.title}</span>
                 </span>{' '}
                 <span className="hero-line">
-                  <span className="italic [animation-delay:110ms] text-derma-100">
+                  <span className="italic [animation-delay:110ms] text-derma-200">
                     {active.highlight}
                   </span>
                 </span>
@@ -335,13 +330,13 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={scrollToBooking}
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-derma-800 transition-colors hover:bg-derma-100 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
+                className="inline-flex min-h-12 items-center justify-center rounded-full bg-white px-4 sm:px-5 text-sm font-semibold text-derma-800 transition-colors hover:bg-derma-100 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
               >
                 Book appointment
               </button>
               <Link
                 href={active.secondaryHref}
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-derma-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-derma-700 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
+                className="inline-flex min-h-12 items-center justify-center rounded-full bg-derma-800 px-4 sm:px-5 text-sm font-semibold text-white transition-colors hover:bg-derma-700 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
               >
                 {active.secondaryLabel}
               </Link>
@@ -358,7 +353,7 @@ export default function Hero() {
                       width={64}
                       height={64}
                       referrerPolicy="no-referrer"
-                      className="size-8 rounded-full border-2 object-cover border-derma-900"
+                      className="size-8 rounded-full border-2 object-cover border-derma-600"
                     />
                   ))}
                 </span>
@@ -378,7 +373,7 @@ export default function Hero() {
       </div>
 
       {/* One tab per slide; the line fills while its time runs */}
-      <div className="relative bg-derma-950 text-white">
+      <div className="relative bg-derma-700 text-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 lg:gap-10 lg:px-8">
           <div role="group" aria-label="Choose a slide" className="flex min-w-0 flex-1 gap-2 lg:gap-5">
             {slides.map((slide, i) => {
@@ -395,7 +390,7 @@ export default function Hero() {
                   <span className="block h-1 overflow-hidden rounded-full bg-white/25 transition-colors group-hover:bg-white/40">
                     {isCurrent && (
                       <span
-                        className="block h-full origin-left rounded-full bg-derma-200"
+                        className="block h-full origin-left rounded-full bg-white"
                         style={{
                           animation: `hero-slide-progress ${SLIDE_DURATION_MS}ms linear forwards`,
                           animationPlayState: isRunning ? 'running' : 'paused',
