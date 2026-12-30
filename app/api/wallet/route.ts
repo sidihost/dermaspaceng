@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { 
   getOrCreateWallet, 
   getUserTransactions, 
+  getUserWalletTotals,
   getOrCreateWalletSettings,
   formatCurrency 
 } from '@/lib/wallet'
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
     const wallet = await getOrCreateWallet(user.id)
     const transactions = await getUserTransactions(user.id, 10)
     const settings = await getOrCreateWalletSettings(user.id)
+    const totals = await getUserWalletTotals(user.id)
     
     // Postgres NUMERIC columns come back as strings from the driver.
     // Normalise to real numbers so client-side math (totals, budget
@@ -36,6 +38,7 @@ export async function GET(request: NextRequest) {
         ...tx,
         amount: Number(tx.amount) || 0,
       })),
+      totals,
       settings: {
         ...settings,
         monthly_budget:

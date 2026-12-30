@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  computeWalletStats,
+  DEFAULT_FUND_AMOUNT,
   formatPaymentChannel,
   formatWalletCurrency,
   formatWalletDisplayName,
   formatWalletTransactionDate,
+  parseFundAmount,
   parseTransactionSummary,
   type WalletTransactionItem,
 } from './wallet-ui'
@@ -53,47 +54,14 @@ test('formatWalletTransactionDate formats same day, yesterday, weekday, and olde
   assert.equal(formatWalletTransactionDate('not-a-date', now), '—')
 })
 
-test('computeWalletStats totals only completed transactions', () => {
-  const rows: WalletTransactionItem[] = [
-    {
-      id: 1,
-      type: 'debit',
-      amount: 35000,
-      currency: 'NGN',
-      status: 'completed',
-      payment_method: 'wallet',
-      description: 'Gift Card purchase',
-      created_at: '2026-11-13T10:00:00Z',
-    },
-    {
-      id: 2,
-      type: 'credit',
-      amount: 35000,
-      currency: 'NGN',
-      status: 'completed',
-      payment_method: 'paystack',
-      description: 'Wallet funding via Paystack',
-      created_at: '2026-11-11T10:00:00Z',
-    },
-    {
-      id: 3,
-      type: 'credit',
-      amount: 10000,
-      currency: 'NGN',
-      status: 'pending',
-      payment_method: 'paystack',
-      description: 'Pending funding',
-      created_at: '2026-11-17T10:00:00Z',
-    },
-  ]
-
-  const stats = computeWalletStats(rows)
-  assert.deepEqual(stats, {
-    totalFunded: 35000,
-    totalSpent: 35000,
-    fundedCount: 1,
-    spentCount: 1,
-  })
+test('a retry link opens the amount that failed, or the default when it is not payable', () => {
+  assert.equal(parseFundAmount('37500'), 37500)
+  assert.equal(parseFundAmount('37500.00'), 37500)
+  assert.equal(parseFundAmount('100'), 100)
+  assert.equal(parseFundAmount('10000000'), 10_000_000)
+  for (const bad of [null, '', '0', '99', '-500', 'abc', 'Infinity', '10000001']) {
+    assert.equal(parseFundAmount(bad), DEFAULT_FUND_AMOUNT, String(bad))
+  }
 })
 
 test('formatWalletDisplayName returns clean wallet title without clutter', () => {
