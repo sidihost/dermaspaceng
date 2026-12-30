@@ -120,24 +120,24 @@ export function FundWalletModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto rounded-3xl border-0 p-0 shadow-none sm:max-w-md">
-        <DialogHeader className="relative gap-0 overflow-hidden bg-derma-100 px-5 pb-6 pt-5 text-left sm:px-6">
-          <BrandButterfly className="pointer-events-none absolute -bottom-8 -right-3 h-36 w-36 rotate-6 text-derma-200" />
-          <DialogTitle className="relative pr-8 text-lg font-semibold text-gray-900">
+        <DialogHeader className="relative gap-0 overflow-hidden bg-derma-100 px-5 pb-4 pt-4 text-left sm:px-6">
+          <BrandButterfly className="pointer-events-none absolute -bottom-6 -right-2 h-28 w-28 rotate-6 text-derma-200" />
+          <DialogTitle className="relative pr-8 text-base font-semibold text-gray-900">
             Add money
           </DialogTitle>
-          <DialogDescription className="relative mt-0.5 pr-8 text-sm text-gray-600">
+          <DialogDescription className="relative pr-8 text-xs text-gray-600">
             To your Dermaspace wallet
           </DialogDescription>
           <p
-            className="relative mt-5 text-4xl font-semibold leading-tight tracking-tight tabular-nums text-[#7B2D8E] [overflow-wrap:anywhere]"
+            className="relative mt-2 text-3xl font-semibold leading-tight tracking-tight tabular-nums text-[#7B2D8E] [overflow-wrap:anywhere]"
             aria-live="polite"
           >
             {formatCurrency(amount)}
           </p>
         </DialogHeader>
 
-        <div className="space-y-5 px-5 pb-6 pt-5 sm:px-6">
-          <div className="space-y-3">
+        <div className="space-y-4 px-5 pb-5 pt-4 sm:px-6">
+          <div className="space-y-2.5">
             <p id="fund-amount-label" className="text-sm font-medium text-gray-900">
               Choose an amount
             </p>
@@ -169,7 +169,7 @@ export function FundWalletModal({
                     variant="ghost"
                     size="icon"
                     aria-label="Take off ₦1,000"
-                    className="h-12 w-12 rounded-full bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]"
+                    className="h-11 w-11 rounded-full bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]"
                     onClick={() => adjustAmount(-1000)}
                     disabled={amount <= 100}
                   >
@@ -183,7 +183,7 @@ export function FundWalletModal({
                       aria-label="Custom amount in naira"
                       value={customAmount || amount.toString()}
                       onChange={(e) => handleCustomAmountChange(e.target.value)}
-                      className="h-12 rounded-full border-derma-300 px-9 text-center text-lg font-semibold shadow-none md:text-lg"
+                      className="h-11 rounded-full border-derma-300 px-9 text-center text-lg font-semibold shadow-none md:text-lg"
                       placeholder="Enter amount"
                     />
                   </div>
@@ -192,7 +192,7 @@ export function FundWalletModal({
                     variant="ghost"
                     size="icon"
                     aria-label="Add ₦1,000"
-                    className="h-12 w-12 rounded-full bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]"
+                    className="h-11 w-11 rounded-full bg-derma-100 text-[#7B2D8E] hover:bg-derma-200 hover:text-[#7B2D8E]"
                     onClick={() => adjustAmount(1000)}
                   >
                     <Plus className="h-4 w-4" />
@@ -205,7 +205,7 @@ export function FundWalletModal({
             )}
           </div>
 
-          <dl className="space-y-2.5 border-t border-gray-100 pt-4 text-sm">
+          <dl className="space-y-1.5 border-t border-gray-100 pt-3 text-sm">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-gray-600">Balance now</dt>
               <dd className="font-medium tabular-nums text-gray-900">{formatCurrency(currentBalance)}</dd>
@@ -233,7 +233,7 @@ export function FundWalletModal({
           <Button
             onClick={handleFundWallet}
             disabled={isLoading || amount < 100}
-            className="h-12 w-full gap-2 rounded-full bg-[#7B2D8E] text-sm font-semibold text-white shadow-none hover:bg-derma-800"
+            className="h-11 w-full gap-2 rounded-full bg-[#7B2D8E] text-sm font-semibold text-white shadow-none hover:bg-derma-800"
             size="lg"
           >
             {isLoading ? (
@@ -270,7 +270,7 @@ function AmountButton({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        'h-12 cursor-pointer rounded-full text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]',
+        'h-11 cursor-pointer rounded-full text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B2D8E]',
         selected
           ? 'bg-[#7B2D8E] text-white'
           : 'bg-derma-50 text-gray-900 hover:bg-derma-100',

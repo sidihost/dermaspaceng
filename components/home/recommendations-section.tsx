@@ -3,9 +3,9 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import useSWR from 'swr'
-import { CardRail, PhotoCard } from '@/components/recommendations/photo-card'
 import { canPickFor, PicksForYou } from '@/components/recommendations/picks-for-you'
 import { TellUsCard } from '@/components/recommendations/tell-us-card'
+import { TreatmentShowcase } from '@/components/recommendations/treatment-showcase'
 import { useAuth } from '@/hooks/use-auth'
 import { SERVICES_CATALOG } from '@/lib/services-catalog'
 
@@ -42,12 +42,12 @@ function Popular({ isMember }: { isMember: boolean }) {
     .slice(0, 6)
 
   return (
-    <section aria-labelledby="popular-treatments" className="bg-white py-8 md:py-12">
+    <section aria-labelledby="popular-treatments" className="bg-derma-50 py-10 md:py-14">
       <div className="mx-auto max-w-7xl px-4">
         {isMember && <TellUsCard className="mb-7" />}
-        <div className="mb-4 flex items-end justify-between gap-4 md:mb-6">
+        <div className="mb-5 flex items-end justify-between gap-4 md:mb-7">
           <h2 id="popular-treatments" className="text-2xl font-bold leading-tight tracking-tight text-gray-900 md:text-3xl">
-            Popular treatments
+            Popular <span className="text-derma-600">treatments</span>
           </h2>
           <Link
             href="/services"
@@ -57,11 +57,11 @@ function Popular({ isMember }: { isMember: boolean }) {
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-        <CardRail label="Popular treatments">
-          {ordered.map((c) => (
-            <PhotoCard key={c.slug} href={c.href} image={c.image} title={c.title} note={c.description} />
-          ))}
-        </CardRail>
+        <TreatmentShowcase
+          label="More popular treatments"
+          leadLabel={data?.mostVisited?.length ? 'Most viewed this month' : undefined}
+          items={ordered.map((c) => ({ id: c.slug, href: c.href, image: c.image, title: c.title, note: c.description }))}
+        />
       </div>
     </section>
   )

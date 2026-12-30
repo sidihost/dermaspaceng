@@ -62,7 +62,7 @@ export function WalletCard({
             <span className="capitalize"> &middot; {lastTransaction.status}</span>
           )}
         </span>
-        <span className="block truncate text-[13px] font-medium sm:text-sm">
+        <span className="block truncate text-[13px] font-medium">
           {parsedLast.title}
         </span>
       </span>
@@ -96,29 +96,29 @@ export function WalletCard({
         )}
       >
         {/* The logo butterfly, tone on tone behind the balance */}
-        <BrandButterfly className="pointer-events-none absolute right-3 top-14 h-36 w-36 text-derma-500/50 sm:right-40 sm:top-3 sm:h-60 sm:w-60" />
+        <BrandButterfly className="pointer-events-none absolute -top-3 right-14 h-32 w-32 text-derma-500/50 sm:right-44 sm:top-1 sm:h-44 sm:w-44" />
 
-        <div className="relative z-10 p-5 text-white sm:p-8">
+        <div className="relative z-10 p-4 text-white sm:p-6">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white text-[#7B2D8E]">
-                <BrandButterfly className="h-6 w-6" />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white text-[#7B2D8E]">
+                <BrandButterfly className="h-5 w-5" />
               </span>
-              <p className="min-w-0 text-sm font-semibold sm:text-base">{walletTitle}</p>
+              <p className="min-w-0 text-sm font-semibold">{walletTitle}</p>
             </div>
             <button
               type="button"
               onClick={() => setShowBalance((prev) => !prev)}
-              className="flex h-11 w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-full bg-derma-800 text-white transition-colors hover:bg-derma-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="relative flex h-9 w-9 flex-shrink-0 cursor-pointer items-center justify-center rounded-full bg-derma-800 text-white transition-colors before:absolute before:-inset-1 hover:bg-derma-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               aria-label={showBalance ? 'Hide balance' : 'Show balance'}
             >
-              {showBalance ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              {showBalance ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
 
-          <div className="mt-9 flex flex-col gap-6 sm:mt-14 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mt-6">
             <div className="min-w-0">
-              <p className="text-sm text-white/85">Available balance</p>
+              <p className="text-xs text-white/85">Available balance</p>
               <AnimatePresence mode="wait">
                 <motion.div
                   key={showBalance ? 'visible' : 'hidden'}
@@ -126,13 +126,13 @@ export function WalletCard({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.16 }}
-                  className="mt-1 flex min-h-12 items-center sm:min-h-14"
+                  className="flex min-h-10 items-center sm:min-h-11"
                 >
                   {showBalance ? (
                     <p
                       className={cn(
                         'font-semibold leading-tight tracking-tight tabular-nums text-white [overflow-wrap:anywhere]',
-                        balance >= 1e8 ? 'text-3xl sm:text-4xl' : 'text-[2.5rem] sm:text-5xl',
+                        balance >= 1e8 ? 'text-2xl sm:text-3xl' : 'text-[1.75rem] sm:text-4xl',
                       )}
                     >
                       {formatWalletCurrency(balance, currency)}
@@ -140,7 +140,7 @@ export function WalletCard({
                   ) : (
                     <div className="flex items-center gap-2.5" role="img" aria-label="Balance hidden">
                       {[0, 1, 2, 3, 4, 5].map((dot) => (
-                        <span key={dot} className="h-3 w-3 rounded-full bg-white/70" />
+                        <span key={dot} className="h-2.5 w-2.5 rounded-full bg-white/70" />
                       ))}
                     </div>
                   )}
@@ -151,8 +151,7 @@ export function WalletCard({
             <Button
               type="button"
               onClick={() => setFundModalOpen(true)}
-              className="h-12 w-full flex-shrink-0 cursor-pointer gap-2 rounded-full border-0 bg-white px-6 text-sm font-semibold text-[#7B2D8E] shadow-none transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
-              size="lg"
+              className="h-11 flex-shrink-0 cursor-pointer gap-1.5 rounded-full border-0 bg-white px-4 text-sm font-semibold text-[#7B2D8E] shadow-none transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-5"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
               Add money
@@ -166,13 +165,13 @@ export function WalletCard({
             <button
               type="button"
               onClick={onInspectLastTransaction}
-              className="relative z-10 block w-full cursor-pointer bg-derma-800 px-5 py-3.5 transition-colors hover:bg-derma-900 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white sm:px-8 sm:py-4"
+              className="relative z-10 block w-full cursor-pointer bg-derma-800 px-4 py-2.5 transition-colors hover:bg-derma-900 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white sm:px-6 sm:py-3"
               aria-label={`Inspect last transaction: ${parsedLast.title}`}
             >
               {lastTransactionFooter}
             </button>
           ) : (
-            <div className="relative z-10 w-full bg-derma-800 px-5 py-3.5 sm:px-8 sm:py-4">
+            <div className="relative z-10 w-full bg-derma-800 px-4 py-2.5 sm:px-6 sm:py-3">
               {lastTransactionFooter}
             </div>
           )

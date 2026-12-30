@@ -75,9 +75,9 @@ export function TransactionList({
 
   if (transactions.length === 0 && !isLoading) {
     return (
-      <div className="flex flex-col items-center px-6 pb-12 pt-8 text-center">
-        <BrandButterfly className="h-20 w-20 text-derma-200" />
-        <h3 className="mt-5 text-base font-semibold text-gray-900">
+      <div className="flex flex-col items-center px-6 pb-8 pt-5 text-center">
+        <BrandButterfly className="h-14 w-14 text-derma-200" />
+        <h3 className="mt-3 text-sm font-semibold text-gray-900">
           {emptyMessage}
         </h3>
         <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-gray-600">
@@ -95,7 +95,7 @@ export function TransactionList({
             <button
               type="button"
               onClick={() => openDetail(transaction)}
-              className="w-full cursor-pointer rounded-2xl px-2 py-3.5 text-left transition-colors hover:bg-derma-50 focus-visible:outline-2 focus-visible:outline-[#7B2D8E] active:bg-derma-100 sm:px-3"
+              className="w-full cursor-pointer rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-derma-50 focus-visible:outline-2 focus-visible:outline-[#7B2D8E] active:bg-derma-100 sm:px-3"
               aria-label={`View transaction ${parseTransactionSummary(transaction.description, transaction.type).title}`}
             >
               <TransactionRowContent
@@ -114,8 +114,8 @@ export function TransactionList({
       {isLoading && (
         <div>
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4">
-              <div className="h-10 w-10 sm:h-11 sm:w-11 animate-pulse rounded-full bg-gray-100 flex-shrink-0" />
+            <div key={i} className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-2.5">
+              <div className="h-9 w-9 animate-pulse rounded-full bg-gray-100 flex-shrink-0" />
               <div className="flex-1 space-y-2">
                 <div className="h-4 w-2/3 animate-pulse rounded bg-gray-100" />
                 <div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" />

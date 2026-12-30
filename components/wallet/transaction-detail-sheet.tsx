@@ -249,16 +249,16 @@ export function TransactionDetailSheet({
       <DrawerContent className="max-h-[90dvh] border-0 data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-t-0">
         <div className="mx-auto w-full max-w-md overflow-y-auto px-4 pb-6">
           <div className="mt-3 overflow-hidden rounded-3xl bg-derma-50">
-            <DrawerHeader className="relative gap-0 overflow-hidden bg-derma-100 px-5 py-6 text-center md:gap-0 md:text-center">
+            <DrawerHeader className="relative gap-0 overflow-hidden bg-derma-100 px-5 py-4 text-center md:gap-0 md:text-center">
               <BrandButterfly className="pointer-events-none absolute -right-5 -top-5 h-28 w-28 rotate-6 text-derma-200" />
-              <span className="relative mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
+              <span className="relative mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#7B2D8E] text-white">
                 <TransactionIcon
                   type={tx.type}
                   description={effectiveGiftCard ? 'gift card' : tx.description}
                 />
               </span>
 
-              <DrawerTitle className="relative mt-3 text-sm font-medium text-gray-700 text-balance break-words [overflow-wrap:anywhere]">
+              <DrawerTitle className="relative mt-2 text-sm font-medium text-gray-700 text-balance break-words [overflow-wrap:anywhere]">
                 {tx.description ||
                   (tx.type === 'credit'
                     ? 'Wallet funding'
@@ -280,7 +280,7 @@ export function TransactionDetailSheet({
                 {tx.formattedAmount ?? formatCurrency(tx.amount, tx.currency)}
               </p>
 
-              <div className="relative mt-3 flex justify-center">
+              <div className="relative mt-2 flex justify-center">
                 <TransactionStatus
                   status={tx.status}
                   className={cn(
@@ -507,7 +507,7 @@ function Row({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+    <div className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
       <span className="text-gray-600 flex-shrink-0">{label}</span>
       {children}
     </div>
