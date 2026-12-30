@@ -210,7 +210,7 @@ function HeroCircle({
     <div
       aria-hidden="true"
       className={`absolute -z-10 pointer-events-none transition-opacity duration-500 left-[calc(74px-98vw)] top-[-26px] size-[196vw] sm:left-[-470px] sm:top-[-166px] sm:size-[1000px] lg:left-[-473px] lg:top-[-284px] lg:size-[1120px] ${
-        visible ? 'opacity-100' : 'opacity-0'
+        visible ? 'opacity-100' : 'opacity-0 delay-300'
       }`}
     >
       <div key={slideKey}>

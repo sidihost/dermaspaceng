@@ -591,7 +591,7 @@
 }
 
 .hero-scene-in {
-  animation: hero-fade-in 900ms ease-in-out both;
+  animation: hero-fade-in 450ms ease-out both;
 }
 
 .hero-ripple {
