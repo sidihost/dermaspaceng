@@ -10,7 +10,7 @@ older colour-sweep instruction to preserve their layouts.
 - Client: identity and contact → edit/email → optional account controls →
   grouped relationship summary → existing security, membership, analytics
   and record panels.
-- Staff/admin: identity and contact → separate account-access area →
+- Staff/admin: identity and contact → optional account-access disclosure →
   performance summary → recent activity and ticket history.
 
 ## Direction and references
@@ -37,3 +37,20 @@ White → neutral page → plum tint creates the value ladder; plum text uses
 the established dark tokens. Primary client actions are solid plum.
 Mobile controls have 44px touch height, wrap instead of compressing, and
 receive explicit keyboard focus.
+
+## Review refinements
+
+Equal-height contact chips form an aligned two-column phone layout. Edit is
+the sole primary client action; email is secondary. Role labels are title
+case. Compact sign-in methods and optional access controls bring the first
+phone summary at least as early as main (measured in the fixture renderer).
+
+## Visited-page history
+
+The client profile keeps five recent, uncut visits with a full-history link.
+The dedicated admin page follows identity → visit count and privacy note →
+newest-first timeline → load older visits. Full paths and referrers wrap,
+timestamps use Lagos time, and a neutral inset separates the recorded URL
+from the page title. Sensitive query/fragment values are redacted on the
+server, including nested redirect URLs. URLs are text records, not executable
+links, so stored auth or unsafe links cannot accidentally be replayed.

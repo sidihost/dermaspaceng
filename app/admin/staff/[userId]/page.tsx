@@ -326,15 +326,15 @@ export default function StaffProfilePage() {
         </Link>
         <div>
           <p className="text-sm font-semibold text-gray-900">Staff & admin</p>
-          <p className="text-xs text-gray-500">
-            Performance, activity log, ratings and account controls
+          <p className="hidden sm:block text-xs text-gray-500">
+            Performance, activity and account access
           </p>
         </div>
       </div>
 
       {/* Hero card */}
-      <div className={`${profileStyles.hero} bg-white p-5 sm:p-8`}>
-        <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-6 xl:grid-cols-[64px_minmax(0,1fr)_280px] sm:gap-5">
+      <div className={`${profileStyles.hero} ${profileStyles.staffHero} bg-white p-5 sm:p-8`}>
+        <div className={`${profileStyles.identity} grid grid-cols-[64px_minmax(0,1fr)] gap-4 xl:grid-cols-[64px_minmax(0,1fr)_280px] sm:gap-5`}>
           <div className="relative self-start flex-shrink-0">
             <div className="w-16 h-16 rounded-2xl bg-[#7B2D8E] text-lg font-semibold text-white flex items-center justify-center overflow-hidden ring-1 ring-[#7B2D8E]/15">
               <UserAvatar
@@ -361,14 +361,14 @@ export default function StaffProfilePage() {
             </span>
           </div>
 
-          <div className="flex-1 min-w-0">
+          <div className={`${profileStyles.identityContent} flex-1 min-w-0`}>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="w-full text-sm font-medium text-derma-800">Team profile</p>
+              <p className="hidden sm:block w-full text-sm font-medium text-derma-800">Team profile</p>
               <h1 className="w-full text-2xl sm:text-3xl font-semibold text-gray-900 leading-tight tracking-tight break-words">
                 {fullName}
               </h1>
               <span className="inline-flex items-center rounded-full bg-[#7B2D8E] text-white px-2 py-0.5 text-xs font-semibold">
-                {user.role}
+                {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
               </span>
               {user.is_super_admin && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] px-2 py-0.5 text-xs font-semibold">
@@ -387,7 +387,7 @@ export default function StaffProfilePage() {
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className={`${profileStyles.contacts} mt-2 flex flex-wrap gap-1.5`}>
               {user.email && (
                 <a
                   href={`mailto:${user.email}`}
@@ -414,9 +414,9 @@ export default function StaffProfilePage() {
           </div>
 
           {/* Access controls are separated from identity and performance. */}
-          <div className={profileStyles.accessPanel}>
-            <h2 className="text-sm font-semibold text-gray-900">Account access</h2>
-            <p className="text-xs leading-relaxed text-gray-500">Manage role and sign-in access.</p>
+          <details className={profileStyles.accessPanel}>
+            <summary className="text-sm font-semibold text-gray-900">Account access <span aria-hidden="true">⌄</span></summary>
+            <p className="mt-2 text-xs leading-relaxed text-gray-500">Manage role and sign-in access.</p>
             <div className={profileStyles.accessActions}>
             {user.is_active ? (
               <button
@@ -514,7 +514,7 @@ export default function StaffProfilePage() {
               </button>
             )}
             </div>
-          </div>
+          </details>
         </div>
       </div>
 

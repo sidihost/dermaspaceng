@@ -33,6 +33,7 @@ test('staff identity is the main heading and access controls retain safeguards',
 
 test('detail-page controls have touch targets and keyboard focus without decorative effects', () => {
   assert.match(styles, /min-height: 44px/)
+  assert.doesNotMatch(client, /overflow-hidden\//)
   assert.match(styles, /:focus-visible/)
   assert.match(styles, /@media \(max-width: 639px\)/)
   assert.doesNotMatch(styles, /box-shadow|gradient/)

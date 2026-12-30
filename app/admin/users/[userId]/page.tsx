@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
+import { maskVisitedUrl } from '@/lib/admin-page-visits'
 import profileStyles from '@/components/admin/profile-details.module.css'
 import { useParams, useRouter } from 'next/navigation'
 import {
@@ -773,10 +774,10 @@ export default function AdminUserDetailPage() {
       <section className={`${profileStyles.hero} bg-white overflow-hidden`}>
         <div className="relative p-5 sm:p-8">
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           <div className={`${profileStyles.identity} flex min-w-0 items-start gap-4 sm:gap-5`}>
             <div className="relative flex-shrink-0">
-              <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center overflow-hidden/15 text-xl sm:text-[22px] font-semibold text-white">
+              <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center overflow-hidden text-xl sm:text-[22px] font-semibold text-white">
                 <UserAvatar
                   avatarUrl={user.avatar_url}
                   firstName={user.first_name}
@@ -808,8 +809,7 @@ export default function AdminUserDetailPage() {
             <div className={`${profileStyles.identityContent} min-w-0 flex-1`}>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="w-full text-sm font-medium text-derma-800">Client profile</p>
-                {/* 22px/semibold for hero title — same scale as the
-                    booking detail hero. */}
+                {/* The person's name anchors the profile. */}
                 <h1 className="w-full text-2xl sm:text-3xl font-semibold text-gray-900 tracking-tight leading-tight break-words">
                   {user.first_name} {user.last_name}
                 </h1>
@@ -822,7 +822,7 @@ export default function AdminUserDetailPage() {
                   </span>
                 )}
                 <span className="inline-flex items-center rounded-full bg-[#7B2D8E] text-white px-2 py-0.5 text-xs font-semibold">
-                  {user.role}
+                  {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -932,7 +932,7 @@ export default function AdminUserDetailPage() {
                       return (
                         <span
                           key={method}
-                          className="inline-flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1.5 text-[11.5px] font-medium text-gray-800 hover:border-[#7B2D8E]/40 transition-colors"
+                          className="inline-flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] font-medium text-gray-800 hover:border-[#7B2D8E]/40 transition-colors"
                           title={`Linked ${meta.name} login`}
                         >
                           <span className="grid h-6 w-6 place-items-center rounded-lg bg-gray-50">
@@ -955,13 +955,6 @@ export default function AdminUserDetailPage() {
                           </span>
                           <span className="flex flex-col leading-tight">
                             <span className="text-gray-900">{meta.name}</span>
-                            <span className="text-xs text-gray-500">
-                              {meta.sub}
-                            </span>
-                          </span>
-                          <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 px-1.5 py-0.5 text-xs font-semibold text-[#7B2D8E]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#7B2D8E]" aria-hidden="true" />
-                            Active
                           </span>
                         </span>
                       )
@@ -1141,7 +1134,7 @@ export default function AdminUserDetailPage() {
           dashboard reads like a structured report instead of an
           undifferentiated wall of stat tiles.
         */}
-        <div className="mt-8 grid grid-cols-1 gap-6 border-t border-gray-100 pt-6 xl:grid-cols-3 xl:gap-8">
+        <div className="mt-4 grid grid-cols-1 gap-6 border-t border-gray-100 pt-4 xl:grid-cols-3 xl:gap-8">
           <StatGroup label="Money & visits">
             <StatCell
               label="Wallet"
@@ -2410,31 +2403,31 @@ export default function AdminUserDetailPage() {
           ))}
         </Panel>
 
-        {/* Page activity — recent routes the user landed on.
-            `unique_paths` and `last_visit` come from the count query. */}
+        {/* Recent visits stay readable; the dedicated page holds the full history. */}
         <Panel
-          title={`Pages visited · ${activity.pageViews.unique_paths} unique`}
+          title={`Pages visited · ${activity.pageViews.total} visits`}
           icon={<Activity className="w-4 h-4 text-[#7B2D8E]" />}
           empty={pageViews.length === 0 ? 'No tracked page views yet' : null}
           className="lg:col-span-2"
+          action={
+            <Link href={`/admin/users/${encodeURIComponent(userId)}/page-visits`}
+              className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-derma-800 hover:underline">
+              View full history <ChevronRight className="h-4 w-4" />
+            </Link>
+          }
         >
-          {pageViews.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-gray-100 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="text-sm text-gray-900 truncate">
-                  {p.title || p.path}
-                </p>
-                <p className="text-[11px] text-gray-500 truncate">
-                  {p.path}
-                  {p.referrer ? ` • from ${shortenReferrer(p.referrer)}` : ''}
-                </p>
-              </div>
-              <span className="text-[11px] text-gray-500 whitespace-nowrap">
-                {new Date(p.created_at).toLocaleString()}
-              </span>
+          {pageViews.slice(0, 5).map((p) => (
+            <div key={p.id} className="min-w-0 rounded-xl bg-gray-50 px-3 py-3">
+              <p className="text-sm font-medium leading-relaxed text-gray-900 [overflow-wrap:anywhere]">
+                {maskVisitedUrl(p.title || p.path)}
+              </p>
+              <p dir="ltr" className="mt-1 font-mono text-xs leading-6 text-derma-800 [overflow-wrap:anywhere]">
+                {maskVisitedUrl(p.path)}
+              </p>
+              {p.referrer && <p dir="ltr" className="mt-1 text-xs leading-relaxed text-gray-500 [overflow-wrap:anywhere]">From {maskVisitedUrl(p.referrer)}</p>}
+              <p className="mt-2 text-xs text-gray-500">
+                {new Date(p.created_at).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' })} · Lagos
+              </p>
             </div>
           ))}
         </Panel>
@@ -2559,20 +2552,25 @@ function Panel({
   empty,
   children,
   className,
+  action,
 }: {
   title: string
   icon: React.ReactNode
   empty: string | null
   children: React.ReactNode
   className?: string
+  action?: React.ReactNode
 }) {
   return (
     <section
       className={`rounded-2xl bg-white overflow-hidden ${className || ''}`}
     >
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-        {icon}
-        <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          {icon}
+          <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+        </div>
+        {action}
       </header>
       <div className="p-3 space-y-2">
         {empty ? (
