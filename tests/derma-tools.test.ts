@@ -7,6 +7,7 @@ import * as actionCard from '../lib/derma-action-card'
 import * as confirmAction from '../lib/derma-confirm-action'
 import * as consultation from '../lib/consultation-mode'
 import * as prompt from '../lib/derma-prompt'
+import * as branchCoordinates from '../lib/branch-coordinates'
 import * as notice from '../lib/visit-notice'
 
 /** Runs the real /api/chat route with its outside world replaced, and hands back the tools it gives the model. */
@@ -24,6 +25,7 @@ async function dermaTools({
     return rows(text, values)
   }
   const { POST } = load('app/api/chat/route.ts', {
+    '@/lib/branch-coordinates': branchCoordinates,
     ai: {
       tool: (definition: unknown) => definition,
       stepCountIs: () => undefined,

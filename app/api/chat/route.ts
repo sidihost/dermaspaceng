@@ -1,4 +1,5 @@
 import { streamText, tool, stepCountIs, type ModelMessage } from 'ai'
+import { BRANCH_COORDINATES } from '@/lib/branch-coordinates'
 import { z } from 'zod'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies, headers } from 'next/headers'
@@ -341,8 +342,8 @@ const tools = {
         showMap: true,
         branchId: branch ?? null,
         branches: [
-          { id: 'vi', name: 'Victoria Island', lat: 6.4302, lng: 3.4217 },
-          { id: 'ikoyi', name: 'Ikoyi', lat: 6.4528, lng: 3.4289 },
+          { id: 'vi', name: 'Victoria Island', ...BRANCH_COORDINATES.vi },
+          { id: 'ikoyi', name: 'Ikoyi', ...BRANCH_COORDINATES.ikoyi },
         ],
         fullMapLink: '/locations',
       }
