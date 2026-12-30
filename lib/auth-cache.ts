@@ -59,6 +59,8 @@ import { sanitizeAvatarForCache } from './avatar-utils'
 const STORAGE_KEY = 'dermaspace.auth.user.v2'
 const LEGACY_STORAGE_KEYS = ['dermaspace.auth.user.v1'] as const
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
+// How often an unchanged entry is written again, so it never reaches MAX_AGE_MS.
+const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000 // 1 day
 export const AUTH_UID_COOKIE = 'ds_auth_uid'
 
 /**
@@ -345,8 +347,10 @@ export function readCachedUser(): CachedAuthUser | null {
 }
 
 /**
- * Write the user to the cache. Called from:
- *   - useAuth on every successful /api/auth/me response
+ * Write the user to the cache, always. Other tabs hear every write as a
+ * `storage` event and ask the server for the full user, so call this when the
+ * user has just changed something, and `syncCachedUser` after a plain read.
+ * Called from:
  *   - sign-in pages immediately after the sign-in API returns 200
  *   - profile-edit flows after a successful PUT /api/auth/profile
  *
@@ -370,6 +374,37 @@ export function writeCachedUser(
   } catch {
     /* quota exceeded / storage disabled — fail silently */
   }
+}
+
+/**
+ * Mirror a user that was only READ from the server (/api/auth/me or the page
+ * itself). Leaves storage alone when the same user is already there.
+ *
+ * This is what stops two open tabs from setting each other off: a write makes
+ * the other tab call /api/auth/me, and writing that answer back unchanged
+ * would make the first tab call it again, without end.
+ */
+export function syncCachedUser(
+  user: Record<string, unknown> | CachedAuthUser | null | undefined,
+): void {
+  if (!isBrowser()) return
+  const safe = pickDisplayFields(user as Record<string, unknown> | null | undefined)
+  if (safe) {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') as Envelope | null
+      const age = Date.now() - (stored?.savedAt ?? 0)
+      if (
+        age >= 0 &&
+        age < REFRESH_AFTER_MS &&
+        JSON.stringify(stored?.user) === JSON.stringify(safe)
+      ) {
+        return
+      }
+    } catch {
+      /* unreadable entry: replace it below */
+    }
+  }
+  writeCachedUser(user)
 }
 
 /**
