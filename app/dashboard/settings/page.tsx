@@ -12,6 +12,7 @@ import {
   Camera, Pencil, X as XIcon, ShieldCheck, KeyRound, ScanFace, LockKeyhole, Info, Globe, Lock,
 } from 'lucide-react'
 import { ButterflyLogo } from '@/components/shared/butterfly-logo'
+import { BrowserPushSettings } from '@/components/shared/browser-push-settings'
 import { PermissionsPanel, syncBrowserPushSubscription } from '@/components/shared/permissions-panel'
 import { DatePicker } from '@/components/ui/date-picker'
 import { startRegistration } from '@simplewebauthn/browser'
@@ -2521,6 +2522,8 @@ function SettingsPageContent() {
                     </div>
                   )}
 
+                  <BrowserPushSettings />
+
                   {browserNotifPerm === 'default' && (
                     <div className="mb-4 rounded-xl border border-[#7B2D8E]/20 bg-[#FAF6FB] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="min-w-0">
@@ -2538,8 +2541,11 @@ function SettingsPageContent() {
                           const p = await Notification.requestPermission()
                           setBrowserNotifPerm(p)
                           if (p === 'granted') {
-                            void syncBrowserPushSubscription()
-                            notify.success('Notifications enabled', 'You will now receive browser alerts.')
+                            if (await syncBrowserPushSubscription()) {
+                              notify.success('Device connected', 'Browser alerts are ready, subject to your saved notification preferences.')
+                            } else {
+                              notify.error('Notifications not connected', 'Your device could not be saved. Use Reconnect above to see the error.')
+                            }
                           } else if (p === 'denied') {
                             setGuidePermId('notifications')
                             setActiveSection('permissions')
@@ -2603,9 +2609,18 @@ function SettingsPageContent() {
                               if (Notification.permission === 'default') {
                                 const p = await Notification.requestPermission()
                                 setBrowserNotifPerm(p)
-                                if (p === 'granted') void syncBrowserPushSubscription()
+                                if (p !== 'granted' || !(await syncBrowserPushSubscription())) {
+                                  setWalletSettings(prev => ({ ...prev, push_notifications: false }))
+                                  notify.error('Notifications not connected', 'Allow browser notifications and reconnect this device above.')
+                                }
                               } else if (Notification.permission === 'granted') {
-                                void syncBrowserPushSubscription()
+                                if (!(await syncBrowserPushSubscription())) {
+                                  setWalletSettings(prev => ({ ...prev, push_notifications: false }))
+                                  notify.error('Notifications not connected', 'Use Reconnect above to see the error.')
+                                }
+                              } else {
+                                setWalletSettings(prev => ({ ...prev, push_notifications: false }))
+                                notify.error('Browser notifications blocked', 'Allow notifications in your browser settings first.')
                               }
                             }
                           }}

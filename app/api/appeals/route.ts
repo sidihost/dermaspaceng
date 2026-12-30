@@ -224,6 +224,7 @@ export async function POST(request: NextRequest) {
 
     const roleLabel = userRole === 'user' ? 'Client' : userRole === 'staff' ? 'Staff' : 'Admin'
     await notifyAdmins({
+        push: true,
       title: 'New suspension appeal',
       message: `${roleLabel} ${userName} submitted appeal ${appealId}.`,
       type: 'system',

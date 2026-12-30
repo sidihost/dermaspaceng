@@ -145,6 +145,7 @@ self.addEventListener('push', (event) => {
         icon: payload.icon,
         badge: '/apple-touch-icon.png',
         tag: payload.tag,
+        renotify: true,
         data: { url: payload.url },
       }),
       self.clients

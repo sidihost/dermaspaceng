@@ -1,10 +1,8 @@
-import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
 import { sendReplyNotification } from '@/lib/email'
-import { sendPushToUser } from '@/lib/push'
-import { ensureNotificationsSchema } from '@/lib/notifications-column'
+import { notifyUser } from '@/lib/notifications'
 import { resolveAdminAvatar } from '@/lib/admin-avatars'
 import {
   ensureConsultationRepliesSchema,
@@ -311,59 +309,33 @@ export async function POST(request: NextRequest) {
 
         if (userResult.length > 0) {
           try {
+            let resolvedTicketCode = ticketCode
+            if (requestType === 'ticket' && !resolvedTicketCode) {
+              const rows = await sql`SELECT ticket_id FROM support_tickets WHERE id = ${Number(requestId)}`
+              resolvedTicketCode = rows[0]?.ticket_id
+            }
             const actionUrl =
               requestType === 'ticket'
-                ? `/dashboard/support/${ticketCode || ''}`.replace(/\/$/, '')
+                ? `/dashboard/support/${encodeURIComponent(resolvedTicketCode || '')}`.replace(/\/$/, '')
                 : requestType === 'consultation'
                   ? `/dashboard/consultations/${encodeURIComponent(String(requestId))}/responses`
                   : '/dashboard/notifications'
 
-            await ensureNotificationsSchema()
-            const notifId = randomUUID()
-            await sql`
-              INSERT INTO user_notifications (
-                id, user_id, title, message, type, reference_type, reference_id, action_url, audience
-              )
-              VALUES (
-                ${notifId},
-                ${userResult[0].id},
-                ${`New ${requestType === 'consultation' ? 'response' : 'reply'} on your ${
-                  requestType === 'complaint' ? 'complaint'
-                  : requestType === 'consultation' ? 'consultation'
-                  : requestType === 'ticket' ? 'support ticket'
-                  : 'request'
-                }`},
-                ${message.substring(0, 200) + (message.length > 200 ? '...' : '')},
-                'reply',
-                ${requestType},
-                ${requestId.toString()},
-                ${actionUrl},
-                'customer'
-              )
-            `
-          } catch (notifErr) {
-            console.error('Reply notification insert failed:', notifErr)
-          }
-
-          try {
             const requestLabel =
               requestType === 'complaint' ? 'complaint'
               : requestType === 'consultation' ? 'consultation'
-              : requestType === 'ticket' ? 'support ticket'
-              : 'request'
-            await sendPushToUser(userResult[0].id, {
+              : requestType === 'ticket' ? 'support ticket' : 'request'
+            await notifyUser({
+              userId: userResult[0].id,
               title: `New ${requestType === 'consultation' ? 'response' : 'reply'} on your ${requestLabel}`,
-              body: message.length > 140 ? message.slice(0, 140) + '…' : message,
-              url:
-                requestType === 'ticket'
-                  ? `/dashboard/support`
-                  : requestType === 'consultation'
-                    ? `/dashboard/consultations/${encodeURIComponent(String(requestId))}/responses`
-                    : `/dashboard/notifications`,
-              tag: `reply-${requestType}-${requestId}`,
+              message: message.substring(0, 200) + (message.length > 200 ? '...' : ''),
+              type: 'reply',
+              referenceType: requestType,
+              referenceId: String(requestId),
+              actionUrl,
             })
-          } catch (pushErr) {
-            console.error('Reply push send failed:', pushErr)
+          } catch (notifErr) {
+            console.error('Reply notification failed:', notifErr)
           }
         }
 

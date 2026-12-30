@@ -15,6 +15,8 @@
  */
 
 import * as React from 'react'
+import { syncBrowserPushSubscription } from '@/lib/browser-push'
+import { BrowserPushSettings } from './browser-push-settings'
 import {
   Bell,
   Camera,
@@ -40,50 +42,8 @@ interface Row {
   systemOnly?: boolean
 }
 
-function urlBase64ToUint8Array(base64: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64.length % 4)) % 4)
-  const safe = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const raw = atob(safe)
-  const out = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
-  return out
-}
+export { syncBrowserPushSubscription } from '@/lib/browser-push'
 
-export async function syncBrowserPushSubscription(): Promise<boolean> {
-  if (typeof window === 'undefined') return false
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
-  try {
-    const res = await fetch('/api/push/vapid-public-key', {
-      cache: 'no-store',
-      credentials: 'include',
-    })
-    if (!res.ok) return false
-    const { publicKey, previewBlocked } = (await res.json()) as {
-      publicKey?: string | null
-      previewBlocked?: boolean
-    }
-    if (previewBlocked || !publicKey) return false
-    const reg = await navigator.serviceWorker.ready
-    const existing = await reg.pushManager.getSubscription()
-    const sub =
-      existing ||
-      (await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
-      }))
-    const subRes = await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ subscription: sub.toJSON() }),
-    })
-    return subRes.ok
-  } catch {
-    /* non-critical — push may not be configured in dev */
-    return false
-  }
-}
 
 function detectBrowserSteps(permLabel: string): {
   browserLabel: string
@@ -185,7 +145,7 @@ function useGrantState(rows: Row[]): {
         if (typeof Notification !== 'undefined') {
           const p = Notification.permission
           next[r.id] =
-            p === 'granted' ? 'granted' : p === 'denied' ? 'denied' : 'prompt'
+            p === 'granted' ? (await syncBrowserPushSubscription() ? 'granted' : 'unknown') : p === 'denied' ? 'denied' : 'prompt'
           continue
         }
       }
@@ -255,7 +215,8 @@ export function PermissionsPanel({
           if (typeof Notification === 'undefined') return 'unknown'
           const p = await Notification.requestPermission()
           if (p === 'granted') {
-            void syncBrowserPushSubscription()
+            const saved = await syncBrowserPushSubscription()
+            if (!saved) return 'unknown'
             onNotificationGranted?.()
             return 'granted'
           }
@@ -361,8 +322,8 @@ export function PermissionsPanel({
     })
     await refresh()
     if (id === 'notifications' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      void syncBrowserPushSubscription()
-      onNotificationGranted?.()
+      const saved = await syncBrowserPushSubscription()
+      if (saved) onNotificationGranted?.()
       setOpenGuideId(null)
     }
     setRecheckingId(null)
@@ -380,6 +341,7 @@ export function PermissionsPanel({
 
   return (
     <div className="space-y-3">
+      <BrowserPushSettings />
       <p className="text-[12px] text-gray-500 leading-relaxed px-1">
         These are the device permissions Dermaspace can ask for. We
         only request a permission when you tap a feature that needs
