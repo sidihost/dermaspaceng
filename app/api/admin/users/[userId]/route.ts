@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
+import { sanitizePageVisit, type PageVisit } from '@/lib/admin-page-visits'
 
 
 // GET /api/admin/users/[userId]
@@ -445,7 +446,7 @@ export async function GET(
       complaints,
       notifications,
       sessions,
-      pageViews,
+      pageViews: (pageViews as unknown as PageVisit[]).map(sanitizePageVisit),
       aiChats,
       security,
       activity: {

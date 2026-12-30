@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
+import { maskVisitedUrl } from '@/lib/admin-page-visits'
+import profileStyles from '@/components/admin/profile-details.module.css'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Mail, Phone, Shield, ShieldOff,
@@ -83,15 +85,15 @@ const TIER_META: Record<
 > = {
   silver: {
     label: 'Silver',
-    chip: 'bg-gray-100 text-gray-700 ring-1 ring-gray-200',
+    chip: 'bg-gray-100 text-gray-700',
   },
   gold: {
     label: 'Gold',
-    chip: 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20',
+    chip: 'bg-[#7B2D8E]/10 text-[#7B2D8E]',
   },
   platinum: {
     label: 'Platinum',
-    chip: 'bg-[#7B2D8E] text-white ring-1 ring-[#7B2D8E]',
+    chip: 'bg-[#7B2D8E] text-white',
   },
 }
 
@@ -688,7 +690,7 @@ export default function AdminUserDetailPage() {
 
   if (error || !data) {
     return (
-      <div className="max-w-md mx-auto mt-16 rounded-2xl border border-gray-200 bg-white p-8 text-center">
+      <div className="max-w-md mx-auto mt-16 rounded-2xl bg-white p-8 text-center">
         <div className="w-12 h-12 rounded-full bg-[#7B2D8E]/10 flex items-center justify-center mx-auto mb-3">
           <AlertCircle className="w-5 h-5 text-[#7B2D8E]" />
         </div>
@@ -728,7 +730,7 @@ export default function AdminUserDetailPage() {
     `₦${Math.round(naira).toLocaleString()}`
 
   return (
-    <div className="space-y-6">
+    <div className={`${profileStyles.page} space-y-6`}>
       {/* Top breadcrumb */}
       <div className="flex items-center gap-2 text-sm">
         <Link
@@ -768,22 +770,14 @@ export default function AdminUserDetailPage() {
         </div>
       )}
 
-      {/* Hero / profile card — premium redesign.
-          The card now opens with a 4px brand-purple gradient strip
-          that visually anchors it as the "primary" surface of the
-          page, then a subtle radial wash of brand purple behind the
-          avatar so the human anchors the eye. The avatar grows from
-          64px to 72px and gets a brand-shadowed gradient fill so
-          the initials pop. Email + phone become tap-targets
-          (mailto/tel + WhatsApp deep link) so the admin can reach
-          out without leaving the page. */}
-      <section className="relative rounded-2xl border border-gray-200 bg-white overflow-hidden">
-        <div className="h-1 bg-[#7B2D8E]" aria-hidden="true" />
-        <div className="relative p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
-          <div className="flex items-start gap-4">
+      {/* Identity first, everyday actions next, account controls on demand. */}
+      <section className={`${profileStyles.hero} bg-white overflow-hidden`}>
+        <div className="relative p-5 sm:p-8">
+
+        <div className="flex flex-col gap-4">
+          <div className={`${profileStyles.identity} flex min-w-0 items-start gap-4 sm:gap-5`}>
             <div className="relative flex-shrink-0">
-              <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center overflow-hidden ring-1 ring-[#7B2D8E]/15 text-xl sm:text-[22px] font-semibold text-white">
+              <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#7B2D8E] flex items-center justify-center overflow-hidden text-xl sm:text-[22px] font-semibold text-white">
                 <UserAvatar
                   avatarUrl={user.avatar_url}
                   firstName={user.first_name}
@@ -812,29 +806,29 @@ export default function AdminUserDetailPage() {
                 </span>
               )}
             </div>
-            <div className="min-w-0">
+            <div className={`${profileStyles.identityContent} min-w-0 flex-1`}>
               <div className="flex flex-wrap items-center gap-2">
-                {/* 22px/semibold for hero title — same scale as the
-                    booking detail hero. */}
-                <h1 className="text-[22px] font-semibold text-gray-900 tracking-tight leading-tight">
+                <p className="w-full text-sm font-medium text-derma-800">Client profile</p>
+                {/* The person's name anchors the profile. */}
+                <h1 className="w-full text-2xl sm:text-3xl font-semibold text-gray-900 tracking-tight leading-tight break-words">
                   {user.first_name} {user.last_name}
                 </h1>
                 {user.username && (
                   <span
-                    className="inline-flex items-center rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 text-[11px] font-medium font-mono ring-1 ring-gray-200"
+                    className="inline-flex items-center rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 text-[11px] font-medium font-mono"
                     title="Username chosen by the user"
                   >
                     @{user.username}
                   </span>
                 )}
-                <span className="inline-flex items-center rounded-full bg-[#7B2D8E] text-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]">
-                  {user.role}
+                <span className="inline-flex items-center rounded-full bg-[#7B2D8E] text-white px-2 py-0.5 text-xs font-semibold">
+                  {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                     user.is_active !== false
-                      ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20'
-                      : 'bg-gray-100 text-gray-600 ring-1 ring-gray-200'
+                      ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
+                      : 'bg-gray-100 text-gray-600'
                   }`}
                 >
                   {user.is_active !== false ? 'Active' : 'Suspended'}
@@ -845,9 +839,9 @@ export default function AdminUserDetailPage() {
                     email. Distinct mail icons keep it from being confused
                     with the Active/Suspended (User) icons. */}
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                     user.email_verified
-                      ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20'
+                      ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
                       : 'bg-derma-100 text-derma-900 ring-1 ring-derma-400 font-semibold'
                   }`}
                   title={
@@ -864,19 +858,19 @@ export default function AdminUserDetailPage() {
                   {user.email_verified ? 'Email verified' : 'Email unverified'}
                 </span>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className={`${profileStyles.contacts} mt-2.5 flex flex-wrap gap-1.5`}>
                 <a
                   href={`mailto:${user.email}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors max-w-[260px]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors min-w-0 max-w-full"
                 >
                   <Mail className="w-3 h-3 flex-shrink-0" />
-                  <span className="truncate">{user.email}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span>
                 </a>
                 {user.phone && (
                   <>
                     <a
                       href={`tel:${user.phone}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] text-gray-700 hover:border-[#7B2D8E]/40 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
                     >
                       <Phone className="w-3 h-3 flex-shrink-0" />
                       {user.phone}
@@ -893,7 +887,7 @@ export default function AdminUserDetailPage() {
                       href={`https://wa.me/${user.phone.replace(/[^\d]/g, '')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#7B2D8E]/20 bg-[#7B2D8E]/10 px-2.5 py-1 text-[11.5px] font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/15 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#7B2D8E]/10 px-2.5 py-1 text-[11.5px] font-medium text-[#7B2D8E] hover:bg-[#7B2D8E]/15 transition-colors"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -907,7 +901,7 @@ export default function AdminUserDetailPage() {
                     </a>
                   </>
                 )}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11.5px] text-gray-600">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] text-gray-600">
                   <Calendar className="w-3 h-3 flex-shrink-0" />
                   Joined {new Date(user.created_at).toLocaleDateString()}
                 </span>
@@ -923,8 +917,8 @@ export default function AdminUserDetailPage() {
                   that didn't honour the colour rules of the design
                   brief and didn't communicate hierarchy. */}
               {(user.signup_methods?.length ?? 0) > 0 && (
-                <div className="mt-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500 mb-1.5">
+                <div className={`${profileStyles.signInMethods} mt-3`}>
+                  <p className="text-xs font-semibold text-gray-500 mb-1.5">
                     Sign-in methods
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -938,10 +932,10 @@ export default function AdminUserDetailPage() {
                       return (
                         <span
                           key={method}
-                          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-gray-800 hover:border-[#7B2D8E]/40 transition-colors"
+                          className="inline-flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1 text-[11.5px] font-medium text-gray-800 hover:border-[#7B2D8E]/40 transition-colors"
                           title={`Linked ${meta.name} login`}
                         >
-                          <span className="grid h-6 w-6 place-items-center rounded-lg bg-gray-50 ring-1 ring-gray-200">
+                          <span className="grid h-6 w-6 place-items-center rounded-lg bg-gray-50">
                             {method === 'google' && (
                               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true">
                                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -961,13 +955,6 @@ export default function AdminUserDetailPage() {
                           </span>
                           <span className="flex flex-col leading-tight">
                             <span className="text-gray-900">{meta.name}</span>
-                            <span className="text-[10px] uppercase tracking-[0.1em] text-gray-500">
-                              {meta.sub}
-                            </span>
-                          </span>
-                          <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#7B2D8E]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#7B2D8E]" aria-hidden="true" />
-                            Active
                           </span>
                         </span>
                       )
@@ -978,8 +965,8 @@ export default function AdminUserDetailPage() {
             </div>
           </div>
 
-          {/* Quick actions */}
-          <div className="flex flex-wrap gap-2">
+          {/* Daily actions stay visible; sensitive controls remain one tap away. */}
+          <div className={profileStyles.actions}>
             {/* Edit profile — lets an admin correct the customer's name,
                 email, phone, username, and verification status. */}
             <button
@@ -999,6 +986,12 @@ export default function AdminUserDetailPage() {
                   <Mail className="w-4 h-4" />
                   Email client
                 </Link>
+              </>
+            )}
+            <details className={profileStyles.accountControls}>
+              <summary>More actions <ChevronRight className="h-4 w-4" aria-hidden="true" /></summary>
+              <div className={profileStyles.controlList}>
+            {user.email && !isPlaceholderEmail(user.email) && (
                 <button
                   type="button"
                   onClick={() => setBirthdayPrompt(true)}
@@ -1007,7 +1000,6 @@ export default function AdminUserDetailPage() {
                   <Cake className="w-4 h-4" />
                   Send birthday email
                 </button>
-              </>
             )}
             {/* Resend verification — only when the email is still
                 unverified. Re-issues a fresh OTP and emails it with a
@@ -1129,6 +1121,8 @@ export default function AdminUserDetailPage() {
                 </button>
               )
             )}
+              </div>
+            </details>
           </div>
         </div>
 
@@ -1140,7 +1134,7 @@ export default function AdminUserDetailPage() {
           dashboard reads like a structured report instead of an
           undifferentiated wall of stat tiles.
         */}
-        <div className="mt-6 space-y-4">
+        <div className="mt-4 grid grid-cols-1 gap-6 border-t border-gray-100 pt-4 xl:grid-cols-3 xl:gap-8">
           <StatGroup label="Money & visits">
             <StatCell
               label="Wallet"
@@ -1255,7 +1249,7 @@ export default function AdminUserDetailPage() {
 
       {suspendPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#FAF6FB] border border-[#7B2D8E]/20">
                 <ShieldOff className="h-5 w-5 text-[#7B2D8E]" />
@@ -1342,7 +1336,7 @@ export default function AdminUserDetailPage() {
 
       {reactivatePrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#FAF6FB] border border-[#7B2D8E]/20">
                 <UserCheck className="h-5 w-5 text-[#7B2D8E]" />
@@ -1435,7 +1429,7 @@ export default function AdminUserDetailPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="birthday-email-title"
-            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+            className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6"
           >
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#7B2D8E]/10">
@@ -1488,7 +1482,7 @@ export default function AdminUserDetailPage() {
           collect an optional reason that shows up on the archived banner. */}
       {archivePrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-derma-200">
                 <Archive className="h-5 w-5 text-derma-950 font-semibold" />
@@ -1552,7 +1546,7 @@ export default function AdminUserDetailPage() {
       {/* Security & 2FA breakdown — now front and centre so admins can
           confirm at a glance whether the user is protected, and can
           reset 2FA / passkeys / password if the customer is locked out. */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+      <section className="rounded-2xl bg-white p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-[#7B2D8E]" />
@@ -2065,7 +2059,7 @@ export default function AdminUserDetailPage() {
           onboarding so the admin or therapist can prep for a visit
           without bouncing between screens.
         */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+        <section className="rounded-2xl bg-white p-5 sm:p-6">
           <div className="flex items-center gap-2">
             <Heart className="w-4 h-4 text-[#7B2D8E]" />
             <h2 className="text-sm font-semibold text-gray-900">Skin profile</h2>
@@ -2135,7 +2129,7 @@ export default function AdminUserDetailPage() {
           mounted in the staff client drawer so an admin and a
           staffer looking at the same person see exactly the same
           story. */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+      <section className="rounded-2xl bg-white p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3 sm:mb-4">
           <BarChart3 className="w-4 h-4 text-[#7B2D8E]" />
           <h2 className="text-sm font-semibold text-gray-900">
@@ -2409,31 +2403,31 @@ export default function AdminUserDetailPage() {
           ))}
         </Panel>
 
-        {/* Page activity — recent routes the user landed on.
-            `unique_paths` and `last_visit` come from the count query. */}
+        {/* Recent visits stay readable; the dedicated page holds the full history. */}
         <Panel
-          title={`Pages visited · ${activity.pageViews.unique_paths} unique`}
+          title={`Pages visited · ${activity.pageViews.total} visits`}
           icon={<Activity className="w-4 h-4 text-[#7B2D8E]" />}
           empty={pageViews.length === 0 ? 'No tracked page views yet' : null}
           className="lg:col-span-2"
+          action={
+            <Link href={`/admin/users/${encodeURIComponent(userId)}/page-visits`}
+              className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-derma-800 hover:underline">
+              View full history <ChevronRight className="h-4 w-4" />
+            </Link>
+          }
         >
-          {pageViews.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-gray-100 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="text-sm text-gray-900 truncate">
-                  {p.title || p.path}
-                </p>
-                <p className="text-[11px] text-gray-500 truncate">
-                  {p.path}
-                  {p.referrer ? ` • from ${shortenReferrer(p.referrer)}` : ''}
-                </p>
-              </div>
-              <span className="text-[11px] text-gray-500 whitespace-nowrap">
-                {new Date(p.created_at).toLocaleString()}
-              </span>
+          {pageViews.slice(0, 5).map((p) => (
+            <div key={p.id} className="min-w-0 rounded-xl bg-gray-50 px-3 py-3">
+              <p className="text-sm font-medium leading-relaxed text-gray-900 [overflow-wrap:anywhere]">
+                {maskVisitedUrl(p.title || p.path)}
+              </p>
+              <p dir="ltr" className="mt-1 font-mono text-xs leading-6 text-derma-800 [overflow-wrap:anywhere]">
+                {maskVisitedUrl(p.path)}
+              </p>
+              {p.referrer && <p dir="ltr" className="mt-1 text-xs leading-relaxed text-gray-500 [overflow-wrap:anywhere]">From {maskVisitedUrl(p.referrer)}</p>}
+              <p className="mt-2 text-xs text-gray-500">
+                {new Date(p.created_at).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' })} · Lagos
+              </p>
             </div>
           ))}
         </Panel>
@@ -2534,33 +2528,20 @@ function SecurityChip({
 
 function StatCell({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
   return (
-    <div
-      className={`rounded-xl border px-3 py-2.5 transition-colors ${
-        accent
-          ? 'border-[#7B2D8E]/20 bg-[#7B2D8E]/[0.04]'
-          : 'border-gray-100 bg-gray-50/60'
-      }`}
-    >
-      <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
-      <p className={`mt-0.5 text-base font-semibold ${accent ? 'text-[#7B2D8E]' : 'text-gray-900'}`}>
+    <div className="min-w-0 py-2">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className={`mt-1 text-lg font-semibold tabular-nums break-words ${accent ? 'text-derma-800' : 'text-gray-900'}`}>
         {value}
       </p>
     </div>
   )
 }
 
-// Labeled wrapper around a row of StatCells. The label sits in
-// uppercase micro-caps with a brand-purple bullet, so the dashboard
-// reads like a structured report instead of an undifferentiated
-// stat strip. Uses the standard 2/4-col responsive grid.
 function StatGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500">
-        <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#7B2D8E]" aria-hidden="true" />
-        {label}
-      </p>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">{children}</div>
+      <h2 className="mb-2 text-sm font-semibold text-gray-900">{label}</h2>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1">{children}</div>
     </div>
   )
 }
@@ -2571,20 +2552,25 @@ function Panel({
   empty,
   children,
   className,
+  action,
 }: {
   title: string
   icon: React.ReactNode
   empty: string | null
   children: React.ReactNode
   className?: string
+  action?: React.ReactNode
 }) {
   return (
     <section
-      className={`rounded-2xl border border-gray-200 bg-white overflow-hidden ${className || ''}`}
+      className={`rounded-2xl bg-white overflow-hidden ${className || ''}`}
     >
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-        {icon}
-        <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          {icon}
+          <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+        </div>
+        {action}
       </header>
       <div className="p-3 space-y-2">
         {empty ? (

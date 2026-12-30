@@ -1,0 +1,224 @@
+.page {
+  min-width: 0;
+}
+
+/* Local to the two detail pages; the console's shared chrome is unchanged. */
+.hero {
+  border-radius: 16px;
+}
+
+.page button,
+.page summary,
+.page a[href^="mailto:"],
+.page a[href^="tel:"],
+.page a[href^="https://wa.me/"] {
+  min-height: 44px;
+}
+
+.page button:focus-visible,
+.page summary:focus-visible,
+.page a:focus-visible {
+  outline: 2px solid var(--color-derma-600);
+  outline-offset: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.actions > button,
+.actions > a {
+  min-height: 44px;
+  justify-content: center;
+  border: 0;
+  background: var(--color-derma-600);
+  color: white;
+}
+
+.actions > button:hover,
+.actions > a:hover {
+  background: var(--color-derma-800);
+}
+
+.actions > a {
+  color: var(--color-derma-800);
+  background: var(--color-derma-50);
+}
+
+.actions > a:hover {
+  color: var(--color-derma-800);
+  background: var(--color-derma-100);
+}
+
+.contacts > * {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.contacts a[href^="mailto:"] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.accountControls {
+  flex-basis: 100%;
+}
+
+.accountControls > summary {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--color-derma-800);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.accountControls > summary::-webkit-details-marker {
+  display: none;
+}
+
+.accountControls[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.controlList,
+.accessPanel {
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--color-derma-50);
+}
+
+.controlList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.controlList button,
+.controlList a,
+.accessActions button {
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  color: var(--color-derma-800);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.controlList button:hover,
+.controlList a:hover,
+.accessActions button:hover {
+  background: var(--color-derma-100);
+}
+
+.accessPanel {
+  padding: 12px 16px;
+  align-self: start;
+}
+
+.accessPanel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.accessPanel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.accessActions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+@media (max-width: 1279px) {
+  .accessPanel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 639px) {
+  .staffHero {
+    padding: 16px;
+  }
+
+  .staffHero > .identity {
+    gap: 12px;
+  }
+
+  .staffHero .accessPanel {
+    padding: 4px 12px;
+  }
+
+  .identity {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .identityContent {
+    display: contents;
+  }
+
+  .contacts,
+  .signInMethods {
+    grid-column: 1 / -1;
+  }
+
+  .contacts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 0;
+  }
+
+  .contacts a[href^="mailto:"] {
+    grid-column: 1 / -1;
+  }
+
+  .contacts > * {
+    max-width: none;
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+
+  .signInMethods {
+    margin-top: 0;
+  }
+
+  .signInMethods > div {
+    gap: 8px;
+  }
+
+  .signInMethods > div > span {
+    flex: 1;
+  }
+
+  .actions > button,
+  .actions > a {
+    flex: 1 1 auto;
+  }
+
+  .controlList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
