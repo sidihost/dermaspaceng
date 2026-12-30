@@ -13,7 +13,7 @@ import { SERVICES_CATALOG } from '@/lib/services-catalog'
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-derma-600'
 const detail = (pick: TreatmentPick) => `From ₦${pick.priceFrom.toLocaleString('en-NG')} · ${pick.duration}`
 
-/** The homepage's recommendations in a size that suits the account page, with the same wording. */
+/** Recommendations in the original dashboard's compact card and type scale; wording stays the same. */
 export function DashboardPicks({ preferences }: { preferences: Partial<CustomerPreferences> }) {
   const { catalog = SERVICES_CATALOG } = useLiveTreatments()
   if (!canPickFor(preferences)) return null
@@ -28,11 +28,11 @@ export function DashboardPicks({ preferences }: { preferences: Partial<CustomerP
   const everyPhotoDiffers = new Set(photos.map((photo) => photo.image)).size === picks.length
 
   return (
-    <section aria-labelledby="dashboard-picks-title" className="rounded-3xl bg-derma-50 p-4 sm:p-6">
-      <h2 id="dashboard-picks-title" className="font-serif text-[1.7rem] font-medium leading-tight tracking-[-0.01em] text-gray-900 lg:text-[2rem]">
+    <section aria-labelledby="dashboard-picks-title" className="rounded-2xl border border-gray-100 bg-white p-3 lg:p-4">
+      <h2 id="dashboard-picks-title" className="text-sm font-semibold text-gray-900">
         Recommended for you
       </h2>
-      <p className="mt-1 text-sm leading-relaxed text-gray-600">
+      <p className="mt-1 text-xs leading-relaxed text-gray-600">
         Chosen for {describeAnswers(answers)}.{' '}
         <Link
           href="/dashboard/preferences"
@@ -42,10 +42,10 @@ export function DashboardPicks({ preferences }: { preferences: Partial<CustomerP
         </Link>
       </p>
 
-      <div className={`mt-4 grid gap-3 sm:mt-5 lg:gap-4 ${more.length > 0 ? 'xl:grid-cols-[1.2fr_1fr]' : ''}`}>
+      <div className={`mt-3 grid gap-2.5 ${more.length > 0 ? 'xl:grid-cols-[1.2fr_1fr]' : ''}`}>
         <Link
           href={lead.href}
-          className={`group relative block h-[320px] overflow-hidden rounded-[4.5rem_1.5rem_1.5rem_1.5rem] bg-derma-200 sm:h-[400px] ${FOCUS}`}
+          className={`group relative block h-40 overflow-hidden rounded-xl bg-derma-100 sm:h-44 lg:h-48 ${FOCUS}`}
         >
           <Image
             src={photos[0].image}
@@ -56,26 +56,26 @@ export function DashboardPicks({ preferences }: { preferences: Partial<CustomerP
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
             style={{ objectPosition: photos[0].position }}
           />
-          <span className="absolute inset-x-2.5 bottom-2.5 flex items-end gap-3 rounded-2xl bg-white p-4">
+          <span className="absolute inset-x-2 bottom-2 flex items-end gap-2 rounded-lg bg-white p-2.5">
             <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-semibold text-derma-600">Your best match</span>
-              <span className="mt-0.5 block text-balance text-lg font-semibold leading-snug text-gray-900">{lead.name}</span>
-              <span className="mt-0.5 block text-[13px] leading-snug text-gray-600">{lead.reason}</span>
-              <span className="mt-1 block text-[13px] font-semibold tabular-nums text-gray-900">{detail(lead)}</span>
+              <span className="block text-[11px] font-semibold text-derma-600">Your best match</span>
+              <span className="mt-0.5 block text-balance text-sm font-semibold leading-snug text-gray-900">{lead.name}</span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-gray-600">{lead.reason}</span>
+              <span className="mt-1 block text-[11px] font-semibold tabular-nums text-gray-900">{detail(lead)}</span>
             </span>
-            <span className="flex size-10 flex-shrink-0 items-center justify-center rounded-full bg-derma-600 text-white transition-colors group-hover:bg-derma-800">
-              <ArrowRight className="size-[18px]" aria-hidden="true" />
+            <span className="flex size-7 flex-shrink-0 items-center justify-center rounded-full bg-derma-600 text-white transition-colors group-hover:bg-derma-800">
+              <ArrowRight className="size-3.5" aria-hidden="true" />
             </span>
           </span>
         </Link>
 
         {more.length > 0 && (
-          <ul aria-label="More treatments recommended for you" className="grid gap-3 lg:gap-4 xl:auto-rows-fr">
+          <ul aria-label="More treatments recommended for you" className="grid gap-2.5 xl:auto-rows-fr">
             {more.map((pick, i) => (
               <li key={pick.id}>
-                <Link href={pick.href} className={`group flex h-full items-stretch gap-3 rounded-3xl bg-white sm:gap-4 p-2.5 pr-3.5 transition-colors hover:bg-derma-100 ${FOCUS}`}>
+                <Link href={pick.href} className={`group flex h-full items-stretch gap-2.5 rounded-xl border border-gray-100 bg-white p-2 pr-2.5 transition-colors hover:bg-derma-100 ${FOCUS}`}>
                   {everyPhotoDiffers && (
-                    <span className="relative min-h-24 w-20 flex-shrink-0 overflow-hidden rounded-[2rem_0.9rem_0.9rem_0.9rem] bg-derma-200 sm:w-32 xl:w-36">
+                    <span className="relative min-h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-derma-100 sm:w-20">
                       <Image
                         src={photos[i + 1].image}
                         alt=""
@@ -88,11 +88,11 @@ export function DashboardPicks({ preferences }: { preferences: Partial<CustomerP
                     </span>
                   )}
                   <span className={`min-w-0 flex-1 self-center py-1.5 ${everyPhotoDiffers ? '' : 'pl-3'}`}>
-                    <span className="block text-balance text-[15px] font-semibold leading-snug text-gray-900">{pick.name}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-gray-600">{pick.reason}</span>
-                    <span className="mt-1 block text-[13px] font-semibold tabular-nums text-gray-900">{detail(pick)}</span>
+                    <span className="block text-balance text-xs font-semibold leading-snug text-gray-900">{pick.name}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-gray-600">{pick.reason}</span>
+                    <span className="mt-1 block text-[11px] font-semibold tabular-nums text-gray-900">{detail(pick)}</span>
                   </span>
-                  <ArrowRight className="size-[18px] flex-shrink-0 self-center text-derma-600 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                  <ArrowRight className="size-3.5 flex-shrink-0 self-center text-derma-600 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
                 </Link>
               </li>
             ))}
@@ -102,7 +102,7 @@ export function DashboardPicks({ preferences }: { preferences: Partial<CustomerP
 
       <Link
         href="/consultation"
-        className={`mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-derma-600 underline decoration-derma-300 underline-offset-[6px] hover:decoration-derma-600 sm:mt-3 ${FOCUS}`}
+        className={`mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-derma-600 underline decoration-derma-300 underline-offset-[6px] hover:decoration-derma-600 sm:mt-3 ${FOCUS}`}
       >
         Not sure? Book a consultation
         <ArrowRight className="size-4" aria-hidden="true" />

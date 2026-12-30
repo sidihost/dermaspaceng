@@ -69,3 +69,25 @@ test('nothing shows without answers to pick from, or without a match', () => {
   assert.equal(render({ skinType: '', concerns: [], preferredServices: [], preferredLocation: 'Ikoyi' }), '')
   assert.equal(render({}, []), '')
 })
+
+
+test('dashboard presentation keeps the original compact white welcome and even corners', () => {
+  const page = readFileSync('app/dashboard/page.tsx', 'utf8')
+  assert.match(page, /bg-white rounded-2xl border border-gray-100 p-2.5 md:p-3 lg:p-6/)
+  assert.match(page, /w-10 h-10 md:w-11 md:h-11 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl/)
+  for (const name of ['app/dashboard/page.tsx', 'components/dashboard/for-you.tsx',
+    'components/dashboard/activity-feed.tsx', 'components/dashboard/security-reminder.tsx']) {
+    const text = readFileSync(name, 'utf8')
+    assert.doesNotMatch(text, /font-serif|rounded-\[[^\]]*_|clip-path|skew-/, name)
+  }
+  const html = render()
+  assert.match(html, /id="dashboard-picks-title" class="text-sm font-semibold text-gray-900"/)
+  assert.match(html, /rounded-2xl border border-gray-100 bg-white p-3 lg:p-4/)
+})
+
+test('restoring the original look preserves saved preferences and their recommendations', () => {
+  const page = readFileSync('app/dashboard/page.tsx', 'utf8')
+  assert.ok(page.includes('setSavedAnswers(toCustomerPreferences(data.preferences))'))
+  assert.ok(page.includes('savedAnswers && answeredCount(savedAnswers) === 0 && <TellUsCard />'))
+  assert.ok(page.includes('<DashboardPicks preferences={savedAnswers} />'))
+})

@@ -1,18 +1,20 @@
 # Dashboard look
 
-The dashboard keeps its wording and its section order: welcome, menu, security
-reminder, recommendations, stats, quick actions, feature requests, activity.
-New sections reuse wording the site already has. This note covers only the look.
+The dashboard uses the original 95e80405 presentation: the same wording, layout,
+white welcome card, Lexend lettering, compact type scale, spacing and icon sizes.
+The activity feed and security reminder use their original presentation too.
 
-- **Colour:** the existing `derma` scale. Solid `derma-600` welcome, `derma-50` behind
-  the recommendations, `derma-100` for the feature request card, white elsewhere with
-  a `derma-200` hairline. No shadows, no gradients.
-- **Signature:** the butterfly from the logo behind the welcome, and the petal corner
-  from the homepage's treatment photos (one large corner, three small) on the avatar,
-  icon tiles and photos.
-- **Type:** Playfair (`font-serif`) for the greeting and the recommendations heading, as
-  on the homepage. Lexend everywhere else. Supporting text is at least 13px.
-- **Photos:** one large photo for the best match, small ones for the other two. A photo
-  never repeats; when treatments share one, only the best match shows it.
-- **Icons:** Lucide, as before. No sparkle or zap icons.
-- **Touch:** buttons and menu items are at least 44px tall.
+- **Colour:** the existing purple palette on white cards, with the original quiet
+  borders and tints. No new shadows or gradients.
+- **Corners:** ordinary even rounded corners everywhere in the dashboard, including
+  the avatar, reminders, icon tiles and recommendation photos. No petal, slash,
+  clipped or slanted edges.
+- **Type:** the original sans-serif greeting and card headings, sizes and weights;
+  no enlarged serif greeting or recommendation heading.
+- **Preferences:** keep the saved preference data and the DashboardPicks section.
+  Recommendations use compact cards, 14px headings, 12px body labels and 11px
+  supporting details. Their existing words, prices, reasons and links stay intact.
+- **Photos:** preserve the existing no-repeated-photo behaviour. If the recommended
+  treatments share a photo, only the best match displays it.
+- **Scope:** dashboard presentation only. Header and bottom-navigation behaviour
+  belong to their own change and are not altered here.
