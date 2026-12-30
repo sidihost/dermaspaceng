@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
+import profileStyles from '@/components/admin/profile-details.module.css'
 import { useParams } from 'next/navigation'
 import {
   ArrowLeft,
@@ -313,17 +314,18 @@ export default function StaffProfilePage() {
   const fullName = `${user.first_name} ${user.last_name}`.trim() || user.email || 'Staff member'
 
   return (
-    <div className="space-y-5">
+    <div className={`${profileStyles.page} space-y-6`}>
       {/* Back link + page header */}
       <div className="flex items-center gap-3">
         <Link
           href="/admin/staff"
-          className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+          aria-label="Back to staff"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center hover:bg-gray-100 rounded-lg transition-colors"
         >
           <ArrowLeft className="w-4 h-4 text-gray-600" />
         </Link>
         <div>
-          <h1 className="text-base font-semibold text-gray-900">Staff profile</h1>
+          <p className="text-sm font-semibold text-gray-900">Staff & admin</p>
           <p className="text-xs text-gray-500">
             Performance, activity log, ratings and account controls
           </p>
@@ -331,9 +333,9 @@ export default function StaffProfilePage() {
       </div>
 
       {/* Hero card */}
-      <div className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5">
-        <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-          <div className="relative flex-shrink-0">
+      <div className={`${profileStyles.hero} bg-white p-5 sm:p-8`}>
+        <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-6 xl:grid-cols-[64px_minmax(0,1fr)_280px] sm:gap-5">
+          <div className="relative self-start flex-shrink-0">
             <div className="w-16 h-16 rounded-2xl bg-[#7B2D8E] text-lg font-semibold text-white flex items-center justify-center overflow-hidden ring-1 ring-[#7B2D8E]/15">
               <UserAvatar
                 avatarUrl={user.avatar_url}
@@ -361,23 +363,24 @@ export default function StaffProfilePage() {
 
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold text-gray-900 leading-tight">
+              <p className="w-full text-sm font-medium text-derma-800">Team profile</p>
+              <h1 className="w-full text-2xl sm:text-3xl font-semibold text-gray-900 leading-tight tracking-tight break-words">
                 {fullName}
-              </h2>
-              <span className="inline-flex items-center rounded-full bg-[#7B2D8E] text-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]">
+              </h1>
+              <span className="inline-flex items-center rounded-full bg-[#7B2D8E] text-white px-2 py-0.5 text-xs font-semibold">
                 {user.role}
               </span>
               {user.is_super_admin && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#7B2D8E]/10 text-[#7B2D8E] px-2 py-0.5 text-xs font-semibold">
                   <ShieldCheck className="w-3 h-3" />
                   Super
                 </span>
               )}
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] ${
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
                   user.is_active
-                    ? 'bg-[#7B2D8E]/10 text-[#7B2D8E] ring-1 ring-[#7B2D8E]/20'
-                    : 'bg-gray-100 text-gray-600 ring-1 ring-gray-200'
+                    ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
+                    : 'bg-gray-100 text-gray-600'
                 }`}
               >
                 {user.is_active ? 'Active' : 'Suspended'}
@@ -388,7 +391,7 @@ export default function StaffProfilePage() {
               {user.email && (
                 <a
                   href={`mailto:${user.email}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors max-w-[260px]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2 py-1 text-[11px] text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors max-w-[260px]"
                 >
                   <Mail className="w-3 h-3 flex-shrink-0" />
                   <span className="truncate">{user.email}</span>
@@ -397,21 +400,24 @@ export default function StaffProfilePage() {
               {user.phone && (
                 <a
                   href={`tel:${user.phone}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2 py-1 text-[11px] text-gray-700 hover:border-[#7B2D8E]/40 hover:text-[#7B2D8E] transition-colors"
                 >
                   <Phone className="w-3 h-3 flex-shrink-0" />
                   {user.phone}
                 </a>
               )}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] text-gray-600">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2 py-1 text-[11px] text-gray-600">
                 <CalendarDays className="w-3 h-3 flex-shrink-0" />
                 Joined {formatDate(user.created_at)}
               </span>
             </div>
           </div>
 
-          {/* Quick actions */}
-          <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
+          {/* Access controls are separated from identity and performance. */}
+          <div className={profileStyles.accessPanel}>
+            <h2 className="text-sm font-semibold text-gray-900">Account access</h2>
+            <p className="text-xs leading-relaxed text-gray-500">Manage role and sign-in access.</p>
+            <div className={profileStyles.accessActions}>
             {user.is_active ? (
               <button
                 disabled={acting}
@@ -507,20 +513,21 @@ export default function StaffProfilePage() {
                 Service editor: {user.can_manage_services ? 'Granted' : 'Off'}
               </button>
             )}
+            </div>
           </div>
         </div>
       </div>
 
       {/* CSAT + KPI strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-gray-100 bg-white p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500 mb-2">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="rounded-2xl bg-white p-5 sm:p-6">
+          <p className="text-sm font-medium text-gray-500 mb-4">
             Avg ticket rating
           </p>
           {performance.ticketReviews.averageRating != null ? (
             <>
               <div className="flex items-baseline gap-2">
-                <p className="text-2xl font-semibold text-gray-900 tabular-nums">
+                <p className="text-3xl font-semibold text-gray-900 tabular-nums">
                   {performance.ticketReviews.averageRating.toFixed(1)}
                 </p>
                 <span className="text-xs text-gray-400">/ 5.0</span>
@@ -551,8 +558,8 @@ export default function StaffProfilePage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500 mb-2">
+        <div className="rounded-2xl bg-white p-5 sm:p-6">
+          <p className="text-sm font-medium text-gray-500 mb-4">
             Activity
           </p>
           <div className="grid grid-cols-2 gap-y-2 gap-x-3 text-xs">
@@ -579,14 +586,14 @@ export default function StaffProfilePage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500 mb-2">
+        <div className="rounded-2xl bg-white p-5 sm:p-6">
+          <p className="text-sm font-medium text-gray-500 mb-4">
             Live chat
           </p>
           {performance.liveChat.totalChats > 0 ? (
             <>
               <div className="flex items-baseline gap-2">
-                <p className="text-2xl font-semibold text-gray-900 tabular-nums">
+                <p className="text-3xl font-semibold text-gray-900 tabular-nums">
                   {performance.liveChat.totalChats}
                 </p>
                 <span className="text-[11px] text-gray-500">
@@ -616,7 +623,7 @@ export default function StaffProfilePage() {
       </div>
 
       {/* Recent staff activity log */}
-      <div className="rounded-2xl border border-gray-100 bg-white overflow-hidden">
+      <div className="rounded-2xl bg-white overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-gray-900">Recent activity log</h3>
@@ -682,7 +689,7 @@ export default function StaffProfilePage() {
       </div>
 
       {/* Recent tickets handled */}
-      <div className="rounded-2xl border border-gray-100 bg-white overflow-hidden">
+      <div className="rounded-2xl bg-white overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-gray-900">Recent tickets handled</h3>
@@ -710,7 +717,7 @@ export default function StaffProfilePage() {
                       {t.ticket_id}
                     </span>
                     <span
-                      className={`text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full ${
+                      className={`text-xs font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full ${
                         TICKET_STATUS_PILL[t.status] ?? 'bg-gray-100 text-gray-600'
                       }`}
                     >
@@ -736,7 +743,7 @@ export default function StaffProfilePage() {
                       <StarRating rating={t.review_rating} />
                       {t.review_was_helpful != null && (
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
+                          className={`inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full ${
                             t.review_was_helpful
                               ? 'bg-[#7B2D8E]/10 text-[#7B2D8E]'
                               : 'bg-gray-100 text-gray-600'
@@ -752,7 +759,7 @@ export default function StaffProfilePage() {
                       )}
                     </>
                   ) : (
-                    <span className="text-[10px] text-gray-400 uppercase tracking-wider">
+                    <span className="text-xs text-gray-400 uppercase tracking-wider">
                       No rating
                     </span>
                   )}
