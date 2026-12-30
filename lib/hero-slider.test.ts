@@ -23,6 +23,7 @@ test('taps and vertical scrolling never change the slide', () => {
 test('every slide has the same height, and the hero stays flat: no shadow, gradient, sparkle or zap', () => {
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
   assert.match(hero, /min-h-\[532px\].*md:min-h-\[480px\].*lg:min-h-\[500px\]/)
+  assert.match(hero, /min-h-\[300px\]/)
   assert.match(hero, /sizes="100vw"/)
   assert.match(hero, /bg-derma-950\/70/)
   assert.doesNotMatch(hero, /PETALS|hero-petal|FlutteringButterfly|ChevronLeft|ChevronRight|Previous slide|Next slide/)

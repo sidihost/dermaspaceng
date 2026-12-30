@@ -311,7 +311,7 @@ export default function Hero() {
           )}
 
           <div className="relative w-full max-w-2xl text-white">
-            <div key={safeSlideIndex} className="min-h-[235px] sm:min-h-[220px] lg:min-h-[252px]">
+            <div key={safeSlideIndex} className="min-h-[300px]">
               <p className="hero-words mb-4 text-sm font-medium text-derma-100">{active.eyebrow}</p>
               <h1 className="font-serif text-[2.4rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl lg:text-[4rem]">
                 <span className="hero-line">
