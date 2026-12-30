@@ -29,6 +29,7 @@ import {
 import 'leaflet/dist/leaflet.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAuth } from '@/hooks/use-auth'
+import { BRAND_BUTTERFLY_PATHS } from '@/components/shared/brand-butterfly'
 import { BRANCH_COORDINATES } from '@/lib/branch-coordinates'
 import {
   getCameraOffset,
@@ -589,10 +590,8 @@ export default function InteractiveMap({
               <span class="ds-marker-pulse"></span>
               <svg class="ds-marker-pin" viewBox="0 0 48 58" aria-hidden="true">
                 <path class="ds-marker-shape" d="M24 56C19 47 4 38 4 23a20 20 0 0 1 40 0c0 15-15 24-20 33z"/>
-                <g class="ds-marker-flower">
-                  <path d="M24 11c4 4 5.500 8 5.500 11.500S27.500 30 24 32c-3.500-2-5.500-6-5.500-9.500S20 15 24 11z"/>
-                  <path d="M12.500 18.500c2.300.2 3.900.9 5 1.900-.5 4.600 1.300 8.900 4.500 11.800-5.700-.6-9.500-5.600-9.500-13.700z"/>
-                  <path d="M35.500 18.500c-2.300.2-3.900.9-5 1.900.5 4.600-1.300 8.900-4.500 11.800 5.700-.6 9.500-5.600 9.500-13.700z"/>
+                <g class="ds-marker-butterfly" transform="translate(10.5 9.5) scale(0.27)">
+                  ${BRAND_BUTTERFLY_PATHS.map((d) => `<path d="${d}"/>`).join('')}
                 </g>
               </svg>
               <span class="ds-marker-label">${branch.name}</span>
@@ -1820,7 +1819,7 @@ export default function InteractiveMap({
           stroke-width: 2.5;
           transition: fill 180ms ease;
         }
-        .ds-marker-flower {
+        .ds-marker-butterfly {
           fill: #7b2d8e;
           transition: fill 180ms ease;
         }
@@ -1834,7 +1833,7 @@ export default function InteractiveMap({
           fill: #7b2d8e;
           stroke: #ffffff;
         }
-        .ds-marker-root.is-active .ds-marker-flower {
+        .ds-marker-root.is-active .ds-marker-butterfly {
           fill: #ffffff;
         }
         .ds-marker-label {

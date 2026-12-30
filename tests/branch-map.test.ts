@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
+import { BRAND_BUTTERFLY_PATHS } from '../components/shared/brand-butterfly'
 import { BRANCH_COORDINATES } from '../lib/branch-coordinates'
 import { getCameraOffset, getPanelInsets, getRoutePadding, isInComfortableView } from '../lib/map-camera'
 import { VECTOR_MAP_ATTRIBUTION, getBranchMapStyle } from '../lib/map-style'
@@ -65,4 +66,15 @@ test('the map keeps every control and follows the no-shadow, no-gradient, no-spa
     assert.ok(src.includes(label), label)
   }
   assert.doesNotMatch(src, /gradient|Sparkle|\bZap\b|\bshadow-|drop-shadow|box-shadow:(?! none)/)
+})
+
+test('pins carry the butterfly from the company logo', () => {
+  const src = readFileSync('components/home/interactive-map.tsx', 'utf8')
+  const pin = src.slice(src.indexOf('class="ds-marker-pin"'), src.indexOf('class="ds-marker-label"'))
+  assert.match(pin, /BRAND_BUTTERFLY_PATHS\.map/)
+  assert.equal(BRAND_BUTTERFLY_PATHS.length, 2)
+  for (const d of BRAND_BUTTERFLY_PATHS) {
+    assert.match(d, /^M[\d .]+(C[\d .]+)+Z$/)
+    for (const n of d.match(/[\d.]+/g)!) assert.ok(Number(n) >= 0 && Number(n) <= 104, n)
+  }
 })
