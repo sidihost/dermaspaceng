@@ -129,7 +129,7 @@ function Gifts() {
 function Lantern({ active }: { active: boolean }) {
   return (
     <g transform="translate(172 8)">
-      <path d="M-20 0V-44a20 20 0 0 1 40 0V0z" fill="#2C0D34" />
+      <path d="M-20 0V-44a20 20 0 0 1 40 0V0z" fill="#5A3A64" />
       <path d="M-14 -6V-43a14 14 0 0 1 28 0V-6z" fill="#7B2D8E" />
       <path d="M-6 -6v-16h12v16z" fill="#F5ECF8" />
       <path
@@ -137,7 +137,7 @@ function Lantern({ active }: { active: boolean }) {
         fill="#FFFFFF"
         className={active ? 'christmas-flame-flicker' : undefined}
       />
-      <circle cy="-69" r="5" fill="none" stroke="#2C0D34" strokeWidth="2.6" />
+      <circle cy="-69" r="5" fill="none" stroke="#5A3A64" strokeWidth="2.6" />
     </g>
   )
 }
@@ -154,8 +154,8 @@ function ChristmasNight({ active }: { active: boolean }) {
 
       {/* Rings of plum light behind the tree */}
       <g className={active ? 'hero-dawn' : undefined}>
-        <circle cy="-160" r="330" fill="#5A1D6A" />
-        <circle cy="-160" r="238" fill="#7B2D8E" />
+        <circle cy="-160" r="330" fill="#8B6496" />
+        <circle cy="-160" r="238" fill="#9F78AA" />
         <circle cy="-160" r="284" fill="none" stroke="#D8B4FE" strokeOpacity="0.35" strokeWidth="1" />
       </g>
 
@@ -166,12 +166,12 @@ function ChristmasNight({ active }: { active: boolean }) {
       </g>
 
       {/* Hills and pines */}
-      <path d="M-3000 14C-1400 -4 -700 18 -420 10C-240 4 -120 -14 60 -12C260 -10 420 16 700 12C1300 4 2000 12 3000 8V300H-3000Z" fill="#9B4DB0" />
+      <path d="M-3000 14C-1400 -4 -700 18 -420 10C-240 4 -120 -14 60 -12C260 -10 420 16 700 12C1300 4 2000 12 3000 8V300H-3000Z" fill="#B794C1" />
       {PINES.map(([x, foot, h], i) => (
         <path
           key={i}
           d={`M${x} ${foot - h}l${h * 0.2} ${h * 0.36}h${-h * 0.09}l${h * 0.19} ${h * 0.36}h${-h * 0.1}l${h * 0.14} ${h * 0.28}h${-h * 0.68}l${h * 0.14} ${-h * 0.28}h${-h * 0.1}l${h * 0.19} ${-h * 0.36}h${-h * 0.09}z`}
-          fill={i % 3 === 1 ? '#2C0D34' : '#40144D'}
+          fill={i % 3 === 1 ? '#5A3A64' : '#6B4775'}
         />
       ))}
       <path d="M-3000 24C-1200 14 -760 28 -460 20C-260 14 -160 -2 0 -2C180 -2 300 18 560 22C1000 28 1600 14 3000 22V300H-3000Z" fill="#E9D5FF" />
@@ -215,8 +215,8 @@ function ChristmasNight({ active }: { active: boolean }) {
 
 /**
  * Christmas slide: a tree of scalloped skirts and pearls with the Dermaspace
- * butterfly on its tip, under strings of light on a snowy night. Flat plum
- * only: no gradient, no shadow. Motion runs only while the slide shows and is
+ * butterfly on its tip, under strings of light on a snowy dusk. Soft
+ * flat plum only: no gradient, no shadow. Motion runs only while the slide shows and is
  * off under reduced motion.
  */
 export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllustrationProps) {
@@ -226,7 +226,7 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
     <div
       data-testid="christmas-hero-illustration"
       aria-hidden="true"
-      className="absolute inset-x-0 top-0 bottom-[73px] overflow-hidden bg-[#40144D] select-none"
+      className="absolute inset-x-0 top-0 bottom-[73px] overflow-hidden bg-[#7A5484] select-none"
     >
       <svg viewBox="0 0 150 90" className="lg:hidden absolute right-0 top-0 w-[64px] min-[380px]:w-[128px] sm:w-[190px] h-auto overflow-visible">
         {CORNER_STRINGS.map((string, i) => (
@@ -234,7 +234,7 @@ export function ChristmasHeroIllustration({ active = true }: ChristmasHeroIllust
         ))}
       </svg>
 
-      <div className="absolute bottom-[24px] left-[calc(100%-98px)] scale-[0.46] sm:bottom-[16px] sm:left-[calc(100%-104px)] sm:scale-[0.58] md:left-[calc(100%-140px)] md:scale-[0.8] lg:bottom-[34px] lg:left-[calc(max(0px,50%-640px)+min(932px,100%-150px))] lg:scale-100">
+      <div className="absolute bottom-[24px] left-[calc(100%-98px)] scale-[0.5] sm:bottom-[16px] sm:left-[calc(100%-104px)] sm:scale-[0.58] md:left-[calc(100%-140px)] md:scale-[0.8] lg:bottom-[34px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px))] lg:scale-[1.06] lg:[@media(min-height:840px)]:scale-[1.1] lg:[@media(min-height:900px)]:scale-[1.24]">
         <ChristmasNight active={active} />
       </div>
 

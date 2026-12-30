@@ -623,10 +623,93 @@
   to { opacity: 1; }
 }
 
-/* Hero photos: each one glides from a small petal into the large one. */
-.hero-petal {
-  transition: left 1000ms, top 1000ms, width 1000ms, height 1000ms, border-radius 1000ms;
-  transition-timing-function: cubic-bezier(0.65, 0, 0.15, 1);
+/* Homepage slider: the photo fills it like a backdrop. On phones it sits above
+   the words, from tablets up beside them, and melts into its own wall colour. */
+.hero-stage {
+  --shot: clamp(232px, 32.5svh, 340px);
+  --title: clamp(1.9rem, 9.2vw, 2.75rem);
+  --words: 4.3rem;
+  --rest: 210px;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px 0 22px;
+  /* The seasonal words float over their scene, so every slide's height is set
+     here: the clear photo, two lines of headline, the words, and the buttons with everything else. */
+  min-height: calc(var(--shot) + 2.32 * var(--title) + var(--words) + var(--rest));
+}
+
+.hero-title { font-size: var(--title); }
+
+.hero-description { min-height: var(--words); }
+
+.hero-backdrop {
+  background: var(--wall-below);
+  transition: opacity 1000ms ease-in-out;
+}
+
+.hero-photo {
+  inset: 0 0 auto;
+  height: calc(var(--shot) + 6.5rem);
+  mask-image: linear-gradient(to bottom, #000 54%, rgb(0 0 0 / 0.72) 66%, rgb(0 0 0 / 0.3) 78%, rgb(0 0 0 / 0.07) 88%, transparent 96%);
+}
+
+.hero-photo img {
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.hero-photo-drift { animation: hero-drift 9s ease-out both; }
+
+@keyframes hero-drift {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+@media (min-width: 375px) {
+  .hero-stage { --rest: 154px; }
+}
+
+@media (min-width: 380px) {
+  .hero-stage { --words: 2.9rem; }
+}
+
+@media (min-width: 640px) {
+  .hero-stage {
+    --words: 3.3rem;
+    --rest: 255px;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero-stage {
+    --title: min(4.7vw, 4.25rem);
+    --words: 4.9rem;
+    align-items: center;
+    min-height: 520px;
+    padding: 28px 0;
+  }
+
+  .hero-backdrop { background: var(--wall-side); }
+
+  .hero-photo {
+    inset: 0 0 0 auto;
+    width: 57vw;
+    height: auto;
+    mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.05) 9%, rgb(0 0 0 / 0.25) 17%, rgb(0 0 0 / 0.7) 27%, #000 37%);
+  }
+
+  .hero-photo img { object-position: var(--focus); }
+
+  .hero-copy > div { max-width: calc(52vw - 8px); }
+}
+
+@media (min-width: 1024px) {
+  .hero-stage {
+    --words: 3.3rem;
+    min-height: clamp(520px, 100svh - 320px, 680px);
+  }
+
+  .hero-photo { width: 64vw; }
 }
 
 /* Hero headline: each line rises out of its own baseline. The padding leaves
@@ -652,6 +735,13 @@
   animation: hero-copy-in 500ms ease-out 200ms both;
 }
 
+.hero-underline { animation: hero-underline-in 750ms cubic-bezier(0.22, 1, 0.36, 1) 500ms both; }
+
+@keyframes hero-underline-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
 @keyframes hero-copy-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -674,20 +764,16 @@
   50% { transform: rotate(-10deg) scaleX(0.55); }
 }
 
-/* Two beats as the photos change places, then rest. */
-.hero-flutter .wing-near { animation: wing-near-beat 420ms ease-in-out 2; }
-.hero-flutter .wing-far { animation: wing-far-beat 420ms ease-in-out 2; }
-
 /* Slow beats while something is under way. */
 .flutter-busy .wing-near { animation: wing-near-beat 1100ms ease-in-out infinite; }
 .flutter-busy .wing-far { animation: wing-far-beat 1100ms ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-petal { transition: none; }
+  .hero-backdrop { transition: none; }
+  .hero-photo-drift,
+  .hero-underline,
   .hero-line > span,
   .hero-words,
-  .hero-flutter .wing-near,
-  .hero-flutter .wing-far,
   .flutter-busy .wing-near,
   .flutter-busy .wing-far { animation: none; }
 }

@@ -136,25 +136,25 @@ function LagosNight({ active }: { active: boolean }) {
     <svg width="2" height="2" viewBox="0 0 2 2" className="block overflow-visible">
       {/* Rings of plum light in the sky */}
       <g className={active ? 'hero-dawn' : undefined}>
-        <circle cy="-160" r="330" fill="#5A1D6A" />
-        <circle cy="-160" r="238" fill="#7B2D8E" />
+        <circle cy="-160" r="330" fill="#8B6496" />
+        <circle cy="-160" r="238" fill="#9F78AA" />
         <circle cy="-160" r="284" fill="none" stroke="#D8B4FE" strokeOpacity="0.35" strokeWidth="1" />
       </g>
 
       {/* Skyline */}
       {TOWERS.map(([x, width, height, , tone]) => (
-        <rect key={x} x={x} y={-height} width={width} height={height} rx="2" fill={tone === 'near' ? '#2C0D34' : '#40144D'} />
+        <rect key={x} x={x} y={-height} width={width} height={height} rx="2" fill={tone === 'near' ? '#5A3A64' : '#6B4775'} />
       ))}
-      <path d="M-155 -128V-158M114 -118V-140M269 -134V-160M532 -122V-146" stroke="#40144D" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M-155 -128V-158M114 -118V-140M269 -134V-160M532 -122V-146" stroke="#6B4775" strokeWidth="2.4" strokeLinecap="round" />
       <path d={WINDOW_PATH} fill="#D8B4FE" />
 
       {/* Lagoon */}
-      <rect x={-DECK_HALF} y="-2" width={DECK_HALF * 2} height="240" fill="#2C0D34" />
+      <rect x={-DECK_HALF} y="-2" width={DECK_HALF * 2} height="240" fill="#5A3A64" />
       {GLINTS.map(([x, y, width], i) => (
         <path
           key={i}
           d={`M${x} ${y}h${width}`}
-          stroke={i % 3 === 0 ? '#D8B4FE' : '#7B2D8E'}
+          stroke={i % 3 === 0 ? '#D8B4FE' : '#9F78AA'}
           strokeWidth="2"
           strokeLinecap="round"
           className={active ? 'hero-glint' : undefined}
@@ -163,7 +163,7 @@ function LagosNight({ active }: { active: boolean }) {
       ))}
 
       {/* Bridge: piers, cables, pylon, deck */}
-      <path d={PIERS.map((x) => `M${x - 6} 4h12l-2 26h-8z`).join('')} fill="#5A1D6A" />
+      <path d={PIERS.map((x) => `M${x - 6} 4h12l-2 26h-8z`).join('')} fill="#7A5484" />
       <g stroke="#E9D5FF" strokeWidth="1.15" strokeLinecap="round">
         {CABLES.map((c) => (
           <g key={c.reach}>
@@ -186,7 +186,7 @@ function LagosNight({ active }: { active: boolean }) {
 }
 
 /**
- * New Year slide: midnight over Lagos. The year is written in the sky above
+ * New Year slide: dusk over Lagos. The year is written in the sky above
  * the Lekki-Ikoyi bridge, pearl fireworks open around it and a danfo drives
  * across. Flat plum only: no gradient, no shadow. Every motion is transform,
  * opacity or dash offset, runs only while the slide shows, and is off under
@@ -197,19 +197,19 @@ export function NewYearHeroIllustration({ year, active = true }: NewYearHeroIllu
     <div
       data-testid="new-year-hero-illustration"
       aria-hidden="true"
-      className="absolute inset-x-0 top-0 bottom-[73px] overflow-hidden bg-[#40144D] select-none"
+      className="absolute inset-x-0 top-0 bottom-[73px] overflow-hidden bg-[#7A5484] select-none"
     >
-      <div className="absolute bottom-[26px] left-[calc(100%-64px)] scale-[0.56] sm:bottom-[16px] sm:left-[calc(100%-84px)] sm:scale-[0.62] md:left-[calc(100%-130px)] md:scale-[0.86] lg:bottom-[36px] lg:left-[calc(max(0px,50%-640px)+min(932px,100%-134px))] lg:scale-100">
+      <div className="absolute bottom-[26px] left-[calc(100%-92px)] scale-[0.68] sm:bottom-[16px] sm:left-[calc(100%-84px)] sm:scale-[0.62] md:left-[calc(100%-130px)] md:scale-[0.86] lg:bottom-[36px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px))] lg:scale-[1.02] lg:[@media(min-height:840px)]:scale-[1.06] lg:[@media(min-height:900px)]:scale-[1.2]">
         <LagosNight active={active} />
       </div>
 
-      <Firework className="right-[-18px] top-[92px] w-[72px] sm:right-[132px] sm:top-[96px] sm:w-[96px] md:right-[180px] md:w-[150px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+500px)] lg:top-[64px] lg:w-[210px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={0} active={active} />
-      <Firework className="hidden min-[360px]:block right-[86px] top-[104px] w-[54px] sm:right-[-20px] sm:top-[110px] sm:w-[90px] md:right-[-30px] md:top-[120px] md:w-[140px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+1012px)] lg:top-[116px] lg:w-[172px]" kind={1} tone="#E9D5FF" tip="#FFFFFF" delay={-1.7} active={active} />
+      <Firework className="right-[16px] top-[330px] w-[84px] min-[360px]:right-[112px] min-[360px]:top-[246px] sm:right-[132px] sm:top-[96px] sm:w-[96px] md:right-[180px] md:w-[150px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+500px)] lg:top-[64px] lg:w-[210px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={0} active={active} />
+      <Firework className="hidden min-[360px]:block right-[8px] top-[276px] w-[60px] sm:right-[-20px] sm:top-[110px] sm:w-[90px] md:right-[-30px] md:top-[120px] md:w-[140px] lg:right-auto lg:left-[calc(max(0px,50%-640px)+1012px)] lg:top-[116px] lg:w-[172px]" kind={1} tone="#E9D5FF" tip="#FFFFFF" delay={-1.7} active={active} />
       <Firework className="hidden lg:block lg:left-[calc(max(0px,50%-640px)+704px)] top-[178px] w-[104px]" kind={2} tone="#E9D5FF" tip="#FFFFFF" delay={-3.1} active={active} />
       <Firework className="hidden min-[1500px]:block left-[calc(50%+660px)] top-[36px] w-[230px]" kind={1} tone="#D8B4FE" tip="#FFFFFF" delay={-2.4} active={active} />
       <Firework className="hidden min-[1700px]:block left-[calc(50%-920px)] top-[120px] w-[190px]" kind={0} tone="#D8B4FE" tip="#FFFFFF" delay={-4.2} active={active} />
 
-      <div className="absolute right-4 top-[46px] w-[min(140px,calc(100vw-242px))] sm:right-[42px] sm:top-[34px] sm:w-[176px] lg:right-auto lg:top-[30px] lg:left-[calc(max(0px,50%-640px)+min(932px,100%-134px)-116px)] lg:w-[232px]">
+      <div className="absolute max-sm:left-4 top-[356px] min-[360px]:max-sm:top-auto min-[360px]:max-sm:bottom-[128px] w-[150px] sm:w-[176px] sm:right-[42px] sm:top-[34px] lg:right-auto lg:top-[30px] lg:left-[calc(max(0px,50%-640px)+min(960px,100%-250px)-116px)] lg:w-[232px]">
         <YearInLights year={year} active={active} />
       </div>
     </div>
