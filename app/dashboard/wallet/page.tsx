@@ -28,10 +28,12 @@ import { MoneySummary } from '@/components/wallet/transaction-visuals'
 import { Button } from '@/components/ui/button'
 import PageLoader from '@/components/shared/page-loader'
 import {
-  computeWalletStats,
+  DEFAULT_FUND_AMOUNT,
   formatWalletCurrency,
   formatWalletTransactionDate,
+  parseFundAmount,
 } from '@/lib/wallet-ui'
+import type { WalletTotals } from '@/lib/wallet'
 import { clearCachedUser } from '@/lib/auth-cache'
 
 interface Wallet {
@@ -84,8 +86,10 @@ function WalletDashboardContent() {
   const [attempt, setAttempt] = useState(0)
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [totals, setTotals] = useState<WalletTotals | null>(null)
   const [settings, setSettings] = useState<WalletSettings | null>(null)
   const [fundModalOpen, setFundModalOpen] = useState(false)
+  const [fundAmount, setFundAmount] = useState(DEFAULT_FUND_AMOUNT)
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
   const [userName, setUserName] = useState<string>('')
   const [notification, setNotification] = useState<{
@@ -98,7 +102,7 @@ function WalletDashboardContent() {
     const success = searchParams.get('success')
     const error = searchParams.get('error')
     const amount = searchParams.get('amount')
-    const fundAmount = searchParams.get('fund')
+    const fundParam = searchParams.get('fund')
     
     if (success === 'true') {
       setNotification({
@@ -121,13 +125,14 @@ function WalletDashboardContent() {
       })
     }
     
-    // Open fund modal if fund param is present
-    if (fundAmount) {
+    // Open fund modal on the linked amount if fund param is present
+    if (fundParam) {
+      setFundAmount(parseFundAmount(fundParam))
       setFundModalOpen(true)
     }
     
     // Clear URL params
-    if (success || error || fundAmount) {
+    if (success || error || fundParam) {
       window.history.replaceState({}, '', '/dashboard/wallet')
     }
   }, [searchParams])
@@ -203,6 +208,7 @@ function WalletDashboardContent() {
           loaded = true
           setWallet(data.wallet)
           setTransactions(data.transactions)
+          setTotals(data.totals)
           setSettings(data.settings)
 
           // Safety net for missed/late Paystack webhooks: if any of the
@@ -224,6 +230,7 @@ function WalletDashboardContent() {
                     const fresh = await refresh.json()
                     setWallet(fresh.wallet)
                     setTransactions(fresh.transactions)
+                    setTotals(fresh.totals)
                     setSettings(fresh.settings)
                     if (recData.credited) {
                       setNotification({
@@ -270,9 +277,8 @@ function WalletDashboardContent() {
     }
   }
 
-  // Calculate stats
-  const { totalFunded: totalCredits, totalSpent: totalDebits, fundedCount, spentCount } =
-    computeWalletStats(transactions)
+  const monthlyBudget = settings?.monthly_budget
+  const budgetUsed = totals && monthlyBudget ? totals.spentThisMonth / monthlyBudget : 0
 
   const lastTransaction = transactions[0]
 
@@ -475,37 +481,31 @@ function WalletDashboardContent() {
             )}
 
             <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:space-y-5">
-              <MoneySummary
-                moneyIn={totalCredits}
-                moneyOut={totalDebits}
-                inNote={`${fundedCount} ${fundedCount === 1 ? 'deposit' : 'deposits'}`}
-                outNote={`${spentCount} ${spentCount === 1 ? 'payment' : 'payments'}`}
-                currency={wallet?.currency || 'NGN'}
-              />
+              {totals && <MoneySummary totals={totals} currency={wallet.currency || 'NGN'} />}
 
               {/* Budget Progress (if set) */}
-              {settings?.monthly_budget && (
+              {totals && monthlyBudget && (
                 <div className="rounded-3xl bg-white p-5 sm:p-6">
                   <div className="flex items-baseline justify-between gap-3">
                     <h2 className="text-sm font-semibold text-gray-900">Monthly Budget</h2>
                     <span className="text-sm font-semibold tabular-nums text-[#7B2D8E]">
-                      {Math.round((totalDebits / settings.monthly_budget) * 100)}%
+                      {Math.round(budgetUsed * 100)}%
                     </span>
                   </div>
                   <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-derma-100">
                     <div
                       className={`h-full rounded-full transition-all ${
-                        totalDebits / settings.monthly_budget >= 0.9
+                        budgetUsed >= 0.9
                           ? 'bg-derma-950'
-                          : totalDebits / settings.monthly_budget >= 0.75
+                          : budgetUsed >= 0.75
                             ? 'bg-derma-800'
                             : 'bg-[#7B2D8E]'
                       }`}
-                      style={{ width: `${Math.min((totalDebits / settings.monthly_budget) * 100, 100)}%` }}
+                      style={{ width: `${Math.min(budgetUsed * 100, 100)}%` }}
                     />
                   </div>
                   <p className="mt-3 text-xs tabular-nums text-gray-600">
-                    {formatWalletCurrency(totalDebits)} of {formatWalletCurrency(settings.monthly_budget)} used this month
+                    {formatWalletCurrency(totals.spentThisMonth)} of {formatWalletCurrency(monthlyBudget)} used this month
                   </p>
                 </div>
               )}
@@ -545,7 +545,7 @@ function WalletDashboardContent() {
         open={fundModalOpen}
         onOpenChange={setFundModalOpen}
         currentBalance={wallet?.balance || 0}
-        defaultAmount={10000}
+        defaultAmount={fundAmount}
       />
     </main>
   )

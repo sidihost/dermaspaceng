@@ -439,6 +439,55 @@ export async function createPendingTransaction(
   }
 }
 
+/** Midnight on the 1st of the current month in Lagos (UTC+1, no DST). */
+export function getLagosMonthStart(now: Date = new Date()): Date {
+  const hour = 60 * 60 * 1000
+  const lagos = new Date(now.getTime() + hour)
+  return new Date(Date.UTC(lagos.getUTCFullYear(), lagos.getUTCMonth(), 1) - hour)
+}
+
+export interface WalletTotals {
+  moneyIn: number
+  moneyInCount: number
+  spent: number
+  spentCount: number
+  spentThisMonth: number
+}
+
+/**
+ * Completed money in (credits and refunds) and completed spending, across every
+ * transaction the user has. `spentThisMonth` covers the Lagos calendar month and
+ * is the one figure behind both the wallet page and the server's budget check.
+ */
+export async function getUserWalletTotals(
+  userId: number | string,
+  now: Date = new Date(),
+): Promise<WalletTotals> {
+  const result = await query<Record<string, string>>(
+    `SELECT COALESCE(SUM(amount) FILTER (WHERE type IN ('credit', 'refund')), 0) AS money_in,
+            COUNT(*) FILTER (WHERE type IN ('credit', 'refund')) AS money_in_count,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'debit'), 0) AS spent,
+            COUNT(*) FILTER (WHERE type = 'debit') AS spent_count,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'debit' AND created_at >= $2::timestamptz), 0) AS spent_this_month
+       FROM transactions
+      WHERE user_id = $1
+        AND status = 'completed'`,
+    [userId, getLagosMonthStart(now).toISOString()],
+  )
+  const row = result.rows[0]
+  return {
+    moneyIn: Number(row?.money_in) || 0,
+    moneyInCount: Number(row?.money_in_count) || 0,
+    spent: Number(row?.spent) || 0,
+    spentCount: Number(row?.spent_count) || 0,
+    spentThisMonth: Number(row?.spent_this_month) || 0,
+  }
+}
+
+export async function getUserMonthlySpending(userId: number | string): Promise<number> {
+  return (await getUserWalletTotals(userId)).spentThisMonth
+}
+
 /**
  * Pending wallet-funding credits that are old enough to be worth
  * re-checking with Paystack but not so old they're surely abandoned.
@@ -449,19 +498,6 @@ export async function createPendingTransaction(
  *   - `maxAgeHours` ignores ancient rows (the abandoned-payment cron
  *     and `expireStalePendingFundings` handle those).
  */
-export async function getUserMonthlySpending(userId: number | string): Promise<number> {
-  const result = await query<{ total: string }>(
-    `SELECT COALESCE(SUM(amount), 0) AS total
-       FROM transactions
-      WHERE user_id = $1
-        AND type = 'debit'
-        AND status = 'completed'
-        AND created_at >= date_trunc('month', NOW())`,
-    [userId],
-  )
-  return parseFloat(result.rows[0]?.total || '0') || 0
-}
-
 export async function getPendingFundingTransactions(
   minAgeSeconds = 60,
   // Look back far enough to catch every stranded pending. The old 72h

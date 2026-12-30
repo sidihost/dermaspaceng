@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { DEFAULT_FUND_AMOUNT } from '@/lib/wallet-ui'
 import { BrandButterfly } from '@/components/shared/brand-butterfly'
 
 interface FundWalletModalProps {
@@ -28,9 +29,9 @@ export function FundWalletModal({
   open,
   onOpenChange,
   currentBalance,
-  defaultAmount,
+  defaultAmount = DEFAULT_FUND_AMOUNT,
 }: FundWalletModalProps) {
-  const [amount, setAmount] = useState(defaultAmount || 10000)
+  const [amount, setAmount] = useState(defaultAmount)
   const [customAmount, setCustomAmount] = useState('')
   const [isCustom, setIsCustom] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -39,9 +40,9 @@ export function FundWalletModal({
   // Reset state when modal opens
   useEffect(() => {
     if (open) {
-      setAmount(defaultAmount || 10000)
+      setAmount(defaultAmount)
       setCustomAmount('')
-      setIsCustom(false)
+      setIsCustom(!PRESET_AMOUNTS.includes(defaultAmount))
       setError(null)
     }
   }, [open, defaultAmount])

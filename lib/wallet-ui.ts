@@ -145,30 +145,12 @@ export function parseTransactionSummary(
   }
 }
 
-export function computeWalletStats(transactions: WalletTransactionItem[]): {
-  totalFunded: number
-  totalSpent: number
-  fundedCount: number
-  spentCount: number
-} {
-  let totalFunded = 0
-  let totalSpent = 0
-  let fundedCount = 0
-  let spentCount = 0
+export const DEFAULT_FUND_AMOUNT = 10000
 
-  for (const tx of transactions) {
-    if (tx.status !== 'completed') continue
-    const amount = Number(tx.amount) || 0
-    if (tx.type === 'credit' || tx.type === 'refund') {
-      totalFunded += amount
-      fundedCount += 1
-    } else if (tx.type === 'debit') {
-      totalSpent += amount
-      spentCount += 1
-    }
-  }
-
-  return { totalFunded, totalSpent, fundedCount, spentCount }
+/** Amount from a `/dashboard/wallet?fund=<amount>` link, in whole naira within the funding limits. */
+export function parseFundAmount(value: string | null): number {
+  const amount = Math.round(Number(value))
+  return amount >= 100 && amount <= 10_000_000 ? amount : DEFAULT_FUND_AMOUNT
 }
 
 export function formatWalletDisplayName(userName?: string | null): string {

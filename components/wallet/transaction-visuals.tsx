@@ -18,6 +18,7 @@ import {
   parseTransactionSummary,
   type WalletTransactionItem,
 } from '@/lib/wallet-ui'
+import type { WalletTotals } from '@/lib/wallet'
 
 type TransactionKind = Pick<WalletTransactionItem, 'type' | 'description'>
 
@@ -160,25 +161,19 @@ export function TransactionRowContent({
   )
 }
 
-/** Money in and money spent, side by side. */
+/** All-time completed money in and money spent, side by side. */
 export function MoneySummary({
-  moneyIn,
-  moneyOut,
-  inNote,
-  outNote,
+  totals,
   currency = 'NGN',
   className,
 }: {
-  moneyIn: number
-  moneyOut: number
-  inNote: string
-  outNote: string
+  totals: Pick<WalletTotals, 'moneyIn' | 'moneyInCount' | 'spent' | 'spentCount'>
   currency?: string
   className?: string
 }) {
   const sides = [
-    { label: 'Money in', value: moneyIn, note: inNote, Icon: ArrowDownLeft, tone: 'bg-derma-100 text-[#7B2D8E]' },
-    { label: 'Spent', value: moneyOut, note: outNote, Icon: ArrowUpRight, tone: 'bg-gray-100 text-gray-700' },
+    { label: 'Money in', value: totals.moneyIn, note: `${totals.moneyInCount} ${totals.moneyInCount === 1 ? 'deposit' : 'deposits'}, all time`, Icon: ArrowDownLeft, tone: 'bg-derma-100 text-[#7B2D8E]' },
+    { label: 'Spent', value: totals.spent, note: `${totals.spentCount} ${totals.spentCount === 1 ? 'payment' : 'payments'}, all time`, Icon: ArrowUpRight, tone: 'bg-gray-100 text-gray-700' },
   ]
   return (
     <dl className={cn('grid grid-cols-2 divide-x divide-gray-100 rounded-3xl bg-white py-5', className)}>
