@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { getOrCreateWalletSettings, updateWalletSettings } from '@/lib/wallet'
+import { isPushOptedIn } from '@/lib/push-preferences'
 
 // GET /api/wallet/settings - Get wallet settings
 export async function GET() {
@@ -16,7 +17,8 @@ export async function GET() {
     
     return NextResponse.json({
       success: true,
-      settings,
+      // Show the switch the way the sender reads it: off in either table is off.
+      settings: { ...settings, push_notifications: await isPushOptedIn(String(user.id)) },
     })
   } catch (error) {
     console.error('Get wallet settings error:', error)
@@ -97,6 +99,8 @@ export async function PUT(request: NextRequest) {
       }
     }
     
+    // Customers who never opened their wallet have no row for UPDATE to change.
+    await getOrCreateWalletSettings(user.id)
     const updatedSettings = await updateWalletSettings(user.id, updates)
     
     if (!updatedSettings) {
@@ -106,8 +110,9 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    // Best-effort sync to notification_preferences if present so push &
-    // email dispatchers stay consistent with the dashboard toggles.
+    // Keep notification_preferences in step: push delivery reads both tables.
+    // Only the switch that changed is overwritten, so two quick saves that
+    // finish out of order cannot undo each other.
     if (updates.push_notifications !== undefined || updates.email_notifications !== undefined) {
       try {
         await sql`
@@ -127,12 +132,18 @@ export async function PUT(request: NextRequest) {
             NOW()
           )
           ON CONFLICT (user_id) DO UPDATE SET
-            push_enabled = EXCLUDED.push_enabled,
-            email_enabled = EXCLUDED.email_enabled,
+            push_enabled = CASE WHEN ${updates.push_notifications !== undefined}
+              THEN EXCLUDED.push_enabled ELSE notification_preferences.push_enabled END,
+            email_enabled = CASE WHEN ${updates.email_notifications !== undefined}
+              THEN EXCLUDED.email_enabled ELSE notification_preferences.email_enabled END,
             updated_at = NOW()
         `
-      } catch {
-        // Non-fatal: wallet_settings remains primary store
+      } catch (error) {
+        console.error('Notification preference sync error:', error)
+        // Push delivery reads this table too, so a push change is not saved yet.
+        if (updates.push_notifications !== undefined) {
+          return NextResponse.json({ error: 'Could not save your push setting. Please try again.' }, { status: 500 })
+        }
       }
     }
     

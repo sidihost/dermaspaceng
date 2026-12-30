@@ -4,7 +4,7 @@
 //   GET  — current admin notification + email preferences (admin only)
 //   POST — update preferences (admin only)
 //
-// Body for POST mirrors the GET payload shape exactly:
+// Body for POST mirrors the GET payload shape; send either section or both:
 //
 //   {
 //     notifications: {
@@ -96,6 +96,25 @@ async function writeKey<T>(key: string, value: T, updatedBy: string): Promise<vo
   `
 }
 
+// Switches save one at a time, so merge inside the database: two admins (or
+// two quick taps) changing different switches must not undo each other.
+async function mergeNotifications(input: unknown, updatedBy: string): Promise<NotificationPrefs> {
+  const complete = normaliseNotifications(input)
+  const sent = Object.fromEntries(
+    Object.entries(complete).filter(([key]) => typeof (input as Record<string, unknown> | null)?.[key] === 'boolean'),
+  )
+  const rows = (await sql`
+    INSERT INTO app_settings (key, value, updated_by, updated_at)
+    VALUES ('admin.notifications', ${JSON.stringify(complete)}::jsonb, ${updatedBy}, NOW())
+    ON CONFLICT (key) DO UPDATE
+      SET value      = app_settings.value || ${JSON.stringify(sent)}::jsonb,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+    RETURNING value
+  `) as Array<{ value: unknown }>
+  return normaliseNotifications(rows[0]?.value)
+}
+
 // Coerce + validate an unknown blob into a NotificationPrefs. Anything
 // missing falls back to the existing default. We do NOT throw on bad
 // input — admin tooling should never crash because of a single bad
@@ -162,14 +181,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  const notifications = normaliseNotifications(body.notifications)
-  const email = normaliseEmail(body.email)
+  // Write only the sections that were sent. Filling a missing one with
+  // defaults would wipe the team's saved email identity on a switch change.
+  const payload: Partial<PrefsPayload> = {}
+  if (body.email !== undefined) payload.email = normaliseEmail(body.email)
 
   await Promise.all([
-    writeKey('admin.notifications', notifications, admin.id),
-    writeKey('admin.email', email, admin.id),
+    body.notifications !== undefined &&
+      mergeNotifications(body.notifications, admin.id).then((saved) => { payload.notifications = saved }),
+    payload.email && writeKey('admin.email', payload.email, admin.id),
   ])
 
-  const payload: PrefsPayload = { notifications, email }
   return NextResponse.json({ preferences: payload })
 }
