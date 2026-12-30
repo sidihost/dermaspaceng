@@ -623,26 +623,47 @@
   to { opacity: 1; }
 }
 
-/* Homepage slider: a butterfly as wide as the screen. The photo is its right
-   wing, shown whole; the words sit on its left wing. All wings are hinged at
-   the bottom left corner of the photo. */
+/* Homepage slider: the photo fills it like a backdrop. On phones it sits above
+   the words, from tablets up beside them, and melts into its own wall colour. */
 .hero-stage {
-  --wing: clamp(232px, 32.5svh, 340px);
-  --wing-shade: color-mix(in srgb, var(--color-derma-600) 55%, var(--color-derma-700));
-  --wing-leaf: 44% 5% 44% 5%;
-  --wing-leaf-mirror: 5% 44% 5% 44%;
+  --shot: clamp(232px, 32.5svh, 340px);
   --title: clamp(1.9rem, 9.2vw, 2.75rem);
   --words: 4.3rem;
   --rest: 210px;
+  display: flex;
+  align-items: flex-end;
   padding: 14px 0 22px;
   /* The seasonal words float over their scene, so every slide's height is set
-     here: the photo wing, two lines of headline, the words, and the buttons with everything else. */
-  min-height: calc(var(--wing) + 2.32 * var(--title) + var(--words) + var(--rest));
+     here: the clear photo, two lines of headline, the words, and the buttons with everything else. */
+  min-height: calc(var(--shot) + 2.32 * var(--title) + var(--words) + var(--rest));
 }
 
 .hero-title { font-size: var(--title); }
 
 .hero-description { min-height: var(--words); }
+
+.hero-backdrop {
+  background: var(--wall-below);
+  transition: opacity 1000ms ease-in-out;
+}
+
+.hero-photo {
+  inset: 0 0 auto;
+  height: calc(var(--shot) + 6.5rem);
+  mask-image: linear-gradient(to bottom, #000 54%, rgb(0 0 0 / 0.72) 66%, rgb(0 0 0 / 0.3) 78%, rgb(0 0 0 / 0.07) 88%, transparent 96%);
+}
+
+.hero-photo img {
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.hero-photo-drift { animation: hero-drift 9s ease-out both; }
+
+@keyframes hero-drift {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
 
 @media (min-width: 375px) {
   .hero-stage { --rest: 154px; }
@@ -659,127 +680,36 @@
   }
 }
 
-.hero-wings {
-  position: relative;
-  width: var(--wing);
-  height: var(--wing);
-  margin: 0 20px 18px auto;
-  perspective: 1600px;
-  transition: opacity 350ms ease-out;
-}
-
-.hero-wings-closed { opacity: 0; }
-
-.hero-wing-photo {
-  border-radius: var(--wing-leaf);
-  transform-origin: 0 100%;
-  transition: transform 1000ms cubic-bezier(0.16, 0.9, 0.24, 1) 330ms, visibility 0ms linear 330ms;
-}
-
-.hero-wing-photo img { transition: transform 1700ms cubic-bezier(0.16, 0.9, 0.24, 1) 330ms; }
-
-/* The old photo closes edge-on, then the new one opens from the same place. */
-.hero-wing-folded {
-  visibility: hidden;
-  transform: rotate(-26deg) rotateY(-89deg);
-  transition: transform 380ms cubic-bezier(0.6, 0, 0.9, 0.5), visibility 0ms linear 380ms;
-}
-
-.hero-wing-folded img { transform: scale(1.18); transition-delay: 380ms; transition-duration: 0ms; }
-
-.hero-wing-far {
-  border-radius: var(--wing-leaf);
-  transform: rotate(-8deg);
-  transform-origin: 0 100%;
-  animation: hero-wingbeat 1300ms cubic-bezier(0.5, 0, 0.2, 1) both;
-}
-
-.hero-wing-hind {
-  top: calc(100% + 10px);
-  left: 0;
-  width: 74%;
-  height: 74%;
-  background: var(--wing-shade);
-  border-radius: var(--wing-leaf-mirror);
-  transform-origin: 0 0;
-  animation: hero-wingbeat 1300ms cubic-bezier(0.5, 0, 0.2, 1) 60ms both;
-}
-
-.hero-wing-left {
-  right: calc(100% + 10px);
-  bottom: 0;
-  width: max(130%, 62vw);
-  height: 112%;
-  background: var(--wing-shade);
-  border-radius: var(--wing-leaf-mirror);
-  transform-origin: 100% 100%;
-  animation: hero-wingbeat 1300ms cubic-bezier(0.5, 0, 0.2, 1) both;
-}
-
-.hero-wing-left-hind {
-  top: calc(100% + 10px);
-  right: calc(100% + 10px);
-  width: 74%;
-  height: 74%;
-  background: var(--wing-shade);
-  border-radius: var(--wing-leaf);
-  transform-origin: 100% 0;
-  animation: hero-wingbeat 1300ms cubic-bezier(0.5, 0, 0.2, 1) 60ms both;
-}
-
-.hero-wing-body {
-  left: -12%;
-  top: 82.5%;
-  width: 17%;
-  rotate: -14deg;
-}
-
-.hero-wing-rim {
-  inset: -3.5% -3.5% 3.5% 3.5%;
-  width: 100%;
-  height: 100%;
-  color: var(--color-derma-200);
-}
-
-.hero-wing-rim path {
-  stroke-dasharray: 1;
-  animation: hero-cable 1500ms cubic-bezier(0.5, 0, 0.2, 1) 500ms both;
-}
-
-@keyframes hero-wingbeat {
-  0%, 100% { scale: 1 1; }
-  32% { scale: 0.12 0.94; }
-}
-
 @media (min-width: 768px) {
   .hero-stage {
-    --wing: min(45vw, 440px);
-    --title: min(5vw, 4.6rem);
+    --title: min(4.7vw, 4.25rem);
     --words: 4.9rem;
-    display: flex;
     align-items: center;
-    min-height: 540px;
+    min-height: 520px;
     padding: 28px 0;
   }
 
-  .hero-wings {
-    position: absolute;
-    top: calc(50% - var(--wing) / 2 - 14px);
-    right: max(24px, calc(50% - 860px));
-    margin: 0;
+  .hero-backdrop { background: var(--wall-side); }
+
+  .hero-photo {
+    inset: 0 0 0 auto;
+    width: 57vw;
+    height: auto;
+    mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.05) 9%, rgb(0 0 0 / 0.25) 17%, rgb(0 0 0 / 0.7) 27%, #000 37%);
   }
 
-  .hero-wing-hind { background: var(--color-derma-500); }
+  .hero-photo img { object-position: var(--focus); }
 
   .hero-copy > div { max-width: calc(52vw - 8px); }
 }
 
 @media (min-width: 1024px) {
   .hero-stage {
-    --wing: min(45vw, 700px, max(470px, 100svh - 310px));
     --words: 3.3rem;
-    min-height: calc(var(--wing) + 80px);
+    min-height: clamp(520px, 100svh - 320px, 680px);
   }
+
+  .hero-photo { width: 64vw; }
 }
 
 /* Hero headline: each line rises out of its own baseline. The padding leaves
@@ -839,14 +769,8 @@
 .flutter-busy .wing-far { animation: wing-far-beat 1100ms ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-wings,
-  .hero-wing-photo,
-  .hero-wing-photo img { transition: none; }
-  .hero-wing-far,
-  .hero-wing-hind,
-  .hero-wing-left,
-  .hero-wing-left-hind,
-  .hero-wing-rim path,
+  .hero-backdrop { transition: none; }
+  .hero-photo-drift,
   .hero-underline,
   .hero-line > span,
   .hero-words,

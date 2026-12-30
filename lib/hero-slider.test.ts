@@ -32,8 +32,13 @@ test('the hero stays flat and has no slider arrows, while tabs and pause remain'
   assert.match(hero, /prefers-reduced-motion: reduce/)
 })
 
-test('the slider is the brand purple and each slide shows its own original photo', () => {
-  assert.match(hero, /flex flex-col overflow-hidden bg-derma-600/)
+test('each slide has its own original photo as the backdrop, under one light plum tint', () => {
+  assert.doesNotMatch(hero, /overflow-hidden bg-derma-/)
+  for (const file of ['new-year', 'christmas']) {
+    const art = readFileSync(`components/home/${file}-hero-illustration.tsx`, 'utf8')
+    assert.doesNotMatch(art, /bg-\[#40144D\]/, `${file} keeps its light dusk sky`)
+  }
+  assert.equal(hero.match(/absolute inset-0 bg-derma-800\/40/g)?.length, 1)
   const files = [...hero.matchAll(/image: '([^']+)'/g)].map((m) => m[1])
   assert.deepEqual(files, ['/images/hero-1.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg'])
 })

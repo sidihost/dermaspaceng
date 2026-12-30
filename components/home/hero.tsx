@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, type CSSProperties } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
@@ -32,6 +32,8 @@ interface HeroSlide {
   festive?: boolean
   /** Which seasonal artwork a festive slide shows (defaults to Christmas) */
   theme?: 'christmas' | 'new-year'
+  /** The photo's own wall colour beside and below it, and which part stays in view */
+  backdrop?: Record<'--wall-side' | '--wall-below' | '--focus', string>
 }
 
 const CHRISTMAS_SLIDE: HeroSlide = {
@@ -63,6 +65,7 @@ function buildNewYearSlide(targetYear: number): HeroSlide {
 const BASE_SLIDES: HeroSlide[] = [
   {
     image: '/images/hero-1.jpg',
+    backdrop: { '--wall-side': '#a37d5c', '--wall-below': '#7d4c33', '--focus': '50% 8%' },
     eyebrow: 'Skin Care',
     title: 'Skin that feels',
     highlight: 'like yours',
@@ -73,6 +76,7 @@ const BASE_SLIDES: HeroSlide[] = [
   },
   {
     image: '/images/hero-2.jpg',
+    backdrop: { '--wall-side': '#8f6a50', '--wall-below': '#6f4c3a', '--focus': '50% 42%' },
     eyebrow: 'Body & Spa',
     title: 'An afternoon',
     highlight: 'off your shoulders',
@@ -83,6 +87,7 @@ const BASE_SLIDES: HeroSlide[] = [
   },
   {
     image: '/images/hero-3.jpg',
+    backdrop: { '--wall-side': '#7c5641', '--wall-below': '#6a4836', '--focus': '50% 48%' },
     eyebrow: 'Therapy',
     title: 'A therapist who',
     highlight: 'knows your skin',
@@ -92,10 +97,6 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
 ]
-
-/** The outline of the photo wing: two round corners, two pointed ones. */
-const WING_OUTLINE =
-  'M0 95V44A44 44 0 0 1 44 0H95A5 5 0 0 1 100 5V56A44 44 0 0 1 56 100H5A5 5 0 0 1 0 95Z'
 
 export default function Hero() {
   const { data: festiveData } = useSWR<{ enabled: boolean }>(
@@ -272,51 +273,40 @@ export default function Hero() {
         if (step === 1) nextSlide()
         else if (step === -1) prevSlide()
       }}
-      className="relative flex flex-col overflow-hidden bg-derma-600 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
+      className="relative flex flex-col overflow-hidden bg-[#7A5484] supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
       <div className="hero-stage relative">
-        {/* The whole slider is the logo's butterfly: the photo is one wing, the
-            words sit on the other. Every slide change is one wingbeat. */}
-        <div aria-hidden="true" className={`hero-wings ${active.festive ? 'hero-wings-closed' : ''}`}>
-          <div key={`beat-${safeSlideIndex}`} className="absolute inset-0">
-            <span className="hero-wing-left absolute" />
-            <span className="hero-wing-left-hind absolute" />
-            <span className="hero-wing-hind absolute" />
-            <span className="hero-wing-far absolute inset-0 bg-derma-300" />
-            <svg className="hero-wing-rim absolute overflow-visible" viewBox="0 0 100 100" fill="none">
-              <path d={WING_OUTLINE} pathLength={1} stroke="currentColor" strokeWidth={0.4} />
-            </svg>
-            <svg className="hero-wing-body absolute overflow-visible text-white" viewBox="-50 -100 100 150" fill="none">
-              <path d="M0-50C4-46 5-20 4 4 3 22 1 38 0 46-1 38-3 22-4 4-5-20-4-46 0-50Z" fill="currentColor" />
-              <path
-                d="M-2-50C-5-70-16-86-34-90c-7-1-9 7-3 8M2-50C5-70 16-86 34-90c7-1 9 7 3 8"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-              />
-            </svg>
-          </div>
+        {/* The photo is the backdrop. Its own wall colour carries on behind the
+            words, and one light plum tint covers both. */}
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
           {photoSlides.map((slide) => {
             const isActive = slide === active
             if (!slide.image || (!isActive && slide !== photoSlides[0] && !isSettled)) return null
             return (
-              <div key={slide.image} className={`hero-wing-photo absolute inset-0 overflow-hidden ${isActive ? '' : 'hero-wing-folded'}`}>
-                <Image
-                  src={slide.image}
-                  alt=""
-                  fill
-                  quality={90}
-                  sizes="(min-width: 768px) 700px, 100vw"
-                  referrerPolicy="no-referrer"
-                  priority={slide === photoSlides[0]}
-                  className="object-cover"
-                />
+              <div
+                key={slide.image}
+                className={`hero-backdrop absolute inset-0 ${isActive ? '' : 'opacity-0'}`}
+                style={slide.backdrop as CSSProperties}
+              >
+                <div className="hero-photo absolute">
+                  <Image
+                    src={slide.image}
+                    alt=""
+                    fill
+                    quality={90}
+                    sizes="(min-width: 768px) 64vw, 100vw"
+                    referrerPolicy="no-referrer"
+                    priority={slide === photoSlides[0]}
+                    className={isActive ? 'hero-photo-drift' : undefined}
+                  />
+                </div>
               </div>
             )
           })}
+          <div className="absolute inset-0 bg-derma-800/40" />
         </div>
 
-          {/* Seasonal scene: covers the wings, stays behind the words */}
+          {/* Seasonal scene: covers the photo, stays behind the words */}
           {slides.map((slide, index) =>
             slide.festive ? (
               <div
@@ -382,7 +372,7 @@ export default function Hero() {
                 </span>
               </h1>
 
-              <p className="hero-words hero-description max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
+              <p className="hero-words hero-description max-w-md text-sm leading-relaxed text-white sm:text-base">
                 {active.description}
               </p>
             </div>
@@ -402,14 +392,14 @@ export default function Hero() {
               <Link
                 href={active.secondaryHref}
                 className={`inline-flex min-h-12 items-center rounded-full border border-white/60 px-5 text-sm font-semibold text-white outline-offset-2 transition-colors duration-300 hover:border-white focus-visible:outline-2 focus-visible:outline-white max-[389px]:px-2.5 md:max-lg:px-3.5 ${
-                  active.festive ? 'bg-derma-900 hover:bg-derma-800' : 'hover:bg-white/10'
+                  active.festive ? 'bg-[#7A5484] hover:bg-[#6B4775]' : 'hover:bg-white/10'
                 }`}
               >
                 {active.secondaryLabel}
               </Link>
             </div>
 
-            <div className="mt-5 hidden flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/85 sm:flex lg:mt-7">
+            <div className="mt-5 hidden flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white sm:flex lg:mt-7">
               <span className="flex items-center gap-2">
                 <span className="flex -space-x-2" aria-hidden="true">
                   {[1, 2, 3].map((n) => (
