@@ -22,8 +22,16 @@ test('taps and vertical scrolling never change the slide', () => {
 
 test('every slide has the same height, and the hero stays flat: no shadow, gradient, sparkle or zap', () => {
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  assert.match(hero, /min-h-\[618px\] min-\[360px\]:min-h-\[532px\] md:min-h-0/)
-  assert.match(hero, /h-56 sm:h-72 md:order-2 md:h-\[400px\] lg:h-\[430px\]/)
+  assert.match(hero, /min-h-\[671px\].*min-\[360px\]:min-h-\[556px\] sm:min-h-\[686px\].*lg:min-h-\[520px\]/)
+  assert.match(hero, /min-h-\[214px\] min-\[360px\]:min-h-\[172px\]/)
+  // The photos carry the brand purple themselves: no veil over anyone's face.
+  assert.match(hero, /overflow-hidden bg-derma-600/)
+  assert.doesNotMatch(hero, /bg-(?:black|derma-\d+)\/\d+/)
+  assert.doesNotMatch(hero, /PETALS|hero-petal|FlutteringButterfly|ChevronLeft|ChevronRight|Previous slide|Next slide/)
+  assert.match(hero, /aria-label="Choose a slide"/)
+  assert.match(hero, /aria-pressed=\{isPaused\}/)
+  assert.match(hero, /setIsPaused\(preference.matches\)/)
+  assert.match(hero, /prefers-reduced-motion: reduce/)
   assert.doesNotMatch(hero, /shadow-|gradient-to|Gradient|gradient\(|Sparkle|\bZap\b|blur-/)
 })
 
@@ -60,7 +68,8 @@ test('seasonal hero artwork stays flat, and every photo slide has its files', ()
     assert.doesNotMatch(art, /shadow-|Gradient|gradient\(|Sparkle|\bZap\b|blur-|rotate\(45/)
   }
   const hero = readFileSync('components/home/hero.tsx', 'utf8')
-  const files = [...hero.matchAll(/'(\/images\/hero-\d[^']+)'/g)].map((m) => m[1])
+  const files = [...hero.matchAll(/'(\/images\/hero-plum-\d[^']+)'/g)].map((m) => m[1])
   assert.equal(files.length, 3)
+  assert.equal(new Set(files).size, 3)
   for (const file of files) assert.ok(existsSync(`public${file}`), file)
 })

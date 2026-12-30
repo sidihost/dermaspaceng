@@ -4,13 +4,12 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
-import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Pause, Play, Star } from 'lucide-react'
+import { MapPin, Pause, Play, Star } from 'lucide-react'
 import { ChristmasHeroIllustration } from './christmas-hero-illustration'
 import { NewYearHeroIllustration } from './new-year-hero-illustration'
 import { getHeroSeasonalSlide, getNewYearEdition } from '@/lib/celebrations'
 import { getLagosCalendarDate } from '@/lib/birthday'
 import { getSwipeStep } from '@/lib/hero-slider'
-import { FlutteringButterfly } from '@/components/shared/fluttering-butterfly'
 
 // Toggle to false (or turn off Festive in Admin) to revert the hero back to the 3 standard slides.
 // The slide also switches itself off after Dec 30 (Africa/Lagos).
@@ -23,8 +22,6 @@ const festiveFetcher = (url: string) =>
 
 interface HeroSlide {
   image: string
-  /** Which part of the photo stays in view inside its petal */
-  position?: string
   eyebrow: string
   title: string
   highlight: string
@@ -66,8 +63,7 @@ function buildNewYearSlide(targetYear: number): HeroSlide {
 
 const BASE_SLIDES: HeroSlide[] = [
   {
-    image: '/images/hero-1.jpg',
-    position: '60% 30%',
+    image: '/images/hero-plum-1.jpg',
     eyebrow: 'Skin Care',
     title: 'Skin that feels',
     highlight: 'like yours',
@@ -77,8 +73,7 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-2.jpg',
-    position: '35% 40%',
+    image: '/images/hero-plum-2.jpg',
     eyebrow: 'Body & Spa',
     title: 'An afternoon',
     highlight: 'off your shoulders',
@@ -88,8 +83,7 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-3.jpg',
-    position: '55% 35%',
+    image: '/images/hero-plum-3.jpg',
     eyebrow: 'Therapy',
     title: 'A therapist who',
     highlight: 'knows your skin',
@@ -98,17 +92,6 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryLabel: 'View Services',
     secondaryHref: '/services',
   },
-]
-
-/**
- * Three petals that fit together like the wings of the logo's butterfly. The
- * photo being talked about takes the large one; the next two wait in the small
- * ones and grow into place when their turn comes.
- */
-const PETALS = [
-  'left-0 top-0 h-full w-[calc(64%-5px)] rounded-[7.5rem_1.75rem_7.5rem_1.75rem] lg:w-[calc(64%-8px)] lg:rounded-[13rem_2.5rem_13rem_2.5rem]',
-  'left-[calc(64%+5px)] top-0 h-[calc(50%-5px)] w-[calc(36%-5px)] rounded-[1.75rem_4rem_1.75rem_4rem] lg:left-[calc(64%+8px)] lg:h-[calc(50%-8px)] lg:w-[calc(36%-8px)] lg:rounded-[2.5rem_7rem_2.5rem_7rem]',
-  'left-[calc(64%+5px)] top-[calc(50%+5px)] h-[calc(50%-5px)] w-[calc(36%-5px)] rounded-[4rem_1.75rem_4rem_1.75rem] lg:left-[calc(64%+8px)] lg:top-[calc(50%+8px)] lg:h-[calc(50%-8px)] lg:w-[calc(36%-8px)] lg:rounded-[7rem_2.5rem_7rem_2.5rem]',
 ]
 
 export default function Hero() {
@@ -156,7 +139,7 @@ export default function Hero() {
   )
 
   const [currentSlide, setCurrentSlide] = useState(0)
-  const [isPaused, setIsPaused] = useState(false)
+  const [isPaused, setIsPaused] = useState(true)
   const [isHovered, setIsHovered] = useState(false)
   const [isKeyboardInside, setIsKeyboardInside] = useState(false)
   const [isInView, setIsInView] = useState(true)
@@ -174,6 +157,14 @@ export default function Hero() {
 
   const nextSlide = useCallback(() => goToSlide(safeSlideIndex + 1), [goToSlide, safeSlideIndex])
   const prevSlide = useCallback(() => goToSlide(safeSlideIndex - 1), [goToSlide, safeSlideIndex])
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setIsPaused(preference.matches)
+    sync()
+    preference.addEventListener('change', sync)
+    return () => preference.removeEventListener('change', sync)
+  }, [])
 
   useEffect(() => {
     const el = sectionRef.current
@@ -235,10 +226,6 @@ export default function Hero() {
   }
 
   const active = slides[safeSlideIndex]
-  const photoSlides = slides.filter((s) => !s.festive)
-  // While a seasonal scene covers the petals they wait on the first photo.
-  const activePhoto = Math.max(0, photoSlides.indexOf(active))
-  const ink = active.festive ? 'text-white' : 'text-derma-900'
 
   return (
     <section
@@ -273,48 +260,32 @@ export default function Hero() {
         if (step === 1) nextSlide()
         else if (step === -1) prevSlide()
       }}
-      className="relative flex flex-col overflow-hidden bg-derma-100 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
+      className="relative flex flex-col overflow-hidden bg-derma-600 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
       <div className="relative">
-        <div className="mx-auto grid max-w-7xl gap-5 px-4 min-h-[618px] min-[360px]:min-h-[532px] md:min-h-0 max-md:content-start pb-6 pt-4 md:grid-cols-[1fr_1.05fr] md:items-center md:gap-8 md:py-6 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:px-8 lg:py-7">
-          {/* The petals */}
-          <div className={`relative h-56 sm:h-72 md:order-2 md:h-[400px] lg:h-[430px] ${active.festive ? 'invisible' : ''}`}>
-            {photoSlides.map((slide, i) => {
-              const slot = (i - activePhoto + photoSlides.length) % photoSlides.length
-              const isLarge = slot === 0
-              return (
-                <button
-                  key={slide.eyebrow}
-                  type="button"
-                  onClick={() => goToSlide(slides.indexOf(slide))}
-                  tabIndex={isLarge ? -1 : undefined}
-                  aria-label={isLarge ? slide.eyebrow : `Show ${slide.eyebrow}`}
-                  className={`hero-petal group absolute overflow-hidden bg-derma-200 outline-offset-4 focus-visible:outline-2 focus-visible:outline-derma-600 ${PETALS[slot]} ${isLarge ? 'z-[1] cursor-default' : 'hero-petal-waiting cursor-pointer'}`}
-                >
-                  <Image
-                    src={slide.image}
-                    alt=""
-                    fill
-                    quality={90}
-                    sizes="(min-width: 1024px) 520px, (min-width: 768px) 300px, 64vw"
-                    referrerPolicy="no-referrer"
-                    priority={i === 0}
-                    className="object-cover transition-transform duration-700 motion-safe:group-[.hero-petal-waiting]:group-hover:scale-105"
-                    style={{ objectPosition: slide.position }}
-                  />
-                </button>
-              )
-            })}
-            {/* Where the wings meet */}
-            <span
-              aria-hidden="true"
-              className="absolute left-[64%] top-1/2 z-[2] flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[5px] border-derma-100 bg-derma-600 text-white lg:size-24 lg:border-8"
-            >
-              <FlutteringButterfly key={safeSlideIndex} className="hero-flutter size-6 lg:size-10" />
-            </span>
+        {/* Each photo's own backdrop is derma-600, so it runs into the slide with
+            no veil. The person stands on the right; the words get the empty side,
+            or sit under the photo below lg. */}
+        {slides.map((slide, index) => !slide.festive && (
+          <div
+            key={slide.eyebrow}
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-0 top-0 h-[272px] w-full transition-opacity duration-500 motion-reduce:transition-none sm:h-[400px] lg:-right-24 lg:h-full lg:w-auto lg:aspect-[21/9] xl:right-0 ${index === safeSlideIndex ? 'opacity-100' : 'opacity-0'}`}
+          >
+            <Image
+              src={slide.image}
+              alt=""
+              fill
+              quality={90}
+              sizes="(min-width: 1536px) 1400px, (min-width: 1024px) 1220px, (min-width: 640px) 940px, 640px"
+              referrerPolicy="no-referrer"
+              priority={index === 0 || (index === 1 && !!slides[0].festive)}
+              className="object-cover object-right"
+            />
           </div>
-
-          {/* Seasonal scene: covers the petals, stays behind the words */}
+        ))}
+        <div className="mx-auto flex min-h-[671px] max-w-7xl items-center px-4 pb-6 pt-[292px] min-[360px]:min-h-[556px] sm:min-h-[686px] sm:pt-[424px] lg:min-h-[520px] lg:px-8 lg:py-14 2xl:min-h-[600px]">
+          {/* Seasonal scenes keep their existing calendar rules and artwork */}
           {slides.map((slide, index) =>
             slide.festive ? (
               <div
@@ -333,20 +304,22 @@ export default function Hero() {
             ) : null,
           )}
 
-          <div className={`relative ${active.festive ? 'max-md:absolute max-md:inset-x-4 max-md:top-6' : ''}`}>
-            <div key={safeSlideIndex} className="md:min-h-[220px] lg:min-h-[252px]">
-              <h1 className={`font-serif text-[2.4rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl lg:text-[4rem] ${ink}`}>
+          <div
+            className={`w-full text-white lg:relative lg:max-w-[34rem] ${active.festive ? 'max-lg:absolute max-lg:inset-x-0 max-lg:top-6 max-lg:px-4 md:max-lg:top-20' : 'relative'}`}
+          >
+            <div key={safeSlideIndex} className="min-h-[214px] min-[360px]:min-h-[172px] lg:min-h-[212px] xl:min-h-[240px]">
+              <h1 className="font-serif text-[2.4rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl lg:text-[3.25rem] xl:text-[4rem]">
                 <span className="hero-line">
                   <span>{active.title}</span>
                 </span>{' '}
                 <span className="hero-line">
-                  <span className={`italic [animation-delay:110ms] ${active.festive ? 'text-derma-200' : 'text-derma-600'}`}>
+                  <span className="italic [animation-delay:110ms] text-derma-200">
                     {active.highlight}
                   </span>
                 </span>
               </h1>
               <p
-                className={`hero-words mt-3 max-w-md text-pretty text-[15px] leading-relaxed lg:mt-4 lg:text-lg ${active.festive ? 'text-white/90' : 'text-gray-700'}`}
+                className="hero-words mt-3 max-w-md text-pretty text-[15px] leading-relaxed lg:mt-4 lg:text-lg text-white"
               >
                 {active.description}
               </p>
@@ -357,28 +330,19 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={scrollToBooking}
-                className={`inline-flex min-h-12 items-center gap-2 rounded-full px-4 text-sm font-semibold sm:px-5 sm:text-[15px] transition-colors outline-offset-4 focus-visible:outline-2 lg:px-7 ${
-                  active.festive
-                    ? 'bg-white text-derma-800 hover:bg-derma-100 focus-visible:outline-white'
-                    : 'bg-derma-600 text-white hover:bg-derma-800 focus-visible:outline-derma-600'
-                }`}
+                className="inline-flex min-h-12 items-center justify-center rounded-full bg-white px-4 sm:px-5 text-sm font-semibold text-derma-800 transition-colors hover:bg-derma-100 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
               >
                 Book appointment
-                <ArrowRight className="size-4" aria-hidden="true" />
               </button>
               <Link
                 href={active.secondaryHref}
-                className={`inline-flex min-h-12 items-center rounded-full px-4 text-sm font-semibold sm:px-5 sm:text-[15px] transition-colors outline-offset-4 focus-visible:outline-2 lg:px-7 ${
-                  active.festive
-                    ? 'bg-derma-800 text-white hover:bg-derma-700 focus-visible:outline-white'
-                    : 'bg-white text-derma-800 hover:bg-derma-200 focus-visible:outline-derma-600'
-                }`}
+                className="inline-flex min-h-12 items-center justify-center rounded-full bg-derma-800 px-4 sm:px-5 text-sm font-semibold text-white transition-colors hover:bg-derma-700 outline-offset-4 focus-visible:outline-2 focus-visible:outline-white sm:text-[15px] lg:px-7"
               >
                 {active.secondaryLabel}
               </Link>
             </div>
 
-            <div className={`mt-6 hidden items-center gap-5 whitespace-nowrap text-sm lg:flex xl:gap-6 ${active.festive ? 'text-white/90' : 'text-gray-700'}`}>
+            <div className="mt-6 hidden items-center gap-5 whitespace-nowrap text-sm lg:flex xl:gap-6 text-white">
               <span className="flex items-center gap-2.5">
                 <span className="hidden -space-x-2 xl:flex" aria-hidden="true">
                   {[1, 2, 3].map((n) => (
@@ -389,18 +353,18 @@ export default function Hero() {
                       width={64}
                       height={64}
                       referrerPolicy="no-referrer"
-                      className={`size-8 rounded-full border-2 object-cover ${active.festive ? 'border-derma-900' : 'border-derma-100'}`}
+                      className="size-8 rounded-full border-2 object-cover border-derma-600"
                     />
                   ))}
                 </span>
                 5K+ happy clients
               </span>
               <span className="flex items-center gap-1.5">
-                <Star className="size-4 fill-current text-derma-500" aria-hidden="true" />
+                <Star className="size-4 fill-current text-derma-100" aria-hidden="true" />
                 4.9 rating
               </span>
               <span className="flex items-center gap-1.5">
-                <MapPin className="size-4 text-derma-500" aria-hidden="true" />
+                <MapPin className="size-4 text-derma-100" aria-hidden="true" />
                 2 locations in Lagos
               </span>
             </div>
@@ -409,7 +373,7 @@ export default function Hero() {
       </div>
 
       {/* One tab per slide; the line fills while its time runs */}
-      <div className="relative bg-white">
+      <div className="relative bg-derma-700 text-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 lg:gap-10 lg:px-8">
           <div role="group" aria-label="Choose a slide" className="flex min-w-0 flex-1 gap-2 lg:gap-5">
             {slides.map((slide, i) => {
@@ -421,12 +385,12 @@ export default function Hero() {
                   onClick={() => goToSlide(i)}
                   aria-label={`Show ${slide.eyebrow}`}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className="group min-w-0 flex-1 py-5 text-left outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-derma-600 lg:py-4"
+                  className="group min-w-0 flex-1 py-5 text-left outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-white lg:py-4"
                 >
-                  <span className="block h-1 overflow-hidden rounded-full bg-derma-200 transition-colors group-hover:bg-derma-300">
+                  <span className="block h-1 overflow-hidden rounded-full bg-white/25 transition-colors group-hover:bg-white/40">
                     {isCurrent && (
                       <span
-                        className="block h-full origin-left rounded-full bg-derma-600"
+                        className="block h-full origin-left rounded-full bg-white"
                         style={{
                           animation: `hero-slide-progress ${SLIDE_DURATION_MS}ms linear forwards`,
                           animationPlayState: isRunning ? 'running' : 'paused',
@@ -434,30 +398,22 @@ export default function Hero() {
                       />
                     )}
                   </span>
-                  <span className={`mt-2.5 hidden text-sm lg:block ${isCurrent ? 'font-semibold text-derma-800' : 'text-gray-600'}`}>
+                  <span className={`mt-2.5 hidden text-sm lg:block ${isCurrent ? 'font-semibold text-white' : 'text-derma-200'}`}>
                     {slide.eyebrow}
                   </span>
                 </button>
               )
             })}
           </div>
-          <div className="flex flex-shrink-0 items-center gap-1 py-2">
-            {[
-              { id: 'previous', label: 'Previous slide', Icon: ChevronLeft, onClick: prevSlide },
-              { id: 'pause', label: isPaused ? 'Play slides' : 'Pause slides', Icon: isPaused ? Play : Pause, onClick: () => setIsPaused((v) => !v) },
-              { id: 'next', label: 'Next slide', Icon: ChevronRight, onClick: nextSlide },
-            ].map(({ id, label, Icon, onClick }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={onClick}
-                aria-label={label}
-                className="flex size-11 items-center justify-center rounded-full text-derma-800 transition-colors hover:bg-derma-100 focus-visible:outline-2 focus-visible:outline-derma-600"
-              >
-                <Icon className="pointer-events-none size-5" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsPaused((v) => !v)}
+            aria-label={isPaused ? 'Play slides' : 'Pause slides'}
+            aria-pressed={isPaused}
+            className="my-2 flex size-11 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-derma-800 focus-visible:outline-2 focus-visible:outline-white"
+          >
+            {isPaused ? <Play className="pointer-events-none size-5" aria-hidden="true" /> : <Pause className="pointer-events-none size-5" aria-hidden="true" />}
+          </button>
         </div>
       </div>
     </section>
