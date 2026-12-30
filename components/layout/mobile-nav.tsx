@@ -36,9 +36,22 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
 import { DermaAIMark } from '@/components/shared/derma-ai-mark'
+import {
+  AccountBarIcon,
+  BookBarIcon,
+  HomeBarIcon,
+  SearchBarIcon,
+  ServicesBarIcon,
+} from '@/components/layout/bottom-bar-icons'
+import { activeBottomBarTab, type BottomBarTab } from '@/lib/bottom-bar-tab'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { logoutAndRedirect } from '@/lib/logout'
 import { formatAccountSubtitle } from '@/lib/auth-onboarding'
+
+// Shared by the five bottom bar tabs so icons and labels line up.
+const BAR_TAB =
+  'flex max-w-[72px] flex-1 flex-col items-center gap-1 rounded-xl py-1.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white'
+const BAR_LABEL = 'whitespace-nowrap text-[10px] leading-[15px]'
 
 // Semantic search hits returned by /api/search/semantic. Same shape
 // the desktop SemanticServiceSearch component uses — keeping them in
@@ -284,8 +297,16 @@ export default function MobileNav() {
   const trimmedQuery = searchQuery.trim()
   const showSemanticPanel = trimmedQuery.length >= 2
 
-  const isActive = (path: string) => pathname === path
-  const isPath = (prefix: string) => pathname.startsWith(prefix)
+  const activeTab = activeBottomBarTab(
+    pathname,
+    showSearch ? 'search' : showServices ? 'services' : showProfile ? 'account' : null,
+  )
+  const tabClass = (tab: BottomBarTab) =>
+    `${BAR_TAB} ${
+      activeTab === tab && tab !== 'search'
+        ? 'bg-white/15 font-semibold text-white'
+        : 'font-medium text-derma-200'
+    }`
 
   // Hide bottom nav on auth pages, admin/staff consoles, AND the
   // maintenance / offline splashes. The maintenance page is shown
@@ -867,19 +888,15 @@ export default function MobileNav() {
           }}
         >
           <div className="flex items-end justify-around">
-            {/* Home */}
             <Link
               href="/"
               aria-label="Home"
+              aria-current={activeTab === 'home' ? 'page' : undefined}
               onClick={closeAll}
-              className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                isActive('/') ? 'bg-white/15' : ''
-              }`}
+              className={tabClass('home')}
             >
-              <svg className={`w-5 h-5 ${isActive('/') ? 'text-white' : 'text-white/70'}`} fill={isActive('/') ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={isActive('/') ? 0 : 1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-              </svg>
-              <span className={`text-[10px] font-medium ${isActive('/') ? 'text-white' : 'text-white/70'}`}>Home</span>
+              <HomeBarIcon active={activeTab === 'home'} />
+              <span className={BAR_LABEL}>Home</span>
             </Link>
 
             {/* Services — signed-in users get the rich drop-up sheet
@@ -893,75 +910,52 @@ export default function MobileNav() {
                 onClick={() => { setShowProfile(false); setShowServices(true) }}
                 aria-label="Open services menu"
                 aria-expanded={showServices}
-                className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                  showServices || isPath('/services') || isPath('/packages') || isPath('/laser-tech') || isPath('/survey') || isPath('/consultation') || isPath('/free-consultation')
-                    ? 'bg-white/15'
-                    : ''
-                }`}
+                className={tabClass('services')}
               >
-                <Flower2 className={`w-5 h-5 ${showServices ? 'text-white' : 'text-white/70'}`} strokeWidth={showServices ? 2.25 : 1.5} />
-                <span className={`text-[10px] font-medium ${showServices ? 'text-white' : 'text-white/70'}`}>Services</span>
+                <ServicesBarIcon active={activeTab === 'services'} />
+                <span className={BAR_LABEL}>Services</span>
               </button>
             ) : (
               <Link
                 href="/services"
                 onClick={closeAll}
                 aria-label="Services"
-                className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                  isPath('/services') || isPath('/packages') || isPath('/laser-tech')
-                    ? 'bg-white/15'
-                    : ''
-                }`}
+                aria-current={activeTab === 'services' ? 'page' : undefined}
+                className={tabClass('services')}
               >
-                <Flower2 className={`w-5 h-5 ${isPath('/services') ? 'text-white' : 'text-white/70'}`} strokeWidth={isPath('/services') ? 2.25 : 1.5} />
-                <span className={`text-[10px] font-medium ${isPath('/services') ? 'text-white' : 'text-white/70'}`}>Services</span>
+                <ServicesBarIcon active={activeTab === 'services'} />
+                <span className={BAR_LABEL}>Services</span>
               </Link>
             )}
 
-            {/* Search (centre elevated) */}
+            {/* Search (centre elevated). The plum rim keeps the white
+                circle visible where it rises over a white page. */}
             <button
               type="button"
               onClick={() => { closeAll(); setShowSearch(true) }}
               aria-label="Search"
-              className="flex flex-col items-center gap-1 -mt-5"
+              aria-expanded={showSearch}
+              className={`${tabClass('search')} -mt-6`}
             >
-              <div className="w-12 h-12 rounded-full bg-white shadow-lg flex items-center justify-center">
-                <svg className="w-5 h-5 text-[#7B2D8E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-              <span className="text-[10px] font-medium text-white/70">Search</span>
+              <span className="-mb-[3px] flex h-[50px] w-[50px] items-center justify-center rounded-full border-[3px] border-[#7B2D8E] bg-white text-[#7B2D8E]">
+                <SearchBarIcon />
+              </span>
+              <span className={BAR_LABEL}>Search</span>
             </button>
 
-            {/* Book */}
             <Link
               href="/booking"
               aria-label="Book appointment"
+              aria-current={activeTab === 'book' ? 'page' : undefined}
               onClick={closeAll}
-              className={`flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all ${
-                isActive('/booking') ? 'bg-white/15' : ''
-              }`}
+              className={tabClass('book')}
             >
-              <svg className={`w-5 h-5 ${isActive('/booking') ? 'text-white' : 'text-white/70'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isActive('/booking') ? 0 : 1.5}>
-                {isActive('/booking') ? (
-                  <>
-                    <rect x="3" y="4" width="18" height="18" rx="2" fill="currentColor" />
-                    <path d="M8 2v4M16 2v4" stroke="white" strokeWidth="2" strokeLinecap="round" />
-                    <path d="M9 13l2 2 4-4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </>
-                ) : (
-                  <>
-                    <rect x="3" y="4" width="18" height="18" rx="2" />
-                    <path d="M8 2v4M16 2v4M3 10h18" />
-                    <path d="M9 15l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                  </>
-                )}
-              </svg>
-              <span className={`text-[10px] font-medium ${isActive('/booking') ? 'text-white' : 'text-white/70'}`}>Book</span>
+              <BookBarIcon active={activeTab === 'book'} />
+              <span className={BAR_LABEL}>Book</span>
             </Link>
 
             {/* Profile slot — two clean server-hydrated states:
-                • signed in → avatar with brand-purple ring.
+                • signed in → avatar with a white ring.
                 • signed out → Sign in glyph immediately (never flashes "Profile"). */}
             {user ? (
               <button
@@ -969,41 +963,36 @@ export default function MobileNav() {
                 onClick={() => { setShowServices(false); setShowProfile(true) }}
                 aria-label="Open profile menu"
                 aria-expanded={showProfile}
-                className="flex flex-col items-center gap-1 py-1 px-2"
+                className={tabClass('account')}
               >
+                {/* 28px photo in the 24px icon row, so labels line up. */}
                 <span
-                  className="relative w-7 h-7 rounded-full p-[2px] flex items-center justify-center"
-                  style={{
-                    background:
-                      'conic-gradient(from 180deg at 50% 50%, #FFFFFF 0deg, #F3D6FF 90deg, #FFFFFF 180deg, #D9A7F2 270deg, #FFFFFF 360deg)',
-                  }}
+                  className={`-my-0.5 flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 bg-[#7B2D8E] text-[10px] font-bold text-white ${
+                    activeTab === 'account' ? 'border-white' : 'border-derma-200'
+                  }`}
                 >
-                  <span className="w-full h-full rounded-full bg-[#7B2D8E] overflow-hidden flex items-center justify-center text-[10px] font-bold text-white">
-                    <UserAvatar
-                      avatarUrl={user.avatarUrl}
-                      firstName={user.firstName}
-                      lastName={user.lastName}
-                      role={user.role}
-                      gender={user.gender}
-                      sizePx={56}
-                      priority
-                      fallback={initials}
-                    />
-                  </span>
+                  <UserAvatar
+                    avatarUrl={user.avatarUrl}
+                    firstName={user.firstName}
+                    lastName={user.lastName}
+                    role={user.role}
+                    gender={user.gender}
+                    sizePx={56}
+                    priority
+                    fallback={initials}
+                  />
                 </span>
-                <span className="text-[10px] font-medium text-white/70">Profile</span>
+                <span className={BAR_LABEL}>Profile</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => { closeAll(); router.push('/signin') }}
                 aria-label="Sign in"
-                className="flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all"
+                className={tabClass('account')}
               >
-                <div className="w-7 h-7 rounded-full border-2 border-white/60 flex items-center justify-center">
-                  <User className="w-4 h-4 text-white/80" />
-                </div>
-                <span className="text-[10px] font-medium text-white/70">Sign in</span>
+                <AccountBarIcon active={activeTab === 'account'} />
+                <span className={BAR_LABEL}>Sign in</span>
               </button>
             )}
           </div>
