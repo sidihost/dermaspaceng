@@ -632,10 +632,12 @@ body:has([data-dashboard-shell]) {
   to { opacity: 1; }
 }
 
-/* Homepage slider: the photo fills it like a backdrop. On phones it sits above
-   the words, from tablets up beside them, and melts into its own wall colour. */
+/* Homepage slider. Each photo slide is laid out like the birthday flyer: on
+   phones the art stands on a deep plum panel that holds the words, from tablets
+   up it stands on the slide's own floor beside them. Flat colour only. */
 .hero-stage {
   --shot: clamp(232px, 32.5svh, 340px);
+  --flyer: var(--shot);
   --title: clamp(1.9rem, 9.2vw, 2.75rem);
   --words: 4.3rem;
   --rest: 210px;
@@ -643,7 +645,7 @@ body:has([data-dashboard-shell]) {
   align-items: flex-end;
   padding: 14px 0 22px;
   /* The seasonal words float over their scene, so every slide's height is set
-     here: the clear photo, two lines of headline, the words, and the buttons with everything else. */
+     here: the art, two lines of headline, the words, and the buttons with everything else. */
   min-height: calc(var(--shot) + 2.32 * var(--title) + var(--words) + var(--rest));
 }
 
@@ -651,27 +653,59 @@ body:has([data-dashboard-shell]) {
 
 .hero-description { min-height: var(--words); }
 
-.hero-backdrop {
-  background: var(--wall-below);
-  transition: opacity 1000ms ease-in-out;
-}
+.flyer { background: var(--color-derma-800); }
 
-.hero-photo {
+.flyer-canvas {
   inset: 0 0 auto;
-  height: calc(var(--shot) + 6.5rem);
-  mask-image: linear-gradient(to bottom, #000 54%, rgb(0 0 0 / 0.72) 66%, rgb(0 0 0 / 0.3) 78%, rgb(0 0 0 / 0.07) 88%, transparent 96%);
+  height: var(--flyer);
+  overflow: hidden;
+  background: var(--color-derma-600);
 }
 
-.hero-photo img {
-  object-fit: cover;
-  object-position: 50% 0;
-}
+/* Every piece keeps its own proportions and stands on the bottom of its box. */
+.flyer-people,
+.flyer-props { object-fit: contain; object-position: 50% 100%; }
 
-.hero-photo-drift { animation: hero-drift 9s ease-out both; }
+.flyer-people { bottom: 0; }
 
-@keyframes hero-drift {
-  from { transform: scale(1.06); }
+[data-flyer='skin'] .flyer-circle { left: calc(54% - 0.52 * var(--flyer)); bottom: -12%; height: 100%; }
+[data-flyer='skin'] .flyer-people { left: 54%; height: 94%; width: auto; max-width: none; translate: -50% 0; }
+[data-flyer='body'] .flyer-circle { left: calc(54% - 0.5 * var(--flyer)); bottom: -14%; height: 104%; }
+[data-flyer='body'] .flyer-people { left: 50%; height: 92%; width: 100%; translate: -50% 0; }
+[data-flyer='therapy'] .flyer-circle { left: calc(54% - 0.5 * var(--flyer)); bottom: -14%; height: 104%; }
+[data-flyer='therapy'] .flyer-people { left: 52%; height: 93%; width: 100%; translate: -50% 0; }
+
+.flyer-props { left: 10px; bottom: 6px; width: 30%; height: auto; }
+[data-flyer='body'] .flyer-props { left: 6px; width: 30%; }
+
+.flyer-frond { left: 2%; top: 12%; height: 62%; rotate: -14deg; }
+.flyer-leaf-back { right: -2%; bottom: -6%; height: 52%; rotate: 16deg; }
+.flyer-leaf-front { right: 11%; bottom: -10%; height: 30%; rotate: -12deg; }
+
+/* The flyer puts itself together once: circle, people, then the small things. */
+.flyer-active .flyer-circle { animation: flyer-circle-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.flyer-active .flyer-people { animation: flyer-rise 750ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms both; }
+.flyer-active .flyer-props { animation: flyer-rise 650ms cubic-bezier(0.2, 0.8, 0.2, 1) 260ms both; }
+.flyer-active .flyer-leaf { animation: flyer-leaf-in 800ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms both; transform-origin: 50% 100%; }
+
+@keyframes flyer-circle-in {
+  from { transform: scale(0.86); }
   to { transform: scale(1); }
+}
+
+@keyframes flyer-rise {
+  from { transform: translateY(5%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes flyer-leaf-in {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(0); }
+}
+
+/* Here only the seasonal buttons take two rows, so the flyer uses the spare height. */
+@media (min-width: 350px) and (max-width: 374.98px) {
+  .hero-stage { --flyer: calc(var(--shot) + 52px); }
 }
 
 @media (min-width: 375px) {
@@ -698,18 +732,31 @@ body:has([data-dashboard-shell]) {
     padding: 28px 0;
   }
 
-  .hero-backdrop { background: var(--wall-side); }
+  .hero-copy > div { max-width: calc(52vw - 8px); }
 
-  .hero-photo {
-    inset: 0 0 0 auto;
-    width: 57vw;
+  .flyer { background: var(--color-derma-600); }
+
+  .flyer-canvas {
+    --art: min(48vw, 640px);
+    inset: 0 max(0px, 50% - 640px) 0 auto;
+    width: var(--art);
     height: auto;
-    mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.05) 9%, rgb(0 0 0 / 0.25) 17%, rgb(0 0 0 / 0.7) 27%, #000 37%);
+    overflow: visible;
+    background: none;
   }
 
-  .hero-photo img { object-position: var(--focus); }
+  [data-flyer] .flyer-circle { left: 4%; bottom: calc(-0.12 * var(--art)); width: 94%; height: auto; }
+  [data-flyer] .flyer-people { height: auto; max-height: 94%; }
+  [data-flyer='skin'] .flyer-people { left: 54%; width: 84%; }
+  [data-flyer='body'] .flyer-people { left: 50%; width: 104%; }
+  [data-flyer='therapy'] .flyer-people { left: 52%; width: 98%; }
 
-  .hero-copy > div { max-width: calc(52vw - 8px); }
+  .flyer-props { left: -6%; bottom: 14px; width: 36%; }
+  [data-flyer='body'] .flyer-props { left: -8%; width: 36%; }
+
+  .flyer-frond { left: -8%; top: auto; bottom: calc(0.2 * var(--art)); height: calc(0.42 * var(--art)); }
+  .flyer-leaf-back { right: -6%; bottom: -3%; height: calc(0.36 * var(--art)); }
+  .flyer-leaf-front { right: 10%; bottom: -5%; height: calc(0.2 * var(--art)); }
 }
 
 @media (min-width: 1024px) {
@@ -717,8 +764,6 @@ body:has([data-dashboard-shell]) {
     --words: 3.3rem;
     min-height: clamp(520px, 100svh - 320px, 680px);
   }
-
-  .hero-photo { width: 64vw; }
 }
 
 /* Hero headline: each line rises out of its own baseline. The padding leaves
@@ -778,8 +823,10 @@ body:has([data-dashboard-shell]) {
 .flutter-busy .wing-far { animation: wing-far-beat 1100ms ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-backdrop { transition: none; }
-  .hero-photo-drift,
+  .flyer-active .flyer-circle,
+  .flyer-active .flyer-people,
+  .flyer-active .flyer-props,
+  .flyer-active .flyer-leaf,
   .hero-underline,
   .hero-line > span,
   .hero-words,
