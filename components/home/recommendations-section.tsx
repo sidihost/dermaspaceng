@@ -43,7 +43,7 @@ function Popular({ isMember }: { isMember: boolean }) {
   return (
     <TreatmentShowcase
       headingId="popular-treatments"
-      heading="Popular treatments"
+      heading={<>Popular <span className="text-derma-600">treatments</span></>}
       intro="Facials, massages, nails and more, in Victoria Island and Ikoyi."
       action={{ label: 'View all treatments', href: '/services' }}
       listLabel="More popular treatments"

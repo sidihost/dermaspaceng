@@ -62,6 +62,12 @@ test('treatment showcase is white, with dark text and white cards', () => {
   assert.doesNotMatch(html, /bottom-2 [^"]*\bbg-derma-900\b/)
 })
 
+test('treatment showcase heading uses the site font, like the other sections', () => {
+  const html = render()
+  assert.match(html, /<h2 id="picks-for-you" class="text-2xl font-bold text-gray-900 md:text-3xl">Recommended <span class="text-derma-600">for you<\/span>/)
+  assert.doesNotMatch(html, /font-serif/)
+})
+
 test('dashboard keeps the original compact white welcome and even corners', () => {
   const page = readFileSync('app/dashboard/page.tsx', 'utf8')
   assert.match(page, /bg-white rounded-2xl border border-gray-100 p-2.5 md:p-3 lg:p-6/)

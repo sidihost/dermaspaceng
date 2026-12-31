@@ -20,7 +20,7 @@ export interface ShowcaseItem {
 
 interface TreatmentShowcaseProps {
   headingId: string
-  heading: string
+  heading: ReactNode
   /** The line under the heading. */
   intro: ReactNode
   /** The way out for someone who wants something else. */
@@ -52,7 +52,7 @@ export function TreatmentShowcase({
         {children}
         <div className="lg:flex lg:items-end lg:justify-between lg:gap-10">
           <div>
-            <h2 id={headingId} className="font-serif text-[1.9rem] font-medium leading-tight tracking-[-0.01em] lg:text-[2.75rem]">
+            <h2 id={headingId} className="text-2xl font-bold text-gray-900 md:text-3xl">
               {heading}
             </h2>
             <div className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-gray-600">{intro}</div>
