@@ -286,9 +286,9 @@ function WalletDashboardContent() {
   if (isNewUser) {
     const ready = setupStep >= SETUP_STEPS.length
     return (
-      <main className="flex min-h-screen items-center justify-center bg-derma-50 px-4 py-10">
-        <div className="w-full max-w-xs overflow-hidden rounded-3xl bg-white">
-          <div className="relative overflow-hidden bg-[#7B2D8E] px-5 pb-5 pt-6 text-center text-white">
+      <main className="flex min-h-screen items-center justify-center overflow-hidden bg-[#7B2D8E] px-4 py-10 max-md:-mb-[calc(5rem+env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-sm">
+          <div className="relative px-5 pb-6 text-center text-white">
             <BrandButterfly className="pointer-events-none absolute -right-6 -top-5 h-32 w-32 rotate-6 text-derma-500/45" />
             <span className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#7B2D8E]">
               <BrandButterfly className="h-8 w-8" />
@@ -301,7 +301,7 @@ function WalletDashboardContent() {
             </p>
           </div>
 
-          <ol className="p-3">
+          <ol className="relative rounded-3xl bg-white p-3">
             {SETUP_STEPS.map(({ Icon, text }, index) => {
               const done = index < setupStep
               const current = index === setupStep
