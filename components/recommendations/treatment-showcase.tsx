@@ -84,20 +84,20 @@ export function TreatmentShowcase({
                     className="object-cover"
                     style={{ objectPosition: item.position ?? '50% 30%' }}
                   />
-                  <span className="absolute inset-x-2 bottom-2 flex items-end gap-3 rounded-2xl bg-derma-900 p-3.5 text-white lg:px-2.5 lg:py-3">
+                  <span className="absolute inset-x-2 bottom-2 flex items-end gap-3 rounded-2xl bg-white p-3.5 text-gray-900 lg:px-2.5 lg:py-3">
                     <span className="min-w-0 flex-1">
                       {i === 0 && leadLabel && (
-                        <span className={`mb-0.5 block text-[13px] font-semibold text-derma-300 ${isOpen ? '' : 'lg:hidden'}`}>{leadLabel}</span>
+                        <span className={`mb-0.5 block text-[13px] font-semibold text-derma-600 ${isOpen ? '' : 'lg:hidden'}`}>{leadLabel}</span>
                       )}
                       <span className={`block text-balance font-semibold leading-snug ${isOpen ? 'text-[17px] lg:text-xl' : 'hyphens-auto text-[17px] [overflow-wrap:anywhere] lg:text-[13px]'}`}>
                         {item.title}
                       </span>
                       <span className={isOpen ? 'hero-words block' : 'block lg:hidden'}>
-                        <span className="mt-0.5 block text-[13px] leading-snug text-derma-200">{item.note}</span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-gray-700">{item.note}</span>
                         {item.detail && <span className="mt-1 block text-[13px] font-semibold tabular-nums">{item.detail}</span>}
                       </span>
                     </span>
-                    <span className={`flex size-10 flex-shrink-0 items-center justify-center rounded-full bg-white text-derma-600 ${isOpen ? '' : 'lg:hidden'}`}>
+                    <span className={`flex size-10 flex-shrink-0 items-center justify-center rounded-full bg-derma-600 text-white ${isOpen ? '' : 'lg:hidden'}`}>
                       <ArrowRight className="size-[18px]" aria-hidden="true" />
                     </span>
                   </span>
