@@ -473,8 +473,8 @@ export default function Hero() {
 
       ) : (
 <div className="relative h-[427px] sm:h-[447px] lg:h-[487px]">
-      {/* Background Slider */}
-      <div className="absolute inset-0 bg-[#7B2D8E]">
+      {/* Background Slider: runs behind the controls bar, so the photo zoom never shows past the veil */}
+      <div className="absolute inset-x-0 top-0 h-[500px] sm:h-[520px] lg:h-[560px] bg-[#7B2D8E]">
         {(() => {
           const firstPhotoSlideIndex = slides.findIndex((s) => !s.festive)
           return slides.map((slide, index) => {
@@ -852,7 +852,7 @@ export default function Hero() {
       )}
 
         {/* Bottom Navigation Bar */}
-        <div className="bg-white border-t border-gray-100">
+        <div className="relative z-10 bg-white border-t border-gray-100">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between py-4">
               {/* Slide Counter + Progress */}
