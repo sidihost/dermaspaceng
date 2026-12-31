@@ -31,6 +31,7 @@ export interface ResendSendOptions {
   to: string
   subject: string
   html: string
+  text?: string
   /** Stable key for a durable service-email outbox, if supplied. */
   idempotencyKey?: string
   attachments?: EmailAttachment[]
@@ -133,6 +134,7 @@ export async function sendViaResend(opts: ResendSendOptions): Promise<boolean> {
           to: recipients,
           subject: opts.subject,
           html: opts.html,
+          ...(opts.text !== undefined ? { text: opts.text } : {}),
           // Resend inline images: content_id is referenced as cid:<id>.
           ...(opts.attachments?.length
             ? {
@@ -184,6 +186,7 @@ export interface TransactionalEmailRequest {
   to: string
   subject: string
   html: string
+  text?: string
   /** Keyed outbox calls cannot retry/fail over a possibly accepted SMTP send.
    * Resend receives its native idempotency header. Unkeyed mail is unchanged. */
   idempotencyKey?: string
@@ -201,6 +204,7 @@ export interface TransactionalEmailRequest {
     to: string
     subject: string
     html: string
+    text?: string
     maxAttempts?: number
     attachments?: EmailAttachment[]
   }) => Promise<boolean>
@@ -257,6 +261,7 @@ export async function sendTransactionalEmail(
         to: req.to,
         subject: req.subject,
         html: req.html,
+        ...(req.text !== undefined ? { text: req.text } : {}),
         ...(req.idempotencyKey ? { maxAttempts: 1 } : {}),
         ...(req.attachments?.length ? { attachments: req.attachments } : {}),
       })
@@ -268,6 +273,7 @@ export async function sendTransactionalEmail(
         to: req.to,
         subject: req.subject,
         html: req.html,
+        ...(req.text !== undefined ? { text: req.text } : {}),
         ...(req.idempotencyKey ? { idempotencyKey: req.idempotencyKey } : {}),
         ...(req.attachments?.length ? { attachments: req.attachments } : {}),
       })

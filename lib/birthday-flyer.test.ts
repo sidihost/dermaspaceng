@@ -38,3 +38,11 @@ test('the approved headline stays in bounds for 24 characters, accents and missi
   assert.ok(birthdayFlyerNameSize('W'.repeat(24)) < birthdayFlyerNameSize('i'.repeat(24)))
   assert.equal(birthdayFlyerName(undefined), null)
 })
+
+test('belated artwork is selected for personalized and fallback names', () => {
+  for (const name of ['Ada', 'Olúwaṣeun', 'there', '李', 'W'.repeat(25)]) {
+    const url = new URL(birthdayFlyerUrl(ORIGIN, name, true))
+    assert.equal(url.searchParams.get('belated'), '1')
+    assert.equal(url.searchParams.has('name'), birthdayFlyerName(name) !== null)
+  }
+})

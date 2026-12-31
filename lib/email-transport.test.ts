@@ -221,3 +221,30 @@ test('sendViaResend does not retry on 4xx client errors', async () => {
   assert.equal(ok, false)
   assert.equal(attempts, 1)
 })
+
+test('the plain-text birthday alternative reaches both providers, including failover', async () => {
+  const received: any[] = []
+  assert.equal(await sendTransactionalEmail({
+    from: 'info@example.invalid', to: 'fixture@example.invalid',
+    subject: 'Birthday fixture', html: '<img alt="Happy birthday" />',
+    text: 'Happy birthday. Book at https://example.invalid/booking',
+    providerMode: 'auto', zeptoPassword: 'fixture', resendApiKey: 'fixture',
+    sendZepto: async (mail) => { received.push(mail); return false },
+    sendResend: async (mail) => { received.push(mail); return true },
+  }), true)
+  assert.equal(received.length, 2)
+  for (const mail of received) assert.match(mail.text, /Happy birthday.*booking/)
+})
+
+test('Resend JSON includes an explicit text alternative', async () => {
+  let payload: any
+  assert.equal(await sendViaResend({
+    apiKey: 'fixture', from: 'info@example.invalid', to: 'fixture@example.invalid',
+    subject: 'Birthday fixture', html: '<img />', text: 'Happy birthday. Book a visit.',
+    fetchImpl: async (_url, options) => {
+      payload = JSON.parse(String(options?.body))
+      return new Response('{}', { status: 200 })
+    },
+  }), true)
+  assert.equal(payload.text, 'Happy birthday. Book a visit.')
+})
