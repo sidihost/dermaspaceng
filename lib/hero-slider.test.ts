@@ -22,35 +22,34 @@ test('taps and vertical scrolling never change the slide', () => {
 
 const hero = readFileSync('components/home/hero.tsx', 'utf8')
 
-test('the hero stays flat and has no slider arrows, while tabs and pause remain', () => {
-  assert.doesNotMatch(hero, /shadow-|gradient-to|Gradient|gradient\(|Sparkle|\bZap\b|blur-/)
-  assert.doesNotMatch(hero, /Chevron|Previous slide|Next slide/)
-  // On phones the tabs stop before the floating chat and music buttons.
-  assert.match(hero, /aria-label="Choose a slide" className="[^"]*max-md:mr-\[4\.5rem\]/)
-  assert.match(hero, /aria-pressed=\{isPaused\}/)
-  assert.match(hero, /setIsPaused\(preference.matches\)/)
-  assert.match(hero, /prefers-reduced-motion: reduce/)
-})
-
-const flyerArt = readFileSync('components/home/flyer-slide-art.tsx', 'utf8')
-const css = readFileSync('app/globals.css', 'utf8')
-const sliderCss = css.slice(css.indexOf('/* Homepage slider.'), css.indexOf('/* Hero headline:'))
-
-test('each photo slide is its own flyer, with people and a still life that exist', () => {
-  assert.deepEqual([...hero.matchAll(/flyer: '([^']+)'/g)].map((m) => m[1]), ['skin', 'body', 'therapy'])
-  const files = [...flyerArt.matchAll(/src: '([^']+)'/g)].map((m) => m[1])
-  assert.equal(new Set(files).size, 6)
-  for (const file of files) assert.ok(existsSync(`public${file}`), file)
-})
-
-test('the flyers stay flat, in brand colours, with nothing laid over the people', () => {
-  assert.ok(sliderCss.length > 0)
-  for (const code of [flyerArt, sliderCss]) {
-    assert.doesNotMatch(code, /shadow-|box-shadow|drop-shadow|gradient\(|Gradient|mask-image|filter:|blend|Sparkle|\bZap\b|blur/)
+test('the approved original photos, veil, petals and arrow controls are restored', () => {
+  assert.deepEqual([...hero.matchAll(/image: '(\/images\/hero-\d.jpg)'/g)].map((m) => m[1]),
+    ['/images/hero-1.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg'])
+  for (const file of ['hero-1.jpg', 'hero-2.jpg', 'hero-3.jpg']) {
+    assert.ok(existsSync(`public/images/${file}`), file)
   }
-  assert.doesNotMatch(hero, /bg-(?:black|derma-\d+)\/\d+/)
-  assert.match(sliderCss, /\.flyer-canvas \{[^}]*background: var\(--color-derma-600\)/)
-  assert.match(sliderCss, /\.flyer \{ background: var\(--color-derma-800\); \}/)
+  assert.doesNotMatch(hero, /FlyerSlideArt|flyer:/)
+  for (const original of ['object-[center_28%]', 'bg-[#240933]/48', 'hero-petal',
+    'Previous slide', 'Next slide', 'Hero slide pagination', 'AnimatedText']) {
+    assert.ok(hero.includes(original), original)
+  }
+  assert.match(hero, /onClick=\{prevSlide\}/)
+  assert.match(hero, /onClick=\{nextSlide\}/)
+  assert.match(hero, /getSwipeStep\(touch.clientX - start.x, touch.clientY - start.y\)/)
+  assert.match(hero, /setIsPaused\(preference.matches\)/)
+  const css = readFileSync('app/globals.css', 'utf8')
+  for (const name of ['hero-petal', 'hero-char-in', 'hero-draw', 'hero-tick-pulse']) {
+    assert.ok(css.includes(`@keyframes ${name}`), name)
+  }
+})
+
+test('seasonal slides retain their main stage and copy layout, separate from restored photos', () => {
+  assert.match(hero, /active.festive \? \(/)
+  assert.match(hero, /className="hero-stage relative"/)
+  assert.match(hero, /-bottom-\[73px\]/)
+  assert.match(hero, /year=\{newYearEdition.targetYear\}/)
+  assert.match(hero, /max-md:top-6/)
+  assert.match(hero, /seasonalSlide === 'new-year' \? buildNewYearSlide\(newYearEdition.targetYear\)/)
 })
 
 test('the words of every slide are kept letter for letter', () => {

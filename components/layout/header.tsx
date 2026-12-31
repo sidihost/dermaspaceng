@@ -377,25 +377,6 @@ export default function Header() {
                   its natural width. The bell stays compact (w-9 h-9)
                   and the avatar pill keeps its iOS-style padding. */}
               <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-                {isDashboard && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowProfileDropdown(false)
-                      setIsMobileMenuOpen(true)
-                    }}
-                    className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#7B2D8E]/5 md:hidden"
-                    aria-label="Open menu"
-                    aria-expanded={isMobileMenuOpen}
-                    aria-controls="header-mobile-menu"
-                  >
-                    <div className="flex flex-col gap-1" aria-hidden="true">
-                      <span className="w-4 h-0.5 rounded-full bg-[#7B2D8E]" />
-                      <span className="w-3 h-0.5 rounded-full bg-[#7B2D8E]" />
-                      <span className="w-4 h-0.5 rounded-full bg-[#7B2D8E]" />
-                    </div>
-                  </button>
-                )}
                 <NotificationBell />
               <div className="relative" ref={mobileProfileDropdownRef}>
                 <button
@@ -432,6 +413,25 @@ export default function Header() {
                     
                     {/* Menu Items */}
                     <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowProfileDropdown(false)
+                          setShowSearch(true)
+                        }}
+                        className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
+                      >
+                        <Search className="w-4 h-4 text-[#7B2D8E]" />
+                        Search
+                      </button>
+                      <Link
+                        href="/services"
+                        onClick={() => setShowProfileDropdown(false)}
+                        className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7B2D8E]/5 hover:text-[#7B2D8E] transition-colors"
+                      >
+                        <Flower2 className="w-4 h-4 text-[#7B2D8E]" />
+                        Services
+                      </Link>
                       <Link
                         href={user.needsProfileCompletion ? '/complete-profile' : '/dashboard'}
                         onClick={() => setShowProfileDropdown(false)}
