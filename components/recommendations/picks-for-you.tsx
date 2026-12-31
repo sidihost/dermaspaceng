@@ -25,7 +25,7 @@ export function PicksForYou({ preferences, className = '' }: { preferences: Part
   return (
     <TreatmentShowcase
       headingId="picks-for-you"
-      heading="Recommended for you"
+      heading={<>Recommended <span className="text-derma-600">for you</span></>}
       className={className}
       intro={
         <>
