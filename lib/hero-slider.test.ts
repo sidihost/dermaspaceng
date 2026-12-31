@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   buildFirework,
@@ -32,10 +32,25 @@ test('the hero stays flat and has no slider arrows, while tabs and pause remain'
   assert.match(hero, /prefers-reduced-motion: reduce/)
 })
 
-test('each slide has its own original photo as the backdrop, under one light plum tint', () => {
-  assert.equal(hero.match(/absolute inset-0 bg-derma-800\/40/g)?.length, 1)
-  const files = [...hero.matchAll(/image: '([^']+)'/g)].map((m) => m[1])
-  assert.deepEqual(files, ['/images/hero-1.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg'])
+const flyerArt = readFileSync('components/home/flyer-slide-art.tsx', 'utf8')
+const css = readFileSync('app/globals.css', 'utf8')
+const sliderCss = css.slice(css.indexOf('/* Homepage slider.'), css.indexOf('/* Hero headline:'))
+
+test('each photo slide is its own flyer, with people and a still life that exist', () => {
+  assert.deepEqual([...hero.matchAll(/flyer: '([^']+)'/g)].map((m) => m[1]), ['skin', 'body', 'therapy'])
+  const files = [...flyerArt.matchAll(/src: '([^']+)'/g)].map((m) => m[1])
+  assert.equal(new Set(files).size, 6)
+  for (const file of files) assert.ok(existsSync(`public${file}`), file)
+})
+
+test('the flyers stay flat, in brand colours, with nothing laid over the people', () => {
+  assert.ok(sliderCss.length > 0)
+  for (const code of [flyerArt, sliderCss]) {
+    assert.doesNotMatch(code, /shadow-|box-shadow|drop-shadow|gradient\(|Gradient|mask-image|filter:|blend|Sparkle|\bZap\b|blur/)
+  }
+  assert.doesNotMatch(hero, /bg-(?:black|derma-\d+)\/\d+/)
+  assert.match(sliderCss, /\.flyer-canvas \{[^}]*background: var\(--color-derma-600\)/)
+  assert.match(sliderCss, /\.flyer \{ background: var\(--color-derma-800\); \}/)
 })
 
 test('the words of every slide are kept letter for letter', () => {

@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, useMemo, type CSSProperties } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import useSWR from 'swr'
 import { ArrowRight, Clock, MapPin, Pause, Play, Snowflake, Star } from 'lucide-react'
+import { FlyerSlideArt, type FlyerName } from './flyer-slide-art'
 import { ChristmasHeroIllustration } from './christmas-hero-illustration'
 import { NewYearHeroIllustration } from './new-year-hero-illustration'
 import { getHeroSeasonalSlide, getNewYearEdition } from '@/lib/celebrations'
@@ -21,8 +22,8 @@ const festiveFetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((r) => r.json())
 
 interface HeroSlide {
-  /** The slide's own photo, shown whole. Seasonal slides draw a scene instead. */
-  image?: string
+  /** The slide's own flyer artwork. Seasonal slides draw a scene instead. */
+  flyer?: FlyerName
   eyebrow: string
   title: string
   highlight: string
@@ -32,8 +33,6 @@ interface HeroSlide {
   festive?: boolean
   /** Which seasonal artwork a festive slide shows (defaults to Christmas) */
   theme?: 'christmas' | 'new-year'
-  /** The photo's own wall colour beside and below it, and which part stays in view */
-  backdrop?: Record<'--wall-side' | '--wall-below' | '--focus', string>
 }
 
 const CHRISTMAS_SLIDE: HeroSlide = {
@@ -64,8 +63,7 @@ function buildNewYearSlide(targetYear: number): HeroSlide {
 
 const BASE_SLIDES: HeroSlide[] = [
   {
-    image: '/images/hero-1.jpg',
-    backdrop: { '--wall-side': '#a37d5c', '--wall-below': '#7d4c33', '--focus': '50% 8%' },
+    flyer: 'skin',
     eyebrow: 'Skin Care',
     title: 'Skin that feels',
     highlight: 'like yours',
@@ -75,8 +73,7 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-2.jpg',
-    backdrop: { '--wall-side': '#8f6a50', '--wall-below': '#6f4c3a', '--focus': '50% 42%' },
+    flyer: 'body',
     eyebrow: 'Body & Spa',
     title: 'An afternoon',
     highlight: 'off your shoulders',
@@ -86,8 +83,7 @@ const BASE_SLIDES: HeroSlide[] = [
     secondaryHref: '/services',
   },
   {
-    image: '/images/hero-3.jpg',
-    backdrop: { '--wall-side': '#7c5641', '--wall-below': '#6a4836', '--focus': '50% 48%' },
+    flyer: 'therapy',
     eyebrow: 'Therapy',
     title: 'A therapist who',
     highlight: 'knows your skin',
@@ -148,7 +144,7 @@ export default function Hero() {
   const [isKeyboardInside, setIsKeyboardInside] = useState(false)
   const [isInView, setIsInView] = useState(true)
   const [isDocHidden, setIsDocHidden] = useState(false)
-  // The first photos load with the page, the rest once it has settled.
+  // The first flyer loads with the page, the rest once it has settled.
   const [isSettled, setIsSettled] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
@@ -238,7 +234,7 @@ export default function Hero() {
   }
 
   const active = slides[safeSlideIndex]
-  const photoSlides = slides.filter((s) => !s.festive)
+  const flyerSlides = slides.filter((s) => !s.festive)
 
   return (
     <section
@@ -276,37 +272,24 @@ export default function Hero() {
       className="relative flex flex-col overflow-hidden bg-derma-600 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
       <div className="hero-stage relative">
-        {/* The photo is the backdrop. Its own wall colour carries on behind the
-            words, and one light plum tint covers both. */}
-        <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-          {photoSlides.map((slide) => {
+        {/* Each photo slide is a flyer: people in full colour on the brand plum.
+            On phones the art sits above the words, from tablets up beside them. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          {flyerSlides.map((slide) => {
             const isActive = slide === active
-            if (!slide.image || (!isActive && slide !== photoSlides[0] && !isSettled)) return null
+            if (!slide.flyer || (!isActive && slide !== flyerSlides[0] && !isSettled)) return null
             return (
-              <div
-                key={slide.image}
-                className={`hero-backdrop absolute inset-0 ${isActive ? '' : 'opacity-0'}`}
-                style={slide.backdrop as CSSProperties}
-              >
-                <div className="hero-photo absolute">
-                  <Image
-                    src={slide.image}
-                    alt=""
-                    fill
-                    quality={90}
-                    sizes="(min-width: 768px) 64vw, 100vw"
-                    referrerPolicy="no-referrer"
-                    priority={slide === photoSlides[0]}
-                    className={isActive ? 'hero-photo-drift' : undefined}
-                  />
-                </div>
-              </div>
+              <FlyerSlideArt
+                key={slide.flyer}
+                name={slide.flyer}
+                active={isActive}
+                priority={slide === flyerSlides[0]}
+              />
             )
           })}
-          <div className="absolute inset-0 bg-derma-800/40" />
         </div>
 
-          {/* Seasonal scene: covers the photo, stays behind the words */}
+          {/* Seasonal scene: covers the flyer, stays behind the words */}
           {slides.map((slide, index) =>
             slide.festive ? (
               <div
