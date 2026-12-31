@@ -273,7 +273,7 @@ export default function Hero() {
         if (step === 1) nextSlide()
         else if (step === -1) prevSlide()
       }}
-      className="relative flex flex-col overflow-hidden bg-[#7A5484] supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
+      className="relative flex flex-col overflow-hidden bg-derma-600 supports-[overflow:clip]:overflow-clip touch-pan-y touch-pinch-zoom"
     >
       <div className="hero-stage relative">
         {/* The photo is the backdrop. Its own wall colour carries on behind the
@@ -392,7 +392,7 @@ export default function Hero() {
               <Link
                 href={active.secondaryHref}
                 className={`inline-flex min-h-12 items-center rounded-full border border-white/60 px-5 text-sm font-semibold text-white outline-offset-2 transition-colors duration-300 hover:border-white focus-visible:outline-2 focus-visible:outline-white max-[389px]:px-2.5 md:max-lg:px-3.5 ${
-                  active.festive ? 'bg-[#7A5484] hover:bg-[#6B4775]' : 'hover:bg-white/10'
+                  active.festive ? 'bg-derma-900 hover:bg-derma-950' : 'hover:bg-white/10'
                 }`}
               >
                 {active.secondaryLabel}

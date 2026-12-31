@@ -33,11 +33,6 @@ test('the hero stays flat and has no slider arrows, while tabs and pause remain'
 })
 
 test('each slide has its own original photo as the backdrop, under one light plum tint', () => {
-  assert.doesNotMatch(hero, /overflow-hidden bg-derma-/)
-  for (const file of ['new-year', 'christmas']) {
-    const art = readFileSync(`components/home/${file}-hero-illustration.tsx`, 'utf8')
-    assert.doesNotMatch(art, /bg-\[#40144D\]/, `${file} keeps its light dusk sky`)
-  }
   assert.equal(hero.match(/absolute inset-0 bg-derma-800\/40/g)?.length, 1)
   const files = [...hero.matchAll(/image: '([^']+)'/g)].map((m) => m[1])
   assert.deepEqual(files, ['/images/hero-1.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg'])
@@ -87,6 +82,17 @@ test('a light string starts and ends near its two points and sags between them',
   const string = hangLights({ x: 0, y: 0 }, { x: 100, y: 0 }, 40, 11)
   assert.equal(string.lights.length, 11)
   assert.ok(string.lights[5].y > 15)
+})
+
+test('the seasonal scenes and the slider use the brand plum, never the washed-out lilac', () => {
+  assert.match(hero, /overflow-hidden bg-derma-600/)
+  const washedOut = /#(?:7A5484|8B6496|9F78AA|5A3A64|6B4775|B794C1)/i
+  assert.doesNotMatch(hero, washedOut)
+  for (const file of ['new-year', 'christmas']) {
+    const art = readFileSync(`components/home/${file}-hero-illustration.tsx`, 'utf8')
+    assert.match(art, /bg-\[#40144D\]/, `${file} keeps its deep plum night`)
+    assert.doesNotMatch(art, washedOut)
+  }
 })
 
 test('seasonal hero artwork stays flat', () => {
