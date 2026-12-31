@@ -54,9 +54,10 @@ test('picks use the live price, and show nothing without a match', () => {
   assert.equal(render([]), '')
 })
 
-test('treatment showcase is black, with white cards', () => {
+test('treatment showcase is white, with dark text and white cards', () => {
   const html = render()
-  assert.match(html, /<section [^>]*class="[^"]*\bbg-black\b/)
+  assert.match(html, /<section [^>]*class="[^"]*\bbg-white\b[^"]*\btext-gray-900\b/)
+  assert.match(html, /text-derma-700[^>]*>\s*Change my answers/)
   assert.match(html, /bottom-2 [^"]*\bbg-white\b[^"]*\btext-gray-900\b/)
   assert.doesNotMatch(html, /bottom-2 [^"]*\bbg-derma-900\b/)
 })

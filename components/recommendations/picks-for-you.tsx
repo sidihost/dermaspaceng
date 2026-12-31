@@ -32,7 +32,7 @@ export function PicksForYou({ preferences, className = '' }: { preferences: Part
           Chosen for {describeAnswers(answers)}.{' '}
           <Link
             href="/dashboard/preferences"
-            className="-my-3 inline-block whitespace-nowrap py-3 font-semibold text-white underline decoration-derma-300 underline-offset-4 hover:decoration-white"
+            className="-my-3 inline-block whitespace-nowrap py-3 font-semibold text-derma-700 underline decoration-derma-300 underline-offset-4 hover:decoration-derma-700"
           >
             Change my answers
           </Link>
