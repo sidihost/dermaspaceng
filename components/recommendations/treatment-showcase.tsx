@@ -46,8 +46,8 @@ export function TreatmentShowcase({
   if (items.length === 0) return null
 
   return (
-    <section aria-labelledby={headingId} className={`relative overflow-hidden bg-derma-900 py-9 text-white lg:py-14 ${className}`}>
-      <BrandButterfly className="pointer-events-none absolute -right-8 -top-8 size-36 text-derma-800 lg:-right-10 lg:-top-16 lg:size-72" />
+    <section aria-labelledby={headingId} className={`relative overflow-hidden bg-black py-9 text-white lg:py-14 ${className}`}>
+      <BrandButterfly className="pointer-events-none absolute -right-8 -top-8 size-36 text-derma-900 lg:-right-10 lg:-top-16 lg:size-72" />
       <div className="relative mx-auto max-w-7xl px-4 lg:px-8">
         {children}
         <div className="lg:flex lg:items-end lg:justify-between lg:gap-10">

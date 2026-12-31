@@ -12,7 +12,6 @@ import { SecurityReminder } from '@/components/dashboard/security-reminder'
 // null otherwise — the dashboard's "Standard / Upgrade" stat tile
 // already covers that case. Source of truth is /api/auth/me.
 import { TellUsCard } from '@/components/recommendations/tell-us-card'
-import { DashboardPicks } from '@/components/dashboard/for-you'
 import { answeredCount, toCustomerPreferences, type CustomerPreferences } from '@/lib/customer-preferences'
 import { MembershipCard, type MembershipBlock } from '@/components/dashboard/membership-card'
 
@@ -690,9 +689,8 @@ export default function DashboardPage() {
   {/* Security Reminder */}
   <SecurityReminder />
 
-  {/* Keep the saved answers and the recommendations they produce. */}
+  {/* Asks for skin answers. The treatments they pick show on the homepage and Services. */}
   {savedAnswers && answeredCount(savedAnswers) === 0 && <TellUsCard />}
-  {savedAnswers && <DashboardPicks preferences={savedAnswers} />}
 
   {/* Compact Seasonal & Birthday Cards — proportional to dashboard stat tiles. */}
 
