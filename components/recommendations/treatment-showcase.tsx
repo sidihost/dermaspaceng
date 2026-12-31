@@ -33,7 +33,7 @@ interface TreatmentShowcaseProps {
   children?: ReactNode
 }
 
-const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white'
+const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-derma-600'
 
 /**
  * One row of tall treatment photos. On a wide screen the first is open and the
@@ -46,8 +46,8 @@ export function TreatmentShowcase({
   if (items.length === 0) return null
 
   return (
-    <section aria-labelledby={headingId} className={`relative overflow-hidden bg-black py-9 text-white lg:py-14 ${className}`}>
-      <BrandButterfly className="pointer-events-none absolute -right-8 -top-8 size-36 text-derma-900 lg:-right-10 lg:-top-16 lg:size-72" />
+    <section aria-labelledby={headingId} className={`relative overflow-hidden bg-white py-9 text-gray-900 lg:py-14 ${className}`}>
+      <BrandButterfly className="pointer-events-none absolute -right-8 top-3 size-36 text-derma-50 lg:-right-10 lg:top-4 lg:size-72" />
       <div className="relative mx-auto max-w-7xl px-4 lg:px-8">
         {children}
         <div className="lg:flex lg:items-end lg:justify-between lg:gap-10">
@@ -55,7 +55,7 @@ export function TreatmentShowcase({
             <h2 id={headingId} className="font-serif text-[1.9rem] font-medium leading-tight tracking-[-0.01em] lg:text-[2.75rem]">
               {heading}
             </h2>
-            <div className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-derma-200">{intro}</div>
+            <div className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-gray-600">{intro}</div>
           </div>
           <ActionLink action={action} className="hidden lg:inline-flex" />
         </div>
@@ -74,7 +74,7 @@ export function TreatmentShowcase({
                 onFocus={() => setOpen(i)}
                 className={`h-[310px] w-[72vw] max-w-[290px] flex-shrink-0 snap-start transition-[flex-grow] duration-500 ease-[cubic-bezier(0.3,0.8,0.2,1)] motion-reduce:transition-none lg:h-full lg:w-0 lg:min-w-0 lg:max-w-none lg:flex-shrink lg:basis-0 ${isOpen ? 'lg:grow-[2.2] xl:grow-[2.7]' : 'lg:grow'} ${i === 5 ? 'lg:max-xl:hidden' : ''}`}
               >
-                <Link href={item.href} className={`relative block h-full overflow-hidden rounded-[4.5rem_1.5rem_1.5rem_1.5rem] bg-derma-800 ${FOCUS}`}>
+                <Link href={item.href} className={`relative block h-full overflow-hidden rounded-[4.5rem_1.5rem_1.5rem_1.5rem] bg-derma-100 ${FOCUS}`}>
                   <Image
                     src={item.image}
                     alt=""
@@ -117,7 +117,7 @@ function ActionLink({ action, className }: { action: TreatmentShowcaseProps['act
   return (
     <Link
       href={action.href}
-      className={`min-h-11 flex-shrink-0 items-center gap-2 text-[15px] font-semibold text-white underline decoration-derma-300 underline-offset-[6px] hover:decoration-white ${FOCUS} ${className}`}
+      className={`min-h-11 flex-shrink-0 items-center gap-2 text-[15px] font-semibold text-derma-700 underline decoration-derma-300 underline-offset-[6px] hover:decoration-derma-700 ${FOCUS} ${className}`}
     >
       {action.label}
       <ArrowRight className="size-4" aria-hidden="true" />
