@@ -16,6 +16,7 @@ interface EmailOptions {
   to: string
   subject: string
   html: string
+  text?: string
   sender?: EmailSenderCategory
   /** Inline images referenced from the HTML as cid:… */
   attachments?: EmailAttachment[]
@@ -391,7 +392,7 @@ export async function sendNewsletterCampaign(
 }
 
 // Send email via configured provider (Zepto Mail by default, with optional Resend or Auto failover)
-async function sendEmail({ to, subject, html, sender = 'general', attachments }: EmailOptions): Promise<boolean> {
+async function sendEmail({ to, subject, html, text, sender = 'general', attachments }: EmailOptions): Promise<boolean> {
   const safeSubject = String(subject ?? '')
     .replace(/[\r\n\0\u2028\u2029]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -403,6 +404,7 @@ async function sendEmail({ to, subject, html, sender = 'general', attachments }:
     to,
     subject: safeSubject,
     html,
+    ...(text !== undefined ? { text } : {}),
     ...(attachments?.length ? { attachments } : {}),
   })
 }
@@ -2578,10 +2580,8 @@ export async function sendTicketConfirmation(data: {
   })
 }
 
-// Birthday wish — warm, personal, and gives the customer something to act on
-// (a small reason to come back to the spa) without feeling like a hard sell.
-// The cron job in /api/cron/birthday-wishes calls this once per customer per
-// birthday and is idempotent via users.last_birthday_email_sent_at.
+// The shared birthday send path keeps its existing arguments for callers.
+// Recaps remain in the app, but are no longer linked or minted by this email.
 export async function sendBirthdayEmail(data: {
   email: string
   firstName: string
@@ -2589,97 +2589,51 @@ export async function sendBirthdayEmail(data: {
   dob?: string | null
   token?: string
   includeRecapLink?: boolean
-  /** An admin is sending it after the day itself. */
   belated?: boolean
 }): Promise<boolean> {
-  const name = data.firstName?.trim() || 'there'
-  const safeName = escapeHtml(name)
-  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
-  const includeRecapLink = data.includeRecapLink !== false
-  let resolvedToken = data.token
-  if (includeRecapLink && !resolvedToken && data.userId && data.dob) {
-    try {
-      const { mintCelebrationToken } = await import('@/lib/celebration-tokens')
-      resolvedToken = mintCelebrationToken({
-        userId: data.userId,
-        occasion: 'birthday',
-        dobIso: data.dob,
-      })
-    } catch {
-      resolvedToken = undefined
-    }
-  }
-  const recapUrl = resolvedToken
-    ? `${PUBLIC_ORIGIN}/birthday?token=${encodeURIComponent(resolvedToken)}`
-    : `${PUBLIC_ORIGIN}/birthday`
+  return sendEmail({ to: data.email, ...renderBirthdayEmail(data) })
+}
 
-  let flyerTop = `${PUBLIC_ORIGIN}/api/email/birthday-flyer`
+/** Pure preview: no delivery, database reads, or celebration-token minting. */
+export function renderBirthdayEmail(data: {
+  firstName: string
+  belated?: boolean
+}): { subject: string; html: string; text: string } {
+  const name = data.firstName?.trim() || 'there'
+  const bookingUrl = `${PUBLIC_ORIGIN}/booking`
+  const greeting = data.belated ? 'Happy belated birthday' : 'Happy birthday'
+  let flyerTop = `${PUBLIC_ORIGIN}/api/email/birthday-flyer${data.belated ? '?belated=1' : ''}`
   try {
-    flyerTop = birthdayFlyerUrl(PUBLIC_ORIGIN, name)
+    flyerTop = birthdayFlyerUrl(PUBLIC_ORIGIN, name, data.belated)
   } catch {
-    // No signing secret configured: the plain "Happy birthday." flyer still goes out.
+    // Missing signing secret: retain the correct on-time or belated plain flyer.
   }
   const flyerImage = 'display:block;width:100%;max-width:576px;height:auto;border:0;color:#ffffff;font-size:20px;font-weight:700;line-height:1.5;'
+  const wish = `${greeting}${name === 'there' ? '.' : `, ${name}.`}`
+  const invitation = 'Glow first. Cake later. Book your birthday spa visit.'
 
-  // Two images on one purple cell, so they join as a single flyer.
+  // Two edge-to-edge images, one booking target; no repeated copy or buttons.
+  // Styled alt text supplies a short greeting and action when images are blocked.
   const content = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 576px; margin: 0 0 28px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:576px;margin:0;">
       <tr>
-        <td bgcolor="${BRAND_COLOR}" style="background-color: ${BRAND_COLOR}; font-size: 0; line-height: 0;">
-          <img src="${escapeHtml(flyerTop)}" alt="Happy birthday${name === 'there' ? '.' : `, ${safeName}.`}" width="576" height="270" style="${flyerImage}" />
-          <img src="${PUBLIC_ORIGIN}/images/email/birthday-flyer-base.jpg" alt="Today, glow first. Cake later. Book your birthday spa visit at dermaspaceng.com." width="576" height="650" style="${flyerImage}" />
+        <td bgcolor="${BRAND_COLOR}" style="background-color:${BRAND_COLOR};font-size:0;line-height:0;">
+          <a href="${bookingUrl}" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:#ffffff;">
+            <img src="${escapeHtml(flyerTop)}" alt="${escapeHtml(wish)}" width="576" height="270" style="${flyerImage}" />
+            <img src="${PUBLIC_ORIGIN}/images/email/birthday-flyer-base.jpg" alt="${escapeHtml(invitation)} dermaspaceng.com/booking" width="576" height="650" style="${flyerImage}" />
+          </a>
         </td>
       </tr>
     </table>
-
-    <h1 style="margin: 0 0 16px; font-size: 28px; font-weight: 700; color: #1c1e21; line-height: 1.2;">${data.belated ? 'Happy belated birthday' : 'Happy Birthday'}, ${safeName}!</h1>
-    <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      ${
-        data.belated
-          ? 'We hope your day was a beautiful one. We couldn&rsquo;t let it go by without saying something.'
-          : 'Today is <strong>your</strong> day &mdash; and we couldn&rsquo;t let it go by without saying something.'
-      }
-      Thank you for trusting us with your skin, your wellness, and the little
-      moments of self-care that keep you glowing all year round.
-    </p>
-
-    <p style="margin: 0 0 24px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-      May this new year bring you softer skin, brighter mornings, quieter evenings,
-      and every tiny thing you&rsquo;ve been wishing for. You deserve it.
-    </p>
-
-    <!-- Soft gift-card-style block. Not a hard promo — a warm invitation. -->
-    <div style="border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px 24px; margin: 0 0 24px;">
-      <p style="margin: 0 0 8px; font-size: 13px; font-weight: 600; color: ${BRAND_COLOR}; letter-spacing: 0.5px; text-transform: uppercase;">
-        Your birthday treat
-      </p>
-      <p style="margin: 0 0 16px; font-size: 16px; color: #1c1e21; line-height: 1.6;">
-        ${
-          includeRecapLink
-            ? 'Come celebrate with us this month. Book any treatment and our team will have a little surprise waiting for you &mdash; or revisit your Glow Year recap anytime.'
-            : 'Come celebrate with us this month. Book any treatment and our team will have a little surprise waiting for you.'
-        }
-      </p>
-      ${renderEmailButton(bookingUrl, 'Book your birthday visit', PUBLIC_ORIGIN, { margin: includeRecapLink ? '0 0 12px' : '0' })}
-      ${includeRecapLink ? renderEmailButton(recapUrl, 'View your Glow Year', PUBLIC_ORIGIN, { secondary: true, margin: '0' }) : ''}
-    </div>
-
-    <p style="margin: 0; font-size: 15px; color: #1c1e21; line-height: 1.6;">
-      Wishing you the best year yet,<br>
-      The Dermaspace family
-    </p>
   `
-
-  return sendEmail({
-    to: data.email,
-    subject: `${data.belated ? 'Happy belated birthday' : 'Happy Birthday'}, ${name}! A little something from Dermaspace`,
+  return {
+    subject: `${greeting}, ${name}! From Dermaspace`,
     html: getEmailTemplate(content, {
       banner: null,
-      preheader: includeRecapLink
-        ? `Happy Birthday, ${name}! Your Glow Year recap and birthday treat await at Dermaspace.`
-        : 'Your birthday treat is waiting for you at Dermaspace.',
+      preheader: `${wish} A birthday wish from Dermaspace.`,
     }),
-  })
+    text: `${wish}\n\n${invitation}\n${bookingUrl}\n\nWith love, the Dermaspace family.\nVictoria Island | Ikoyi\n0901 313 4945 / 0906 183 6625\ninfo@dermaspaceng.com`,
+  }
 }
 
 export async function sendChristmasEmail(data: {

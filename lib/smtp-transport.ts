@@ -7,6 +7,7 @@ export interface SmtpTransportLike {
     to: string
     subject: string
     html: string
+    text?: string
     attachments?: Array<{ filename: string; content: Buffer; contentType: string; cid?: string; contentDisposition?: 'inline' | 'attachment' }>
   }) => Promise<unknown>
   close?: () => void
@@ -46,6 +47,7 @@ export async function sendMailWithRetry(opts: {
   to: string
   subject: string
   html: string
+  text?: string
   attachments?: EmailAttachment[]
   maxAttempts?: number
   retryDelayMs?: number
@@ -68,6 +70,7 @@ export async function sendMailWithRetry(opts: {
         to: opts.to,
         subject: opts.subject,
         html: opts.html,
+        ...(opts.text !== undefined ? { text: opts.text } : {}),
         // Inline (cid) images go out as multipart/related parts.
         ...(opts.attachments?.length
           ? {

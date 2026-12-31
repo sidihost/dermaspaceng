@@ -13,6 +13,8 @@ export const runtime = 'nodejs'
 /** Top half of the birthday email flyer. See lib/birthday-flyer.ts. */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
+  const belated = params.get('belated') === '1'
+  const greeting = belated ? 'Happy belated birthday' : 'Happy birthday'
   const name = verifiedBirthdayFlyerName(params.get('name'), params.get('sig'))
   const [font, playfair, logo] = await Promise.all([
     readFile(join(process.cwd(), 'assets/fonts/LexendDeca-ExtraBold.ttf')),
@@ -50,7 +52,7 @@ export async function GET(request: Request) {
             alignItems: 'center', justifyContent: 'center', letterSpacing: '-0.03em', lineHeight: 1,
           }}
         >
-          <div style={{ display: 'flex', fontFamily: 'Playfair Display', fontStyle: 'italic', fontWeight: 800, fontSize: 112, whiteSpace: 'nowrap' }}>{name ? 'Happy birthday,' : 'Happy birthday.'}</div>
+          <div style={{ display: 'flex', fontFamily: 'Playfair Display', fontStyle: 'italic', fontWeight: 800, fontSize: belated ? 86 : 112, whiteSpace: 'nowrap' }}>{`${greeting}${name ? ',' : '.'}`}</div>
           {name && (
             <div style={{ display: 'flex', marginTop: nameGap, fontSize: nameSize, letterSpacing: '-0.05em', lineHeight: 1.02, whiteSpace: 'nowrap' }}>{`${name}.`}</div>
           )}

@@ -27,10 +27,11 @@ function sign(name: string): string {
 }
 
 /** Signed, so nobody can print their own words on a Dermaspace flyer. */
-export function birthdayFlyerUrl(origin: string, rawName: string): string {
+export function birthdayFlyerUrl(origin: string, rawName: string, belated = false): string {
   const name = birthdayFlyerName(rawName)
-  if (!name) return `${origin}/api/email/birthday-flyer`
-  return `${origin}/api/email/birthday-flyer?name=${encodeURIComponent(name)}&sig=${sign(name)}`
+  const base = `${origin}/api/email/birthday-flyer`
+  if (!name) return `${base}${belated ? '?belated=1' : ''}`
+  return `${base}?name=${encodeURIComponent(name)}&sig=${sign(name)}${belated ? '&belated=1' : ''}`
 }
 
 /** The name to print for a request, or null for the plain "Happy birthday." flyer. */
