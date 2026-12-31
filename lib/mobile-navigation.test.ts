@@ -53,10 +53,14 @@ test('bar, reserved padding and loader use the same policy', () => {
   }
 })
 
-test('dashboard header reuses the mobile menu and preserves search and the lost account-sheet destination', () => {
+test('signed-in phone header has no menu icon and puts Search and Services in the account dropdown', () => {
   const source = readFileSync('components/layout/header.tsx', 'utf8')
   assert.match(source, /isDashboardRoute\(usePathname\(\)\)/)
-  assert.match(source, /isDashboard && \([\s\S]*?aria-label="Open menu"/)
+  const signedInHeader = source.slice(source.indexOf('{/* Mobile Minimal Header'), source.indexOf('{/* Full Header'))
+  assert.doesNotMatch(signedInHeader, /aria-label="Open menu"/)
+  assert.match(signedInHeader, /setShowProfileDropdown\(false\)[\s\S]*?setShowSearch\(true\)/)
+  assert.match(signedInHeader, /href="\/services"/)
+  assert.match(source, /Mobile Menu Button[\s\S]*?aria-label="Open menu"/)
   assert.match(source, /<SearchSheet open=\{showSearch\} onClose=\{\(\) => setShowSearch\(false\)\} signedIn=\{Boolean\(user\)\}/)
   for (const href of ['/gift-cards', '/blog', '/feature-requests', '/services', '/booking', '/dashboard/wallet', '/dashboard/settings']) {
     assert.ok(source.includes(`'${href}'`) || source.includes(`"${href}"`), href)
