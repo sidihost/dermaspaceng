@@ -209,9 +209,8 @@ export async function POST(request: NextRequest) {
           paymentReference: walletRef,
         })
         if (!paid) {
-          // Only a known no-debit result may release the booking. On a
-          // transport error the statement may have committed: never cancel
-          // a possibly paid booking or overwrite its payment reference.
+          // Release only a still-pending, unpaid booking. Another payment
+          // or an admin action may have won a race with this request.
           await cancelBooking({
             bookingId: pending.bookingId,
             reason: 'Wallet payment could not be made',
@@ -224,6 +223,14 @@ export async function POST(request: NextRequest) {
         }
       } catch (err) {
         console.error('[bookings.initiate] wallet payment outcome unknown', err)
+        // The HTTP response may be lost after commit. This conditional
+        // cleanup waits for an in-flight payment and rechecks its state:
+        // it can release an unpaid hold, but never cancel a paid booking.
+        await cancelBooking({
+          bookingId: pending.bookingId,
+          reason: 'Wallet payment could not be verified',
+          onlyIfUnpaid: true,
+        }).catch(() => {})
         return NextResponse.json(
           { error: 'Could not verify wallet payment. Check your bookings before trying again.' },
           { status: 503 },

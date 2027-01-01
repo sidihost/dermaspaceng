@@ -16,6 +16,7 @@ test('wallet payment and completion are atomic under simultaneous requests', { s
   const pool = new Pool({ connectionString: databaseUrl, max: 24, options: `-c search_path=${schema},public -c statement_timeout=10000` })
   await pool.query(`CREATE SCHEMA ${schema}`)
   let losePaymentResponse = false
+  let failPaymentBeforeStatement = false
   let gate: { pattern: RegExp; count: number; release: () => void; promise: Promise<void> } | null = null
   function barrier(pattern: RegExp, count: number) {
     let release!: () => void
@@ -27,6 +28,9 @@ test('wallet payment and completion are atomic under simultaneous requests', { s
     // Neon HTTP calls each run in their own transaction. A standalone BEGIN
     // cannot pin a connection: represent those ineffective calls as no-ops.
     if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*$/.test(text)) return []
+    if (failPaymentBeforeStatement && /WITH payable AS MATERIALIZED/.test(text)) {
+      throw new Error('injected connection loss before statement')
+    }
     const result = await pool.query(text, values)
     if (losePaymentResponse && /WITH payable AS MATERIALIZED/.test(text)) {
       throw new Error('injected connection loss after commit')
@@ -225,6 +229,17 @@ test('wallet payment and completion are atomic under simultaneous requests', { s
         assert.equal((await state()).paid, 1)
         assert.equal((await pool.query("SELECT status FROM bookings WHERE id='b1'")).rows[0].status, 'confirmed')
       } finally { losePaymentResponse = false }
+    })
+    await t.test('an error before payment releases the unpaid hold without a debit', async () => {
+      await reset()
+      failPaymentBeforeStatement = true
+      try {
+        assert.equal((await post()).status, 503)
+        assert.equal((await state()).balance, '100.00')
+        assert.equal((await state()).ledger, 0)
+        assert.equal((await state()).paid, 0)
+        assert.equal((await pool.query("SELECT status FROM bookings WHERE id='b1'")).rows[0].status, 'cancelled')
+      } finally { failPaymentBeforeStatement = false }
     })
     await t.test('unpaid completion does not inflate lifetime spend', async () => {
       await reset()

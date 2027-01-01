@@ -48,10 +48,12 @@ test('a known unpaid wallet result releases the pending booking', async () => {
   assert.equal(h.confirmed.length + h.references.length, 0)
 })
 
-test('an ambiguous payment error never cancels a possibly paid booking', async () => {
+test('an ambiguous payment error only attempts cleanup guarded against a paid booking', async () => {
   const h = harness(new Error('response lost after commit'))
   assert.equal((await h.post()).status, 503)
-  assert.equal(h.cancelled.length + h.confirmed.length + h.references.length, 0)
+  assert.equal(h.cancelled.length, 1)
+  assert.equal((h.cancelled[0] as { onlyIfUnpaid: boolean }).onlyIfUnpaid, true)
+  assert.equal(h.confirmed.length + h.references.length, 0)
 })
 
 test('a fully discounted booking still uses the free confirmation path without a debit', async () => {
