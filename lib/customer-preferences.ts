@@ -28,13 +28,14 @@ export const CONCERNS = [
   { value: 'Uneven Texture', hint: 'Bumps and rough areas' },
 ] as const satisfies readonly PreferenceOption[]
 
+/** Drawn for this page in one style, so the six choices read as a set. */
 export const TREATMENTS = [
-  { value: 'Facials', image: '/images/services/facial-care.jpg', position: '60% 50%' },
-  { value: 'Body Treatments', image: '/images/hammam-body-scrub.jpg', position: '60% 35%' },
-  { value: 'Massages', image: '/images/deep-massage-spa.jpg', position: '55% 50%' },
-  { value: 'Manicure & Pedicure', image: '/images/dermaspace-nail-care-hd.jpg', position: '70% 45%' },
-  { value: 'Waxing', image: '/images/services/waxing-pot.jpg', position: '60% 50%' },
-  { value: 'Laser', image: '/images/laser/areas/leg.webp', position: '50% 55%' },
+  { value: 'Facials', image: '/images/treatments-illustrated/facials.webp' },
+  { value: 'Body Treatments', image: '/images/treatments-illustrated/body-treatments.webp' },
+  { value: 'Massages', image: '/images/treatments-illustrated/massages.webp' },
+  { value: 'Manicure & Pedicure', image: '/images/treatments-illustrated/manicure-pedicure.webp' },
+  { value: 'Waxing', image: '/images/treatments-illustrated/waxing.webp' },
+  { value: 'Laser', image: '/images/treatments-illustrated/laser.webp' },
 ] as const
 
 export const BRANCHES = [

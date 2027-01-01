@@ -39,6 +39,13 @@ test('the choices keep the exact words already in the database', () => {
   assert.deepEqual(values(prefs.BRANCHES), ['Victoria Island', 'Ikoyi'])
 })
 
+test('every treatment has its own drawing and every branch its photo', () => {
+  const images = [...prefs.TREATMENTS, ...prefs.BRANCHES].map((o) => o.image)
+  for (const image of images) assert.ok(existsSync(`public${image}`), image)
+  assert.equal(new Set(images).size, images.length)
+  assert.ok(prefs.TREATMENTS.every((o) => o.image.startsWith('/images/treatments-illustrated/')))
+})
+
 test('answers in other words line up with the choices, and unknown ones are kept', () => {
   assert.deepEqual(prefs.canonicalAnswers(['acne', 'Acne', ' ageing ', 'stretch marks', '']), ['Acne', 'Aging', 'stretch marks'])
   assert.equal(prefs.toCustomerPreferences({ preferredLocation: 'vi' }).preferredLocation, 'Victoria Island')
