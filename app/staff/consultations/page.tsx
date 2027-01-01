@@ -241,6 +241,12 @@ export default function StaffConsultationsPage() {
         <p className="mt-1 text-sm text-gray-500">
           Confirm and follow up on skincare consultations.
         </p>
+        <Link
+          href="/staff/consultations/new"
+          className="mt-3 inline-flex h-9 items-center rounded-md bg-[#7B2D8E] px-4 text-sm font-medium text-white transition-colors hover:bg-[#5A1D6A]"
+        >
+          New consultation
+        </Link>
       </header>
 
       {error && (
