@@ -15,11 +15,12 @@ import * as notice from '../lib/visit-notice'
 /** Runs the real /api/chat route with its outside world replaced, and hands back the tools it gives the model. */
 async function dermaTools({
   signedIn = true,
+  moveResult = true,
   rows = (_query: string, _values: unknown[]): unknown[] => [],
   booking = null as Record<string, unknown> | null,
 } = {}) {
   let tools: Record<string, any> = {}
-  const calls = { queries: [] as Array<{ text: string; values: unknown[] }>, cancelled: [] as any[], funded: [] as any[], mails: [] as any[], alerts: [] as any[] }
+  const calls = { queries: [] as Array<{ text: string; values: unknown[] }>, cancelled: [] as any[], funded: [] as any[], mails: [] as any[], alerts: [] as any[], moves: [] as any[], reminders: [] as any[] }
   const sql = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join('?').replace(/\s+/g, ' ')
     calls.queries.push({ text, values })
@@ -48,6 +49,7 @@ async function dermaTools({
       './consultation-mode': consultation, './consultation-slots': consultationSlots,
     }),
     '@/lib/db': { sql },
+    '@/lib/booking-mutations': { moveBooking: async (...args: any[]) => { calls.moves.push(args); return moveResult } },
     '@/lib/admin-alerts': { notifyAdminAlert: async (alert: any) => { calls.alerts.push(alert) } },
     '@/lib/email': {
       sendPasswordResetEmail: async (to: string) => { calls.mails.push(to); return true },
@@ -70,7 +72,7 @@ async function dermaTools({
       rescueChatReply: async () => null, markChatProviderUnhealthy() {},
     },
     '@/lib/derma-live-context': { buildLiveWebsiteKnowledgePrompt: async () => '' },
-    '@/lib/reminders': { cancelBookingReminder: async () => {}, scheduleBookingReminder: async () => {}, scheduleConsultationReminder: async () => {} },
+    '@/lib/reminders': { cancelBookingReminder: async (...args: any[]) => { calls.reminders.push(['cancel', ...args]) }, scheduleBookingReminder: async (...args: any[]) => { calls.reminders.push(['schedule', ...args]) }, scheduleConsultationReminder: async () => {} },
     '@/lib/booking': { getBookingByReference: async () => booking, getAvailableSlots: async () => ({ slots: ['14:30'], error: null }), listLocations: async () => [] },
     '@/lib/booking-changes': {
       cancelVisitForCustomer: async (args: any) => {
@@ -197,3 +199,16 @@ test('chat support, callback and consultation creations each notify the matching
   assert.equal(calls.alerts[2].category, 'consultationAlerts')
   assert.ok(calls.queries.some(q => /INSERT INTO consultations/.test(q.text)))
 })
+
+for (const moveResult of [false, true]) {
+  test(`reschedule uses the atomic claim and only moves reminders on success (${moveResult})`, async () => {
+    const b = visit({ location_id: 'vi', total_duration: 60 })
+    const { calls, run } = await dermaTools({ moveResult, rows: q => /FROM bookings/.test(q) ? [b] : [] })
+    const date = inDays(12)
+    const result = await run('rescheduleBooking', { bookingReference: 'DS-AB12CD34', newDate: date, newTime: '14:30' })
+    assert.equal(result.success, moveResult)
+    assert.deepEqual(calls.moves, [['b1', date, '14:30']])
+    assert.equal(calls.reminders.length, moveResult ? 2 : 0)
+    if (!moveResult) assert.match(result.message, /no longer available/)
+  })
+}
