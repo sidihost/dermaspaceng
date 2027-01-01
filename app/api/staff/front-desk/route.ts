@@ -502,7 +502,7 @@ export async function PATCH(req: Request) {
       // The database booking lifecycle only supports these five states.
       // Do not write checked_in/in_progress: those violate its CHECK constraint.
       if (status === "checked_in" || status === "in_progress") {
-        return NextResponse.json({ error: "Check-in and in-progress statuses are not supported by the booking database. Use confirmed to keep the appointment reserved." }, { status: 400 })
+        return NextResponse.json({ error: "Check-in isn't available yet. Leave this booking as confirmed to keep its place." }, { status: 400 })
       }
       if (!await setBookingStatus(bookingId, status)) {
         return NextResponse.json({ error: "That time is now full, or the booking no longer exists. Choose another time before restoring it." }, { status: 409 })

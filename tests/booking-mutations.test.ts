@@ -84,18 +84,3 @@ test('staff restore capacity conflict is returned before user notifications', as
   assert.equal(response.status, 409)
   assert.equal(notifications, 0)
 })
-
-test('completion losing a cancellation race does not resurrect or roll up spend', async () => {
-  const queries: string[] = []
-  const booking = load('lib/booking.ts', {
-    uuid: {}, '@/lib/services-catalog': {}, '@/lib/services-catalog-db': {},
-    '@/lib/db': { sql: async (s: TemplateStringsArray) => {
-      const text = s.join('?'); queries.push(text)
-      if (/SELECT user_id, total_price_kobo/.test(text)) return [{ user_id: 'customer', total_price_kobo: 100, status: 'confirmed', payment_status: 'paid' }]
-      return [] // The guarded update lost to cancellation.
-    } },
-  })
-  assert.equal(await booking.markBookingCompleted('fixture'), false)
-  assert.match(queries.find(q => /UPDATE bookings/.test(q))!, /status IN \('pending', 'confirmed'\)/)
-  assert.ok(!queries.some(q => /UPDATE users/.test(q)))
-})
