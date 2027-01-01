@@ -1,0 +1,110 @@
+app/admin/addons/page.tsx(1161,48): error TS2322: Type 'ModuleStatus' is not assignable to type '"active" | "coming-soon"'.
+  Type '"inactive"' is not assignable to type '"active" | "coming-soon"'. Did you mean '"active"'?
+app/admin/consultations/[id]/page.tsx(497,17): error TS2322: Type '{ value: string; onChange: Dispatch<SetStateAction<string>>; isInternal: boolean; onIsInternalChange: Dispatch<SetStateAction<boolean>>; ... 8 more ...; attachmentFolder: string; }' is not assignable to type 'IntrinsicAttributes & ReplyComposerProps'.
+  Property 'attachments' does not exist on type 'IntrinsicAttributes & ReplyComposerProps'.
+app/api/admin/plugins/[slug]/route.ts(145,52): error TS2339: Property 'error' does not exist on type '{ ok: true; config: Record<string, string>; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; config: Record<string, string>; }'.
+app/api/admin/plugins/route.ts(67,51): error TS2339: Property 'error' does not exist on type '{ ok: true; plugin: Omit<InstalledPlugin, "updatedAt" | "installedAt">; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; plugin: Omit<InstalledPlugin, "updatedAt" | "installedAt">; }'.
+app/api/admin/plugins/route.ts(108,52): error TS2339: Property 'error' does not exist on type '{ ok: true; config: Record<string, string>; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; config: Record<string, string>; }'.
+app/api/appeals/route.ts(76,52): error TS2339: Property 'error' does not exist on type '{ ok: true; appealMessage: string; contactEmail: string; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; appealMessage: string; contactEmail: string; }'.
+app/api/appeals/route.ts(91,24): error TS2339: Property 'code' does not exist on type '{ ok: true; payload: AppealTokenPayload; } | { ok: false; code: "expired" | "invalid"; }'.
+  Property 'code' does not exist on type '{ ok: true; payload: AppealTokenPayload; }'.
+app/api/appeals/verify/route.ts(59,28): error TS2339: Property 'code' does not exist on type '{ ok: true; payload: AppealTokenPayload; } | { ok: false; code: "expired" | "invalid"; }'.
+  Property 'code' does not exist on type '{ ok: true; payload: AppealTokenPayload; }'.
+app/api/appeals/verify/route.ts(61,24): error TS2339: Property 'code' does not exist on type '{ ok: true; payload: AppealTokenPayload; } | { ok: false; code: "expired" | "invalid"; }'.
+  Property 'code' does not exist on type '{ ok: true; payload: AppealTokenPayload; }'.
+app/api/contact/route.ts(42,35): error TS2339: Property 'response' does not exist on type 'ParseError | ParsedBody<ContactBody>'.
+  Property 'response' does not exist on type 'ParsedBody<ContactBody>'.
+app/api/feedback/route.ts(53,35): error TS2339: Property 'response' does not exist on type 'ParseError | ParsedBody<Record<string, unknown>>'.
+  Property 'response' does not exist on type 'ParsedBody<Record<string, unknown>>'.
+app/api/newsletter/route.ts(39,35): error TS2339: Property 'response' does not exist on type 'ParseError | ParsedBody<NewsletterBody>'.
+  Property 'response' does not exist on type 'ParsedBody<NewsletterBody>'.
+app/api/push/subscribe/route.ts(78,28): error TS2339: Property 'error' does not exist on type 'ValidatedPushSubscription'.
+  Property 'error' does not exist on type '{ ok: true; endpoint: string; p256dh: string; auth: string; }'.
+app/api/regional-waitlist/route.ts(30,49): error TS2339: Property 'error' does not exist on type '{ ok: true; data: RegionalWaitlistInput; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; data: RegionalWaitlistInput; }'.
+app/api/surveys/route.ts(59,35): error TS2339: Property 'response' does not exist on type 'ParseError | ParsedBody<Record<string, unknown>>'.
+  Property 'response' does not exist on type 'ParsedBody<Record<string, unknown>>'.
+app/api/tickets/[ticketId]/reply/route.ts(82,9): error TS2322: Type 'unknown' is not assignable to type 'string'.
+app/api/tickets/[ticketId]/reply/route.ts(83,9): error TS2322: Type 'unknown' is not assignable to type 'string'.
+app/api/tickets/[ticketId]/reply/route.ts(85,9): error TS2322: Type 'unknown' is not assignable to type 'string | number'.
+app/birthday/page.tsx(72,24): error TS2339: Property 'reason' does not exist on type 'CelebrationAccessResult'.
+  Property 'reason' does not exist on type '{ allowed: true; needsTokenRedirect: true; mintedToken: string; }'.
+app/christmas/page.tsx(67,24): error TS2339: Property 'reason' does not exist on type 'CelebrationAccessResult'.
+  Property 'reason' does not exist on type '{ allowed: true; needsTokenRedirect: true; mintedToken: string; }'.
+app/new-year/page.tsx(57,24): error TS2339: Property 'reason' does not exist on type 'CelebrationAccessResult'.
+  Property 'reason' does not exist on type '{ allowed: true; needsTokenRedirect: true; mintedToken: string; }'.
+app/staff/clients/page.tsx(195,46): error TS2769: No overload matches this call.
+  Overload 1 of 12, '(key: StrictKey, fetcher: ((arg: ArgumentsTuple) => FetcherResponse<{ clients: Client[]; total: number; }>) | ((arg: ArgumentsTuple) => FetcherResponse<...>), config: SWRConfiguration<...>): SWRResponse<...>', gave the following error.
+    Argument of type 'string' is not assignable to parameter of type 'StrictKey'.
+  Overload 2 of 12, '(key: Key, fetcher: BareFetcher<{ clients: Client[]; total: number; }>, config: SWRConfiguration<{ clients: Client[]; total: number; }, any, BareFetcher<{ clients: Client[]; total: number; }>>): SWRResponse<...>', gave the following error.
+    Argument of type '(url: string) => Promise<unknown>' is not assignable to parameter of type 'BareFetcher<{ clients: Client[]; total: number; }>'.
+      Type 'Promise<unknown>' is not assignable to type 'FetcherResponse<{ clients: Client[]; total: number; }>'.
+        Type 'Promise<unknown>' is not assignable to type 'Promise<{ clients: Client[]; total: number; }>'.
+          Type '{}' is missing the following properties from type '{ clients: Client[]; total: number; }': clients, total
+app/staff/clients/page.tsx(203,5): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type '(url: string) => Promise<unknown>' has no properties in common with type 'SWRConfiguration<{ client: ClientDetail; }, any, BareFetcher<{ client: ClientDetail; }>>'.
+app/staff/loyalty/page.tsx(105,46): error TS2769: No overload matches this call.
+  Overload 1 of 12, '(key: StrictKey, fetcher: ((arg: ArgumentsTuple) => FetcherResponse<{ success: boolean; } & LoyaltyData>) | ((arg: ArgumentsTuple) => FetcherResponse<...>), config: SWRConfiguration<...>): SWRResponse<...>', gave the following error.
+    Argument of type '"/api/staff/loyalty"' is not assignable to parameter of type 'StrictKey'.
+  Overload 2 of 12, '(key: Key, fetcher: BareFetcher<{ success: boolean; } & LoyaltyData>, config: SWRConfiguration<{ success: boolean; } & LoyaltyData, any, BareFetcher<{ success: boolean; } & LoyaltyData>>): SWRResponse<...>', gave the following error.
+    Argument of type '(url: string) => Promise<unknown>' is not assignable to parameter of type 'BareFetcher<{ success: boolean; } & LoyaltyData>'.
+      Type 'Promise<unknown>' is not assignable to type 'FetcherResponse<{ success: boolean; } & LoyaltyData>'.
+        Type 'Promise<unknown>' is not assignable to type 'Promise<{ success: boolean; } & LoyaltyData>'.
+          Type 'unknown' is not assignable to type '{ success: boolean; } & LoyaltyData'.
+            Property 'success' is missing in type '{}' but required in type '{ success: boolean; }'.
+app/staff/reports/page.tsx(121,46): error TS2769: No overload matches this call.
+  Overload 1 of 12, '(key: StrictKey, fetcher: ((arg: ArgumentsTuple) => FetcherResponse<{ success: boolean; } & ReportsData>) | ((arg: ArgumentsTuple) => FetcherResponse<...>), config: SWRConfiguration<...>): SWRResponse<...>', gave the following error.
+    Argument of type 'string' is not assignable to parameter of type 'StrictKey'.
+  Overload 2 of 12, '(key: Key, fetcher: BareFetcher<{ success: boolean; } & ReportsData>, config: SWRConfiguration<{ success: boolean; } & ReportsData, any, BareFetcher<{ success: boolean; } & ReportsData>>): SWRResponse<...>', gave the following error.
+    Argument of type '(url: string) => Promise<unknown>' is not assignable to parameter of type 'BareFetcher<{ success: boolean; } & ReportsData>'.
+      Type 'Promise<unknown>' is not assignable to type 'FetcherResponse<{ success: boolean; } & ReportsData>'.
+        Type 'Promise<unknown>' is not assignable to type 'Promise<{ success: boolean; } & ReportsData>'.
+          Type 'unknown' is not assignable to type '{ success: boolean; } & ReportsData'.
+            Property 'success' is missing in type '{}' but required in type '{ success: boolean; }'.
+components/home/interactive-map.tsx(195,5): error TS2741: Property '$$typeof' is missing in type '(props: SVGProps<SVGSVGElement>) => Element' but required in type 'ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>'.
+components/home/interactive-map.tsx(502,9): error TS2353: Object literal may only specify known properties, and 'tap' does not exist in type 'MapOptions'.
+components/shared/derma-ai.tsx(585,31): error TS2503: Cannot find namespace 'JSX'.
+components/shared/derma-ai.tsx(2076,33): error TS2304: Cannot find name 'SpeechRecognition'.
+components/shared/derma-ai.tsx(3583,36): error TS2351: This expression is not constructable.
+  Type '{}' has no construct signatures.
+lib/birthday-recap.ts(97,9): error TS2352: Conversion of type 'NeonQueryPromise<false, false, Record<string, any>[]>' to type 'Promise<LiveAggregateRow[]>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Types of property 'then' are incompatible.
+    Type '<TResult1 = Record<string, any>[], TResult2 = never>(resolve?: (value: Record<string, any>[]) => TResult1 | PromiseLike<TResult1>, reject?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>' is not comparable to type '<TResult1 = LiveAggregateRow[], TResult2 = never>(onfulfilled?: (value: LiveAggregateRow[]) => TResult1 | PromiseLike<TResult1>, onrejected?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>'.
+      Types of parameters 'resolve' and 'onfulfilled' are incompatible.
+        Types of parameters 'value' and 'value' are incompatible.
+          Type 'Record<string, any>[]' is not comparable to type 'LiveAggregateRow[]'.
+            Type 'Record<string, any>' is missing the following properties from type 'LiveAggregateRow': count, spent_kobo
+lib/birthday-recap.ts(110,9): error TS2352: Conversion of type 'NeonQueryPromise<false, false, Record<string, any>[]>' to type 'Promise<TreatmentRow[]>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Types of property 'then' are incompatible.
+    Type '<TResult1 = Record<string, any>[], TResult2 = never>(resolve?: (value: Record<string, any>[]) => TResult1 | PromiseLike<TResult1>, reject?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>' is not comparable to type '<TResult1 = TreatmentRow[], TResult2 = never>(onfulfilled?: (value: TreatmentRow[]) => TResult1 | PromiseLike<TResult1>, onrejected?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>'.
+      Types of parameters 'resolve' and 'onfulfilled' are incompatible.
+        Types of parameters 'value' and 'value' are incompatible.
+          Type 'Record<string, any>[]' is not comparable to type 'TreatmentRow[]'.
+            Type 'Record<string, any>' is missing the following properties from type 'TreatmentRow': treatment_name, count
+lib/birthday-recap.ts(125,9): error TS2352: Conversion of type 'NeonQueryPromise<false, false, Record<string, any>[]>' to type 'Promise<LocationRow[]>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Types of property 'then' are incompatible.
+    Type '<TResult1 = Record<string, any>[], TResult2 = never>(resolve?: (value: Record<string, any>[]) => TResult1 | PromiseLike<TResult1>, reject?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>' is not comparable to type '<TResult1 = LocationRow[], TResult2 = never>(onfulfilled?: (value: LocationRow[]) => TResult1 | PromiseLike<TResult1>, onrejected?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>'.
+      Types of parameters 'resolve' and 'onfulfilled' are incompatible.
+        Types of parameters 'value' and 'value' are incompatible.
+          Type 'Record<string, any>[]' is not comparable to type 'LocationRow[]'.
+            Type 'Record<string, any>' is missing the following properties from type 'LocationRow': location_name, count
+lib/birthday-recap.ts(140,9): error TS2352: Conversion of type 'NeonQueryPromise<false, false, Record<string, any>[]>' to type 'Promise<MonthRow[]>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Types of property 'then' are incompatible.
+    Type '<TResult1 = Record<string, any>[], TResult2 = never>(resolve?: (value: Record<string, any>[]) => TResult1 | PromiseLike<TResult1>, reject?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>' is not comparable to type '<TResult1 = MonthRow[], TResult2 = never>(onfulfilled?: (value: MonthRow[]) => TResult1 | PromiseLike<TResult1>, onrejected?: (reason: any) => TResult2 | PromiseLike<...>) => Promise<...>'.
+      Types of parameters 'resolve' and 'onfulfilled' are incompatible.
+        Types of parameters 'value' and 'value' are incompatible.
+          Type 'Record<string, any>[]' is not comparable to type 'MonthRow[]'.
+            Type 'Record<string, any>' is missing the following properties from type 'MonthRow': month_num, count
+lib/html-to-markdown.ts(47,26): error TS2322: Type '"strike"' is not assignable to type 'keyof HTMLElementTagNameMap'.
+lib/visitor-telemetry.ts(400,22): error TS2769: No overload matches this call.
+  Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
+    Argument of type 'string | VisitorPresenceOptions' is not assignable to parameter of type 'string | number | Date'.
+      Type 'VisitorPresenceOptions' is not assignable to type 'string | number | Date'.
+  Overload 2 of 4, '(value: string | number): Date', gave the following error.
+    Argument of type 'string | VisitorPresenceOptions' is not assignable to parameter of type 'string | number'.
+      Type 'VisitorPresenceOptions' is not assignable to type 'string | number'.

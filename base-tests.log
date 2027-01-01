@@ -1,0 +1,4966 @@
+TAP version 13
+# Subtest: offline feedback keeps main punctuation and reconnect wording in all handlers
+ok 1 - offline feedback keeps main punctuation and reconnect wording in all handlers
+  ---
+  duration_ms: 0.589171
+  type: 'test'
+  ...
+# Subtest: booking search narrows the available treatments without altering their prices or options
+ok 2 - booking search narrows the available treatments without altering their prices or options
+  ---
+  duration_ms: 1.616362
+  type: 'test'
+  ...
+# Subtest: booking search never restores treatments excluded by the branch
+ok 3 - booking search never restores treatments excluded by the branch
+  ---
+  duration_ms: 0.13983
+  type: 'test'
+  ...
+# Subtest: the review shows every booked fact and amount, without a photo
+ok 4 - the review shows every booked fact and amount, without a photo
+  ---
+  duration_ms: 36.439692
+  type: 'test'
+  ...
+# Subtest: complete contact details fold into a summary; missing ones ask
+ok 5 - complete contact details fold into a summary; missing ones ask
+  ---
+  duration_ms: 6.651018
+  type: 'test'
+  ...
+# Subtest: a voucher keeps the subtotal, discount and amount due, never below zero
+ok 6 - a voucher keeps the subtotal, discount and amount due, never below zero
+  ---
+  duration_ms: 7.619459
+  type: 'test'
+  ...
+# Subtest: a saved note and a repeat choice stay visible
+ok 7 - a saved note and a repeat choice stay visible
+  ---
+  duration_ms: 2.504233
+  type: 'test'
+  ...
+# Subtest: guests are offered card or bank only
+ok 8 - guests are offered card or bank only
+  ---
+  duration_ms: 2.520623
+  type: 'test'
+  ...
+# Subtest: pending chips, status headings and submitted labels preserve role wording
+ok 9 - pending chips, status headings and submitted labels preserve role wording
+  ---
+  duration_ms: 22.268905
+  type: 'test'
+  ...
+# Subtest: appointment, branch and admin helpers retain main wording
+ok 10 - appointment, branch and admin helpers retain main wording
+  ---
+  duration_ms: 3.338313
+  type: 'test'
+  ...
+# Subtest: concerns and notes each retain their own visible heading and normal font
+ok 11 - concerns and notes each retain their own visible heading and normal font
+  ---
+  duration_ms: 0.80502
+  type: 'test'
+  ...
+# Subtest: response summary restores headings, helper sentences and count-dependent CTA
+ok 12 - response summary restores headings, helper sentences and count-dependent CTA
+  ---
+  duration_ms: 3.240393
+  type: 'test'
+  ...
+# Subtest: card back uses the chosen card colour and shows the code to the team
+ok 13 - card back uses the chosen card colour and shows the code to the team
+  ---
+  duration_ms: 12.907225
+  type: 'test'
+  ...
+# Subtest: card back without a code is private and has no QR
+ok 14 - card back without a code is private and has no QR
+  ---
+  duration_ms: 1.442412
+  type: 'test'
+  ...
+# Subtest: front restores main card labels and edition without a suffix
+ok 15 - front restores main card labels and edition without a suffix
+  ---
+  duration_ms: 1.660542
+  type: 'test'
+  ...
+# Subtest: team back restores labels and signature without leaking code to private back
+ok 16 - team back restores labels and signature without leaking code to private back
+  ---
+  duration_ms: 5.924487
+  type: 'test'
+  ...
+# Subtest: gift detail preserves admin, staff and buyer wording without a global replacement
+ok 17 - gift detail preserves admin, staff and buyer wording without a global replacement
+  ---
+  duration_ms: 65.407175
+  type: 'test'
+  ...
+# Subtest: examples respect branch restrictions and carry the actual bookable variant
+ok 18 - examples respect branch restrictions and carry the actual bookable variant
+  ---
+  duration_ms: 0.59514
+  type: 'test'
+  ...
+# Subtest: examples follow edited catalog prices and handle an empty catalogue
+ok 19 - examples follow edited catalog prices and handle an empty catalogue
+  ---
+  duration_ms: 0.514671
+  type: 'test'
+  ...
+# Image with src "/images/dermaspace-facial-care-hd.jpg" is using quality "90" which is not configured in images.qualities [75]. Please update your config to [75, 90].
+# Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+# Subtest: the homepage starts a real booking: treatments with prices, then on to choosing a time
+ok 20 - the homepage starts a real booking: treatments with prices, then on to choosing a time
+  ---
+  duration_ms: 29.836324
+  type: 'test'
+  ...
+# Subtest: the four tabs are one set: same grid, same size, same row height
+ok 21 - the four tabs are one set: same grid, same size, same row height
+  ---
+  duration_ms: 0.729111
+  type: 'test'
+  ...
+# Subtest: every shape stays inside the grid
+ok 22 - every shape stays inside the grid
+  ---
+  duration_ms: 0.927131
+  type: 'test'
+  ...
+# Subtest: a tab is layered until selected, then solid
+ok 23 - a tab is layered until selected, then solid
+  ---
+  duration_ms: 0.151981
+  type: 'test'
+  ...
+# Subtest: the door and the tick are cut out of the solid shapes
+ok 24 - the door and the tick are cut out of the solid shapes
+  ---
+  duration_ms: 0.145
+  type: 'test'
+  ...
+# Subtest: only the bar colour is used: no fixed colours, shadows, gradients or ids
+ok 25 - only the bar colour is used: no fixed colours, shadows, gradients or ids
+  ---
+  duration_ms: 0.12815
+  type: 'test'
+  ...
+# Subtest: Sign in is a person: one head over the robe
+ok 26 - Sign in is a person: one head over the robe
+  ---
+  duration_ms: 0.07289
+  type: 'test'
+  ...
+# Subtest: Search keeps its 24px outline
+ok 27 - Search keeps its 24px outline
+  ---
+  duration_ms: 0.559231
+  type: 'test'
+  ...
+# Subtest: the bar keeps its words, and each icon follows its own tab
+ok 28 - the bar keeps its words, and each icon follows its own tab
+  ---
+  duration_ms: 0.24021
+  type: 'test'
+  ...
+# Subtest: every previewed treatment matches the services catalog
+ok 29 - every previewed treatment matches the services catalog
+  ---
+  duration_ms: 0.696851
+  type: 'test'
+  ...
+# Subtest: prices changed in admin reach the preview
+ok 30 - prices changed in admin reach the preview
+  ---
+  duration_ms: 1.820342
+  type: 'test'
+  ...
+# Subtest: Derma AI steps use real tools and the wording of the live chat
+ok 31 - Derma AI steps use real tools and the wording of the live chat
+  ---
+  duration_ms: 1.529912
+  type: 'test'
+  ...
+# Subtest: preview days are open days in Ikoyi, in the future, never on a holiday
+ok 32 - preview days are open days in Ikoyi, in the future, never on a holiday
+  ---
+  duration_ms: 257.119767
+  type: 'test'
+  ...
+# Subtest: days follow Lagos time around midnight
+ok 33 - days follow Lagos time around midnight
+  ---
+  duration_ms: 1.083681
+  type: 'test'
+  ...
+# Subtest: times
+ok 34 - times
+  ---
+  duration_ms: 0.16135
+  type: 'test'
+  ...
+# Subtest: a top-up card opens Paystack in its own tab and can be turned down
+ok 35 - a top-up card opens Paystack in its own tab and can be turned down
+  ---
+  duration_ms: 25.128649
+  type: 'test'
+  ...
+# Subtest: a card in an older message cannot act
+ok 36 - a card in an older message cannot act
+  ---
+  duration_ms: 0.872781
+  type: 'test'
+  ...
+# Subtest: while working there is nothing left to tap
+ok 37 - while working there is nothing left to tap
+  ---
+  duration_ms: 1.418621
+  type: 'test'
+  ...
+# Subtest: offline page needs no network: inline artwork, no logo, no remote images
+ok 38 - offline page needs no network: inline artwork, no logo, no remote images
+  ---
+  duration_ms: 9.335601
+  type: 'test'
+  ...
+# Subtest: system pages keep to flat colour
+ok 39 - system pages keep to flat colour
+  ---
+  duration_ms: 3.904544
+  type: 'test'
+  ...
+# Subtest: connection chips retain main wording without false cached-page claims
+ok 40 - connection chips retain main wording without false cached-page claims
+  ---
+  duration_ms: 6.202167
+  type: 'test'
+  ...
+# Subtest: the wallet card carries the logo butterfly, the balance and a named hide control
+ok 41 - the wallet card carries the logo butterfly, the balance and a named hide control
+  ---
+  duration_ms: 28.279993
+  type: 'test'
+  ...
+# Subtest: every status keeps its written label
+ok 42 - every status keeps its written label
+  ---
+  duration_ms: 1.490542
+  type: 'test'
+  ...
+# Subtest: failed and cancelled money is struck through, money that moved is not
+ok 43 - failed and cancelled money is struck through, money that moved is not
+  ---
+  duration_ms: 5.214896
+  type: 'test'
+  ...
+# Subtest: wallet screens use no gradients, raised shadows, sparkle or zap icons
+ok 44 - wallet screens use no gradients, raised shadows, sparkle or zap icons
+  ---
+  duration_ms: 3.371914
+  type: 'test'
+  ...
+# Subtest: a wallet top-up names its channel once and keeps every word on screen
+ok 45 - a wallet top-up names its channel once and keeps every word on screen
+  ---
+  duration_ms: 4.434955
+  type: 'test'
+  ...
+# Subtest: reconstructUserSessions computes exact signin->logout duration and inferred activity duration
+ok 46 - reconstructUserSessions computes exact signin->logout duration and inferred activity duration
+  ---
+  duration_ms: 0.940071
+  type: 'test'
+  ...
+# Subtest: buildUserSessionTimeline returns continuous 30-day series with daily frequency, duration, and failed counts
+ok 47 - buildUserSessionTimeline returns continuous 30-day series with daily frequency, duration, and failed counts
+  ---
+  duration_ms: 0.626771
+  type: 'test'
+  ...
+# Subtest: sliceSessionTimeline recomputes 14-day window metrics cleanly and formatDurationMins formats hours/mins
+ok 48 - sliceSessionTimeline recomputes 14-day window metrics cleanly and formatDurationMins formats hours/mins
+  ---
+  duration_ms: 0.28818
+  type: 'test'
+  ...
+# Subtest: staff avatar female-portrait guarantee
+    # Subtest: identifies known male portraits
+    ok 1 - identifies known male portraits
+      ---
+      duration_ms: 0.62063
+      type: 'test'
+      ...
+    # Subtest: does not flag female or custom uploaded portraits as male
+    ok 2 - does not flag female or custom uploaded portraits as male
+      ---
+      duration_ms: 0.18047
+      type: 'test'
+      ...
+    # Subtest: always resolves null, empty, or male avatars to a female staff portrait
+    ok 3 - always resolves null, empty, or male avatars to a female staff portrait
+      ---
+      duration_ms: 0.10264
+      type: 'test'
+      ...
+    # Subtest: preserves female staff or custom uploaded portraits
+    ok 4 - preserves female staff or custom uploaded portraits
+      ---
+      duration_ms: 0.05048
+      type: 'test'
+      ...
+    1..4
+ok 49 - staff avatar female-portrait guarantee
+  ---
+  duration_ms: 1.512212
+  type: 'suite'
+  ...
+# Subtest: admin female & male avatar resolution
+    # Subtest: resolves distinct female and male defaults for admins
+    ok 1 - resolves distinct female and male defaults for admins
+      ---
+      duration_ms: 0.13151
+      type: 'test'
+      ...
+    # Subtest: prefers uploaded portrait over gender default and trims whitespace
+    ok 2 - prefers uploaded portrait over gender default and trims whitespace
+      ---
+      duration_ms: 0.062591
+      type: 'test'
+      ...
+    1..2
+ok 50 - admin female & male avatar resolution
+  ---
+  duration_ms: 0.270321
+  type: 'suite'
+  ...
+# Subtest: getLagosDateStamp flips date at midnight Africa/Lagos (23:00 UTC)
+ok 51 - getLagosDateStamp flips date at midnight Africa/Lagos (23:00 UTC)
+  ---
+  duration_ms: 30.627196
+  type: 'test'
+  ...
+# Subtest: computeUnseenBadgeCount shows new registrations after earlier same-day visit
+ok 52 - computeUnseenBadgeCount shows new registrations after earlier same-day visit
+  ---
+  duration_ms: 0.21388
+  type: 'test'
+  ...
+# Subtest: computeUnseenBadgeCount resets yesterday baseline for dated surfaces
+ok 53 - computeUnseenBadgeCount resets yesterday baseline for dated surfaces
+  ---
+  duration_ms: 0.08597
+  type: 'test'
+  ...
+# Subtest: clampBaselineToCurrentCount lowers stale watermark when a today user is archived
+ok 54 - clampBaselineToCurrentCount lowers stale watermark when a today user is archived
+  ---
+  duration_ms: 0.658991
+  type: 'test'
+  ...
+# Subtest: clampBaselineToCurrentCount clears stale prior-day baselines on dated surfaces
+ok 55 - clampBaselineToCurrentCount clears stale prior-day baselines on dated surfaces
+  ---
+  duration_ms: 0.11815
+  type: 'test'
+  ...
+# Subtest: sanitizeAdminStatusReason
+    # Subtest: returns null for blank or non-string inputs
+    ok 1 - returns null for blank or non-string inputs
+      ---
+      duration_ms: 0.762661
+      type: 'test'
+      ...
+    # Subtest: strips unsafe control characters while preserving newlines and capping length
+    ok 2 - strips unsafe control characters while preserving newlines and capping length
+      ---
+      duration_ms: 0.307631
+      type: 'test'
+      ...
+    1..2
+ok 56 - sanitizeAdminStatusReason
+  ---
+  duration_ms: 1.913702
+  type: 'suite'
+  ...
+# Subtest: resolveActiveAccountDashboardHref & label
+    # Subtest: routes admins, staff, and clients to their respective consoles
+    ok 1 - routes admins, staff, and clients to their respective consoles
+      ---
+      duration_ms: 0.1307
+      type: 'test'
+      ...
+    1..1
+ok 57 - resolveActiveAccountDashboardHref & label
+  ---
+  duration_ms: 0.20202
+  type: 'suite'
+  ...
+# Subtest: buildReinstatementNoteHtml
+    # Subtest: returns empty string when reason is empty
+    ok 1 - returns empty string when reason is empty
+      ---
+      duration_ms: 0.11951
+      type: 'test'
+      ...
+    # Subtest: escapes HTML safely and preserves line breaks inside flat Dermaspace callout
+    ok 2 - escapes HTML safely and preserves line breaks inside flat Dermaspace callout
+      ---
+      duration_ms: 0.115291
+      type: 'test'
+      ...
+    1..2
+ok 58 - buildReinstatementNoteHtml
+  ---
+  duration_ms: 0.351181
+  type: 'suite'
+  ...
+# Subtest: extractSubjectFromLegacyActivity
+    # Subtest: extracts subject from standard Emailed <Name>: <Subject> descriptions
+    ok 1 - extracts subject from standard Emailed <Name>: <Subject> descriptions
+      ---
+      duration_ms: 0.25233
+      type: 'test'
+      ...
+    1..1
+ok 59 - extractSubjectFromLegacyActivity
+  ---
+  duration_ms: 0.40617
+  type: 'suite'
+  ...
+# Subtest: mergeAdminEmailsWithLegacyActivity
+    # Subtest: deduplicates matching legacy log rows within 90s and sorts newest first
+    ok 1 - deduplicates matching legacy log rows within 90s and sorts newest first
+      ---
+      duration_ms: 0.23754
+      type: 'test'
+      ...
+    1..1
+ok 60 - mergeAdminEmailsWithLegacyActivity
+  ---
+  duration_ms: 0.302121
+  type: 'suite'
+  ...
+# Subtest: lib/admin-staff helpers
+    # Subtest: handles placeholder emails and null/empty names safely
+    ok 1 - handles placeholder emails and null/empty names safely
+      ---
+      duration_ms: 0.680531
+      type: 'test'
+      ...
+    # Subtest: derives member status accurately (suspended > pending > verified)
+    ok 2 - derives member status accurately (suspended > pending > verified)
+      ---
+      duration_ms: 0.15418
+      type: 'test'
+      ...
+    # Subtest: computes accurate summary counts including admin implicit service access
+    ok 3 - computes accurate summary counts including admin implicit service access
+      ---
+      duration_ms: 0.595881
+      type: 'test'
+      ...
+    # Subtest: filters by query, status, and role, and sorts deterministically
+    ok 4 - filters by query, status, and role, and sorts deterministically
+      ---
+      duration_ms: 5.294136
+      type: 'test'
+      ...
+    # Subtest: formats invitation expiry countdown accurately across boundaries
+    ok 5 - formats invitation expiry countdown accurately across boundaries
+      ---
+      duration_ms: 0.25264
+      type: 'test'
+      ...
+    # Subtest: builds properly RFC-4180 escaped CSV output
+    ok 6 - builds properly RFC-4180 escaped CSV output
+      ---
+      duration_ms: 0.381131
+      type: 'test'
+      ...
+    1..6
+ok 61 - lib/admin-staff helpers
+  ---
+  duration_ms: 8.12305
+  type: 'suite'
+  ...
+# Chat provider healthy: primary-model
+# Chat provider healthy: primary-model
+# Chat provider healthy: primary-model
+# Chat provider healthy: backup-model
+# Chat provider recovered: primary-model
+# Subtest: pickFirstHealthyChatProvider caches healthy probes for 45s and skips repeat pings
+ok 62 - pickFirstHealthyChatProvider caches healthy probes for 45s and skips repeat pings
+  ---
+  duration_ms: 1.313562
+  type: 'test'
+  ...
+# Subtest: markChatProviderUnhealthy immediately fails over to the next provider
+ok 63 - markChatProviderUnhealthy immediately fails over to the next provider
+  ---
+  duration_ms: 0.720461
+  type: 'test'
+  ...
+# Subtest: pickFirstHealthyChatProvider re-probes cooled-down provider if backup also fails
+ok 64 - pickFirstHealthyChatProvider re-probes cooled-down provider if backup also fails
+  ---
+  duration_ms: 0.26221
+  type: 'test'
+  ...
+# Subtest: avatar helpers distinguish local optimizable portraits from external URLs
+ok 65 - avatar helpers distinguish local optimizable portraits from external URLs
+  ---
+  duration_ms: 0.16246
+  type: 'test'
+  ...
+# Subtest: shouldRevalidateAuthOnMount
+    # Subtest: skips initial client fetch when SSR cleanly resolved a guest (no session cookie, no uid cookie)
+    ok 1 - skips initial client fetch when SSR cleanly resolved a guest (no session cookie, no uid cookie)
+      ---
+      duration_ms: 6.248137
+      type: 'test'
+      ...
+    # Subtest: skips initial client fetch when SSR cleanly hydrated the signed-in user with matching uid cookie
+    ok 2 - skips initial client fetch when SSR cleanly hydrated the signed-in user with matching uid cookie
+      ---
+      duration_ms: 0.2447
+      type: 'test'
+      ...
+    # Subtest: revalidates when SSR bootstrap could not resolve cleanly
+    ok 3 - revalidates when SSR bootstrap could not resolve cleanly
+      ---
+      duration_ms: 0.07319
+      type: 'test'
+      ...
+    # Subtest: skips revalidation when SSR resolved guest despite a stale ds_auth_uid cookie
+    ok 4 - skips revalidation when SSR resolved guest despite a stale ds_auth_uid cookie
+      ---
+      duration_ms: 0.06144
+      type: 'test'
+      ...
+    # Subtest: revalidates when an in-tab SPA sign-in occurred after a guest SSR load
+    ok 5 - revalidates when an in-tab SPA sign-in occurred after a guest SSR load
+      ---
+      duration_ms: 0.10233
+      type: 'test'
+      ...
+    # Subtest: revalidates when browser uid cookie mismatches hydrated user id
+    ok 6 - revalidates when browser uid cookie mismatches hydrated user id
+      ---
+      duration_ms: 0.05764
+      type: 'test'
+      ...
+    # Subtest: revalidates when a session cookie existed on SSR without a resolved user
+    ok 7 - revalidates when a session cookie existed on SSR without a resolved user
+      ---
+      duration_ms: 0.04629
+      type: 'test'
+      ...
+    # Subtest: revalidates when a new ds_auth_uid cookie appeared after an initial guest SSR load (cross-tab or popup login)
+    ok 8 - revalidates when a new ds_auth_uid cookie appeared after an initial guest SSR load (cross-tab or popup login)
+      ---
+      duration_ms: 0.08296
+      type: 'test'
+      ...
+    1..8
+ok 66 - shouldRevalidateAuthOnMount
+  ---
+  duration_ms: 7.828529
+  type: 'suite'
+  ...
+# Subtest: parsePgStringArray
+    # Subtest: returns clean string arrays untouched
+    ok 1 - returns clean string arrays untouched
+      ---
+      duration_ms: 0.683051
+      type: 'test'
+      ...
+    # Subtest: parses Postgres curly-brace text array literals
+    ok 2 - parses Postgres curly-brace text array literals
+      ---
+      duration_ms: 0.270351
+      type: 'test'
+      ...
+    # Subtest: returns empty array for empty or null values
+    ok 3 - returns empty array for empty or null values
+      ---
+      duration_ms: 0.09029
+      type: 'test'
+      ...
+    1..3
+ok 67 - parsePgStringArray
+  ---
+  duration_ms: 1.178372
+  type: 'suite'
+  ...
+# Subtest: parseAuthUidCookie
+    # Subtest: extracts ds_auth_uid cleanly from a cookie header string
+    ok 1 - extracts ds_auth_uid cleanly from a cookie header string
+      ---
+      duration_ms: 0.631501
+      type: 'test'
+      ...
+    # Subtest: ignores prefix collisions and empty/missing values
+    ok 2 - ignores prefix collisions and empty/missing values
+      ---
+      duration_ms: 0.16232
+      type: 'test'
+      ...
+    1..2
+ok 68 - parseAuthUidCookie
+  ---
+  duration_ms: 1.361302
+  type: 'suite'
+  ...
+# Subtest: resolveValidCachedUser
+    # Subtest: returns display-only fields when UID matches and strips PII
+    ok 1 - returns display-only fields when UID matches and strips PII
+      ---
+      duration_ms: 0.855401
+      type: 'test'
+      ...
+    # Subtest: purges stale admin cache immediately when ds_auth_uid belongs to a client
+    ok 2 - purges stale admin cache immediately when ds_auth_uid belongs to a client
+      ---
+      duration_ms: 0.13909
+      type: 'test'
+      ...
+    # Subtest: purges stale cache immediately when ds_auth_uid cookie is absent (logged out)
+    ok 3 - purges stale cache immediately when ds_auth_uid cookie is absent (logged out)
+      ---
+      duration_ms: 0.06578
+      type: 'test'
+      ...
+    # Subtest: purges expired or malformed envelopes and strips oversized data URIs
+    ok 4 - purges expired or malformed envelopes and strips oversized data URIs
+      ---
+      duration_ms: 0.39933
+      type: 'test'
+      ...
+    1..4
+ok 69 - resolveValidCachedUser
+  ---
+  duration_ms: 1.605961
+  type: 'suite'
+  ...
+# Subtest: commitAuthenticatedUser & readCachedUser browser integration
+    # Subtest: writes whitelisted fields, emits user-updated, and purges on cookie mismatch
+    ok 1 - writes whitelisted fields, emits user-updated, and purges on cookie mismatch
+      ---
+      duration_ms: 0.55458
+      type: 'test'
+      ...
+    1..1
+ok 70 - commitAuthenticatedUser & readCachedUser browser integration
+  ---
+  duration_ms: 0.70386
+  type: 'suite'
+  ...
+# Subtest: two open tabs sharing the cache
+    # Subtest: reading the same user again never signals the other tab
+    ok 1 - reading the same user again never signals the other tab
+      ---
+      duration_ms: 0.61731
+      type: 'test'
+      ...
+    # Subtest: a new name, photo or account read from the server still does
+    ok 2 - a new name, photo or account read from the server still does
+      ---
+      duration_ms: 0.994692
+      type: 'test'
+      ...
+    # Subtest: a save by the user signals even when only an uncached field changed
+    ok 3 - a save by the user signals even when only an uncached field changed
+      ---
+      duration_ms: 0.14855
+      type: 'test'
+      ...
+    # Subtest: an unchanged entry is renewed after a day, and a broken one is replaced
+    ok 4 - an unchanged entry is renewed after a day, and a broken one is replaced
+      ---
+      duration_ms: 0.16966
+      type: 'test'
+      ...
+    1..4
+ok 71 - two open tabs sharing the cache
+  ---
+  duration_ms: 2.068872
+  type: 'suite'
+  ...
+# Subtest: blocked localStorage property does not crash the page before cookie consent
+ok 72 - blocked localStorage property does not crash the page before cookie consent
+  ---
+  duration_ms: 0.2669
+  type: 'test'
+  ...
+# Subtest: sanitizeSafeInternalPath accepts valid relative paths and rejects open redirects
+ok 73 - sanitizeSafeInternalPath accepts valid relative paths and rejects open redirects
+  ---
+  duration_ms: 0.835011
+  type: 'test'
+  ...
+# Subtest: resolvePostAuthRedirect enforces /complete-profile and avoids looping to auth or logout pages
+ok 74 - resolvePostAuthRedirect enforces /complete-profile and avoids looping to auth or logout pages
+  ---
+  duration_ms: 0.37366
+  type: 'test'
+  ...
+# Subtest: resolvePostAuthRedirect routes roles to their default console and guards unauthorized prefixes
+ok 75 - resolvePostAuthRedirect routes roles to their default console and guards unauthorized prefixes
+  ---
+  duration_ms: 0.30802
+  type: 'test'
+  ...
+# Subtest: isLocalAssetUrl accepts relative /avatars paths and rejects protocol-relative or external URLs
+ok 76 - isLocalAssetUrl accepts relative /avatars paths and rejects protocol-relative or external URLs
+  ---
+  duration_ms: 0.612001
+  type: 'test'
+  ...
+# Subtest: sanitizeAvatarForCache keeps normal URLs and strips oversized data URIs
+ok 77 - sanitizeAvatarForCache keeps normal URLs and strips oversized data URIs
+  ---
+  duration_ms: 0.307591
+  type: 'test'
+  ...
+# Subtest: getUserInitials formats initials with fallback
+ok 78 - getUserInitials formats initials with fallback
+  ---
+  duration_ms: 0.09289
+  type: 'test'
+  ...
+# Subtest: resolveDisplayAvatar trims uploaded URL and resolves team defaults
+ok 79 - resolveDisplayAvatar trims uploaded URL and resolves team defaults
+  ---
+  duration_ms: 0.10103
+  type: 'test'
+  ...
+# Subtest: getLagosDateParts converts 23:05 UTC to next day in Africa/Lagos (UTC+1)
+ok 80 - getLagosDateParts converts 23:05 UTC to next day in Africa/Lagos (UTC+1)
+  ---
+  duration_ms: 9.747612
+  type: 'test'
+  ...
+# Subtest: getLagosDateParts shows why 22:59:59 UTC would still be yesterday in Lagos
+ok 81 - getLagosDateParts shows why 22:59:59 UTC would still be yesterday in Lagos
+  ---
+  duration_ms: 0.2958
+  type: 'test'
+  ...
+# Subtest: isBirthdayOnLagosDate matches exact month/day and Feb 29 on Feb 28 in non-leap years
+ok 82 - isBirthdayOnLagosDate matches exact month/day and Feb 29 on Feb 28 in non-leap years
+  ---
+  duration_ms: 0.285241
+  type: 'test'
+  ...
+# Subtest: evaluateBirthdayRecipients includes active real emails, skips already-sent and placeholders
+ok 83 - evaluateBirthdayRecipients includes active real emails, skips already-sent and placeholders
+  ---
+  duration_ms: 0.745451
+  type: 'test'
+  ...
+# Subtest: normalizeSentDate handles Date objects, ISO strings, and null
+ok 84 - normalizeSentDate handles Date objects, ISO strings, and null
+  ---
+  duration_ms: 0.14469
+  type: 'test'
+  ...
+# Subtest: formatCronRunSummary explains zero-send diagnostics clearly
+ok 85 - formatCronRunSummary explains zero-send diagnostics clearly
+  ---
+  duration_ms: 0.11953
+  type: 'test'
+  ...
+# Subtest: daysSinceBirthday counts from the latest birthday, across New Year and leap days
+ok 86 - daysSinceBirthday counts from the latest birthday, across New Year and leap days
+  ---
+  duration_ms: 0.20681
+  type: 'test'
+  ...
+# Subtest: describeBirthdayWish tells an admin where the email stands before it goes out
+ok 87 - describeBirthdayWish tells an admin where the email stands before it goes out
+  ---
+  duration_ms: 1.128462
+  type: 'test'
+  ...
+# Subtest: the flyer prints real first names, including Yoruba and Igbo spellings
+ok 88 - the flyer prints real first names, including Yoruba and Igbo spellings
+  ---
+  duration_ms: 1.487892
+  type: 'test'
+  ...
+# Subtest: names it cannot print fall back to the plain flyer
+ok 89 - names it cannot print fall back to the plain flyer
+  ---
+  duration_ms: 0.14829
+  type: 'test'
+  ...
+# Subtest: changed or unsigned names are never printed
+ok 90 - changed or unsigned names are never printed
+  ---
+  duration_ms: 0.18855
+  type: 'test'
+  ...
+# Subtest: long names shrink to stay on one line
+ok 91 - long names shrink to stay on one line
+  ---
+  duration_ms: 0.202871
+  type: 'test'
+  ...
+# Subtest: the approved headline stays in bounds for 24 characters, accents and missing names
+ok 92 - the approved headline stays in bounds for 24 characters, accents and missing names
+  ---
+  duration_ms: 0.1358
+  type: 'test'
+  ...
+# Subtest: belated artwork is selected for personalized and fallback names
+ok 93 - belated artwork is selected for personalized and fallback names
+  ---
+  duration_ms: 0.813181
+  type: 'test'
+  ...
+# Subtest: midiToFreq converts A4=69 and C4=60 accurately
+ok 94 - midiToFreq converts A4=69 and C4=60 accurately
+  ---
+  duration_ms: 0.54654
+  type: 'test'
+  ...
+# Subtest: getStepDurationSeconds matches 8th-note grid for song BPM
+ok 95 - getStepDurationSeconds matches 8th-note grid for song BPM
+  ---
+  duration_ms: 0.13599
+  type: 'test'
+  ...
+# Subtest: birthday, christmas, and new-year tracks stay within 64-step seamless loops with distinct musical signatures
+ok 96 - birthday, christmas, and new-year tracks stay within 64-step seamless loops with distinct musical signatures
+  ---
+  duration_ms: 0.30191
+  type: 'test'
+  ...
+# Subtest: someone who joins on their birthday gets the email once, with no recap to open
+ok 97 - someone who joins on their birthday gets the email once, with no recap to open
+  ---
+  duration_ms: 55.387464
+  type: 'test'
+  ...
+# Subtest: sign-up, the daily job and an admin arriving together still send one email
+ok 98 - sign-up, the daily job and an admin arriving together still send one email
+  ---
+  duration_ms: 12.648695
+  type: 'test'
+  ...
+# Subtest: members with a past visit get their recap link
+ok 99 - members with a past visit get their recap link
+  ---
+  duration_ms: 10.011231
+  type: 'test'
+  ...
+# Subtest: nothing goes out on another day, unless an admin sends a missed one within 30 days
+ok 100 - nothing goes out on another day, unless an admin sends a missed one within 30 days
+  ---
+  duration_ms: 66.329907
+  type: 'test'
+  ...
+# Subtest: a failed delivery gives the day back so the next try can still reach them
+ok 101 - a failed delivery gives the day back so the next try can still reach them
+  ---
+  duration_ms: 16.777929
+  type: 'test'
+  ...
+# Subtest: an admin can send it again, and unconfirmed or missing addresses are skipped
+ok 102 - an admin can send it again, and unconfirmed or missing addresses are skipped
+  ---
+  duration_ms: 46.699044
+  type: 'test'
+  ...
+# Subtest: isBirthdayOnCalendarDate handles normal dates, timezone safety, and Feb 29 leap-year birthdays
+ok 103 - isBirthdayOnCalendarDate handles normal dates, timezone safety, and Feb 29 leap-year birthdays
+  ---
+  duration_ms: 0.902121
+  type: 'test'
+  ...
+# Subtest: isBirthdayTodayLagos uses Africa/Lagos (+01:00) boundary accurately
+ok 104 - isBirthdayTodayLagos uses Africa/Lagos (+01:00) boundary accurately
+  ---
+  duration_ms: 13.572486
+  type: 'test'
+  ...
+# Subtest: getBirthdaySeenKey scopes dismissal per user and year
+ok 105 - getBirthdaySeenKey scopes dismissal per user and year
+  ---
+  duration_ms: 0.31236
+  type: 'test'
+  ...
+# Subtest: getIntroSlideCopy avoids displaying birth year on birthday and separates off-day view
+ok 106 - getIntroSlideCopy avoids displaying birth year on birthday and separates off-day view
+  ---
+  duration_ms: 0.740721
+  type: 'test'
+  ...
+# Subtest: buildSlides omits empty stat/treatment/location slides when bookings are zero
+ok 107 - buildSlides omits empty stat/treatment/location slides when bookings are zero
+  ---
+  duration_ms: 0.797121
+  type: 'test'
+  ...
+# Subtest: buildShareText contains zero sparkle emojis and summarizes real stats
+ok 108 - buildShareText contains zero sparkle emojis and summarizes real stats
+  ---
+  duration_ms: 0.287141
+  type: 'test'
+  ...
+# Subtest: formatters and confetti palette stay on-brand
+ok 109 - formatters and confetti palette stay on-brand
+  ---
+  duration_ms: 0.34658
+  type: 'test'
+  ...
+# Subtest: hasRecapHistory returns false for new users with zero bookings and true once they have history
+ok 110 - hasRecapHistory returns false for new users with zero bookings and true once they have history
+  ---
+  duration_ms: 0.0989
+  type: 'test'
+  ...
+# Subtest: each page lights the tab it belongs to
+ok 111 - each page lights the tab it belongs to
+  ---
+  duration_ms: 0.630831
+  type: 'test'
+  ...
+# Subtest: a page that only starts like a tab does not light it
+ok 112 - a page that only starts like a tab does not light it
+  ---
+  duration_ms: 0.1047
+  type: 'test'
+  ...
+# Subtest: an open sheet is the only selected tab
+ok 113 - an open sheet is the only selected tab
+  ---
+  duration_ms: 0.055291
+  type: 'test'
+  ...
+# Subtest: the bar stays flat: no gradient or shadow
+ok 114 - the bar stays flat: no gradient or shadow
+  ---
+  duration_ms: 0.25249
+  type: 'test'
+  ...
+# Subtest: all 114 seeded treatments preserve the entire merged catalog, including variants and hour durations
+ok 115 - all 114 seeded treatments preserve the entire merged catalog, including variants and hour durations
+  ---
+  duration_ms: 2.400603
+  type: 'test'
+  ...
+# Subtest: admin price edits reach every package and laser display, removals remain removed
+ok 116 - admin price edits reach every package and laser display, removals remain removed
+  ---
+  duration_ms: 0.900521
+  type: 'test'
+  ...
+# Subtest: laser gender and half/full face prices come from the shared description, without inventing supplements
+ok 117 - laser gender and half/full face prices come from the shared description, without inventing supplements
+  ---
+  duration_ms: 1.468192
+  type: 'test'
+  ...
+# Subtest: every six-pick list gets distinct existing photos, including all-laser picks
+ok 118 - every six-pick list gets distinct existing photos, including all-laser picks
+  ---
+  duration_ms: 2.839143
+  type: 'test'
+  ...
+# Subtest: laser picks show the body area they name
+ok 119 - laser picks show the body area they name
+  ---
+  duration_ms: 1.319261
+  type: 'test'
+  ...
+# Subtest: all 24,575 nonempty preference combinations produce no repeated recommendation photo
+ok 120 - all 24,575 nonempty preference combinations produce no repeated recommendation photo
+  ---
+  duration_ms: 899.922828
+  type: 'test'
+  ...
+# Subtest: live laser body map, cards, peel tiles, and assistant package facts use admin prices
+ok 121 - live laser body map, cards, peel tiles, and assistant package facts use admin prices
+  ---
+  duration_ms: 2.118472
+  type: 'test'
+  ...
+# Subtest: seed preview has safety gates and never overwrites an existing admin row
+ok 122 - seed preview has safety gates and never overwrites an existing admin row
+  ---
+  duration_ms: 4.182575
+  type: 'test'
+  ...
+# Subtest: package and laser surfaces do not keep their own treatment price literals
+ok 123 - package and laser surfaces do not keep their own treatment price literals
+  ---
+  duration_ms: 0.523681
+  type: 'test'
+  ...
+# Subtest: birthday access denies users without DOB or on non-birthday dates
+ok 124 - birthday access denies users without DOB or on non-birthday dates
+  ---
+  duration_ms: 12.206205
+  type: 'test'
+  ...
+# Subtest: birthday access mints unique tokens on DOB and verifies strictly per user and DOB
+ok 125 - birthday access mints unique tokens on DOB and verifies strictly per user and DOB
+  ---
+  duration_ms: 6.466357
+  type: 'test'
+  ...
+# Subtest: birthday token minted off-birthday fails verification even with valid signature
+ok 126 - birthday token minted off-birthday fails verification even with valid signature
+  ---
+  duration_ms: 0.630791
+  type: 'test'
+  ...
+# Subtest: christmas access requires Dec 1-26 in Lagos AND festiveEnabled=true
+ok 127 - christmas access requires Dec 1-26 in Lagos AND festiveEnabled=true
+  ---
+  duration_ms: 1.015791
+  type: 'test'
+  ...
+# Subtest: new-year access enforces Dec 31 - Jan 7 window and cross-year edition matching
+ok 128 - new-year access enforces Dec 31 - Jan 7 window and cross-year edition matching
+  ---
+  duration_ms: 0.645031
+  type: 'test'
+  ...
+# Subtest: buildSignedCelebrationPath returns null when ineligible and signed path when eligible
+ok 129 - buildSignedCelebrationPath returns null when ineligible and signed path when eligible
+  ---
+  duration_ms: 0.500581
+  type: 'test'
+  ...
+# Subtest: Christmas season covers Dec 1 through Dec 26 inclusive
+ok 130 - Christmas season covers Dec 1 through Dec 26 inclusive
+  ---
+  duration_ms: 0.664361
+  type: 'test'
+  ...
+# Subtest: New Year season covers Dec 31 through Jan 7 and resolves matching targetYear across midnight
+ok 131 - New Year season covers Dec 31 through Jan 7 and resolves matching targetYear across midnight
+  ---
+  duration_ms: 0.679851
+  type: 'test'
+  ...
+# Subtest: getActiveCelebrationOccasion enforces priority Birthday > Christmas (if festiveEnabled) > New Year
+ok 132 - getActiveCelebrationOccasion enforces priority Birthday > Christmas (if festiveEnabled) > New Year
+  ---
+  duration_ms: 0.36575
+  type: 'test'
+  ...
+# Subtest: getSeasonalSeenKey namespaces dismissals per occasion, user, and year
+ok 133 - getSeasonalSeenKey namespaces dismissals per occasion, user, and year
+  ---
+  duration_ms: 0.09553
+  type: 'test'
+  ...
+# Subtest: Christmas and New Year copy, slides, share text, and confetti stay strictly on-brand with zero sparkles
+ok 134 - Christmas and New Year copy, slides, share text, and confetti stay strictly on-brand with zero sparkles
+  ---
+  duration_ms: 10.663472
+  type: 'test'
+  ...
+# Subtest: shouldPlayBirthdayCelebrationEffects disables birthday confetti/song on non-birthday days
+ok 135 - shouldPlayBirthdayCelebrationEffects disables birthday confetti/song on non-birthday days
+  ---
+  duration_ms: 0.1236
+  type: 'test'
+  ...
+# Subtest: isCelebrationStoryRoute matches story routes and ignores regular pages
+ok 136 - isCelebrationStoryRoute matches story routes and ignores regular pages
+  ---
+  duration_ms: 0.08174
+  type: 'test'
+  ...
+# Subtest: home hero Christmas slide shows Dec 1-30 in Africa/Lagos and switches off on Dec 31
+ok 137 - home hero Christmas slide shows Dec 1-30 in Africa/Lagos and switches off on Dec 31
+  ---
+  duration_ms: 0.513761
+  type: 'test'
+  ...
+# Subtest: hero Christmas window is wider than the Dec 1-26 story season
+ok 138 - hero Christmas window is wider than the Dec 1-26 story season
+  ---
+  duration_ms: 0.16966
+  type: 'test'
+  ...
+# Subtest: home hero seasonal slide: Christmas Dec 1-30 with Festive on, New Year Dec 31-Jan 7 always (Lagos)
+ok 139 - home hero seasonal slide: Christmas Dec 1-30 with Festive on, New Year Dec 31-Jan 7 always (Lagos)
+  ---
+  duration_ms: 0.933831
+  type: 'test'
+  ...
+# Subtest: New Year hero slide year comes from the Lagos date, never hard-coded
+ok 140 - New Year hero slide year comes from the Lagos date, never hard-coded
+  ---
+  duration_ms: 0.09386
+  type: 'test'
+  ...
+# Subtest: assistant membership benefits survive JSON serialization for every plan
+ok 141 - assistant membership benefits survive JSON serialization for every plan
+  ---
+  duration_ms: 21.248594
+  type: 'test'
+  ...
+# Subtest: computeSanctuaryViewport adapts cleanly across mobile, tablet, and desktop
+ok 142 - computeSanctuaryViewport adapts cleanly across mobile, tablet, and desktop
+  ---
+  duration_ms: 0.595571
+  type: 'test'
+  ...
+# Subtest: generateFestiveSnowflakes is deterministic, bounded, and brand-toned
+ok 143 - generateFestiveSnowflakes is deterministic, bounded, and brand-toned
+  ---
+  duration_ms: 0.838861
+  type: 'test'
+  ...
+# Subtest: computeLaserPulseRings produces evenly staggered ring delays
+ok 144 - computeLaserPulseRings produces evenly staggered ring delays
+  ---
+  duration_ms: 0.198911
+  type: 'test'
+  ...
+# Subtest: buildTreeTierPaths draws a closed tier with an even scalloped hem
+ok 145 - buildTreeTierPaths draws a closed tier with an even scalloped hem
+  ---
+  duration_ms: 0.23085
+  type: 'test'
+  ...
+# Subtest: sampleGarlandLights spaces lights along the garland, never on its ends
+ok 146 - sampleGarlandLights spaces lights along the garland, never on its ends
+  ---
+  duration_ms: 0.18215
+  type: 'test'
+  ...
+# Subtest: ignores blocked third-party scripts, audio, and image resource load events
+ok 147 - ignores blocked third-party scripts, audio, and image resource load events
+  ---
+  duration_ms: 0.886691
+  type: 'test'
+  ...
+# Subtest: reports and recovers when a first-party Next.js chunk script fails to load
+ok 148 - reports and recovers when a first-party Next.js chunk script fails to load
+  ---
+  duration_ms: 0.1575
+  type: 'test'
+  ...
+# Subtest: ignores opaque empty or contextless cross-origin Script error events
+ok 149 - ignores opaque empty or contextless cross-origin Script error events
+  ---
+  duration_ms: 0.06751
+  type: 'test'
+  ...
+# Subtest: reports genuine JS ErrorEvents and detects ChunkLoadError messages
+ok 150 - reports genuine JS ErrorEvents and detects ChunkLoadError messages
+  ---
+  duration_ms: 0.21857
+  type: 'test'
+  ...
+# Subtest: registered user booking does not generate anonymous track token
+ok 151 - registered user booking does not generate anonymous track token
+  ---
+  duration_ms: 0.931801
+  type: 'test'
+  ...
+# Subtest: anonymous user booking generates track token and sets isAnonymous=true
+ok 152 - anonymous user booking generates track token and sets isAnonymous=true
+  ---
+  duration_ms: 0.172521
+  type: 'test'
+  ...
+# Subtest: registered user consultation email links to dashboard consultation detail with CTA label
+ok 153 - registered user consultation email links to dashboard consultation detail with CTA label
+  ---
+  duration_ms: 0.19364
+  type: 'test'
+  ...
+# Subtest: anonymous consultation email links to private track page with CTA label
+ok 154 - anonymous consultation email links to private track page with CTA label
+  ---
+  duration_ms: 0.11282
+  type: 'test'
+  ...
+# Subtest: cancelled consultation points to rebook consultation page while retaining dashboardUrl for registered users
+ok 155 - cancelled consultation points to rebook consultation page while retaining dashboardUrl for registered users
+  ---
+  duration_ms: 0.07683
+  type: 'test'
+  ...
+# Subtest: consultation reply target links registered users and anonymous visitors to dedicated responses pages with View response CTA
+ok 156 - consultation reply target links registered users and anonymous visitors to dedicated responses pages with View response CTA
+  ---
+  duration_ms: 0.12663
+  type: 'test'
+  ...
+# Subtest: consultation date and location helpers format cleanly without raw JS Date strings
+ok 157 - consultation date and location helpers format cleanly without raw JS Date strings
+  ---
+  duration_ms: 11.739414
+  type: 'test'
+  ...
+# Subtest: email origin helper never leaks undefined prefix
+ok 158 - email origin helper never leaks undefined prefix
+  ---
+  duration_ms: 0.18016
+  type: 'test'
+  ...
+# Subtest: signed-in user keeps account identity even when stale draft has another email
+ok 159 - signed-in user keeps account identity even when stale draft has another email
+  ---
+  duration_ms: 0.270571
+  type: 'test'
+  ...
+# Subtest: consultation captcha gate rejects missing or blank tokens for anonymous visitors
+ok 160 - consultation captcha gate rejects missing or blank tokens for anonymous visitors
+  ---
+  duration_ms: 0.702801
+  type: 'test'
+  ...
+# Subtest: consultations can only be booked from Wednesday to Saturday, today or later
+ok 161 - consultations can only be booked from Wednesday to Saturday, today or later
+  ---
+  duration_ms: 0.24408
+  type: 'test'
+  ...
+# Subtest: appointment keeps its calendar day from every shape the APIs return
+ok 162 - appointment keeps its calendar day from every shape the APIs return
+  ---
+  duration_ms: 12.231544
+  type: 'test'
+  ...
+# Subtest: missing or broken dates give no appointment instead of Invalid Date
+ok 163 - missing or broken dates give no appointment instead of Invalid Date
+  ---
+  duration_ms: 0.238431
+  type: 'test'
+  ...
+# Subtest: branch codes read as names
+ok 164 - branch codes read as names
+  ---
+  duration_ms: 0.10955
+  type: 'test'
+  ...
+# Subtest: valid explicit, timestamped purpose choices round-trip through cookies
+ok 165 - valid explicit, timestamped purpose choices round-trip through cookies
+  ---
+  duration_ms: 0.971301
+  type: 'test'
+  ...
+# Subtest: legacy, malformed, missing, expired, future and incomplete choices fail closed
+ok 166 - legacy, malformed, missing, expired, future and incomplete choices fail closed
+  ---
+  duration_ms: 0.227571
+  type: 'test'
+  ...
+# Subtest: reject is valid settled consent with no optional permissions
+ok 167 - reject is valid settled consent with no optional permissions
+  ---
+  duration_ms: 0.07831
+  type: 'test'
+  ...
+# Subtest: any withdrawn purpose requires unloading previously running code
+ok 168 - any withdrawn purpose requires unloading previously running code
+  ---
+  duration_ms: 0.07881
+  type: 'test'
+  ...
+# Subtest: plugins cannot bypass granular choices
+ok 169 - plugins cannot bypass granular choices
+  ---
+  duration_ms: 0.15228
+  type: 'test'
+  ...
+# Subtest: root has no unconditional tracker, fingerprint provider, preconnect or no-JS iframe
+ok 170 - root has no unconditional tracker, fingerprint provider, preconnect or no-JS iframe
+  ---
+  duration_ms: 0.24507
+  type: 'test'
+  ...
+# Subtest: banner gives equal choices, no prechecked options, butterfly and persistent settings
+ok 171 - banner gives equal choices, no prechecked options, butterfly and persistent settings
+  ---
+  duration_ms: 0.23199
+  type: 'test'
+  ...
+# Subtest: fingerprint and pageview hook cannot run without their individual purpose
+ok 172 - fingerprint and pageview hook cannot run without their individual purpose
+  ---
+  duration_ms: 0.120431
+  type: 'test'
+  ...
+# Subtest: the cookie choice describes our own visit counter without naming the software
+ok 173 - the cookie choice describes our own visit counter without naming the software
+  ---
+  duration_ms: 0.17872
+  type: 'test'
+  ...
+# Subtest: cookie-options across deployment & browser contexts
+    # Subtest: recognizes standard Web Request objects on HTTPS top-level requests
+    ok 1 - recognizes standard Web Request objects on HTTPS top-level requests
+      ---
+      duration_ms: 12.616325
+      type: 'test'
+      ...
+    # Subtest: parses multi-hop x-forwarded-proto headers ("https, http") accurately
+    ok 2 - parses multi-hop x-forwarded-proto headers ("https, http") accurately
+      ---
+      duration_ms: 0.290391
+      type: 'test'
+      ...
+    # Subtest: drops Secure flag on plain HTTP localhost / LAN even under production build with HTTPS NEXT_PUBLIC_APP_URL
+    ok 3 - drops Secure flag on plain HTTP localhost / LAN even under production build with HTTPS NEXT_PUBLIC_APP_URL
+      ---
+      duration_ms: 0.5295
+      type: 'test'
+      ...
+    # Subtest: enables SameSite=None + Secure + Partitioned (CHIPS) in cross-origin HTTPS iframes
+    ok 4 - enables SameSite=None + Secure + Partitioned (CHIPS) in cross-origin HTTPS iframes
+      ---
+      duration_ms: 0.294861
+      type: 'test'
+      ...
+    # Subtest: uses SameSite=Lax for top-level same-origin tab even when APP_URL is configured
+    ok 5 - uses SameSite=Lax for top-level same-origin tab even when APP_URL is configured
+      ---
+      duration_ms: 0.29677
+      type: 'test'
+      ...
+    1..5
+ok 174 - cookie-options across deployment & browser contexts
+  ---
+  duration_ms: 14.889217
+  type: 'suite'
+  ...
+# Subtest: TOTP backup code helpers
+    # Subtest: parses JSON strings, native arrays, and handles malformed values safely
+    ok 1 - parses JSON strings, native arrays, and handles malformed values safely
+      ---
+      duration_ms: 0.492071
+      type: 'test'
+      ...
+    # Subtest: normalizes and hashes 8-char backup codes identically regardless of case or hyphens
+    ok 2 - normalizes and hashes 8-char backup codes identically regardless of case or hyphens
+      ---
+      duration_ms: 0.510111
+      type: 'test'
+      ...
+    1..2
+ok 175 - TOTP backup code helpers
+  ---
+  duration_ms: 3.470524
+  type: 'suite'
+  ...
+# Subtest: buyer can read their card with numeric id and normalized amount
+ok 176 - buyer can read their card with numeric id and normalized amount
+  ---
+  duration_ms: 1.284772
+  type: 'test'
+  ...
+# Subtest: buyer can read their string id card
+ok 177 - buyer can read their string id card
+  ---
+  duration_ms: 0.20598
+  type: 'test'
+  ...
+# Subtest: other buyer and unknown id return the same 404
+ok 178 - other buyer and unknown id return the same 404
+  ---
+  duration_ms: 0.156541
+  type: 'test'
+  ...
+# Subtest: signed out returns 401 without querying
+ok 179 - signed out returns 401 without querying
+  ---
+  duration_ms: 0.06644
+  type: 'test'
+  ...
+# Subtest: malformed id returns identical 404 without querying
+ok 180 - malformed id returns identical 404 without querying
+  ---
+  duration_ms: 0.10305
+  type: 'test'
+  ...
+# Subtest: isDatabaseConfigured rejects missing, empty, whitespace, and invalid URLs
+ok 181 - isDatabaseConfigured rejects missing, empty, whitespace, and invalid URLs
+  ---
+  duration_ms: 0.56026
+  type: 'test'
+  ...
+# Subtest: isDatabaseConfigured accepts valid postgres:// and postgresql:// URLs
+ok 182 - isDatabaseConfigured accepts valid postgres:// and postgresql:// URLs
+  ---
+  duration_ms: 0.11729
+  type: 'test'
+  ...
+# Subtest: every confirmable action asks on a card, with a preview, a yes and a no
+ok 183 - every confirmable action asks on a card, with a preview, a yes and a no
+  ---
+  duration_ms: 22.014175
+  type: 'test'
+  ...
+# Subtest: every action has working, done, failed and turned-down words
+ok 184 - every action has working, done, failed and turned-down words
+  ---
+  duration_ms: 4.770956
+  type: 'test'
+  ...
+# Subtest: a failure never spells out a page address
+ok 185 - a failure never spells out a page address
+  ---
+  duration_ms: 2.904123
+  type: 'test'
+  ...
+# Subtest: read-only results and missing details never become an action card
+ok 186 - read-only results and missing details never become an action card
+  ---
+  duration_ms: 0.165821
+  type: 'test'
+  ...
+# Subtest: cancel card names the exact visit and says yes with its reference
+ok 187 - cancel card names the exact visit and says yes with its reference
+  ---
+  duration_ms: 0.4915
+  type: 'test'
+  ...
+# Subtest: a finished card keeps the treatment name from earlier in the chat
+ok 188 - a finished card keeps the treatment name from earlier in the chat
+  ---
+  duration_ms: 2.086123
+  type: 'test'
+  ...
+# Subtest: wallet card shows the balance before and after, then a real pay link
+ok 189 - wallet card shows the balance before and after, then a real pay link
+  ---
+  duration_ms: 0.52385
+  type: 'test'
+  ...
+# Subtest: a taken time offers the open ones
+ok 190 - a taken time offers the open ones
+  ---
+  duration_ms: 3.553074
+  type: 'test'
+  ...
+# Subtest: confirmAction respects switches, sign-in, ownership and finished visits
+ok 191 - confirmAction respects switches, sign-in, ownership and finished visits
+  ---
+  duration_ms: 0.388171
+  type: 'test'
+  ...
+# Subtest: a cancel card says where the money goes before the customer says yes
+ok 192 - a cancel card says where the money goes before the customer says yes
+  ---
+  duration_ms: 0.669371
+  type: 'test'
+  ...
+# Subtest: confirmAction never asks about something the next step would refuse
+ok 193 - confirmAction never asks about something the next step would refuse
+  ---
+  duration_ms: 0.38496
+  type: 'test'
+  ...
+# Subtest: a visitor without an account is told what to do, not that a setting is off
+ok 194 - a visitor without an account is told what to do, not that a setting is off
+  ---
+  duration_ms: 0.268381
+  type: 'test'
+  ...
+# Subtest: an undelivered email is not called done
+ok 195 - an undelivered email is not called done
+  ---
+  duration_ms: 0.08391
+  type: 'test'
+  ...
+# Subtest: a card moves from asking to working to answered, and old ones stop acting
+ok 196 - a card moves from asking to working to answered, and old ones stop acting
+  ---
+  duration_ms: 0.30615
+  type: 'test'
+  ...
+# Subtest: the assistant is told what the card showed and what was tapped, never the customer
+ok 197 - the assistant is told what the card showed and what was tapped, never the customer
+  ---
+  duration_ms: 0.32599
+  type: 'test'
+  ...
+# Subtest: a failed try is dropped once the same action is tried again
+ok 198 - a failed try is dropped once the same action is tried again
+  ---
+  duration_ms: 0.144051
+  type: 'test'
+  ...
+# Subtest: times read the way people say them
+ok 199 - times read the way people say them
+  ---
+  duration_ms: 0.51294
+  type: 'test'
+  ...
+# Subtest: DERMA_SYSTEM_PROMPT has zero em dashes, en dashes, or prose spaced hyphens
+ok 200 - DERMA_SYSTEM_PROMPT has zero em dashes, en dashes, or prose spaced hyphens
+  ---
+  duration_ms: 0.581921
+  type: 'test'
+  ...
+# Subtest: DERMA_SYSTEM_PROMPT enforces short-by-default replies, first-principles intelligence, rare naming, and no dashes
+ok 201 - DERMA_SYSTEM_PROMPT enforces short-by-default replies, first-principles intelligence, rare naming, and no dashes
+  ---
+  duration_ms: 0.431351
+  type: 'test'
+  ...
+# Subtest: buildDermaUserContext does not force name repetition and has zero em/en dashes
+ok 202 - buildDermaUserContext does not force name repetition and has zero em/en dashes
+  ---
+  duration_ms: 0.33825
+  type: 'test'
+  ...
+# Subtest: buildDermaSystemPrompt appends final recency check and keeps full prompt dash-free
+ok 203 - buildDermaSystemPrompt appends final recency check and keeps full prompt dash-free
+  ---
+  duration_ms: 0.582951
+  type: 'test'
+  ...
+# Subtest: sanitizeAssistantDashes removes em/en/spaced prose dashes cleanly
+ok 204 - sanitizeAssistantDashes removes em/en/spaced prose dashes cleanly
+  ---
+  duration_ms: 0.896071
+  type: 'test'
+  ...
+# Subtest: sanitizeAssistantDashes preserves markdown bullets, horizontal rules, compound words, ranges, code, and URLs
+ok 205 - sanitizeAssistantDashes preserves markdown bullets, horizontal rules, compound words, ranges, code, and URLs
+  ---
+  duration_ms: 0.27638
+  type: 'test'
+  ...
+# Subtest: sanitizeAssistantReply strips emojis and normalizes casual filler openers cleanly
+ok 206 - sanitizeAssistantReply strips emojis and normalizes casual filler openers cleanly
+  ---
+  duration_ms: 0.827481
+  type: 'test'
+  ...
+# Subtest: deleted session on Device A does not resurrect when Device B still holds it locally
+ok 207 - deleted session on Device A does not resurrect when Device B still holds it locally
+  ---
+  duration_ms: 6.344577
+  type: 'test'
+  ...
+# Subtest: Clear all watermark on Device A removes older chats cached on Device B while keeping newer chats
+ok 208 - Clear all watermark on Device A removes older chats cached on Device B while keeping newer chats
+  ---
+  duration_ms: 0.455581
+  type: 'test'
+  ...
+# Subtest: when server has clearedAt and zero sessions, Device B local older sessions are wiped cleanly
+ok 209 - when server has clearedAt and zero sessions, Device B local older sessions are wiped cleanly
+  ---
+  duration_ms: 0.759631
+  type: 'test'
+  ...
+# Subtest: merges non-deleted sessions from both devices and keeps the richer transcript
+ok 210 - merges non-deleted sessions from both devices and keeps the richer transcript
+  ---
+  duration_ms: 0.40495
+  type: 'test'
+  ...
+# Subtest: normalizeDeletedIds deduplicates and bounds tombstones
+ok 211 - normalizeDeletedIds deduplicates and bounds tombstones
+  ---
+  duration_ms: 0.10444
+  type: 'test'
+  ...
+# Subtest: computeEffectiveClearTimestamp beats mobile clock skew ahead of server NOW() so cleared chats never resurrect
+ok 212 - computeEffectiveClearTimestamp beats mobile clock skew ahead of server NOW() so cleared chats never resurrect
+  ---
+  duration_ms: 0.230541
+  type: 'test'
+  ...
+# Subtest: every banner has its picture and readable alt text
+ok 213 - every banner has its picture and readable alt text
+  ---
+  duration_ms: 6.666567
+  type: 'test'
+  ...
+# Subtest: banners stay slim: 1280x320, shown at 640x160
+ok 214 - banners stay slim: 1280x320, shown at 640x160
+  ---
+  duration_ms: 1.047221
+  type: 'test'
+  ...
+# Subtest: feature row pictures exist
+ok 215 - feature row pictures exist
+  ---
+  duration_ms: 0.773981
+  type: 'test'
+  ...
+# Subtest: the shell picks a banner from the sender, an explicit one wins, and null removes it
+ok 216 - the shell picks a banner from the sender, an explicit one wins, and null removes it
+  ---
+  duration_ms: 0.595921
+  type: 'test'
+  ...
+# Subtest: every email links the Dermaspace social accounts and keeps the flat style
+ok 217 - every email links the Dermaspace social accounts and keeps the flat style
+  ---
+  duration_ms: 0.23543
+  type: 'test'
+  ...
+# Subtest: no email relies on inline SVG, and every shared picture exists
+ok 218 - no email relies on inline SVG, and every shared picture exists
+  ---
+  duration_ms: 3.050214
+  type: 'test'
+  ...
+# Subtest: detail icons mark known labels only and keep the text
+ok 219 - detail icons mark known labels only and keep the text
+  ---
+  duration_ms: 0.22099
+  type: 'test'
+  ...
+# Subtest: all detail icon files exist, and no template draws with inline SVG
+ok 220 - all detail icon files exist, and no template draws with inline SVG
+  ---
+  duration_ms: 0.584441
+  type: 'test'
+  ...
+# Subtest: every email button is the shared one and there are no badge pills
+ok 221 - every email button is the shared one and there are no badge pills
+  ---
+  duration_ms: 0.886741
+  type: 'test'
+  ...
+# Subtest: the button is a flat butterfly pill with the same link and label in Outlook
+ok 222 - the button is a flat butterfly pill with the same link and label in Outlook
+  ---
+  duration_ms: 0.57659
+  type: 'test'
+  ...
+# Subtest: the Outlook button grows with a long label but never past the column
+ok 223 - the Outlook button grows with a long label but never past the column
+  ---
+  duration_ms: 3.114764
+  type: 'test'
+  ...
+# Subtest: the footer keeps every way to reach Dermaspace
+ok 224 - the footer keeps every way to reach Dermaspace
+  ---
+  duration_ms: 0.60657
+  type: 'test'
+  ...
+# Subtest: the footer is flat, table-based and loads pictures from the given origin
+ok 225 - the footer is flat, table-based and loads pictures from the given origin
+  ---
+  duration_ms: 0.29635
+  type: 'test'
+  ...
+# Subtest: the footer stays short: quiet ground, no card rows or slab buttons
+ok 226 - the footer stays short: quiet ground, no card rows or slab buttons
+  ---
+  duration_ms: 0.17317
+  type: 'test'
+  ...
+# Subtest: email pictures can be loaded by mail apps
+ok 227 - email pictures can be loaded by mail apps
+  ---
+  duration_ms: 0.739821
+  type: 'test'
+  ...
+# Subtest: resolveEmailSender
+    # Subtest: resolves all six context-specific Dermaspace sender identities
+    ok 1 - resolves all six context-specific Dermaspace sender identities
+      ---
+      duration_ms: 0.506491
+      type: 'test'
+      ...
+    # Subtest: honors a valid forcedFromEmail override while preserving category name and title
+    ok 2 - honors a valid forcedFromEmail override while preserving category name and title
+      ---
+      duration_ms: 0.14749
+      type: 'test'
+      ...
+    # Subtest: falls back to category email when forcedFromEmail is invalid
+    ok 3 - falls back to category email when forcedFromEmail is invalid
+      ---
+      duration_ms: 0.089531
+      type: 'test'
+      ...
+    1..3
+ok 228 - resolveEmailSender
+  ---
+  duration_ms: 1.292732
+  type: 'suite'
+  ...
+# Subtest: Unified suspension appeals with automatic role detection
+    # Subtest: routes all roles (staff, admin, user) to unified /appeal path
+    ok 1 - routes all roles (staff, admin, user) to unified /appeal path
+      ---
+      duration_ms: 0.979011
+      type: 'test'
+      ...
+    # Subtest: builds a distinct Dermaspace Team Security email for suspended staff/admin
+    ok 2 - builds a distinct Dermaspace Team Security email for suspended staff/admin
+      ---
+      duration_ms: 1.028471
+      type: 'test'
+      ...
+    # Subtest: builds a distinct Dermaspace Security email for suspended clients
+    ok 3 - builds a distinct Dermaspace Security email for suspended clients
+      ---
+      duration_ms: 0.31938
+      type: 'test'
+      ...
+    1..3
+ok 229 - Unified suspension appeals with automatic role detection
+  ---
+  duration_ms: 2.455032
+  type: 'suite'
+  ...
+# Subtest: Automated transactional email titles & no-reply hygiene
+    # Subtest: uses Dermaspace Team title and single automated no-reply copy on staff promotion emails
+    ok 1 - uses Dermaspace Team title and single automated no-reply copy on staff promotion emails
+      ---
+      duration_ms: 3.574844
+      type: 'test'
+      ...
+    # Subtest: uses Dermaspace Support title and single automated no-reply copy on live chat transcript emails
+    ok 2 - uses Dermaspace Support title and single automated no-reply copy on live chat transcript emails
+      ---
+      duration_ms: 10.236592
+      type: 'test'
+      ...
+    1..2
+ok 230 - Automated transactional email titles & no-reply hygiene
+  ---
+  duration_ms: 14.028856
+  type: 'suite'
+  ...
+# [resend-transport] send failed (status 502, attempt 1/2, from=Dermaspace <info@dermaspaceng.com>) for Welcome: temporary error
+# [resend-transport] send failed (status 422, attempt 1/2, from=Dermaspace <info@dermaspaceng.com>) for Test: validation error
+# Subtest: default email provider is auto (Zepto primary with Resend fallback) and aliases normalize cleanly
+ok 231 - default email provider is auto (Zepto primary with Resend fallback) and aliases normalize cleanly
+  ---
+  duration_ms: 0.696571
+  type: 'test'
+  ...
+# Subtest: getActiveEmailProvider reads EMAIL_PROVIDER env var and defaults to auto
+ok 232 - getActiveEmailProvider reads EMAIL_PROVIDER env var and defaults to auto
+  ---
+  duration_ms: 0.14854
+  type: 'test'
+  ...
+# Subtest: resolveDeliveryOrder routes auto, zeptomail, resend, and resend_first accurately
+ok 233 - resolveDeliveryOrder routes auto, zeptomail, resend, and resend_first accurately
+  ---
+  duration_ms: 0.517871
+  type: 'test'
+  ...
+# Subtest: resolveResendFrom always strips double quotes from display names to prevent Resend 422 errors
+ok 234 - resolveResendFrom always strips double quotes from display names to prevent Resend 422 errors
+  ---
+  duration_ms: 0.24094
+  type: 'test'
+  ...
+# Subtest: normalizeResendRecipients splits comma-separated lists and trims whitespace
+ok 235 - normalizeResendRecipients splits comma-separated lists and trims whitespace
+  ---
+  duration_ms: 0.08665
+  type: 'test'
+  ...
+# Subtest: sendTransactionalEmail leaves zeptomail unaffected when mode is zeptomail
+ok 236 - sendTransactionalEmail leaves zeptomail unaffected when mode is zeptomail
+  ---
+  duration_ms: 0.248941
+  type: 'test'
+  ...
+# Subtest: sendTransactionalEmail sends via resend only when mode is resend
+ok 237 - sendTransactionalEmail sends via resend only when mode is resend
+  ---
+  duration_ms: 0.11122
+  type: 'test'
+  ...
+# Subtest: sendTransactionalEmail in auto mode tries zeptomail first and falls back to resend on failure
+ok 238 - sendTransactionalEmail in auto mode tries zeptomail first and falls back to resend on failure
+  ---
+  duration_ms: 0.11822
+  type: 'test'
+  ...
+# Subtest: sendViaResend strips quotes from key/from, posts valid payload, and retries once on 5xx
+ok 239 - sendViaResend strips quotes from key/from, posts valid payload, and retries once on 5xx
+  ---
+  duration_ms: 10.153352
+  type: 'test'
+  ...
+# Subtest: sendViaResend does not retry on 4xx client errors
+ok 240 - sendViaResend does not retry on 4xx client errors
+  ---
+  duration_ms: 0.49746
+  type: 'test'
+  ...
+# Subtest: the plain-text birthday alternative reaches both providers, including failover
+ok 241 - the plain-text birthday alternative reaches both providers, including failover
+  ---
+  duration_ms: 0.450691
+  type: 'test'
+  ...
+# Subtest: Resend JSON includes an explicit text alternative
+ok 242 - Resend JSON includes an explicit text alternative
+  ---
+  duration_ms: 0.24358
+  type: 'test'
+  ...
+# Subtest: crystal lattice is deterministic and stays inside its box
+ok 243 - crystal lattice is deterministic and stays inside its box
+  ---
+  duration_ms: 2.114833
+  type: 'test'
+  ...
+# Subtest: scallop valance covers the full width with one join per scallop edge
+ok 244 - scallop valance covers the full width with one join per scallop edge
+  ---
+  duration_ms: 0.20297
+  type: 'test'
+  ...
+# Subtest: forest trees stand exactly on the hill ridge
+ok 245 - forest trees stand exactly on the hill ridge
+  ---
+  duration_ms: 0.456811
+  type: 'test'
+  ...
+# Subtest: pearl-ring firework spaces its pearls evenly on the circle
+ok 246 - pearl-ring firework spaces its pearls evenly on the circle
+  ---
+  duration_ms: 0.17393
+  type: 'test'
+  ...
+# Subtest: fish-scale lattice and streamers produce drawable paths
+ok 247 - fish-scale lattice and streamers produce drawable paths
+  ---
+  duration_ms: 0.2005
+  type: 'test'
+  ...
+# Subtest: fingerprint config comes from the environment
+ok 248 - fingerprint config comes from the environment
+  ---
+  duration_ms: 12.262214
+  type: 'test'
+  ...
+# Subtest: fingerprint sends all agent traffic through the custom subdomain
+ok 249 - fingerprint sends all agent traffic through the custom subdomain
+  ---
+  duration_ms: 1.497572
+  type: 'test'
+  ...
+# Subtest: agent script URL matches the custom subdomain bundle path
+ok 250 - agent script URL matches the custom subdomain bundle path
+  ---
+  duration_ms: 0.536181
+  type: 'test'
+  ...
+# Subtest: blocks Bangladesh, India, Pakistan and high-spam origin countries
+ok 251 - blocks Bangladesh, India, Pakistan and high-spam origin countries
+  ---
+  duration_ms: 0.696921
+  type: 'test'
+  ...
+# Subtest: never blocks supported Dermaspace markets or diaspora hubs
+ok 252 - never blocks supported Dermaspace markets or diaspora hubs
+  ---
+  duration_ms: 0.757241
+  type: 'test'
+  ...
+# Subtest: normalizes sentinel, UK alias, and malformed geo values safely
+ok 253 - normalizes sentinel, UK alias, and malformed geo values safely
+  ---
+  duration_ms: 0.08599
+  type: 'test'
+  ...
+# Subtest: resolves country from Vercel, Cloudflare, CloudFront, GCP, or proxy headers
+ok 254 - resolves country from Vercel, Cloudflare, CloudFront, GCP, or proxy headers
+  ---
+  duration_ms: 0.23949
+  type: 'test'
+  ...
+# Subtest: extracts public client IP and skips private/loopback hops
+ok 255 - extracts public client IP and skips private/loopback hops
+  ---
+  duration_ms: 0.343681
+  type: 'test'
+  ...
+# Subtest: exempts webhook, cron, internal, inbound, regional waitlist, and /api/geo routes from geo-blocking
+ok 256 - exempts webhook, cron, internal, inbound, regional waitlist, and /api/geo routes from geo-blocking
+  ---
+  duration_ms: 0.09819
+  type: 'test'
+  ...
+# Subtest: resolves known markets and arbitrary VPN countries with accurate currency and flag
+ok 257 - resolves known markets and arbitrary VPN countries with accurate currency and flag
+  ---
+  duration_ms: 14.591137
+  type: 'test'
+  ...
+# Subtest: first-time visitors and crawlers from US/international IPs default to NGN (Nigeria)
+ok 258 - first-time visitors and crawlers from US/international IPs default to NGN (Nigeria)
+  ---
+  duration_ms: 0.207101
+  type: 'test'
+  ...
+# Subtest: explicit manual currency selection is respected regardless of detected IP country
+ok 259 - explicit manual currency selection is respected regardless of detected IP country
+  ---
+  duration_ms: 0.08306
+  type: 'test'
+  ...
+# Subtest: Nigeria visitors stay in NGN without showing the currency banner
+ok 260 - Nigeria visitors stay in NGN without showing the currency banner
+  ---
+  duration_ms: 0.05632
+  type: 'test'
+  ...
+# Subtest: extractClientIpFromHeaders prefers cf-connecting-ip, x-real-ip, and first public x-forwarded-for
+ok 261 - extractClientIpFromHeaders prefers cf-connecting-ip, x-real-ip, and first public x-forwarded-for
+  ---
+  duration_ms: 11.800893
+  type: 'test'
+  ...
+# Subtest: isPublicIp rejects loopback and RFC1918 private addresses
+ok 262 - isPublicIp rejects loopback and RFC1918 private addresses
+  ---
+  duration_ms: 0.21752
+  type: 'test'
+  ...
+# Subtest: extractBestGeoFromHeaders reads Vercel and Cloudflare headers and formats cleanly
+ok 263 - extractBestGeoFromHeaders reads Vercel and Cloudflare headers and formats cleanly
+  ---
+  duration_ms: 2.469153
+  type: 'test'
+  ...
+# Subtest: every occasion a customer can pick has a photo in the repo
+ok 264 - every occasion a customer can pick has a photo in the repo
+  ---
+  duration_ms: 0.988331
+  type: 'test'
+  ...
+# Subtest: photos stay clear of the text column and inside the frame
+ok 265 - photos stay clear of the text column and inside the frame
+  ---
+  duration_ms: 0.27333
+  type: 'test'
+  ...
+# Subtest: resolveGiftCardAuthViewState
+    # Subtest: hides sign-in notice while auth is still hydrating
+    ok 1 - hides sign-in notice while auth is still hydrating
+      ---
+      duration_ms: 1.088581
+      type: 'test'
+      ...
+    # Subtest: shows sign-in notice and locks checkout when guest auth finishes loading
+    ok 2 - shows sign-in notice and locks checkout when guest auth finishes loading
+      ---
+      duration_ms: 0.16371
+      type: 'test'
+      ...
+    # Subtest: unlocks checkout and hides sign-in notice as soon as user is present
+    ok 3 - unlocks checkout and hides sign-in notice as soon as user is present
+      ---
+      duration_ms: 0.14394
+      type: 'test'
+      ...
+    1..3
+ok 266 - resolveGiftCardAuthViewState
+  ---
+  duration_ms: 3.868374
+  type: 'suite'
+  ...
+# Subtest: formatGiftCardSenderName
+    # Subtest: supports both camelCase and snake_case user name fields
+    ok 1 - supports both camelCase and snake_case user name fields
+      ---
+      duration_ms: 0.13395
+      type: 'test'
+      ...
+    1..1
+ok 267 - formatGiftCardSenderName
+  ---
+  duration_ms: 0.21797
+  type: 'suite'
+  ...
+# Subtest: buildGiftCardAuthHref
+    # Subtest: preserves safe internal return paths and rejects open redirects
+    ok 1 - preserves safe internal return paths and rejects open redirects
+      ---
+      duration_ms: 0.183391
+      type: 'test'
+      ...
+    1..1
+ok 268 - buildGiftCardAuthHref
+  ---
+  duration_ms: 0.242371
+  type: 'suite'
+  ...
+# Subtest: receipt card shows the naira sign like the card on screen
+ok 269 - receipt card shows the naira sign like the card on screen
+  ---
+  duration_ms: 0.65045
+  type: 'test'
+  ...
+# Subtest: long names wrap to two lines and never run into the photo
+ok 270 - long names wrap to two lines and never run into the photo
+  ---
+  duration_ms: 0.69665
+  type: 'test'
+  ...
+# Subtest: receipt canvas draws main labels with currency parity
+ok 271 - receipt canvas draws main labels with currency parity
+  ---
+  duration_ms: 0.973291
+  type: 'test'
+  ...
+# Subtest: email gift card
+    # Subtest: uses the card colour, occasion photo and naira sign from the screen card
+    ok 1 - uses the card colour, occasion photo and naira sign from the screen card
+      ---
+      duration_ms: 0.929791
+      type: 'test'
+      ...
+    # Subtest: stays flat, with no gold accent, gradients or shadows
+    ok 2 - stays flat, with no gold accent, gradients or shadows
+      ---
+      duration_ms: 0.29987
+      type: 'test'
+      ...
+    # Subtest: escapes names and keeps a hyphenated name whole
+    ok 3 - escapes names and keeps a hyphenated name whole
+      ---
+      duration_ms: 0.136641
+      type: 'test'
+      ...
+    # Subtest: has a photo file for every occasion and the logo
+    ok 4 - has a photo file for every occasion and the logo
+      ---
+      duration_ms: 0.23764
+      type: 'test'
+      ...
+    # Subtest: formats naira with the real sign
+    ok 5 - formats naira with the real sign
+      ---
+      duration_ms: 0.09586
+      type: 'test'
+      ...
+    1..5
+ok 272 - email gift card
+  ---
+  duration_ms: 2.342013
+  type: 'suite'
+  ...
+# Subtest: gift card emails
+    # Subtest: draws the new card in every gift card email
+    ok 1 - draws the new card in every gift card email
+      ---
+      duration_ms: 0.277811
+      type: 'test'
+      ...
+    # Subtest: keeps the recipient preheader readable
+    ok 2 - keeps the recipient preheader readable
+      ---
+      duration_ms: 0.08555
+      type: 'test'
+      ...
+    1..2
+ok 273 - gift card emails
+  ---
+  duration_ms: 0.614451
+  type: 'suite'
+  ...
+# Subtest: main email-card wording is specific to each caller
+    # Subtest: restores team badge, labels, occasion and missing-sender fallback
+    ok 1 - restores team badge, labels, occasion and missing-sender fallback
+      ---
+      duration_ms: 0.14925
+      type: 'test'
+      ...
+    # Subtest: restores buyer labels and occasion without a team/recipient amount label
+    ok 2 - restores buyer labels and occasion without a team/recipient amount label
+      ---
+      duration_ms: 0.761941
+      type: 'test'
+      ...
+    # Subtest: restores recipient badge, amount label and caller-specific fallbacks
+    ok 3 - restores recipient badge, amount label and caller-specific fallbacks
+      ---
+      duration_ms: 0.404321
+      type: 'test'
+      ...
+    1..3
+ok 274 - main email-card wording is specific to each caller
+  ---
+  duration_ms: 1.553892
+  type: 'suite'
+  ...
+# Subtest: computes ISO 7810 CR80 dimensions with 3mm commercial bleed
+ok 275 - computes ISO 7810 CR80 dimensions with 3mm commercial bleed
+  ---
+  duration_ms: 0.573961
+  type: 'test'
+  ...
+# Subtest: centers both 1:1 front and back CR80 cards cleanly inside A4 sheet without overlap
+ok 276 - centers both 1:1 front and back CR80 cards cleanly inside A4 sheet without overlap
+  ---
+  duration_ms: 0.20464
+  type: 'test'
+  ...
+# Subtest: formats currency safely for PDF Type1 standard fonts and sanitizes filenames
+ok 277 - formats currency safely for PDF Type1 standard fonts and sanitizes filenames
+  ---
+  duration_ms: 8.65585
+  type: 'test'
+  ...
+# Subtest: both print formats draw the original card labels
+ok 278 - both print formats draw the original card labels
+  ---
+  duration_ms: 418.943284
+  type: 'test'
+  ...
+# Subtest: a used card is "Already used" with date, who and where, and never valid
+ok 279 - a used card is "Already used" with date, who and where, and never valid
+  ---
+  duration_ms: 9.707791
+  type: 'test'
+  ...
+# Subtest: unused paid approved card is still valid; cancelled wins over used
+ok 280 - unused paid approved card is still valid; cancelled wins over used
+  ---
+  duration_ms: 0.12624
+  type: 'test'
+  ...
+# Subtest: mark used: the UPDATE itself requires unused, paid, approved/completed
+ok 281 - mark used: the UPDATE itself requires unused, paid, approved/completed
+  ---
+  duration_ms: 0.724601
+  type: 'test'
+  ...
+# Subtest: mark used refuses unpaid, pending, cancelled and missing cards
+ok 282 - mark used refuses unpaid, pending, cancelled and missing cards
+  ---
+  duration_ms: 0.25756
+  type: 'test'
+  ...
+# Subtest: undo clears the use and reports what it was; undo on an unused card is refused
+ok 283 - undo clears the use and reports what it was; undo on an unused card is refused
+  ---
+  duration_ms: 0.28113
+  type: 'test'
+  ...
+# Subtest: recipient email carries the signed code as text and the QR as an inline cid image
+ok 284 - recipient email carries the signed code as text and the QR as an inline cid image
+  ---
+  duration_ms: 41.818079
+  type: 'test'
+  ...
+# Subtest: without a signing secret the email still sends, with honest wording and no code
+ok 285 - without a signing secret the email still sends, with honest wording and no code
+  ---
+  duration_ms: 1.394461
+  type: 'test'
+  ...
+# Subtest: no recipient address means no email, never a fallback to the buyer
+ok 286 - no recipient address means no email, never a fallback to the buyer
+  ---
+  duration_ms: 0.11715
+  type: 'test'
+  ...
+# Subtest: buyer receipt, buyer confirmation and team alert never contain a gift card code
+ok 287 - buyer receipt, buyer confirmation and team alert never contain a gift card code
+  ---
+  duration_ms: 3.666144
+  type: 'test'
+  ...
+# Subtest: attachments are passed to Zepto (SMTP) and Resend with their content id
+ok 288 - attachments are passed to Zepto (SMTP) and Resend with their content id
+  ---
+  duration_ms: 2.137902
+  type: 'test'
+  ...
+# Subtest: color themes never include Christmas Edition while seasonal Christmas occasion toggles cleanly
+ok 289 - color themes never include Christmas Edition while seasonal Christmas occasion toggles cleanly
+  ---
+  duration_ms: 0.839611
+  type: 'test'
+  ...
+# Subtest: disabling festive flag removes Christmas occasion while keeping all color themes intact
+ok 290 - disabling festive flag removes Christmas occasion while keeping all color themes intact
+  ---
+  duration_ms: 0.13844
+  type: 'test'
+  ...
+# Subtest: findGiftCardDesignById resolves current, legacy, and named templates cleanly
+ok 291 - findGiftCardDesignById resolves current, legacy, and named templates cleanly
+  ---
+  duration_ms: 0.1779
+  type: 'test'
+  ...
+# Subtest: every gift card occasion resolves bespoke motif, edition label, and font lookup
+ok 292 - every gift card occasion resolves bespoke motif, edition label, and font lookup
+  ---
+  duration_ms: 4.412235
+  type: 'test'
+  ...
+# Subtest: users can pair any color theme with any occasion including Christmas without forced overrides
+ok 293 - users can pair any color theme with any occasion including Christmas without forced overrides
+  ---
+  duration_ms: 0.16778
+  type: 'test'
+  ...
+# Subtest: formats deterministic padded serial numbers
+ok 294 - formats deterministic padded serial numbers
+  ---
+  duration_ms: 0.63416
+  type: 'test'
+  ...
+# Subtest: generates and verifies authentic HMAC verification codes regardless of casing/whitespace
+ok 295 - generates and verifies authentic HMAC verification codes regardless of casing/whitespace
+  ---
+  duration_ms: 0.6606
+  type: 'test'
+  ...
+# Subtest: rejects tampered IDs, tampered tags, and malformed strings
+ok 296 - rejects tampered IDs, tampered tags, and malformed strings
+  ---
+  duration_ms: 0.225251
+  type: 'test'
+  ...
+# Subtest: builds clean encoded verification URL for QR codes
+ok 297 - builds clean encoded verification URL for QR codes
+  ---
+  duration_ms: 0.14877
+  type: 'test'
+  ...
+# Subtest: extracts verification code cleanly from QR URLs, relative paths, and raw codes
+ok 298 - extracts verification code cleanly from QR URLs, relative paths, and raw codes
+  ---
+  duration_ms: 0.444941
+  type: 'test'
+  ...
+# Subtest: enforces admin and staff only verification access control
+ok 299 - enforces admin and staff only verification access control
+  ---
+  duration_ms: 0.09895
+  type: 'test'
+  ...
+# Subtest: evaluates redemption status accurately for paid/unpaid/cancelled states
+ok 300 - evaluates redemption status accurately for paid/unpaid/cancelled states
+  ---
+  duration_ms: 0.16866
+  type: 'test'
+  ...
+# Subtest: masks recipient email without exposing full address publicly
+ok 301 - masks recipient email without exposing full address publicly
+  ---
+  duration_ms: 0.09003
+  type: 'test'
+  ...
+# Subtest: generates, extracts, and verifies UUID-based gift card codes without collisions
+ok 302 - generates, extracts, and verifies UUID-based gift card codes without collisions
+  ---
+  duration_ms: 0.424321
+  type: 'test'
+  ...
+# Subtest: a sideways swipe moves one slide, left for next and right for previous
+ok 303 - a sideways swipe moves one slide, left for next and right for previous
+  ---
+  duration_ms: 0.634281
+  type: 'test'
+  ...
+# Subtest: taps and vertical scrolling never change the slide
+ok 304 - taps and vertical scrolling never change the slide
+  ---
+  duration_ms: 0.13349
+  type: 'test'
+  ...
+# Subtest: the approved original photos, veil, petals and arrow controls are restored
+ok 305 - the approved original photos, veil, petals and arrow controls are restored
+  ---
+  duration_ms: 0.941661
+  type: 'test'
+  ...
+# Subtest: seasonal slides retain their main stage and copy layout, separate from restored photos
+ok 306 - seasonal slides retain their main stage and copy layout, separate from restored photos
+  ---
+  duration_ms: 0.1813
+  type: 'test'
+  ...
+# Subtest: the words of every slide are kept letter for letter
+ok 307 - the words of every slide are kept letter for letter
+  ---
+  duration_ms: 0.112081
+  type: 'test'
+  ...
+# Subtest: a firework is one path per ring, with pearls inside its radius
+ok 308 - a firework is one path per ring, with pearls inside its radius
+  ---
+  duration_ms: 0.4535
+  type: 'test'
+  ...
+# Subtest: every year can be written in lights
+ok 309 - every year can be written in lights
+  ---
+  duration_ms: 0.17267
+  type: 'test'
+  ...
+# Subtest: a tree skirt hangs a bauble at every join and stays symmetrical
+ok 310 - a tree skirt hangs a bauble at every join and stays symmetrical
+  ---
+  duration_ms: 0.184461
+  type: 'test'
+  ...
+# Subtest: a light string starts and ends near its two points and sags between them
+ok 311 - a light string starts and ends near its two points and sags between them
+  ---
+  duration_ms: 0.28712
+  type: 'test'
+  ...
+# Subtest: the seasonal scenes and the slider use the brand plum, never the washed-out lilac
+ok 312 - the seasonal scenes and the slider use the brand plum, never the washed-out lilac
+  ---
+  duration_ms: 0.46064
+  type: 'test'
+  ...
+# Subtest: seasonal hero artwork stays flat
+ok 313 - seasonal hero artwork stays flat
+  ---
+  duration_ms: 0.18432
+  type: 'test'
+  ...
+# Subtest: a rolling day lands on the clock and keeps its totals
+ok 314 - a rolling day lands on the clock and keeps its totals
+  ---
+  duration_ms: 1.061111
+  type: 'test'
+  ...
+# Subtest: clock hours read naturally
+ok 315 - clock hours read naturally
+  ---
+  duration_ms: 0.12608
+  type: 'test'
+  ...
+# Subtest: days are named from the calendar, not from 24-hour gaps
+ok 316 - days are named from the calendar, not from 24-hour gaps
+  ---
+  duration_ms: 9.17588
+  type: 'test'
+  ...
+# Subtest: signing out is confirmed only when the server ended the session
+ok 317 - signing out is confirmed only when the server ended the session
+  ---
+  duration_ms: 15.852708
+  type: 'test'
+  ...
+# Subtest: offline or a server error is never reported as signed out
+ok 318 - offline or a server error is never reported as signed out
+  ---
+  duration_ms: 0.373041
+  type: 'test'
+  ...
+# Subtest: map-tiles key & watermark resolution
+    # Subtest: normalizes empty, quoted, and placeholder API keys
+    ok 1 - normalizes empty, quoted, and placeholder API keys
+      ---
+      duration_ms: 0.54281
+      type: 'test'
+      ...
+    # Subtest: detects CARTO "API KEY REQUIRED" wm-* watermark responses
+    ok 2 - detects CARTO "API KEY REQUIRED" wm-* watermark responses
+      ---
+      duration_ms: 14.004497
+      type: 'test'
+      ...
+    # Subtest: builds CARTO probe URLs for both key and api_key query parameters
+    ok 3 - builds CARTO probe URLs for both key and api_key query parameters
+      ---
+      duration_ms: 0.24782
+      type: 'test'
+      ...
+    # Subtest: resolves clean OSM fallback when API key is missing and Esri backup layer
+    ok 4 - resolves clean OSM fallback when API key is missing and Esri backup layer
+      ---
+      duration_ms: 0.16918
+      type: 'test'
+      ...
+    1..4
+ok 319 - map-tiles key & watermark resolution
+  ---
+  duration_ms: 15.584348
+  type: 'suite'
+  ...
+# Subtest: the dashboard and every nested route omit the mobile bottom bar
+ok 320 - the dashboard and every nested route omit the mobile bottom bar
+  ---
+  duration_ms: 0.61097
+  type: 'test'
+  ...
+# Subtest: every dashboard page in the repository follows the policy
+ok 321 - every dashboard page in the repository follows the policy
+  ---
+  duration_ms: 0.494751
+  type: 'test'
+  ...
+# Subtest: route boundaries do not hide the public bar or mark public pages as dashboard
+ok 322 - route boundaries do not hide the public bar or mark public pages as dashboard
+  ---
+  duration_ms: 0.11742
+  type: 'test'
+  ...
+# Subtest: existing no-bar routes and their nested pages remain consistent
+ok 323 - existing no-bar routes and their nested pages remain consistent
+  ---
+  duration_ms: 0.12067
+  type: 'test'
+  ...
+# Subtest: bar, reserved padding and loader use the same policy
+ok 324 - bar, reserved padding and loader use the same policy
+  ---
+  duration_ms: 0.280041
+  type: 'test'
+  ...
+# Subtest: signed-in phone header has no menu icon and puts Search and Services in the account dropdown
+ok 325 - signed-in phone header has no menu icon and puts Search and Services in the account dropdown
+  ---
+  duration_ms: 1.469041
+  type: 'test'
+  ...
+# Subtest: floating controls retain public offsets and use dashboard safe-area clearance
+ok 326 - floating controls retain public offsets and use dashboard safe-area clearance
+  ---
+  duration_ms: 1.363011
+  type: 'test'
+  ...
+# Subtest: campaign adds the news banner without changing saved rich body HTML
+ok 327 - campaign adds the news banner without changing saved rich body HTML
+  ---
+  duration_ms: 1.295721
+  type: 'test'
+  ...
+# Subtest: campaign respects existing admin images and optional fields
+ok 328 - campaign respects existing admin images and optional fields
+  ---
+  duration_ms: 0.25443
+  type: 'test'
+  ...
+# Subtest: campaign escapes user-controlled text fields
+ok 329 - campaign escapes user-controlled text fields
+  ---
+  duration_ms: 0.23327
+  type: 'test'
+  ...
+# Subtest: welcome, Christmas and New Year retain useful live copy and links with images blocked
+ok 330 - welcome, Christmas and New Year retain useful live copy and links with images blocked
+  ---
+  duration_ms: 0.726471
+  type: 'test'
+  ...
+# Subtest: flyer assets exist and festive starters remain editable, unsent bodies
+ok 331 - flyer assets exist and festive starters remain editable, unsent bodies
+  ---
+  duration_ms: 0.356451
+  type: 'test'
+  ...
+# Subtest: a New Year greeting sent on New Year's Eve is for the coming year, in Lagos time
+ok 332 - a New Year greeting sent on New Year's Eve is for the coming year, in Lagos time
+  ---
+  duration_ms: 0.1232
+  type: 'test'
+  ...
+# Subtest: the 2027 flyer never appears in another year's greeting
+ok 333 - the 2027 flyer never appears in another year's greeting
+  ---
+  duration_ms: 0.17282
+  type: 'test'
+  ...
+# Subtest: suppresses popup on admin, staff, auth, and booking paths
+ok 334 - suppresses popup on admin, staff, auth, and booking paths
+  ---
+  duration_ms: 0.677021
+  type: 'test'
+  ...
+# Subtest: never shows again once subscribed or to admin/staff accounts
+ok 335 - never shows again once subscribed or to admin/staff accounts
+  ---
+  duration_ms: 0.1068
+  type: 'test'
+  ...
+# Subtest: enforces session cap and cooldown windows so popup does not show all the time
+ok 336 - enforces session cap and cooldown windows so popup does not show all the time
+  ---
+  duration_ms: 0.08242
+  type: 'test'
+  ...
+# Subtest: respects feature flag disabled state and parses timestamps safely
+ok 337 - respects feature flag disabled state and parses timestamps safely
+  ---
+  duration_ms: 0.07262
+  type: 'test'
+  ...
+# Subtest: hides homepage newsletter section when logged in or already subscribed
+ok 338 - hides homepage newsletter section when logged in or already subscribed
+  ---
+  duration_ms: 0.11667
+  type: 'test'
+  ...
+# Subtest: uses Picked for you when logged in and Recommended for you for guests
+ok 339 - uses Picked for you when logged in and Recommended for you for guests
+  ---
+  duration_ms: 3.420604
+  type: 'test'
+  ...
+# Subtest: failed/error/overdue outcomes have a solid deep-plum white-text treatment, never the paid pill
+ok 340 - failed/error/overdue outcomes have a solid deep-plum white-text treatment, never the paid pill
+  ---
+  duration_ms: 0.697861
+  type: 'test'
+  ...
+# Subtest: waiting, completed and stopped payment outcomes remain separate without colour names
+ok 341 - waiting, completed and stopped payment outcomes remain separate without colour names
+  ---
+  duration_ms: 0.146711
+  type: 'test'
+  ...
+# Subtest: client booking payments use the same semantic tone function on desktop and phone
+ok 342 - client booking payments use the same semantic tone function on desktop and phone
+  ---
+  duration_ms: 0.33241
+  type: 'test'
+  ...
+# Subtest: explicit negative status maps retain a stronger filled treatment
+ok 343 - explicit negative status maps retain a stronger filled treatment
+  ---
+  duration_ms: 0.28249
+  type: 'test'
+  ...
+# Subtest: public HTTPS URL validator blocks XSS schemes, HTTP, localhost, and private IPs
+ok 344 - public HTTPS URL validator blocks XSS schemes, HTTP, localhost, and private IPs
+  ---
+  duration_ms: 0.682871
+  type: 'test'
+  ...
+# Subtest: safe href validator allows clean relative paths and public https URLs only
+ok 345 - safe href validator allows clean relative paths and public https URLs only
+  ---
+  duration_ms: 0.170301
+  type: 'test'
+  ...
+# Subtest: built-in plugin config validation enforces strict vendor ID formats
+ok 346 - built-in plugin config validation enforces strict vendor ID formats
+  ---
+  duration_ms: 0.31032
+  type: 'test'
+  ...
+# Subtest: custom plugin manifest parser accepts valid manifests and rejects reserved or unsafe ones
+ok 347 - custom plugin manifest parser accepts valid manifests and rejects reserved or unsafe ones
+  ---
+  duration_ms: 0.33438
+  type: 'test'
+  ...
+# Subtest: public active serializer strips disabled plugins, unconfigured plugins, and server-only secrets
+ok 348 - public active serializer strips disabled plugins, unconfigured plugins, and server-only secrets
+  ---
+  duration_ms: 0.395931
+  type: 'test'
+  ...
+# Subtest: plugin catalog contains zero concierge wording
+ok 349 - plugin catalog contains zero concierge wording
+  ---
+  duration_ms: 0.18523
+  type: 'test'
+  ...
+# Subtest: policy update email
+    # Subtest: uses the shared policy banner and a plain-text change summary
+    ok 1 - uses the shared policy banner and a plain-text change summary
+      ---
+      duration_ms: 16.942279
+      type: 'test'
+      ...
+    # Subtest: links all three full policies to the exact encoded version
+    ok 2 - links all three full policies to the exact encoded version
+      ---
+      duration_ms: 0.590301
+      type: 'test'
+      ...
+    # Subtest: escapes every user-controlled field, including the fallback date and preheader
+    ok 3 - escapes every user-controlled field, including the fallback date and preheader
+      ---
+      duration_ms: 0.281781
+      type: 'test'
+      ...
+    # Subtest: marks draft tests and explains that version links only work after publication
+    ok 4 - marks draft tests and explains that version links only work after publication
+      ---
+      duration_ms: 0.49991
+      type: 'test'
+      ...
+    # Subtest: loads preview artwork from this deployment while sent mail keeps canonical URLs
+    ok 5 - loads preview artwork from this deployment while sent mail keeps canonical URLs
+      ---
+      duration_ms: 0.423381
+      type: 'test'
+      ...
+    # Subtest: clearly distinguishes a notice that does not require acceptance
+    ok 6 - clearly distinguishes a notice that does not require acceptance
+      ---
+      duration_ms: 0.23175
+      type: 'test'
+      ...
+    1..6
+ok 350 - policy update email
+  ---
+  duration_ms: 22.121465
+  type: 'suite'
+  ...
+# Subtest: isPreviewOrVercelDeploymentHost flags preview deployments but allows canonical and Cloud Run hosts
+ok 351 - isPreviewOrVercelDeploymentHost flags preview deployments but allows canonical and Cloud Run hosts
+  ---
+  duration_ms: 0.886291
+  type: 'test'
+  ...
+# Subtest: isServiceWorkerAllowedOrigin enables offline SW on localhost, canonical domain, and hosted HTTPS
+ok 352 - isServiceWorkerAllowedOrigin enables offline SW on localhost, canonical domain, and hosted HTTPS
+  ---
+  duration_ms: 0.26569
+  type: 'test'
+  ...
+# Subtest: isCanonicalPushOrigin still strictly validates canonical hosts and explicit allowLocalhost
+ok 353 - isCanonicalPushOrigin still strictly validates canonical hosts and explicit allowLocalhost
+  ---
+  duration_ms: 0.11777
+  type: 'test'
+  ...
+# Subtest: filterValidPushSubscriptions drops null and preview origins while retaining valid origins
+ok 354 - filterValidPushSubscriptions drops null and preview origins while retaining valid origins
+  ---
+  duration_ms: 0.570651
+  type: 'test'
+  ...
+# Subtest: sanitizePushActionUrl rewrites preview URLs back to canonical origin and rejects external/backslash URLs
+ok 355 - sanitizePushActionUrl rewrites preview URLs back to canonical origin and rejects external/backslash URLs
+  ---
+  duration_ms: 0.20695
+  type: 'test'
+  ...
+# Subtest: isValidWebPushEndpoint accepts public HTTPS endpoints and blocks SSRF targets
+ok 356 - isValidWebPushEndpoint accepts public HTTPS endpoints and blocks SSRF targets
+  ---
+  duration_ms: 0.206601
+  type: 'test'
+  ...
+# Subtest: validatePushSubscriptionPayload enforces valid endpoint and base64url encryption keys
+ok 357 - validatePushSubscriptionPayload enforces valid endpoint and base64url encryption keys
+  ---
+  duration_ms: 0.24962
+  type: 'test'
+  ...
+# Subtest: isPushPromptRouteAllowed allows public & customer dashboard routes
+ok 358 - isPushPromptRouteAllowed allows public & customer dashboard routes
+  ---
+  duration_ms: 0.814041
+  type: 'test'
+  ...
+# Subtest: isPushPromptRouteAllowed blocks admin, staff, auth, and status routes
+ok 359 - isPushPromptRouteAllowed blocks admin, staff, auth, and status routes
+  ---
+  duration_ms: 0.18546
+  type: 'test'
+  ...
+# Subtest: shouldEnablePushPrompt respects auth state, feature flag, route, and operator role
+ok 360 - shouldEnablePushPrompt respects auth state, feature flag, route, and operator role
+  ---
+  duration_ms: 0.13061
+  type: 'test'
+  ...
+# Subtest: evaluatePushPromptEligibility allows signed-in user with default permission even without VAPID key configured
+ok 361 - evaluatePushPromptEligibility allows signed-in user with default permission even without VAPID key configured
+  ---
+  duration_ms: 0.14558
+  type: 'test'
+  ...
+# Subtest: evaluatePushPromptEligibility marks canWebPushSubscribe true when signed-in and VAPID key is present
+ok 362 - evaluatePushPromptEligibility marks canWebPushSubscribe true when signed-in and VAPID key is present
+  ---
+  duration_ms: 0.05248
+  type: 'test'
+  ...
+# Subtest: evaluatePushPromptEligibility blocks unauthenticated, preview, unsupported, granted, denied, snoozed, or opted out
+ok 363 - evaluatePushPromptEligibility blocks unauthenticated, preview, unsupported, granted, denied, snoozed, or opted out
+  ---
+  duration_ms: 0.07125
+  type: 'test'
+  ...
+# Subtest: iPhone and iPad customers get the Home Screen steps even though the browser has no permission to read
+ok 364 - iPhone and iPad customers get the Home Screen steps even though the browser has no permission to read
+  ---
+  duration_ms: 0.08666
+  type: 'test'
+  ...
+# Subtest: detectPushPromptMode tells apart browsers that can ask, need installing, or can do neither
+ok 365 - detectPushPromptMode tells apart browsers that can ask, need installing, or can do neither
+  ---
+  duration_ms: 0.371491
+  type: 'test'
+  ...
+# Subtest: a snooze belongs to one customer, expires, and ignores the old permanent flag
+ok 366 - a snooze belongs to one customer, expires, and ignores the old permanent flag
+  ---
+  duration_ms: 0.26543
+  type: 'test'
+  ...
+# Subtest: resolvePushPromptTiming shifts mobile and desktop offsets cleanly when settled
+ok 367 - resolvePushPromptTiming shifts mobile and desktop offsets cleanly when settled
+  ---
+  duration_ms: 0.31886
+  type: 'test'
+  ...
+# Subtest: urlBase64ToUint8Array decodes URL-safe base64 cleanly
+ok 368 - urlBase64ToUint8Array decodes URL-safe base64 cleanly
+  ---
+  duration_ms: 0.528771
+  type: 'test'
+  ...
+# Subtest: findMatchingSchedulesForPath matches across www and apex origins
+ok 369 - findMatchingSchedulesForPath matches across www and apex origins
+  ---
+  duration_ms: 1.083481
+  type: 'test'
+  ...
+# Subtest: reconcileManifestWithLiveSchedules picks canonical schedule and flags drifted duplicate as orphan
+ok 370 - reconcileManifestWithLiveSchedules picks canonical schedule and flags drifted duplicate as orphan
+  ---
+  duration_ms: 0.441371
+  type: 'test'
+  ...
+# Subtest: preview deployment schedules (*.vercel.app) are always classified as orphans and collected
+ok 371 - preview deployment schedules (*.vercel.app) are always classified as orphans and collected
+  ---
+  duration_ms: 0.21976
+  type: 'test'
+  ...
+# Subtest: getAllowedQStashVerifyUrls allows both apex and www for canonical production host
+ok 372 - getAllowedQStashVerifyUrls allows both apex and www for canonical production host
+  ---
+  duration_ms: 0.14149
+  type: 'test'
+  ...
+# Subtest: getAllowedQStashVerifyUrls does not expand non-production origins
+ok 373 - getAllowedQStashVerifyUrls does not expand non-production origins
+  ---
+  duration_ms: 0.061651
+  type: 'test'
+  ...
+# Subtest: extractSchedulePathname normalizes trailing slashes and rejects malformed URLs
+ok 374 - extractSchedulePathname normalizes trailing slashes and rejects malformed URLs
+  ---
+  duration_ms: 0.11434
+  type: 'test'
+  ...
+# Subtest: the favourite treatment gets its own category photo, with or without an option
+ok 375 - the favourite treatment gets its own category photo, with or without an option
+  ---
+  duration_ms: 0.722781
+  type: 'test'
+  ...
+# Subtest: an unknown treatment or branch still gets a Dermaspace photo
+ok 376 - an unknown treatment or branch still gets a Dermaspace photo
+  ---
+  duration_ms: 0.253101
+  type: 'test'
+  ...
+# An empty string ("") was passed to the src attribute. This may cause the browser to download the whole page again over the network. To fix this, either do not render the element at all or pass null to src instead of an empty string.
+# An empty string ("") was passed to the src attribute. This may cause the browser to download the whole page again over the network. To fix this, either do not render the element at all or pass null to src instead of an empty string.
+# An empty string ("") was passed to the src attribute. This may cause the browser to download the whole page again over the network. To fix this, either do not render the element at all or pass null to src instead of an empty string.
+# An empty string ("") was passed to the src attribute. This may cause the browser to download the whole page again over the network. To fix this, either do not render the element at all or pass null to src instead of an empty string.
+# An empty string ("") was passed to the src attribute. This may cause the browser to download the whole page again over the network. To fix this, either do not render the element at all or pass null to src instead of an empty string.
+# An empty string ("") was passed to the src attribute. This may cause the browser to download the whole page again over the network. To fix this, either do not render the element at all or pass null to src instead of an empty string.
+# Subtest: the share picture never shows the amount spent
+ok 377 - the share picture never shows the amount spent
+  ---
+  duration_ms: 21.759965
+  type: 'test'
+  ...
+# Subtest: the card names its owner and counts one visit in the singular
+ok 378 - the card names its owner and counts one visit in the singular
+  ---
+  duration_ms: 0.653861
+  type: 'test'
+  ...
+# Subtest: long names step down in size and the token stays in the picture address
+ok 379 - long names step down in size and the token stays in the picture address
+  ---
+  duration_ms: 0.17969
+  type: 'test'
+  ...
+# Subtest: a picture is shared alone; text and link go only when there is no picture
+ok 380 - a picture is shared alone; text and link go only when there is no picture
+  ---
+  duration_ms: 0.276061
+  type: 'test'
+  ...
+# Subtest: isTeamMember identifies staff and admin roles only
+ok 381 - isTeamMember identifies staff and admin roles only
+  ---
+  duration_ms: 0.766881
+  type: 'test'
+  ...
+# Subtest: canAccessReceipt allows owner, staff, and admin while blocking other users and anonymous viewers
+ok 382 - canAccessReceipt allows owner, staff, and admin while blocking other users and anonymous viewers
+  ---
+  duration_ms: 0.14603
+  type: 'test'
+  ...
+# Subtest: getReceiptHref picks booking, membership, or transaction receipt routes accurately
+ok 383 - getReceiptHref picks booking, membership, or transaction receipt routes accurately
+  ---
+  duration_ms: 0.113861
+  type: 'test'
+  ...
+# Subtest: resolveStaffBookingAccessRole distinguishes assigned, granted, and readonly
+ok 384 - resolveStaffBookingAccessRole distinguishes assigned, granted, and readonly
+  ---
+  duration_ms: 0.07233
+  type: 'test'
+  ...
+# Subtest: sanitizeReceiptFilename and sanitizeReceiptImageFilename produce safe filenames
+ok 385 - sanitizeReceiptFilename and sanitizeReceiptImageFilename produce safe filenames
+  ---
+  duration_ms: 0.785911
+  type: 'test'
+  ...
+# Subtest: RECEIPT_PALETTE enforces single brand color \#7B2D8E without secondary gold accent
+ok 386 - RECEIPT_PALETTE enforces single brand color \#7B2D8E without secondary gold accent
+  ---
+  duration_ms: 0.563151
+  type: 'test'
+  ...
+# Subtest: hexToRgb converts 6-char, 3-char, and fallback hex strings accurately
+ok 387 - hexToRgb converts 6-char, 3-char, and fallback hex strings accurately
+  ---
+  duration_ms: 0.23842
+  type: 'test'
+  ...
+# Subtest: buildTransactionReceiptData maps gift card style, visual colors, occasion, and invoice metadata cleanly
+ok 388 - buildTransactionReceiptData maps gift card style, visual colors, occasion, and invoice metadata cleanly
+  ---
+  duration_ms: 17.651541
+  type: 'test'
+  ...
+# Subtest: buildGiftCardReceiptData formats gift card confirmation receipt and visual theme consistently
+ok 389 - buildGiftCardReceiptData formats gift card confirmation receipt and visual theme consistently
+  ---
+  duration_ms: 0.48881
+  type: 'test'
+  ...
+# Subtest: resolveTransactionGiftCard hydrates exact design and motif from metadata.itemDetails when giftCard join is absent
+ok 390 - resolveTransactionGiftCard hydrates exact design and motif from metadata.itemDetails when giftCard join is absent
+  ---
+  duration_ms: 0.332011
+  type: 'test'
+  ...
+# Subtest: buildBookingReceiptData formats booking treatments, voucher discount, and filenames
+ok 391 - buildBookingReceiptData formats booking treatments, voucher discount, and filenames
+  ---
+  duration_ms: 0.761121
+  type: 'test'
+  ...
+# Subtest: buildMembershipReceiptData maps both site-wide tiers and Platinum wallet credit
+ok 392 - buildMembershipReceiptData maps both site-wide tiers and Platinum wallet credit
+  ---
+  duration_ms: 0.709591
+  type: 'test'
+  ...
+# Subtest: resolveLineItemColumnMode chooses duration for booking transactions and hides empty columns
+ok 393 - resolveLineItemColumnMode chooses duration for booking transactions and hides empty columns
+  ---
+  duration_ms: 0.55055
+  type: 'test'
+  ...
+# Subtest: classifyStatusTone categorizes receipt statuses accurately
+ok 394 - classifyStatusTone categorizes receipt statuses accurately
+  ---
+  duration_ms: 0.270961
+  type: 'test'
+  ...
+# Subtest: wrapTextLines wraps long unbroken tokens and multi-word text cleanly
+ok 395 - wrapTextLines wraps long unbroken tokens and multi-word text cleanly
+  ---
+  duration_ms: 0.32545
+  type: 'test'
+  ...
+# Subtest: measureSummaryPairs and measureLineItems expand row heights dynamically on wrapped content
+ok 396 - measureSummaryPairs and measureLineItems expand row heights dynamically on wrapped content
+  ---
+  duration_ms: 0.320101
+  type: 'test'
+  ...
+# Subtest: measureLedgerRows wraps long right-aligned values without colliding with left labels
+ok 397 - measureLedgerRows wraps long right-aligned values without colliding with left labels
+  ---
+  duration_ms: 0.15655
+  type: 'test'
+  ...
+# Subtest: waitlist validator accepts valid email and normalizes fields
+ok 398 - waitlist validator accepts valid email and normalizes fields
+  ---
+  duration_ms: 0.683981
+  type: 'test'
+  ...
+# Subtest: waitlist validator rejects invalid emails and empty payloads
+ok 399 - waitlist validator rejects invalid emails and empty payloads
+  ---
+  duration_ms: 0.13466
+  type: 'test'
+  ...
+# Subtest: everyday words reach the right treatment
+ok 400 - everyday words reach the right treatment
+  ---
+  duration_ms: 24.787158
+  type: 'test'
+  ...
+# Subtest: names match while half typed or slightly misspelt
+ok 401 - names match while half typed or slightly misspelt
+  ---
+  duration_ms: 11.956363
+  type: 'test'
+  ...
+# Subtest: a single visit is offered before a bundle of the same thing
+ok 402 - a single visit is offered before a bundle of the same thing
+  ---
+  duration_ms: 6.590417
+  type: 'test'
+  ...
+# Subtest: things the spa does not do find nothing
+ok 403 - things the spa does not do find nothing
+  ---
+  duration_ms: 15.946389
+  type: 'test'
+  ...
+# Subtest: every answer links to a page that exists, with a price
+ok 404 - every answer links to a page that exists, with a price
+  ---
+  duration_ms: 3.569014
+  type: 'test'
+  ...
+# Subtest: answers are laid out by section, best first, with articles last
+ok 405 - answers are laid out by section, best first, with articles last
+  ---
+  duration_ms: 1.068791
+  type: 'test'
+  ...
+# Subtest: every service catalog category has a non-empty image URL or path
+ok 406 - every service catalog category has a non-empty image URL or path
+  ---
+  duration_ms: 0.515601
+  type: 'test'
+  ...
+# Subtest: facial-treatments and nail-care use authentic Dermaspace treatment photography
+ok 407 - facial-treatments and nail-care use authentic Dermaspace treatment photography
+  ---
+  duration_ms: 0.13656
+  type: 'test'
+  ...
+# Subtest: bulk-packages uses real Dermaspace photography instead of placeholder bottle graphic
+ok 408 - bulk-packages uses real Dermaspace photography instead of placeholder bottle graphic
+  ---
+  duration_ms: 0.07301
+  type: 'test'
+  ...
+# Subtest: laser categories use distinct clinical laser imagery
+ok 409 - laser categories use distinct clinical laser imagery
+  ---
+  duration_ms: 0.06575
+  type: 'test'
+  ...
+# Subtest: sanitizeSignupMetadata
+    # Subtest: strips sensitive fields like passwords, otp codes, and captcha tokens
+    ok 1 - strips sensitive fields like passwords, otp codes, and captcha tokens
+      ---
+      duration_ms: 1.006841
+      type: 'test'
+      ...
+    1..1
+ok 410 - sanitizeSignupMetadata
+  ---
+  duration_ms: 1.500821
+  type: 'suite'
+  ...
+# Subtest: sanitizeSignupEventInput
+    # Subtest: rejects client attempts to forge server-only completion events
+    ok 1 - rejects client attempts to forge server-only completion events
+      ---
+      duration_ms: 0.2538
+      type: 'test'
+      ...
+    # Subtest: accepts valid client events, lowercases email, and strips userId
+    ok 2 - accepts valid client events, lowercases email, and strips userId
+      ---
+      duration_ms: 0.16838
+      type: 'test'
+      ...
+    # Subtest: rejects malformed attempt IDs
+    ok 3 - rejects malformed attempt IDs
+      ---
+      duration_ms: 0.06219
+      type: 'test'
+      ...
+    1..3
+ok 411 - sanitizeSignupEventInput
+  ---
+  duration_ms: 0.636711
+  type: 'suite'
+  ...
+# Subtest: buildSignupJourneys
+    # Subtest: groups events by attempt, derives accurate status, drop-off step, and errors
+    ok 1 - groups events by attempt, derives accurate status, drop-off step, and errors
+      ---
+      duration_ms: 0.616661
+      type: 'test'
+      ...
+    # Subtest: computes accurate summary statistics and filters
+    ok 2 - computes accurate summary statistics and filters
+      ---
+      duration_ms: 0.420761
+      type: 'test'
+      ...
+    1..2
+ok 412 - buildSignupJourneys
+  ---
+  duration_ms: 1.225392
+  type: 'suite'
+  ...
+# Subtest: SMTP passes the text alternative to nodemailer without sending a real email
+ok 413 - SMTP passes the text alternative to nodemailer without sending a real email
+  ---
+  duration_ms: 0.575851
+  type: 'test'
+  ...
+# Subtest: yes is 90 days for customers and never more than 30 for the team
+ok 414 - yes is 90 days for customers and never more than 30 for the team
+  ---
+  duration_ms: 0.545431
+  type: 'test'
+  ...
+# Subtest: no is at most 24 hours for everyone
+ok 415 - no is at most 24 hours for everyone
+  ---
+  duration_ms: 0.12566
+  type: 'test'
+  ...
+# Subtest: the prompt carries the destination and is never nested
+ok 416 - the prompt carries the destination and is never nested
+  ---
+  duration_ms: 0.15919
+  type: 'test'
+  ...
+# Subtest: the prompt cannot become a destination itself, or loop
+ok 417 - the prompt cannot become a destination itself, or loop
+  ---
+  duration_ms: 0.220261
+  type: 'test'
+  ...
+# Subtest: a social account with an unfinished profile still sees the question
+ok 418 - a social account with an unfinished profile still sees the question
+  ---
+  duration_ms: 0.07703
+  type: 'test'
+  ...
+# Subtest: every sign-in method goes through the question
+ok 419 - every sign-in method goes through the question
+  ---
+  duration_ms: 1.146501
+  type: 'test'
+  ...
+# Subtest: normalizeTicketStatus maps variants cleanly
+ok 420 - normalizeTicketStatus maps variants cleanly
+  ---
+  duration_ms: 0.849691
+  type: 'test'
+  ...
+# Subtest: ticket status and priority badges contain zero off-brand green, amber, rose, or dark-purple tokens
+ok 421 - ticket status and priority badges contain zero off-brand green, amber, rose, or dark-purple tokens
+  ---
+  duration_ms: 0.30524
+  type: 'test'
+  ...
+# Subtest: live chat status metadata uses Dermaspace palette with zero green/amber/rose/dark-purple
+ok 422 - live chat status metadata uses Dermaspace palette with zero green/amber/rose/dark-purple
+  ---
+  duration_ms: 0.10386
+  type: 'test'
+  ...
+# Subtest: computeTicketSummary calculates totals, awaitingReply, and resolutionRate accurately
+ok 423 - computeTicketSummary calculates totals, awaitingReply, and resolutionRate accurately
+  ---
+  duration_ms: 0.171741
+  type: 'test'
+  ...
+# Subtest: formatWaitSeconds and formatRelativeTimestamp format edge cases deterministically
+ok 424 - formatWaitSeconds and formatRelativeTimestamp format edge cases deterministically
+  ---
+  duration_ms: 0.37316
+  type: 'test'
+  ...
+# Subtest: detectHumanHandoffIntent matches natural human/support requests and avoids false positives
+ok 425 - detectHumanHandoffIntent matches natural human/support requests and avoids false positives
+  ---
+  duration_ms: 1.255782
+  type: 'test'
+  ...
+# Subtest: getHandoffAutoMessage returns warm, accurate copy for each live handoff state
+ok 426 - getHandoffAutoMessage returns warm, accurate copy for each live handoff state
+  ---
+  duration_ms: 0.31334
+  type: 'test'
+  ...
+# Subtest: Live Chat Support ID generation, fallback, and normalization work deterministically
+ok 427 - Live Chat Support ID generation, fallback, and normalization work deterministically
+  ---
+  duration_ms: 0.24868
+  type: 'test'
+  ...
+# Subtest: resolveStaffAvatarUrl prefers uploaded avatarUrl, then valid slug, then deterministic portrait
+ok 428 - resolveStaffAvatarUrl prefers uploaded avatarUrl, then valid slug, then deterministic portrait
+  ---
+  duration_ms: 0.282201
+  type: 'test'
+  ...
+# Subtest: buildStaffPromotedEmailHtml preserves Dermaspace email shell, escapes inputs, and links to the right workspace
+ok 429 - buildStaffPromotedEmailHtml preserves Dermaspace email shell, escapes inputs, and links to the right workspace
+  ---
+  duration_ms: 1.070091
+  type: 'test'
+  ...
+# Subtest: buildLiveChatTranscriptEmailHtml preserves Dermaspace email shell, Support ID, multi-rep attribution, and escapes HTML
+ok 430 - buildLiveChatTranscriptEmailHtml preserves Dermaspace email shell, Support ID, multi-rep attribution, and escapes HTML
+  ---
+  duration_ms: 10.035432
+  type: 'test'
+  ...
+# Subtest: live-chat-sound tracks customer and staff mute states independently without localStorage
+ok 431 - live-chat-sound tracks customer and staff mute states independently without localStorage
+  ---
+  duration_ms: 20.967534
+  type: 'test'
+  ...
+# Subtest: convertLiveChatMessagesToThreadEntries preserves live-chat turns and formats AI continuity context
+ok 432 - convertLiveChatMessagesToThreadEntries preserves live-chat turns and formats AI continuity context
+  ---
+  duration_ms: 0.4562
+  type: 'test'
+  ...
+# Subtest: buildLiveChatTranscriptDownloadText formats Support ID, rep attribution, and system dividers cleanly
+ok 433 - buildLiveChatTranscriptDownloadText formats Support ID, rep attribution, and system dividers cleanly
+  ---
+  duration_ms: 0.433421
+  type: 'test'
+  ...
+# Subtest: agent timeline filters out customer waiting notice while keeping join/close milestones
+ok 434 - agent timeline filters out customer waiting notice while keeping join/close milestones
+  ---
+  duration_ms: 0.47577
+  type: 'test'
+  ...
+# Subtest: mergeIncrementalMessages deduplicates by id and preserves chronological order
+ok 435 - mergeIncrementalMessages deduplicates by id and preserves chronological order
+  ---
+  duration_ms: 0.122401
+  type: 'test'
+  ...
+# Subtest: getPresenceStatusMeta never emits contradictory or duplicated "Offline ... Offline" labels
+ok 436 - getPresenceStatusMeta never emits contradictory or duplicated "Offline ... Offline" labels
+  ---
+  duration_ms: 0.12307
+  type: 'test'
+  ...
+# Subtest: sanitizeNetworkErrorMessage masks raw browser fetch failures cleanly
+ok 437 - sanitizeNetworkErrorMessage masks raw browser fetch failures cleanly
+  ---
+  duration_ms: 6.871138
+  type: 'test'
+  ...
+# Subtest: resolveStaffAvatarUrl supports data URIs and bare avatars/ relative paths without downgrading
+ok 438 - resolveStaffAvatarUrl supports data URIs and bare avatars/ relative paths without downgrading
+  ---
+  duration_ms: 0.1262
+  type: 'test'
+  ...
+# Subtest: formatMessageDayLabel and isDifferentCalendarDay identify Today, Yesterday, and calendar day breaks
+ok 439 - formatMessageDayLabel and isDifferentCalendarDay identify Today, Yesterday, and calendar day breaks
+  ---
+  duration_ms: 0.38345
+  type: 'test'
+  ...
+# Subtest: convertLiveChatMessagesToThreadEntries propagates sender_avatar_url and staffAvatarUrl fallback
+ok 440 - convertLiveChatMessagesToThreadEntries propagates sender_avatar_url and staffAvatarUrl fallback
+  ---
+  duration_ms: 0.108401
+  type: 'test'
+  ...
+# Subtest: hasSupportIdBeenSharedInChat hides ticket until explicitly sent by staff/admin
+ok 441 - hasSupportIdBeenSharedInChat hides ticket until explicitly sent by staff/admin
+  ---
+  duration_ms: 0.08278
+  type: 'test'
+  ...
+# Subtest: buildLiveChatTranscriptDownloadText omits Support ID line when unshared
+ok 442 - buildLiveChatTranscriptDownloadText omits Support ID line when unshared
+  ---
+  duration_ms: 0.20464
+  type: 'test'
+  ...
+# Subtest: resolveLiveChatDeepLinkSessionId matches both session UUID and DS-LC Support ID
+ok 443 - resolveLiveChatDeepLinkSessionId matches both session UUID and DS-LC Support ID
+  ---
+  duration_ms: 0.12507
+  type: 'test'
+  ...
+# Subtest: isCustomerInactiveForPush triggers push when absent or stale beyond threshold
+ok 444 - isCustomerInactiveForPush triggers push when absent or stale beyond threshold
+  ---
+  duration_ms: 0.0813
+  type: 'test'
+  ...
+# Subtest: formatAgentLifecycleMessage converts own leave, reopen, takeover, and end events to first-person You phrasing
+ok 445 - formatAgentLifecycleMessage converts own leave, reopen, takeover, and end events to first-person You phrasing
+  ---
+  duration_ms: 0.322631
+  type: 'test'
+  ...
+# Subtest: formatEndedByStatusLabel returns first-person "Ended by you" only when the viewer ended it
+ok 446 - formatEndedByStatusLabel returns first-person "Ended by you" only when the viewer ended it
+  ---
+  duration_ms: 0.16565
+  type: 'test'
+  ...
+# Subtest: buildLiveChatFeedbackComment and parseLiveChatFeedbackComment round-trip reasons and custom note losslessly
+ok 447 - buildLiveChatFeedbackComment and parseLiveChatFeedbackComment round-trip reasons and custom note losslessly
+  ---
+  duration_ms: 0.3038
+  type: 'test'
+  ...
+# Subtest: suspension-appeals pure helpers
+    # Subtest: signs and verifies client and staff appeal tokens
+    ok 1 - signs and verifies client and staff appeal tokens
+      ---
+      duration_ms: 8.28156
+      type: 'test'
+      ...
+    # Subtest: rejects empty, tampered, alg:none, and wrong-purpose JWTs
+    ok 2 - rejects empty, tampered, alg:none, and wrong-purpose JWTs
+      ---
+      duration_ms: 2.148092
+      type: 'test'
+      ...
+    # Subtest: builds a canonical unified /appeal URL with encoded token for all roles
+    ok 3 - builds a canonical unified /appeal URL with encoded token for all roles
+      ---
+      duration_ms: 0.259051
+      type: 'test'
+      ...
+    # Subtest: validates appeal message length and optional contact email
+    ok 4 - validates appeal message length and optional contact email
+      ---
+      duration_ms: 13.870546
+      type: 'test'
+      ...
+    # Subtest: enforces appeal status transitions and role normalization
+    ok 5 - enforces appeal status transitions and role normalization
+      ---
+      duration_ms: 0.20465
+      type: 'test'
+      ...
+    # Subtest: strips CRLF and control newlines from email subjects
+    ok 6 - strips CRLF and control newlines from email subjects
+      ---
+      duration_ms: 0.1921
+      type: 'test'
+      ...
+    # Subtest: masks email addresses cleanly
+    ok 7 - masks email addresses cleanly
+      ---
+      duration_ms: 0.206671
+      type: 'test'
+      ...
+    # Subtest: normalizes prefill emails and filters out placeholders or invalid strings
+    ok 8 - normalizes prefill emails and filters out placeholders or invalid strings
+      ---
+      duration_ms: 0.28103
+      type: 'test'
+      ...
+    # Subtest: builds /appeal and suspended /signin URLs with both token and email
+    ok 9 - builds /appeal and suspended /signin URLs with both token and email
+      ---
+      duration_ms: 0.32902
+      type: 'test'
+      ...
+    # Subtest: extracts a UI prefill email hint from valid or expired appeal JWTs only
+    ok 10 - extracts a UI prefill email hint from valid or expired appeal JWTs only
+      ---
+      duration_ms: 0.854141
+      type: 'test'
+      ...
+    1..10
+ok 448 - suspension-appeals pure helpers
+  ---
+  duration_ms: 27.495152
+  type: 'suite'
+  ...
+# Subtest: shouldServeCachedImageDirectly avoids redundant refreshes on fresh cache hits
+ok 449 - shouldServeCachedImageDirectly avoids redundant refreshes on fresh cache hits
+  ---
+  duration_ms: 0.561801
+  type: 'test'
+  ...
+# Subtest: shouldSkipPageWarm skips recently warmed pages
+ok 450 - shouldSkipPageWarm skips recently warmed pages
+  ---
+  duration_ms: 0.1188
+  type: 'test'
+  ...
+# Subtest: isPrivateOrAuthRoute identifies authenticated and auth-flow paths
+ok 451 - isPrivateOrAuthRoute identifies authenticated and auth-flow paths
+  ---
+  duration_ms: 0.143131
+  type: 'test'
+  ...
+# Subtest: filterWarmablePageUrls deduplicates, strips _rsc, and excludes api/_next/cross-origin/private routes
+ok 452 - filterWarmablePageUrls deduplicates, strips _rsc, and excludes api/_next/cross-origin/private routes
+  ---
+  duration_ms: 0.61226
+  type: 'test'
+  ...
+# Subtest: getStaleCacheNames selects all legacy caches for deletion and preserves only active lean cache
+ok 453 - getStaleCacheNames selects all legacy caches for deletion and preserves only active lean cache
+  ---
+  duration_ms: 0.115451
+  type: 'test'
+  ...
+# Subtest: isSafeResponseToCache rejects opaque, cross-origin, non-200, and oversized responses
+ok 454 - isSafeResponseToCache rejects opaque, cross-origin, non-200, and oversized responses
+  ---
+  duration_ms: 0.13404
+  type: 'test'
+  ...
+# Subtest: getSystemStatusCopy returns clear, consistent copy for error and offline states
+ok 455 - getSystemStatusCopy returns clear, consistent copy for error and offline states
+  ---
+  duration_ms: 0.60865
+  type: 'test'
+  ...
+# Subtest: resolveRetryAction picks reset when online with handler and reload otherwise
+ok 456 - resolveRetryAction picks reset when online with handler and reload otherwise
+  ---
+  duration_ms: 0.126521
+  type: 'test'
+  ...
+# Subtest: branch metadata and offline quick links use valid routes and contacts
+ok 457 - branch metadata and offline quick links use valid routes and contacts
+  ---
+  duration_ms: 0.11153
+  type: 'test'
+  ...
+# Subtest: shouldSendTicketStatusEmail
+    # Subtest: returns false when email is missing or whitespace
+    ok 1 - returns false when email is missing or whitespace
+      ---
+      duration_ms: 0.44192
+      type: 'test'
+      ...
+    # Subtest: returns false when clicking the same status pill repeatedly
+    ok 2 - returns false when clicking the same status pill repeatedly
+      ---
+      duration_ms: 0.09748
+      type: 'test'
+      ...
+    # Subtest: returns true on any real status transition with a valid email
+    ok 3 - returns true on any real status transition with a valid email
+      ---
+      duration_ms: 0.11125
+      type: 'test'
+      ...
+    # Subtest: returns true even when previousStatus is unknown/null
+    ok 4 - returns true even when previousStatus is unknown/null
+      ---
+      duration_ms: 0.0493
+      type: 'test'
+      ...
+    1..4
+ok 458 - shouldSendTicketStatusEmail
+  ---
+  duration_ms: 1.269822
+  type: 'suite'
+  ...
+# Subtest: getTicketStatusEmailMeta
+    # Subtest: returns Dermaspace brand palette colors for resolved and in_progress
+    ok 1 - returns Dermaspace brand palette colors for resolved and in_progress
+      ---
+      duration_ms: 0.23129
+      type: 'test'
+      ...
+    1..1
+ok 459 - getTicketStatusEmailMeta
+  ---
+  duration_ms: 0.28667
+  type: 'suite'
+  ...
+# Subtest: drops admin and staff pages
+ok 460 - drops admin and staff pages
+  ---
+  duration_ms: 1.398402
+  type: 'test'
+  ...
+# Subtest: keeps customer pages, including names that only start the same
+ok 461 - keeps customer pages, including names that only start the same
+  ---
+  duration_ms: 0.520701
+  type: 'test'
+  ...
+# Subtest: uses the page address when the event has no url
+ok 462 - uses the page address when the event has no url
+  ---
+  duration_ms: 0.714751
+  type: 'test'
+  ...
+# Subtest: drops every event without current analytics consent
+ok 463 - drops every event without current analytics consent
+  ---
+  duration_ms: 3.187863
+  type: 'test'
+  ...
+# Subtest: a visit can be changed online until 12 hours before it starts in Lagos
+ok 464 - a visit can be changed online until 12 hours before it starts in Lagos
+  ---
+  duration_ms: 0.565251
+  type: 'test'
+  ...
+# Subtest: an unpaid visit can always be dropped, and an unreadable time never locks one
+ok 465 - an unpaid visit can always be dropped, and an unreadable time never locks one
+  ---
+  duration_ms: 0.31364
+  type: 'test'
+  ...
+# Subtest: the Lagos day turns at 23:00 UTC
+ok 466 - the Lagos day turns at 23:00 UTC
+  ---
+  duration_ms: 0.098
+  type: 'test'
+  ...
+# Subtest: parseVisitorUserAgent detects mobile iOS Safari, Android Chrome, and Desktop Edge
+ok 467 - parseVisitorUserAgent detects mobile iOS Safari, Android Chrome, and Desktop Edge
+  ---
+  duration_ms: 2.206922
+  type: 'test'
+  ...
+# Subtest: formatVisitorLocation prioritizes geo headers and gracefully falls back to timezone
+ok 468 - formatVisitorLocation prioritizes geo headers and gracefully falls back to timezone
+  ---
+  duration_ms: 0.28797
+  type: 'test'
+  ...
+# Subtest: sanitizeVisitorHints strips unsafe protocols and normalizes viewport dimensions
+ok 469 - sanitizeVisitorHints strips unsafe protocols and normalizes viewport dimensions
+  ---
+  duration_ms: 0.26289
+  type: 'test'
+  ...
+# Subtest: formatChatTimestamp & formatLiveChatTranscriptText format clean support transcripts
+ok 470 - formatChatTimestamp & formatLiveChatTranscriptText format clean support transcripts
+  ---
+  duration_ms: 19.725273
+  type: 'test'
+  ...
+# Subtest: isTypingActive detects active vs expired typing timestamps
+ok 471 - isTypingActive detects active vs expired typing timestamps
+  ---
+  duration_ms: 0.19982
+  type: 'test'
+  ...
+# Subtest: getVisitorPresence classifies online, away, offline, and closed sessions
+ok 472 - getVisitorPresence classifies online, away, offline, and closed sessions
+  ---
+  duration_ms: 0.20952
+  type: 'test'
+  ...
+# Subtest: formatWalletCurrency formats NGN cleanly and handles invalid values
+ok 473 - formatWalletCurrency formats NGN cleanly and handles invalid values
+  ---
+  duration_ms: 9.500501
+  type: 'test'
+  ...
+# Subtest: parseTransactionSummary separates verbose offline reference from title
+ok 474 - parseTransactionSummary separates verbose offline reference from title
+  ---
+  duration_ms: 0.4962
+  type: 'test'
+  ...
+# Subtest: parseTransactionSummary preserves plain descriptions and falls back cleanly
+ok 475 - parseTransactionSummary preserves plain descriptions and falls back cleanly
+  ---
+  duration_ms: 0.173841
+  type: 'test'
+  ...
+# Subtest: formatPaymentChannel returns user-friendly channel names
+ok 476 - formatPaymentChannel returns user-friendly channel names
+  ---
+  duration_ms: 0.0868
+  type: 'test'
+  ...
+# Subtest: formatWalletTransactionDate formats same day, yesterday, weekday, and older dates
+ok 477 - formatWalletTransactionDate formats same day, yesterday, weekday, and older dates
+  ---
+  duration_ms: 2.725273
+  type: 'test'
+  ...
+# Subtest: a retry link opens the amount that failed, or the default when it is not payable
+ok 478 - a retry link opens the amount that failed, or the default when it is not payable
+  ---
+  duration_ms: 0.1478
+  type: 'test'
+  ...
+# Subtest: formatWalletDisplayName returns clean wallet title without clutter
+ok 479 - formatWalletDisplayName returns clean wallet title without clutter
+  ---
+  duration_ms: 0.12268
+  type: 'test'
+  ...
+# Subtest: getAppOrigin uses NEXT_PUBLIC_APP_URL first when set
+ok 480 - getAppOrigin uses NEXT_PUBLIC_APP_URL first when set
+  ---
+  duration_ms: 0.706471
+  type: 'test'
+  ...
+# Subtest: getAppOrigin honors non-local x-forwarded-host across dev and shared preview URLs
+ok 481 - getAppOrigin honors non-local x-forwarded-host across dev and shared preview URLs
+  ---
+  duration_ms: 0.24184
+  type: 'test'
+  ...
+# Subtest: getAppOrigin falls back to APP_URL on localhost/container requests
+ok 482 - getAppOrigin falls back to APP_URL on localhost/container requests
+  ---
+  duration_ms: 0.10316
+  type: 'test'
+  ...
+# Subtest: sanitizeRedirectPath blocks open redirects
+ok 483 - sanitizeRedirectPath blocks open redirects
+  ---
+  duration_ms: 0.09284
+  type: 'test'
+  ...
+# Subtest: xPlaceholderEmail round-trips with isXPlaceholderEmail
+ok 484 - xPlaceholderEmail round-trips with isXPlaceholderEmail
+  ---
+  duration_ms: 0.15561
+  type: 'test'
+  ...
+# Subtest: formatXError appends upstream reason/detail for token exchange errors
+ok 485 - formatXError appends upstream reason/detail for token exchange errors
+  ---
+  duration_ms: 0.10561
+  type: 'test'
+  ...
+# Subtest: all new-request entry points use the team alert gate
+ok 486 - all new-request entry points use the team alert gate
+  ---
+  duration_ms: 1.598702
+  type: 'test'
+  ...
+# Subtest: missing, partial, malformed and failed reads default on without overwriting explicit false
+ok 487 - missing, partial, malformed and failed reads default on without overwriting explicit false
+  ---
+  duration_ms: 83.396816
+  type: 'test'
+  ...
+# Subtest: newUserAlerts: off silences only this category; email off preserves bell and push
+ok 488 - newUserAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 52.822071
+  type: 'test'
+  ...
+# Subtest: complaintAlerts: off silences only this category; email off preserves bell and push
+ok 489 - complaintAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 44.472252
+  type: 'test'
+  ...
+# Subtest: giftCardAlerts: off silences only this category; email off preserves bell and push
+ok 490 - giftCardAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 44.181361
+  type: 'test'
+  ...
+# Subtest: consultationAlerts: off silences only this category; email off preserves bell and push
+ok 491 - consultationAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 28.766103
+  type: 'test'
+  ...
+# Subtest: email and bell failures are independent; explicit signup push policy and role filter survive
+ok 492 - email and bell failures are independent; explicit signup push policy and role filter survive
+  ---
+  duration_ms: 11.057693
+  type: 'test'
+  ...
+# Subtest: gift cards use their detailed email once, never the generic email, and email-off keeps the bell
+ok 493 - gift cards use their detailed email once, never the generic email, and email-off keeps the bell
+  ---
+  duration_ms: 22.770846
+  type: 'test'
+  ...
+# Subtest: unrelated paths never use this new-item gate
+ok 494 - unrelated paths never use this new-item gate
+  ---
+  duration_ms: 2.613103
+  type: 'test'
+  ...
+# Subtest: a persisted ticket alerts once, invalid/failed saves do not alert, and customer confirmation is independent
+ok 495 - a persisted ticket alerts once, invalid/failed saves do not alert, and customer confirmation is independent
+  ---
+  duration_ms: 50.036727
+  type: 'test'
+  ...
+# Subtest: contact fallback creation alerts only after one successful insert, not twice
+ok 496 - contact fallback creation alerts only after one successful insert, not twice
+  ---
+  duration_ms: 4.598526
+  type: 'test'
+  ...
+# Subtest: consultation alerts after persistence for registered and anonymous requests, before customer mail
+ok 497 - consultation alerts after persistence for registered and anonymous requests, before customer mail
+  ---
+  duration_ms: 42.669979
+  type: 'test'
+  ...
+# Subtest: real email sender obeys category and email switches, escapes content, and leaves security email alone
+ok 498 - real email sender obeys category and email switches, escapes content, and leaves security email alone
+  ---
+  duration_ms: 215.706009
+  type: 'test'
+  ...
+# Subtest: inbound email alerts once for new tickets; duplicate races and existing-ticket replies never use the new-item gate
+ok 499 - inbound email alerts once for new tickets; duplicate races and existing-ticket replies never use the new-item gate
+  ---
+  duration_ms: 38.418574
+  type: 'test'
+  ...
+# Subtest: gift-card sender keeps its detailed mailbox, passes through the alert gate once and preserves mail failure result
+ok 500 - gift-card sender keeps its detailed mailbox, passes through the alert gate once and preserves mail failure result
+  ---
+  duration_ms: 41.154478
+  type: 'test'
+  ...
+# Subtest: full non-sensitive paths are retained rather than truncated
+ok 501 - full non-sensitive paths are retained rather than truncated
+  ---
+  duration_ms: 1.060451
+  type: 'test'
+  ...
+# Subtest: sensitive query values, mixed-case and encoded keys, duplicates and fragments are masked
+ok 502 - sensitive query values, mixed-case and encoded keys, duplicates and fragments are masked
+  ---
+  duration_ms: 1.380402
+  type: 'test'
+  ...
+# Subtest: nested redirect URLs and referrers cannot leak credentials
+ok 503 - nested redirect URLs and referrers cannot leak credentials
+  ---
+  duration_ms: 0.17314
+  type: 'test'
+  ...
+# Subtest: keyset cursor round-trips exact microseconds and bigint ids
+ok 504 - keyset cursor round-trips exact microseconds and bigint ids
+  ---
+  duration_ms: 0.717791
+  type: 'test'
+  ...
+# Subtest: malformed and out-of-range cursors are rejected before a SQL cast
+ok 505 - malformed and out-of-range cursors are rejected before a SQL cast
+  ---
+  duration_ms: 0.483531
+  type: 'test'
+  ...
+# Subtest: history is admin-gated, parameterized and paginated beyond the old 25-row summary
+ok 506 - history is admin-gated, parameterized and paginated beyond the old 25-row summary
+  ---
+  duration_ms: 0.30361
+  type: 'test'
+  ...
+# Subtest: client everyday actions precede an accessible native disclosure
+ok 507 - client everyday actions precede an accessible native disclosure
+  ---
+  duration_ms: 0.623451
+  type: 'test'
+  ...
+# Subtest: staff identity is the main heading and access controls retain safeguards
+ok 508 - staff identity is the main heading and access controls retain safeguards
+  ---
+  duration_ms: 0.209591
+  type: 'test'
+  ...
+# Subtest: detail-page controls have touch targets and keyboard focus without decorative effects
+ok 509 - detail-page controls have touch targets and keyboard focus without decorative effects
+  ---
+  duration_ms: 0.32159
+  type: 'test'
+  ...
+# Subtest: both profile contact emails wrap in full instead of truncating
+ok 510 - both profile contact emails wrap in full instead of truncating
+  ---
+  duration_ms: 0.14634
+  type: 'test'
+  ...
+# Subtest: birthday email is only a linked flyer, with the normal footer (on time)
+ok 511 - birthday email is only a linked flyer, with the normal footer (on time)
+  ---
+  duration_ms: 223.028067
+  type: 'test'
+  ...
+# Subtest: birthday email is only a linked flyer, with the normal footer (belated)
+ok 512 - birthday email is only a linked flyer, with the normal footer (belated)
+  ---
+  duration_ms: 98.658823
+  type: 'test'
+  ...
+# Subtest: unsupported, missing and long names keep the belated plain flyer
+ok 513 - unsupported, missing and long names keep the belated plain flyer
+  ---
+  duration_ms: 166.739532
+  type: 'test'
+  ...
+# Subtest: a missing signing secret still uses a belated flyer without delivery-side token minting
+ok 514 - a missing signing secret still uses a belated flyer without delivery-side token minting
+  ---
+  duration_ms: 39.477966
+  type: 'test'
+  ...
+# Subtest: a wallet payment is credited, recorded and flagged in one statement
+ok 515 - a wallet payment is credited, recorded and flagged in one statement
+  ---
+  duration_ms: 74.902216
+  type: 'test'
+  ...
+# Subtest: a card payment is left for our team, and the customer is still told
+ok 516 - a card payment is left for our team, and the customer is still told
+  ---
+  duration_ms: 14.194356
+  type: 'test'
+  ...
+# Subtest: a refund that cannot be made is flagged, and no email promises the money
+ok 517 - a refund that cannot be made is flagged, and no email promises the money
+  ---
+  duration_ms: 18.798302
+  type: 'test'
+  ...
+# Subtest: a visit someone else just cancelled is not refunded again
+ok 518 - a visit someone else just cancelled is not refunded again
+  ---
+  duration_ms: 12.991695
+  type: 'test'
+  ...
+# Subtest: the branded map style is valid and needs no key
+ok 519 - the branded map style is valid and needs no key
+  ---
+  duration_ms: 8.68742
+  type: 'test'
+  ...
+# Subtest: a full-width panel is treated as a bottom sheet and lifts the pin above it
+ok 520 - a full-width panel is treated as a bottom sheet and lifts the pin above it
+  ---
+  duration_ms: 0.234471
+  type: 'test'
+  ...
+# Subtest: a narrow panel is treated as docked left and moves the pin right of it
+ok 521 - a narrow panel is treated as docked left and moves the pin right of it
+  ---
+  duration_ms: 0.081
+  type: 'test'
+  ...
+# Subtest: route padding always leaves map to draw the route in
+ok 522 - route padding always leaves map to draw the route in
+  ---
+  duration_ms: 0.17866
+  type: 'test'
+  ...
+# Subtest: following re-centres only when the dot nears an edge or slips behind the panel
+ok 523 - following re-centres only when the dot nears an edge or slips behind the panel
+  ---
+  duration_ms: 0.1367
+  type: 'test'
+  ...
+# Subtest: pins sit on the streets in the branch addresses and match the published position
+ok 524 - pins sit on the streets in the branch addresses and match the published position
+  ---
+  duration_ms: 0.1463
+  type: 'test'
+  ...
+# Subtest: the map keeps every control and follows the no-shadow, no-gradient, no-sparkle rules
+ok 525 - the map keeps every control and follows the no-shadow, no-gradient, no-sparkle rules
+  ---
+  duration_ms: 0.501761
+  type: 'test'
+  ...
+# Subtest: pins carry the butterfly from the company logo
+ok 526 - pins carry the butterfly from the company logo
+  ---
+  duration_ms: 0.34284
+  type: 'test'
+  ...
+# Subtest: the chat button clears the phone panel and stays below the map controls
+ok 527 - the chat button clears the phone panel and stays below the map controls
+  ---
+  duration_ms: 0.198461
+  type: 'test'
+  ...
+# Subtest: app-owned UI utilities stay inside plum and neutrals
+ok 528 - app-owned UI utilities stay inside plum and neutrals
+  ---
+  duration_ms: 37.706934
+  type: 'test'
+  ...
+# Subtest: plum scale retains the exact existing brand and a monotonic lightness ladder
+ok 529 - plum scale retains the exact existing brand and a monotonic lightness ladder
+  ---
+  duration_ms: 0.569101
+  type: 'test'
+  ...
+# Subtest: normal-sized status text and filled actions meet AA contrast
+ok 530 - normal-sized status text and filled actions meet AA contrast
+  ---
+  duration_ms: 0.19272
+  type: 'test'
+  ...
+# Subtest: destructive controls use their foreground token in both themes
+ok 531 - destructive controls use their foreground token in both themes
+  ---
+  duration_ms: 0.13963
+  type: 'test'
+  ...
+# Subtest: popup and transactional email alerts do not reintroduce red, green or amber
+ok 532 - popup and transactional email alerts do not reintroduce red, green or amber
+  ---
+  duration_ms: 0.635131
+  type: 'test'
+  ...
+# Subtest: wallet funding recovery hides the wallet option but keeps Paystack
+ok 533 - wallet funding recovery hides the wallet option but keeps Paystack
+  ---
+  duration_ms: 103.790679
+  type: 'test'
+  ...
+# Subtest: ordinary recovery still offers the wallet option
+ok 534 - ordinary recovery still offers the wallet option
+  ---
+  duration_ms: 27.184681
+  type: 'test'
+  ...
+# Subtest: paid-pending response shows payment received, not success navigation or another payment button
+ok 535 - paid-pending response shows payment received, not success navigation or another payment button
+  ---
+  duration_ms: 47.148215
+  type: 'test'
+  ...
+# Subtest: already-paid response removes payment controls and offers transaction history
+ok 536 - already-paid response removes payment controls and offers transaction history
+  ---
+  duration_ms: 54.034772
+  type: 'test'
+  ...
+# Subtest: only a completed successful wallet response navigates to success
+ok 537 - only a completed successful wallet response navigates to success
+  ---
+  duration_ms: 29.462624
+  type: 'test'
+  ...
+# Subtest: an unconfirmed wallet response does not invite a second payment
+ok 538 - an unconfirmed wallet response does not invite a second payment
+  ---
+  duration_ms: 21.796485
+  type: 'test'
+  ...
+# Subtest: the choices keep the exact words already in the database
+ok 539 - the choices keep the exact words already in the database
+  ---
+  duration_ms: 1.858313
+  type: 'test'
+  ...
+# Subtest: answers in other words line up with the choices, and unknown ones are kept
+ok 540 - answers in other words line up with the choices, and unknown ones are kept
+  ---
+  duration_ms: 0.33835
+  type: 'test'
+  ...
+# Subtest: saving one answer marks only that column to change
+ok 541 - saving one answer marks only that column to change
+  ---
+  duration_ms: 80.517633
+  type: 'test'
+  ...
+# Subtest: an empty answer clears it, and the old full form still saves
+ok 542 - an empty answer clears it, and the old full form still saves
+  ---
+  duration_ms: 43.671951
+  type: 'test'
+  ...
+# Subtest: bad input is refused and nothing is written
+ok 543 - bad input is refused and nothing is written
+  ---
+  duration_ms: 21.516314
+  type: 'test'
+  ...
+# Subtest: quick taps save in order, one request at a time
+ok 544 - quick taps save in order, one request at a time
+  ---
+  duration_ms: 22.684936
+  type: 'test'
+  ...
+# Subtest: a failed save keeps the answers and sends them all on the next try
+ok 545 - a failed save keeps the answers and sends them all on the next try
+  ---
+  duration_ms: 10.693992
+  type: 'test'
+  ...
+# Subtest: every skin type and concern leads to real treatments with a reason
+ok 546 - every skin type and concern leads to real treatments with a reason
+  ---
+  duration_ms: 5.631067
+  type: 'test'
+  ...
+# Subtest: picks mix skin answers with what the customer enjoys
+ok 547 - picks mix skin answers with what the customer enjoys
+  ---
+  duration_ms: 0.38109
+  type: 'test'
+  ...
+# Subtest: sensitive skin is never pointed at a peel or microneedling
+ok 548 - sensitive skin is never pointed at a peel or microneedling
+  ---
+  duration_ms: 0.476841
+  type: 'test'
+  ...
+# Subtest: a treatment only offered at the other branch is left out
+ok 549 - a treatment only offered at the other branch is left out
+  ---
+  duration_ms: 0.17328
+  type: 'test'
+  ...
+# Subtest: the section says which answers the treatments were chosen for
+ok 550 - the section says which answers the treatments were chosen for
+  ---
+  duration_ms: 0.14848
+  type: 'test'
+  ...
+# Subtest: whatever a tool calls optional may also be sent as null
+ok 551 - whatever a tool calls optional may also be sent as null
+  ---
+  duration_ms: 225.77734
+  type: 'test'
+  ...
+# Subtest: numbers sent as text still count
+ok 552 - numbers sent as text still count
+  ---
+  duration_ms: 82.463205
+  type: 'test'
+  ...
+# Subtest: cancelling in the chat goes through the same refund as the booking page
+ok 553 - cancelling in the chat goes through the same refund as the booking page
+  ---
+  duration_ms: 80.708813
+  type: 'test'
+  ...
+# Subtest: a visit under 12 hours away cannot be cancelled or moved in the chat
+ok 554 - a visit under 12 hours away cannot be cancelled or moved in the chat
+  ---
+  duration_ms: 47.455525
+  type: 'test'
+  ...
+# Subtest: a visit is never moved into the past
+ok 555 - a visit is never moved into the past
+  ---
+  duration_ms: 40.821077
+  type: 'test'
+  ...
+# Subtest: a top-up starts without a trip over the internet
+ok 556 - a top-up starts without a trip over the internet
+  ---
+  duration_ms: 40.246356
+  type: 'test'
+  ...
+# Subtest: preferences are saved as text lists, on a row with an id
+ok 557 - preferences are saved as text lists, on a row with an id
+  ---
+  duration_ms: 45.159732
+  type: 'test'
+  ...
+# Subtest: a password reset says the same for a customer and a stranger
+ok 558 - a password reset says the same for a customer and a stranger
+  ---
+  duration_ms: 94.415299
+  type: 'test'
+  ...
+# Subtest: visitors keep the open tools and never get the account ones
+ok 559 - visitors keep the open tools and never get the account ones
+  ---
+  duration_ms: 34.5651
+  type: 'test'
+  ...
+# Subtest: chat support, callback and consultation creations each notify the matching team alert once
+ok 560 - chat support, callback and consultation creations each notify the matching team alert once
+  ---
+  duration_ms: 38.259424
+  type: 'test'
+  ...
+# Subtest: isFestiveFlagKey recognizes both canonical festive and legacy christmas_animation keys
+ok 561 - isFestiveFlagKey recognizes both canonical festive and legacy christmas_animation keys
+  ---
+  duration_ms: 0.52826
+  type: 'test'
+  ...
+# Subtest: turning festive feature flag off disables all Christmas state and reverts homepage gift card preview to Royal Purple
+not ok 562 - turning festive feature flag off disables all Christmas state and reverts homepage gift card preview to Royal Purple
+  ---
+  duration_ms: 31.680597
+  type: 'test'
+  location: '/workspace/dermaspaceng/tests/festive-flag-sync.test.ts:2:1413'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'royal'
+    - 'christmas'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'christmas'
+  actual: 'royal'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/workspace/dermaspaceng/tests/festive-flag-sync.test.ts:31:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: CARTO tile helper appends key when configured and falls back to OSM when blank
+ok 563 - CARTO tile helper appends key when configured and falls back to OSM when blank
+  ---
+  duration_ms: 0.851961
+  type: 'test'
+  ...
+# Subtest: preview and vercel deployment hosts are always detected and rejected for push origins
+ok 564 - preview and vercel deployment hosts are always detected and rejected for push origins
+  ---
+  duration_ms: 1.035951
+  type: 'test'
+  ...
+# Subtest: preview deployment env and request host guards distinguish production vs preview
+ok 565 - preview deployment env and request host guards distinguish production vs preview
+  ---
+  duration_ms: 0.162351
+  type: 'test'
+  ...
+# Subtest: canonical origin, VAPID subject, and push action URL sanitization strip preview domains
+ok 566 - canonical origin, VAPID subject, and push action URL sanitization strip preview domains
+  ---
+  duration_ms: 0.34423
+  type: 'test'
+  ...
+# Subtest: filterCanonicalPushSubscriptions partitions legacy null and vercel.app rows as stale
+ok 567 - filterCanonicalPushSubscriptions partitions legacy null and vercel.app rows as stale
+  ---
+  duration_ms: 0.520401
+  type: 'test'
+  ...
+# Subtest: no page draws a diamond ornament
+ok 568 - no page draws a diamond ornament
+  ---
+  duration_ms: 19.972173
+  type: 'test'
+  ...
+# Subtest: a customer who never answered the cookie banner is asked, even with the old never-ask-again flag
+ok 569 - a customer who never answered the cookie banner is asked, even with the old never-ask-again flag
+  ---
+  duration_ms: 77.083719
+  type: 'test'
+  ...
+# Subtest: guests and customers who switched push off are not asked
+ok 570 - guests and customers who switched push off are not asked
+  ---
+  duration_ms: 74.461916
+  type: 'test'
+  ...
+# Subtest: closing the browser box asks that customer again tomorrow, and the next customer now
+ok 571 - closing the browser box asks that customer again tomorrow, and the next customer now
+  ---
+  duration_ms: 63.272353
+  type: 'test'
+  ...
+# Subtest: allowing saves the device; blocking says where to undo it
+ok 572 - allowing saves the device; blocking says where to undo it
+  ---
+  duration_ms: 32.991828
+  type: 'test'
+  ...
+# Subtest: device card shows the save failure, then the exact safe test error, then acceptance (not guaranteed display)
+ok 573 - device card shows the save failure, then the exact safe test error, then acceptance (not guaranteed display)
+  ---
+  duration_ms: 21.852155
+  type: 'test'
+  ...
+# Subtest: a switch that cannot be saved goes back and says so
+ok 574 - a switch that cannot be saved goes back and says so
+  ---
+  duration_ms: 15.059878
+  type: 'test'
+  ...
+# Subtest: one switch saves alone, for a customer with no settings row yet, without touching the others
+ok 575 - one switch saves alone, for a customer with no settings row yet, without touching the others
+  ---
+  duration_ms: 6.703588
+  type: 'test'
+  ...
+# Subtest: the push switch shows off when either table is off, and a half-saved change is an error
+ok 576 - the push switch shows off when either table is off, and a half-saved change is an error
+  ---
+  duration_ms: 20.213943
+  type: 'test'
+  ...
+# Subtest: changing an admin switch keeps the other switches and the saved email identity
+ok 577 - changing an admin switch keeps the other switches and the saved email identity
+  ---
+  duration_ms: 18.900842
+  type: 'test'
+  ...
+# Subtest: the budget alerts switch decides whether the budget email is sent
+ok 578 - the budget alerts switch decides whether the budget email is sent
+  ---
+  duration_ms: 18.007831
+  type: 'test'
+  ...
+# Subtest: the wallet top-ups switch silences the push, never the bell entry, and a failed read keeps it on
+ok 579 - the wallet top-ups switch silences the push, never the bell entry, and a failed read keeps it on
+  ---
+  duration_ms: 34.60865
+  type: 'test'
+  ...
+# Subtest: notification opt-in and blocked help keep their labels with decorative action icons
+ok 580 - notification opt-in and blocked help keep their labels with decorative action icons
+  ---
+  duration_ms: 24.545978
+  type: 'test'
+  ...
+# Subtest: the notification pop-up shows the same decorative bell, including while turning on
+ok 581 - the notification pop-up shows the same decorative bell, including while turning on
+  ---
+  duration_ms: 9.037091
+  type: 'test'
+  ...
+# Subtest: the notifications permission-row Allow button also has the bell and still requests permission
+ok 582 - the notifications permission-row Allow button also has the bell and still requests permission
+  ---
+  duration_ms: 21.251354
+  type: 'test'
+  ...
+# [smtp-transport] sendMail failed (attempt 1/2) for Payment cancelled: Error: ETIMEDOUT
+#     at Object.sendMail (/workspace/dermaspaceng/tests/onboarding-verify-payment.test.ts:242:17)
+#     at sendMailWithRetry (/workspace/dermaspaceng/lib/smtp-transport.ts:68:25)
+#     at TestContext.<anonymous> (/workspace/dermaspaceng/tests/onboarding-verify-payment.test.ts:230:37)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+#     at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+#     at Test.postRun (node:internal/test_runner/test:1173:19)
+#     at Test.run (node:internal/test_runner/test:1101:12)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# ZEPTO_MAIL_PASSWORD not configured
+# [smtp-transport] sendMail failed (attempt 1/2) for Payment cancelled: Error: ECONNRESET
+#     at Object.sendMail (/workspace/dermaspaceng/tests/onboarding-verify-payment.test.ts:280:15)
+#     at sendMailWithRetry (/workspace/dermaspaceng/lib/smtp-transport.ts:68:25)
+#     at TestContext.<anonymous> (/workspace/dermaspaceng/tests/onboarding-verify-payment.test.ts:269:27)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# [smtp-transport] sendMail failed (attempt 2/2) for Payment cancelled: Error: ECONNRESET
+#     at Object.sendMail (/workspace/dermaspaceng/tests/onboarding-verify-payment.test.ts:280:15)
+#     at sendMailWithRetry (/workspace/dermaspaceng/lib/smtp-transport.ts:68:25)
+#     at async TestContext.<anonymous> (/workspace/dermaspaceng/tests/onboarding-verify-payment.test.ts:269:21)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Subtest: stripVerifySendParam removes send while preserving email and redirect
+ok 583 - stripVerifySendParam removes send while preserving email and redirect
+  ---
+  duration_ms: 0.796091
+  type: 'test'
+  ...
+# Subtest: shouldAutoSendVerificationOtp fires once per arrival and blocks refresh within cooldown
+ok 584 - shouldAutoSendVerificationOtp fires once per arrival and blocks refresh within cooldown
+  ---
+  duration_ms: 0.27726
+  type: 'test'
+  ...
+# Subtest: shouldPromptEmailVerification handles verified, unverified, placeholder, and gated states
+ok 585 - shouldPromptEmailVerification handles verified, unverified, placeholder, and gated states
+  ---
+  duration_ms: 0.39533
+  type: 'test'
+  ...
+# Subtest: classifyPaystackStatusForReconcile classifies success, failed, abandoned, and ongoing checkouts
+ok 586 - classifyPaystackStatusForReconcile classifies success, failed, abandoned, and ongoing checkouts
+  ---
+  duration_ms: 0.642461
+  type: 'test'
+  ...
+# Subtest: sendMailWithRetry retries once with a fresh transporter and closes cleanly
+ok 587 - sendMailWithRetry retries once with a fresh transporter and closes cleanly
+  ---
+  duration_ms: 4.945666
+  type: 'test'
+  ...
+# Subtest: actual pageview endpoint refuses unconsented requests before reading body, sessions or SQL
+ok 588 - actual pageview endpoint refuses unconsented requests before reading body, sessions or SQL
+  ---
+  duration_ms: 104.701281
+  type: 'test'
+  ...
+# Subtest: actual endpoint records a consented signed-in visit, resolving identity only from the session
+ok 589 - actual endpoint records a consented signed-in visit, resolving identity only from the session
+  ---
+  duration_ms: 7.815069
+  type: 'test'
+  ...
+# Subtest: signup funnel writer cannot silently bypass analytics consent
+ok 590 - signup funnel writer cannot silently bypass analytics consent
+  ---
+  duration_ms: 21.312665
+  type: 'test'
+  ...
+# Subtest: consented signup funnel events still reach the existing telemetry writer
+ok 591 - consented signup funnel events still reach the existing telemetry writer
+  ---
+  duration_ms: 8.545169
+  type: 'test'
+  ...
+# Subtest: signup journey endpoint refuses missing consent before IP parsing or rate limiting
+ok 592 - signup journey endpoint refuses missing consent before IP parsing or rate limiting
+  ---
+  duration_ms: 18.716881
+  type: 'test'
+  ...
+# Subtest: wallet recovery atomic statement on PostgreSQL
+ok 593 - wallet recovery atomic statement on PostgreSQL # SKIP
+  ---
+  duration_ms: 0.431081
+  type: 'test'
+  ...
+# Subtest: concurrent recovery requests debit only once and the loser gets a non-charging conflict
+ok 594 - concurrent recovery requests debit only once and the loser gets a non-charging conflict
+  ---
+  duration_ms: 94.179649
+  type: 'test'
+  ...
+# Subtest: gift card save failure uses repair before reporting success
+ok 595 - gift card save failure uses repair before reporting success
+  ---
+  duration_ms: 55.484604
+  type: 'test'
+  ...
+# Subtest: failed gift card repair reports paid and pending, never plain success or a retry payment
+ok 596 - failed gift card repair reports paid and pending, never plain success or a retry payment
+  ---
+  duration_ms: 36.207272
+  type: 'test'
+  ...
+# Subtest: null gift card save result is repaired too
+ok 597 - null gift card save result is repaired too
+  ---
+  duration_ms: 21.013294
+  type: 'test'
+  ...
+# Subtest: failed debit leaves the recovery link usable
+ok 598 - failed debit leaves the recovery link usable
+  ---
+  duration_ms: 13.279675
+  type: 'test'
+  ...
+# Subtest: retry after a committed debit repairs a missing gift card without charging again
+ok 599 - retry after a committed debit repairs a missing gift card without charging again
+  ---
+  duration_ms: 9.643711
+  type: 'test'
+  ...
+# Subtest: recovered link with unavailable repair remains paid and pending without another debit
+ok 600 - recovered link with unavailable repair remains paid and pending without another debit
+  ---
+  duration_ms: 12.890455
+  type: 'test'
+  ...
+# Subtest: wallet recovery still requires its owner to be signed in
+ok 601 - wallet recovery still requires its owner to be signed in
+  ---
+  duration_ms: 16.95945
+  type: 'test'
+  ...
+# Subtest: a lost commit response gives cautious guidance, then a retry inspects the paid record
+ok 602 - a lost commit response gives cautious guidance, then a retry inspects the paid record
+  ---
+  duration_ms: 17.90571
+  type: 'test'
+  ...
+# Subtest: null repair result remains paid and pending
+ok 603 - null repair result remains paid and pending
+  ---
+  duration_ms: 12.751725
+  type: 'test'
+  ...
+# Subtest: a legacy recovered link without a transaction never charges again
+ok 604 - a legacy recovered link without a transaction never charges again
+  ---
+  duration_ms: 9.905842
+  type: 'test'
+  ...
+# Subtest: missing token, invalid amount and insufficient balance cannot debit
+ok 605 - missing token, invalid amount and insufficient balance cannot debit
+  ---
+  duration_ms: 17.47307
+  type: 'test'
+  ...
+# Subtest: buildNeonTemplate maps repeated and out-of-order positional placeholders accurately
+ok 606 - buildNeonTemplate maps repeated and out-of-order positional placeholders accurately
+  ---
+  duration_ms: 0.910151
+  type: 'test'
+  ...
+# Subtest: buildNeonTemplate preserves $N inside quoted string literals and handles double-digit params
+ok 607 - buildNeonTemplate preserves $N inside quoted string literals and handles double-digit params
+  ---
+  duration_ms: 0.14508
+  type: 'test'
+  ...
+# Subtest: buildNeonTemplate returns single chunk when there are no parameters
+ok 608 - buildNeonTemplate returns single chunk when there are no parameters
+  ---
+  duration_ms: 0.06144
+  type: 'test'
+  ...
+# Subtest: normalizeDeliveryDate accepts valid YYYY-MM-DD and rejects empty or invalid values
+ok 609 - normalizeDeliveryDate accepts valid YYYY-MM-DD and rejects empty or invalid values
+  ---
+  duration_ms: 0.14783
+  type: 'test'
+  ...
+# Subtest: toKobo and fromKobo convert NGN <-> kobo cleanly
+ok 610 - toKobo and fromKobo convert NGN <-> kobo cleanly
+  ---
+  duration_ms: 0.07789
+  type: 'test'
+  ...
+# Subtest: wallet_funding: lookup database failure requests redelivery
+ok 611 - wallet_funding: lookup database failure requests redelivery
+  ---
+  duration_ms: 68.282959
+  type: 'test'
+  ...
+# Subtest: wallet_funding: finalization exception requests redelivery
+ok 612 - wallet_funding: finalization exception requests redelivery
+  ---
+  duration_ms: 19.575333
+  type: 'test'
+  ...
+# Subtest: wallet_funding: permanent wrong currency and underpayment are acknowledged
+ok 613 - wallet_funding: permanent wrong currency and underpayment are acknowledged
+  ---
+  duration_ms: 32.979768
+  type: 'test'
+  ...
+# Subtest: wallet_funding: already completed is acknowledged without another finalization
+ok 614 - wallet_funding: already completed is acknowledged without another finalization
+  ---
+  duration_ms: 16.701749
+  type: 'test'
+  ...
+# Subtest: gift_card: lookup database failure requests redelivery
+ok 615 - gift_card: lookup database failure requests redelivery
+  ---
+  duration_ms: 19.818513
+  type: 'test'
+  ...
+# Subtest: gift_card: finalization exception requests redelivery
+ok 616 - gift_card: finalization exception requests redelivery
+  ---
+  duration_ms: 12.118764
+  type: 'test'
+  ...
+# Subtest: gift_card: permanent wrong currency and underpayment are acknowledged
+ok 617 - gift_card: permanent wrong currency and underpayment are acknowledged
+  ---
+  duration_ms: 8.41819
+  type: 'test'
+  ...
+# Subtest: gift_card: already completed is acknowledged without another finalization
+ok 618 - gift_card: already completed is acknowledged without another finalization
+  ---
+  duration_ms: 9.975022
+  type: 'test'
+  ...
+# Subtest: membership_subscription: lookup database failure requests redelivery
+ok 619 - membership_subscription: lookup database failure requests redelivery
+  ---
+  duration_ms: 10.003401
+  type: 'test'
+  ...
+# Subtest: membership_subscription: finalization exception requests redelivery
+ok 620 - membership_subscription: finalization exception requests redelivery
+  ---
+  duration_ms: 7.874399
+  type: 'test'
+  ...
+# Subtest: membership_subscription: permanent wrong currency and underpayment are acknowledged
+ok 621 - membership_subscription: permanent wrong currency and underpayment are acknowledged
+  ---
+  duration_ms: 7.582628
+  type: 'test'
+  ...
+# Subtest: membership_subscription: already completed is acknowledged without another finalization
+ok 622 - membership_subscription: already completed is acknowledged without another finalization
+  ---
+  duration_ms: 7.456739
+  type: 'test'
+  ...
+# Subtest: wallet: returned credit failure requests redelivery; retry credits only once
+ok 623 - wallet: returned credit failure requests redelivery; retry credits only once
+  ---
+  duration_ms: 13.022595
+  type: 'test'
+  ...
+# Subtest: membership: returned wallet_credit_failed requests redelivery
+ok 624 - membership: returned wallet_credit_failed requests redelivery
+  ---
+  duration_ms: 8.43854
+  type: 'test'
+  ...
+# Subtest: membership: permanent plan_not_found is acknowledged
+ok 625 - membership: permanent plan_not_found is acknowledged
+  ---
+  duration_ms: 6.448047
+  type: 'test'
+  ...
+# Subtest: membership: permanent amount_mismatch is acknowledged
+ok 626 - membership: permanent amount_mismatch is acknowledged
+  ---
+  duration_ms: 6.425668
+  type: 'test'
+  ...
+# Subtest: membership: concurrent already-processed result is acknowledged
+ok 627 - membership: concurrent already-processed result is acknowledged
+  ---
+  duration_ms: 6.262567
+  type: 'test'
+  ...
+# Subtest: gift card: completed-row repair failure requests redelivery then repairs without finalizing
+ok 628 - gift card: completed-row repair failure requests redelivery then repairs without finalizing
+  ---
+  duration_ms: 10.325782
+  type: 'test'
+  ...
+# Subtest: gift card: swallowed row-write failure is repaired or requests redelivery
+ok 629 - gift card: swallowed row-write failure is repaired or requests redelivery
+  ---
+  duration_ms: 9.916041
+  type: 'test'
+  ...
+# Subtest: gift card: a repair returning no row also requests redelivery
+ok 630 - gift card: a repair returning no row also requests redelivery
+  ---
+  duration_ms: 9.736671
+  type: 'test'
+  ...
+# Subtest: booking success: database exception requests redelivery
+ok 631 - booking success: database exception requests redelivery
+  ---
+  duration_ms: 7.982479
+  type: 'test'
+  ...
+# Subtest: booking success: permanent outcomes and already confirmed are acknowledged
+ok 632 - booking success: permanent outcomes and already confirmed are acknowledged
+  ---
+  duration_ms: 24.205588
+  type: 'test'
+  ...
+# Subtest: booking success: wrong currency is acknowledged without confirming
+ok 633 - booking success: wrong currency is acknowledged without confirming
+  ---
+  duration_ms: 7.033518
+  type: 'test'
+  ...
+# Subtest: other transaction: a returned status-write failure requests redelivery
+ok 634 - other transaction: a returned status-write failure requests redelivery
+  ---
+  duration_ms: 6.313428
+  type: 'test'
+  ...
+# Subtest: failed charge: transaction database failure requests redelivery
+ok 635 - failed charge: transaction database failure requests redelivery
+  ---
+  duration_ms: 6.171697
+  type: 'test'
+  ...
+# Subtest: failed booking: database failure requests redelivery
+ok 636 - failed booking: database failure requests redelivery
+  ---
+  duration_ms: 5.926477
+  type: 'test'
+  ...
+# Subtest: failed booking: duplicate or paid booking does not notify again
+ok 637 - failed booking: duplicate or paid booking does not notify again
+  ---
+  duration_ms: 9.584401
+  type: 'test'
+  ...
+# Subtest: failed charge: duplicate transaction does not notify again
+ok 638 - failed charge: duplicate transaction does not notify again
+  ---
+  duration_ms: 14.670577
+  type: 'test'
+  ...
+# Subtest: booking: failed-charge notification error does not request redelivery
+ok 639 - booking: failed-charge notification error does not request redelivery
+  ---
+  duration_ms: 6.484957
+  type: 'test'
+  ...
+# Subtest: wallet_funding: failed-charge notification error does not request redelivery
+ok 640 - wallet_funding: failed-charge notification error does not request redelivery
+  ---
+  duration_ms: 6.114577
+  type: 'test'
+  ...
+# Subtest: charge.success: late membership row requests redelivery; unrelated unknown reference is acknowledged
+ok 641 - charge.success: late membership row requests redelivery; unrelated unknown reference is acknowledged
+  ---
+  duration_ms: 13.898486
+  type: 'test'
+  ...
+# Subtest: charge.failed: late membership row requests redelivery; unrelated unknown reference is acknowledged
+ok 642 - charge.failed: late membership row requests redelivery; unrelated unknown reference is acknowledged
+  ---
+  duration_ms: 12.586705
+  type: 'test'
+  ...
+# Subtest: ignored events remain 200 and invalid signatures remain 401
+ok 643 - ignored events remain 200 and invalid signatures remain 401
+  ---
+  duration_ms: 5.621126
+  type: 'test'
+  ...
+# Subtest: booking browser verification only notifies the caller that claimed the failure
+ok 644 - booking browser verification only notifies the caller that claimed the failure
+  ---
+  duration_ms: 10.257401
+  type: 'test'
+  ...
+# Subtest: booking failure SQL claims once across sequential and concurrent deliveries
+ok 645 - booking failure SQL claims once across sequential and concurrent deliveries
+  ---
+  duration_ms: 32.094517
+  type: 'test'
+  ...
+# Subtest: booking failure SQL cannot overwrite a success committed after its read
+ok 646 - booking failure SQL cannot overwrite a success committed after its read
+  ---
+  duration_ms: 20.337013
+  type: 'test'
+  ...
+# Subtest: owner-facing dates retain full years and use readable Lagos dates
+ok 647 - owner-facing dates retain full years and use readable Lagos dates
+  ---
+  duration_ms: 14.035446
+  type: 'test'
+  ...
+# Subtest: published history uses friendly sequential labels, not IDs or revision numbers
+ok 648 - published history uses friendly sequential labels, not IDs or revision numbers
+  ---
+  duration_ms: 0.56436
+  type: 'test'
+  ...
+# Subtest: non-zero delivery counts explain confirmation and resend limits in plain language
+ok 649 - non-zero delivery counts explain confirmation and resend limits in plain language
+  ---
+  duration_ms: 2.225643
+  type: 'test'
+  ...
+# [resend-transport] send failed (status 503, attempt 1/2, from=Dermaspace <noreply@dermaspaceng.com>) for Policies: temporary
+# Subtest: keyed SMTP sends use one attempt and cannot fail over to resend
+ok 650 - keyed SMTP sends use one attempt and cannot fail over to resend
+  ---
+  duration_ms: 1.197422
+  type: 'test'
+  ...
+# Subtest: keyed resend retries preserve the same provider idempotency header
+ok 651 - keyed resend retries preserve the same provider idempotency header
+  ---
+  duration_ms: 11.634693
+  type: 'test'
+  ...
+# Subtest: accepts only the complete three-document plain-text pack
+ok 652 - accepts only the complete three-document plain-text pack
+  ---
+  duration_ms: 1.127691
+  type: 'test'
+  ...
+# Subtest: validates real calendar dates and explicit acceptance choice
+ok 653 - validates real calendar dates and explicit acceptance choice
+  ---
+  duration_ms: 0.208151
+  type: 'test'
+  ...
+# Subtest: enforces content limits and optimistic draft revision
+ok 654 - enforces content limits and optimistic draft revision
+  ---
+  duration_ms: 8.82363
+  type: 'test'
+  ...
+# Subtest: reserved pages and common unknown site paths resolve to not_found
+ok 655 - reserved pages and common unknown site paths resolve to not_found
+  ---
+  duration_ms: 1.037551
+  type: 'test'
+  ...
+# Subtest: known route aliases redirect to canonical destination
+ok 656 - known route aliases redirect to canonical destination
+  ---
+  duration_ms: 0.12215
+  type: 'test'
+  ...
+# Subtest: invalid handle shapes and empty segments resolve to not_found
+ok 657 - invalid handle shapes and empty segments resolve to not_found
+  ---
+  duration_ms: 0.202191
+  type: 'test'
+  ...
+# Subtest: valid usernames and UUIDs resolve to lookup
+ok 658 - valid usernames and UUIDs resolve to lookup
+  ---
+  duration_ms: 0.09687
+  type: 'test'
+  ...
+# Subtest: current-key subscriptions are reused and saved for the signed-in customer
+ok 659 - current-key subscriptions are reused and saved for the signed-in customer
+  ---
+  duration_ms: 45.729522
+  type: 'test'
+  ...
+# Subtest: old-key devices unsubscribe, remove their old row and reconnect with the current key
+ok 660 - old-key devices unsubscribe, remove their old row and reconnect with the current key
+  ---
+  duration_ms: 16.94891
+  type: 'test'
+  ...
+# Subtest: failed renewal never subscribes over an old active key
+ok 661 - failed renewal never subscribes over an old active key
+  ---
+  duration_ms: 15.560858
+  type: 'test'
+  ...
+# Subtest: legacy subscriptions without a recorded application key are renewed
+ok 662 - legacy subscriptions without a recorded application key are renewed
+  ---
+  duration_ms: 13.010385
+  type: 'test'
+  ...
+# Subtest: device save HTTP 401 is not reported as enabled
+ok 663 - device save HTTP 401 is not reported as enabled
+  ---
+  duration_ms: 11.535474
+  type: 'test'
+  ...
+# Subtest: device save HTTP 403 is not reported as enabled
+ok 664 - device save HTTP 403 is not reported as enabled
+  ---
+  duration_ms: 11.090242
+  type: 'test'
+  ...
+# Subtest: device save HTTP 500 is not reported as enabled
+ok 665 - device save HTTP 500 is not reported as enabled
+  ---
+  duration_ms: 7.670569
+  type: 'test'
+  ...
+# Subtest: preview, missing server keys and denied permission never save a device
+ok 666 - preview, missing server keys and denied permission never save a device
+  ---
+  duration_ms: 19.433673
+  type: 'test'
+  ...
+# Subtest: concurrent sync callers share one save and subscription operation
+ok 667 - concurrent sync callers share one save and subscription operation
+  ---
+  duration_ms: 4.686605
+  type: 'test'
+  ...
+# Subtest: push preferences respect the site flag and both existing opt-outs
+ok 668 - push preferences respect the site flag and both existing opt-outs
+  ---
+  duration_ms: 9.655811
+  type: 'test'
+  ...
+# Subtest: legacy missing preference tables allow push; a null push_enabled preserves the existing opt-out
+ok 669 - legacy missing preference tables allow push; a null push_enabled preserves the existing opt-out
+  ---
+  duration_ms: 7.181938
+  type: 'test'
+  ...
+# Subtest: self-test authenticates, rejects cross-site requests and respects opt-outs
+ok 670 - self-test authenticates, rejects cross-site requests and respects opt-outs
+  ---
+  duration_ms: 19.327612
+  type: 'test'
+  ...
+# Subtest: self-test returns actionable send failure instead of a false success
+ok 671 - self-test returns actionable send failure instead of a false success
+  ---
+  duration_ms: 3.186124
+  type: 'test'
+  ...
+# Subtest: test push queries only the signed-in owner and requested endpoint
+ok 672 - test push queries only the signed-in owner and requested endpoint
+  ---
+  duration_ms: 19.879973
+  type: 'test'
+  ...
+# Subtest: test push reports absent device, invalid configuration and preview without sending
+ok 673 - test push reports absent device, invalid configuration and preview without sending
+  ---
+  duration_ms: 56.109495
+  type: 'test'
+  ...
+# Subtest: expired subscriptions are removed; auth failures stay saved and report a safe HTTP error
+ok 674 - expired subscriptions are removed; auth failures stay saved and report a safe HTTP error
+  ---
+  duration_ms: 41.402878
+  type: 'test'
+  ...
+# Subtest: customer notifications and live-chat replies honor preferences and keep deep links
+ok 675 - customer notifications and live-chat replies honor preferences and keep deep links
+  ---
+  duration_ms: 13.216245
+  type: 'test'
+  ...
+# Subtest: device registration does not claim success without configured storage
+ok 676 - device registration does not claim success without configured storage
+  ---
+  duration_ms: 3.680234
+  type: 'test'
+  ...
+# Subtest: a repeated browser notification alerts again and retains its click target
+ok 677 - a repeated browser notification alerts again and retains its click target
+  ---
+  duration_ms: 1.771232
+  type: 'test'
+  ...
+# Subtest: app/api/tickets/[ticketId]/reply/route.ts explicitly opts into operator push
+ok 678 - app/api/tickets/[ticketId]/reply/route.ts explicitly opts into operator push
+  ---
+  duration_ms: 0.277721
+  type: 'test'
+  ...
+# Subtest: app/api/user/consultations/[id]/reply/route.ts explicitly opts into operator push
+ok 679 - app/api/user/consultations/[id]/reply/route.ts explicitly opts into operator push
+  ---
+  duration_ms: 0.10799
+  type: 'test'
+  ...
+# Subtest: app/api/consultation/track/[token]/reply/route.ts explicitly opts into operator push
+ok 680 - app/api/consultation/track/[token]/reply/route.ts explicitly opts into operator push
+  ---
+  duration_ms: 3.031554
+  type: 'test'
+  ...
+# Subtest: app/api/appeals/route.ts explicitly opts into operator push
+ok 681 - app/api/appeals/route.ts explicitly opts into operator push
+  ---
+  duration_ms: 0.12887
+  type: 'test'
+  ...
+# Subtest: staff replies use the preference-aware notification path, not a direct push bypass
+ok 682 - staff replies use the preference-aware notification path, not a direct push bypass
+  ---
+  duration_ms: 0.25317
+  type: 'test'
+  ...
+# Subtest: answers from the catalog when the vector index is empty or down
+ok 683 - answers from the catalog when the vector index is empty or down
+  ---
+  duration_ms: 90.955475
+  type: 'test'
+  ...
+# Subtest: still answers when the blog cannot be read
+ok 684 - still answers when the blog cannot be read
+  ---
+  duration_ms: 14.191576
+  type: 'test'
+  ...
+# Subtest: index entries get the current price and a link that opens, and removed ones are dropped
+ok 685 - index entries get the current price and a link that opens, and removed ones are dropped
+  ---
+  duration_ms: 7.970389
+  type: 'test'
+  ...
+# Subtest: keeps to the limit and the kinds asked for, and refuses a bad request
+ok 686 - keeps to the limit and the kinds asked for, and refuses a bad request
+  ---
+  duration_ms: 25.94942
+  type: 'test'
+  ...
+# Subtest: confirming a new account checks for a birthday today, once
+ok 687 - confirming a new account checks for a birthday today, once
+  ---
+  duration_ms: 85.227878
+  type: 'test'
+  ...
+# Subtest: wallet/pay recovery token closes the stored link and cannot charge twice
+ok 688 - wallet/pay recovery token closes the stored link and cannot charge twice
+  ---
+  duration_ms: 79.128171
+  type: 'test'
+  ...
+# Subtest: wallet/pay refuses to debit a wallet-funding recovery
+ok 689 - wallet/pay refuses to debit a wallet-funding recovery
+  ---
+  duration_ms: 32.567578
+  type: 'test'
+  ...
+# Subtest: wallet/pay recovery uses stored amount and type instead of request values
+ok 690 - wallet/pay recovery uses stored amount and type instead of request values
+  ---
+  duration_ms: 30.183725
+  type: 'test'
+  ...
+# Subtest: wallet/pay never falls through to an ordinary debit for invalid or expired recovery tokens
+ok 691 - wallet/pay never falls through to an ordinary debit for invalid or expired recovery tokens
+  ---
+  duration_ms: 19.816553
+  type: 'test'
+  ...
+# Subtest: wallet/pay refuses empty and non-string recovery tokens
+ok 692 - wallet/pay refuses empty and non-string recovery tokens
+  ---
+  duration_ms: 17.983631
+  type: 'test'
+  ...
+# Subtest: wallet/pay recovery failure reports paid and pending; retry repairs without charging again
+ok 693 - wallet/pay recovery failure reports paid and pending; retry repairs without charging again
+  ---
+  duration_ms: 20.423853
+  type: 'test'
+  ...
+# Subtest: wallet/pay without a recovery token keeps its ordinary payment response
+ok 694 - wallet/pay without a recovery token keeps its ordinary payment response
+  ---
+  duration_ms: 15.134268
+  type: 'test'
+  ...
+# Subtest: both recovery endpoints share the same claim and debit
+ok 695 - both recovery endpoints share the same claim and debit
+  ---
+  duration_ms: 15.382538
+  type: 'test'
+  ...
+# Subtest: over-budget recovery does not debit or close the link and preserves the budget error body
+ok 696 - over-budget recovery does not debit or close the link and preserves the budget error body
+  ---
+  duration_ms: 12.661654
+  type: 'test'
+  ...
+# Subtest: successful recovery creates one invoice, confirmation, invoice email and budget alert
+ok 697 - successful recovery creates one invoice, confirmation, invoice email and budget alert
+  ---
+  duration_ms: 19.854803
+  type: 'test'
+  ...
+# Subtest: concurrent recovery endpoints create only one invoice and one of each email
+ok 698 - concurrent recovery endpoints create only one invoice and one of each email
+  ---
+  duration_ms: 13.916526
+  type: 'test'
+  ...
+# Subtest: an invoice failure does not fail a completed recovery payment
+ok 699 - an invoice failure does not fail a completed recovery payment
+  ---
+  duration_ms: 15.766568
+  type: 'test'
+  ...
+# Subtest: an email failure does not fail a completed recovery payment
+ok 700 - an email failure does not fail a completed recovery payment
+  ---
+  duration_ms: 13.589365
+  type: 'test'
+  ...
+# Subtest: a budget alert failure is best effort after the winning debit
+ok 701 - a budget alert failure is best effort after the winning debit
+  ---
+  duration_ms: 20.104113
+  type: 'test'
+  ...
+# Subtest: ordinary wallet payments retain the budget rejection without any debit
+ok 702 - ordinary wallet payments retain the budget rejection without any debit
+  ---
+  duration_ms: 16.742519
+  type: 'test'
+  ...
+# Subtest: ordinary wallet payments retain pre-debit alert and post-debit invoice/receipt behavior
+ok 703 - ordinary wallet payments retain pre-debit alert and post-debit invoice/receipt behavior
+  ---
+  duration_ms: 21.414955
+  type: 'test'
+  ...
+# Subtest: a first visit creates one wallet and one settings row
+ok 704 - a first visit creates one wallet and one settings row
+  ---
+  duration_ms: 71.673642
+  type: 'test'
+  ...
+# Subtest: two first visits at once share the same wallet and keep its balance
+ok 705 - two first visits at once share the same wallet and keep its balance
+  ---
+  duration_ms: 37.087323
+  type: 'test'
+  ...
+# Subtest: finishing setup twice sends one welcome email
+ok 706 - finishing setup twice sends one welcome email
+  ---
+  duration_ms: 9.786262
+  type: 'test'
+  ...
+# Subtest: the budget month starts at midnight on the 1st in Lagos
+ok 707 - the budget month starts at midnight on the 1st in Lagos
+  ---
+  duration_ms: 73.361075
+  type: 'test'
+  ...
+# Subtest: the wallet page and the server budget check read the same monthly figure
+ok 708 - the wallet page and the server budget check read the same monthly figure
+  ---
+  duration_ms: 65.127195
+  type: 'test'
+  ...
+# Subtest: wallet totals on PostgreSQL
+ok 709 - wallet totals on PostgreSQL # SKIP
+  ---
+  duration_ms: 0.09714
+  type: 'test'
+  ...
+1..709
+# tests 778
+# suites 33
+# pass 775
+# fail 1
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 3262.658855

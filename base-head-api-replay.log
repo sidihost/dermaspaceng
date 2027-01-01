@@ -1,0 +1,4 @@
+base [{"status":200,"success":true},{"status":200,"success":true}]
+base saved rows: 2
+head [{"status":409,"error":"That time was just booked. Please choose another slot."},{"status":200,"success":true}]
+head saved rows: 1

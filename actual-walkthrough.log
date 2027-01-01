@@ -1,0 +1,4 @@
+staff phone UI: manual booking persisted; account linkage: false
+admin phone UI: manual booking persisted; account linkage: true
+public UI: stale slot returns 409, explains conflict and refreshes taken time
+public UI: choosing a new slot completes confirmation and persists one consultation

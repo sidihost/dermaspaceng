@@ -1,0 +1,257 @@
+TAP version 13
+# Subtest: all new-request entry points use the team alert gate
+ok 1 - all new-request entry points use the team alert gate
+  ---
+  duration_ms: 1.398222
+  type: 'test'
+  ...
+# Subtest: missing, partial, malformed and failed reads default on without overwriting explicit false
+ok 2 - missing, partial, malformed and failed reads default on without overwriting explicit false
+  ---
+  duration_ms: 58.730638
+  type: 'test'
+  ...
+# Subtest: newUserAlerts: off silences only this category; email off preserves bell and push
+ok 3 - newUserAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 28.296362
+  type: 'test'
+  ...
+# Subtest: complaintAlerts: off silences only this category; email off preserves bell and push
+ok 4 - complaintAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 20.018133
+  type: 'test'
+  ...
+# Subtest: giftCardAlerts: off silences only this category; email off preserves bell and push
+ok 5 - giftCardAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 19.502492
+  type: 'test'
+  ...
+# Subtest: consultationAlerts: off silences only this category; email off preserves bell and push
+ok 6 - consultationAlerts: off silences only this category; email off preserves bell and push
+  ---
+  duration_ms: 15.226608
+  type: 'test'
+  ...
+# Subtest: email and bell failures are independent; explicit signup push policy and role filter survive
+ok 7 - email and bell failures are independent; explicit signup push policy and role filter survive
+  ---
+  duration_ms: 5.175776
+  type: 'test'
+  ...
+# Subtest: gift cards use their detailed email once, never the generic email, and email-off keeps the bell
+ok 8 - gift cards use their detailed email once, never the generic email, and email-off keeps the bell
+  ---
+  duration_ms: 12.099074
+  type: 'test'
+  ...
+# Subtest: unrelated paths never use this new-item gate
+ok 9 - unrelated paths never use this new-item gate
+  ---
+  duration_ms: 0.36602
+  type: 'test'
+  ...
+# Subtest: a persisted ticket alerts once, invalid/failed saves do not alert, and customer confirmation is independent
+ok 10 - a persisted ticket alerts once, invalid/failed saves do not alert, and customer confirmation is independent
+  ---
+  duration_ms: 22.002216
+  type: 'test'
+  ...
+# Subtest: contact fallback creation alerts only after one successful insert, not twice
+ok 11 - contact fallback creation alerts only after one successful insert, not twice
+  ---
+  duration_ms: 4.965806
+  type: 'test'
+  ...
+# Subtest: consultation alerts after persistence for registered and anonymous requests, before customer mail
+ok 12 - consultation alerts after persistence for registered and anonymous requests, before customer mail
+  ---
+  duration_ms: 34.160809
+  type: 'test'
+  ...
+# Subtest: real email sender obeys category and email switches, escapes content, and leaves security email alone
+ok 13 - real email sender obeys category and email switches, escapes content, and leaves security email alone
+  ---
+  duration_ms: 168.928215
+  type: 'test'
+  ...
+# Subtest: inbound email alerts once for new tickets; duplicate races and existing-ticket replies never use the new-item gate
+ok 14 - inbound email alerts once for new tickets; duplicate races and existing-ticket replies never use the new-item gate
+  ---
+  duration_ms: 33.909039
+  type: 'test'
+  ...
+# Subtest: gift-card sender keeps its detailed mailbox, passes through the alert gate once and preserves mail failure result
+ok 15 - gift-card sender keeps its detailed mailbox, passes through the alert gate once and preserves mail failure result
+  ---
+  duration_ms: 39.134375
+  type: 'test'
+  ...
+# Subtest: isolated PostgreSQL: simultaneous claims, legacy rows, cancellation/reactivation and index
+    # Subtest: 20 simultaneous writers, before manual index
+    ok 1 - 20 simultaneous writers, before manual index
+      ---
+      duration_ms: 562.95928
+      type: 'test'
+      ...
+    # Subtest: 20 simultaneous writers, after manual index
+    ok 2 - 20 simultaneous writers, after manual index
+      ---
+      duration_ms: 567.931806
+      type: 'test'
+      ...
+    # Subtest: legacy NULL/completed status and branch/time aliases hold a slot; cancelling frees it
+    ok 3 - legacy NULL/completed status and branch/time aliases hold a slot; cancelling frees it
+      ---
+      duration_ms: 462.546183
+      type: 'test'
+      ...
+    # Subtest: reactivation racing a fresh booking cannot claim the same slot twice
+    ok 4 - reactivation racing a fresh booking cannot claim the same slot twice
+      ---
+      duration_ms: 161.041955
+      type: 'test'
+      ...
+    # Subtest: manual index fails on existing normalised clashes instead of changing customer rows
+    ok 5 - manual index fails on existing normalised clashes instead of changing customer rows
+      ---
+      duration_ms: 63.596633
+      type: 'test'
+      ...
+    1..5
+ok 16 - isolated PostgreSQL: simultaneous claims, legacy rows, cancellation/reactivation and index
+  ---
+  duration_ms: 1908.815463
+  type: 'test'
+  ...
+# Subtest: staff and permitted admins can book for customers with and without accounts, never for themselves
+ok 17 - staff and permitted admins can book for customers with and without accounts, never for themselves
+  ---
+  duration_ms: 100.909896
+  type: 'test'
+  ...
+# Subtest: manual booking denies signed-out users, customers, restricted admins and cross-site requests
+ok 18 - manual booking denies signed-out users, customers, restricted admins and cross-site requests
+  ---
+  duration_ms: 40.510547
+  type: 'test'
+  ...
+# Subtest: manual booking validates customer fields; conflicts send no confirmation or reminder
+ok 19 - manual booking validates customer fields; conflicts send no confirmation or reminder
+  ---
+  duration_ms: 22.386426
+  type: 'test'
+  ...
+# Subtest: public availability is uncached, time-only, and fails closed on a database outage
+ok 20 - public availability is uncached, time-only, and fails closed on a database outage
+  ---
+  duration_ms: 6.043347
+  type: 'test'
+  ...
+# Subtest: public form conflict returns 409 without success emails, alerts, notifications or reminders
+ok 21 - public form conflict returns 409 without success emails, alerts, notifications or reminders
+  ---
+  duration_ms: 5.994157
+  type: 'test'
+  ...
+# Subtest: legacy branches and 12/24-hour times normalise consistently
+ok 22 - legacy branches and 12/24-hour times normalise consistently
+  ---
+  duration_ms: 0.69135
+  type: 'test'
+  ...
+# Subtest: server validates branch, real dates, hourly windows and Lagos past times
+ok 23 - server validates branch, real dates, hourly windows and Lagos past times
+  ---
+  duration_ms: 49.369377
+  type: 'test'
+  ...
+# Subtest: slot claim is a real serializable transaction and retries serialization failures
+ok 24 - slot claim is a real serializable transaction and retries serialization failures
+  ---
+  duration_ms: 10.559662
+  type: 'test'
+  ...
+# Subtest: conflict and missing database fail closed; unique conflicts become 409
+ok 25 - conflict and missing database fail closed; unique conflicts become 409
+  ---
+  duration_ms: 26.661541
+  type: 'test'
+  ...
+# Subtest: availability exposes only normalised times and uses cancelled-only release policy
+ok 26 - availability exposes only normalised times and uses cancelled-only release policy
+  ---
+  duration_ms: 8.49912
+  type: 'test'
+  ...
+# Subtest: whatever a tool calls optional may also be sent as null
+ok 27 - whatever a tool calls optional may also be sent as null
+  ---
+  duration_ms: 140.536822
+  type: 'test'
+  ...
+# Subtest: numbers sent as text still count
+ok 28 - numbers sent as text still count
+  ---
+  duration_ms: 63.804924
+  type: 'test'
+  ...
+# Subtest: cancelling in the chat goes through the same refund as the booking page
+ok 29 - cancelling in the chat goes through the same refund as the booking page
+  ---
+  duration_ms: 60.989751
+  type: 'test'
+  ...
+# Subtest: a visit under 12 hours away cannot be cancelled or moved in the chat
+ok 30 - a visit under 12 hours away cannot be cancelled or moved in the chat
+  ---
+  duration_ms: 39.180415
+  type: 'test'
+  ...
+# Subtest: a visit is never moved into the past
+ok 31 - a visit is never moved into the past
+  ---
+  duration_ms: 39.004645
+  type: 'test'
+  ...
+# Subtest: a top-up starts without a trip over the internet
+ok 32 - a top-up starts without a trip over the internet
+  ---
+  duration_ms: 36.884303
+  type: 'test'
+  ...
+# Subtest: preferences are saved as text lists, on a row with an id
+ok 33 - preferences are saved as text lists, on a row with an id
+  ---
+  duration_ms: 35.11682
+  type: 'test'
+  ...
+# Subtest: a password reset says the same for a customer and a stranger
+ok 34 - a password reset says the same for a customer and a stranger
+  ---
+  duration_ms: 82.340475
+  type: 'test'
+  ...
+# Subtest: visitors keep the open tools and never get the account ones
+ok 35 - visitors keep the open tools and never get the account ones
+  ---
+  duration_ms: 34.30056
+  type: 'test'
+  ...
+# Subtest: chat support, callback and consultation creations each notify the matching team alert once
+ok 36 - chat support, callback and consultation creations each notify the matching team alert once
+  ---
+  duration_ms: 35.08073
+  type: 'test'
+  ...
+1..36
+# tests 41
+# suites 0
+# pass 41
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2267.707657
