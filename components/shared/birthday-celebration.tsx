@@ -1,5 +1,6 @@
 'use client'
 
+import { preferenceStorage } from '@/lib/account-preference-storage'
 /**
  * CelebrationBanner (BirthdayCelebration)
  * ---------------------------------------------------------------
@@ -137,8 +138,8 @@ export default function BirthdayCelebration() {
 
       if (typeof window !== 'undefined') {
         try {
-          if (window.localStorage.getItem(seenKey) === '1') return
-          window.localStorage.setItem(seenKey, '1')
+          if (preferenceStorage.getItem(seenKey) === '1') return
+          preferenceStorage.setItem(seenKey, '1')
         } catch {
           // Storage blocked — continue showing once this mount
         }

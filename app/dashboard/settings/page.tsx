@@ -1,5 +1,6 @@
 'use client'
 
+import { preferenceStorage as localStorage } from '@/lib/account-preference-storage'
 import React, { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'

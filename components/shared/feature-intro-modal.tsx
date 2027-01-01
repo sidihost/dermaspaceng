@@ -1,5 +1,6 @@
 'use client'
 
+import { preferenceStorage } from '@/lib/account-preference-storage'
 import { useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -58,7 +59,7 @@ export function FeatureIntroModal({
   useEffect(() => {
     if (!enabled) return
     try {
-      const seen = window.localStorage.getItem(`feature-intro:${storageKey}`)
+      const seen = preferenceStorage.getItem(`feature-intro:${storageKey}`)
       if (!seen) setOpen(true)
     } catch {
       // localStorage unavailable (private mode / SSR mismatch) — just show it.
@@ -68,7 +69,7 @@ export function FeatureIntroModal({
 
   function dismiss() {
     try {
-      window.localStorage.setItem(`feature-intro:${storageKey}`, '1')
+      preferenceStorage.setItem(`feature-intro:${storageKey}`, '1')
     } catch {
       /* ignore */
     }

@@ -1,5 +1,6 @@
 'use client'
 
+import { preferenceStorage as localStorage } from '@/lib/account-preference-storage'
 /**
  * Site-wide notification banner.
  *

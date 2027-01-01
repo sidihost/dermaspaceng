@@ -1,5 +1,6 @@
 'use client'
 
+import { preferenceStorage as localStorage } from '@/lib/account-preference-storage'
 import { useState, useRef, useEffect, useCallback, Component, type ReactNode } from 'react'
 import { Send, X, Mic, Volume2, ArrowRight, Inbox, Plus, Trash2, Phone, Calendar, Wallet, MapPin, Gift, Flower2, User, ExternalLink, ShieldCheck, Mail, ArrowUpRight, ArrowDownLeft, TrendingUp, Paperclip, Search, Globe, Copy, Check, RotateCcw, Download, MoreHorizontal, Pencil, LogOut, ThumbsUp, ThumbsDown, Star, AlertTriangle, TextCursor, FilePen, Navigation, Settings as SettingsIcon, ChevronRight, Info, FileText, LifeBuoy, Brain, Type, Video, Upload, AudioLines, Play, Pause, Camera, Lock, MonitorUp, MonitorOff, Smartphone } from 'lucide-react'
 import { getVapi, voiceToVapiOverrides } from '@/lib/vapi-client'
@@ -2264,7 +2265,7 @@ export default function DermaAI({
   // during SSR.
   useEffect(() => {
     try {
-      const lang = window.localStorage.getItem('derma-ai-speech-lang')
+      const lang = localStorage.getItem('derma-ai-speech-lang')
       if (lang) setSpeechLangId(lang)
     } catch { /* storage may be unavailable */ }
     setShakeOn(shakeFeedbackEnabled())
@@ -2351,13 +2352,14 @@ export default function DermaAI({
   //     learns something worth remembering.
   //   - Viewable / deletable by the user in /dashboard/settings (memory
   //     tab) so nothing is stored behind their back.
-  // Kept client-side (localStorage) so it survives across sessions on the
-  // same device without requiring a server round-trip.
+  // Account-scoped browser cache, synchronized to the signed-in account.
+  // Unattributed legacy memories are never uploaded to a guessed owner.
   const [memories, setMemories] = useState<string[]>([])
+  const [prefsHydrated, setPrefsHydrated] = useState(false)
 
   // Hydrate chat-panel UI preferences (text size + capability toggles)
-  // on mount. These are shared across all users on the device — they
-  // describe how the chat *looks* and *feels*, not who is using it.
+  // on mount, after account preference hydration. Device-only keys such
+  // as launcher position still pass through to native browser storage.
   useEffect(() => {
     if (typeof window === 'undefined') return
     try {
@@ -2379,18 +2381,19 @@ export default function DermaAI({
         if (typeof p.voiceEnabled === 'boolean') setVoiceEnabled(p.voiceEnabled)
       }
     } catch { /* ignore corrupt */ }
+    setPrefsHydrated(true)
   }, [])
 
   // Persist UI preferences whenever they change.
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || !prefsHydrated) return
     try {
       localStorage.setItem(
         'derma-ai-prefs',
         JSON.stringify({ textSize, memoryEnabled, proactiveSuggestions, inlineMapsEnabled, voiceEnabled }),
       )
     } catch { /* ignore quota */ }
-  }, [textSize, memoryEnabled, proactiveSuggestions, inlineMapsEnabled, voiceEnabled])
+  }, [prefsHydrated, textSize, memoryEnabled, proactiveSuggestions, inlineMapsEnabled, voiceEnabled])
 
   // Read/write helpers for `derma-ai-memories`. Persisting directly inside
   // mutation callbacks (instead of an unguarded `useEffect([memories])`)
@@ -2478,12 +2481,15 @@ export default function DermaAI({
   // __dermaAI so it doesn't collide with anything else.
   useEffect(() => {
     if (typeof window === 'undefined') return
-    ;(window as unknown as { __dermaAI?: Record<string, unknown> }).__dermaAI = {
+    const target = window as unknown as { __dermaAI?: Record<string, unknown> }
+    const helpers = {
       getMemories: () => memories,
       addMemory,
       removeMemory,
       clearAllMemories,
     }
+    target.__dermaAI = helpers
+    return () => { if (target.__dermaAI === helpers) delete target.__dermaAI }
   }, [memories, addMemory, removeMemory, clearAllMemories])
 
   // Restore persisted launcher position once on mount. We store window-
@@ -5040,12 +5046,17 @@ export default function DermaAI({
     setMessages(prev => [...prev, denyMessage])
   }
 
-  // Load consent from localStorage
+  // Observe cross-tab and server reconciliation, including withdrawals.
   useEffect(() => {
-    const storedConsent = localStorage.getItem('derma-account-consent')
-    if (storedConsent === 'granted') {
-      setAccountAccessConsent(true)
+    const hydrate = () => {
+      setAccountAccessConsent(localStorage.getItem('derma-account-consent') === 'granted')
     }
+    hydrate()
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'derma-account-consent' || event.key === null) hydrate()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   // Pick up state-change notices from /dashboard/settings so when the
@@ -5176,12 +5187,10 @@ export default function DermaAI({
       voiceCallMode: liveVoiceCallMode,
     } = chatSettingsRef.current
 
-    // Read consent freshly from storage as a fallback so we never send stale false
-    // after the user just clicked "Grant Access" (React state update hasn't applied yet).
-    let effectiveConsent = consentOverride ?? accountAccessConsent
-    if (!effectiveConsent && typeof window !== 'undefined') {
-      effectiveConsent = localStorage.getItem('derma-account-consent') === 'granted'
-    }
+    // The reconciled account cache is authoritative in both directions:
+    // stale true React state must never override a newer withdrawal.
+    const effectiveConsent = consentOverride !== false &&
+      localStorage.getItem('derma-account-consent') === 'granted'
 
     // Either (a) replay an already-trimmed history as-is, or (b)
     // append a brand-new user turn to whatever's currently on screen.
@@ -9130,7 +9139,7 @@ export default function DermaAI({
                                     onClick={() => {
                                       setSpeechLangId(lang.id)
                                       try {
-                                        window.localStorage.setItem(
+                                        localStorage.setItem(
                                           'derma-ai-speech-lang',
                                           lang.id,
                                         )

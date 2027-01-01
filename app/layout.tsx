@@ -18,6 +18,7 @@ import { PushSubscribePromptGate } from '@/components/shared/push-subscribe-prom
 import { PageViewTracker } from '@/components/shared/page-view-tracker'
 import { CookieBanner } from '@/components/shared/cookie-banner'
 import { AuthProvider } from '@/components/auth/auth-provider'
+import { AccountPreferencesProvider } from '@/components/auth/account-preferences-provider'
 import { ConsentProvider } from '@/components/shared/consent-provider'
 import { ConsentScripts } from '@/components/shared/consent-scripts'
 import { getServerInitialAuth } from '@/lib/server-auth-bootstrap'
@@ -502,9 +503,10 @@ export default async function RootLayout({
         />
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
+        <AuthProvider initialAuth={initialAuth}>
+        <AccountPreferencesProvider>
         <ConsentProvider>
         <ConsentScripts />
-        <AuthProvider initialAuth={initialAuth}>
           <GeoProvider>
           {/* NotifyProvider wraps everything so any component in the
               tree (pages, modals, floating widgets) can call
@@ -581,8 +583,9 @@ export default async function RootLayout({
             </Suspense>
           </NotifyProvider>
         </GeoProvider>
-        </AuthProvider>
         </ConsentProvider>
+        </AccountPreferencesProvider>
+        </AuthProvider>
       </body>
     </html>
   )

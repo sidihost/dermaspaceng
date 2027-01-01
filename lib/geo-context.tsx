@@ -1,5 +1,6 @@
 "use client"
 
+import { hasActiveAccountPreferences, preferenceStorage } from './account-preference-storage'
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { isCountryBlocked, normalizeCountryCode } from './geo-blocking'
 import {
@@ -49,17 +50,17 @@ function clearCookie(name: string) {
 
 function readStoredManualCountry(): string | null {
   try {
-    const fromStorage = window.localStorage.getItem('ds.geo.manual_country')
+    const fromStorage = preferenceStorage.getItem('ds.geo.manual_country')
     if (fromStorage) return normalizeCountryCode(fromStorage)
   } catch {
     // ignore storage restrictions
   }
-  return normalizeCountryCode(getCookie('user_selected_country'))
+  return hasActiveAccountPreferences() ? null : normalizeCountryCode(getCookie('user_selected_country'))
 }
 
 function writeStoredManualCountry(code: CountryCode) {
   try {
-    window.localStorage.setItem('ds.geo.manual_country', code)
+    preferenceStorage.setItem('ds.geo.manual_country', code)
   } catch {
     // ignore storage restrictions
   }
@@ -178,6 +179,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
     //    default first-time renders & crawlers strictly in NGN / Nigeria).
     const initialManualCode = readStoredManualCountry()
     if (initialManualCode && initialManualCode in COUNTRIES) {
+      setCookie('user_selected_country', initialManualCode, 30)
       setCountryState(COUNTRIES[initialManualCode as CountryCode])
       setShowBanner(false)
       setIsDetected(true)
