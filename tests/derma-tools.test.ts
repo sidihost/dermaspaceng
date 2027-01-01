@@ -7,6 +7,7 @@ import * as actionCard from '../lib/derma-action-card'
 import * as confirmAction from '../lib/derma-confirm-action'
 import * as preferences from '../lib/customer-preferences'
 import * as consultation from '../lib/consultation-mode'
+import * as consultationSlots from '../lib/consultation-slots'
 import * as prompt from '../lib/derma-prompt'
 import * as branchCoordinates from '../lib/branch-coordinates'
 import * as notice from '../lib/visit-notice'
@@ -39,6 +40,13 @@ async function dermaTools({
       cookies: async () => ({ get: () => (signedIn ? { value: 's1' } : undefined) }),
       headers: async () => new Headers(),
     },
+    '@/lib/consultation-booking': load('lib/consultation-booking.ts', {
+      './db': { isDatabaseConfigured: () => true, sql: {
+        query: (text: string, values: unknown[]) => { calls.queries.push({ text, values }); return { text, values } },
+        transaction: async () => [[{ id: 'fixture' }]],
+      } },
+      './consultation-mode': consultation, './consultation-slots': consultationSlots,
+    }),
     '@/lib/db': { sql },
     '@/lib/admin-alerts': { notifyAdminAlert: async (alert: any) => { calls.alerts.push(alert) } },
     '@/lib/email': {
