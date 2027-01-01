@@ -13,8 +13,8 @@
 // guarantee that the second to call `createPendingBooking` for an
 // already-saturated slot fails cleanly. We do that by computing the
 // in-window count inside the same transaction that inserts the new
-// row, locking the relevant rows with FOR UPDATE so no other
-// transaction can sneak in between the count and the insert.
+// row using a real SERIALIZABLE Neon HTTP transaction, retrying
+// serialization conflicts against a fresh snapshot (including empty slots).
 //
 // Money handling
 // --------------
@@ -26,7 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { v4 as uuidv4 } from 'uuid'
-import { sql } from '@/lib/db'
+import { sql, isDatabaseConfigured } from '@/lib/db'
 import { SERVICES_CATALOG, type CatalogTreatment } from '@/lib/services-catalog'
 import { getMergedCatalog } from '@/lib/services-catalog-db'
 
@@ -471,8 +471,8 @@ export interface CreatePendingBookingResult {
 
 /**
  * Insert a `pending` booking after validating slot availability under
- * `FOR UPDATE` row locks so two simultaneous bookings can never claim
- * the same slot past capacity. Throws on validation failure with a
+ * a real SERIALIZABLE transaction so concurrent new bookings cannot
+ * claim the same slot past capacity. Throws on validation failure with a
  * caller-friendly message.
  */
 export async function createPendingBooking(
@@ -528,89 +528,64 @@ export async function createPendingBooking(
     }
   }
 
-  // Lock + insert in one transaction. Neon's serverless driver runs
-  // each statement in its own implicit transaction, so we explicitly
-  // wrap the count-then-insert in BEGIN/COMMIT.
-  //
-  // FOR UPDATE on the existing rows for this (location, date) prevents
-  // another transaction from inserting a competing booking between our
-  // count and our insert. It does NOT lock empty space — but we don't
-  // need to, because the second arrival will read the row WE inserted
-  // (or fail to acquire the lock if we haven't committed yet).
+  // The HTTP driver does not share a session across separate sql calls.
+  // SERIALIZABLE predicate reads also protect a time with no existing rows.
+  // Rebuild every lazy query on retry: neither a booking nor its items may
+  // survive an aborted attempt.
+  if (!isDatabaseConfigured()) throw new Error('Booking database is not configured.')
   const bookingId = uuidv4()
   const reference = generateBookingReference()
-
-  await sql`BEGIN`
-  try {
-    // Lock concurrent rows for this (location, date). LIMIT keeps the
-    // lock set tight even if the day fills up.
-    await sql`
-      SELECT id FROM bookings
-      WHERE location_id = ${input.locationId}
-        AND appointment_date = ${input.appointmentDate}
-        AND status IN ('pending', 'confirmed', 'completed')
-      FOR UPDATE
-    `
-
-    // Recompute overlapping count under the lock.
-    const occRows = (await sql`
-      SELECT appointment_time, total_duration FROM bookings
-      WHERE location_id = ${input.locationId}
-        AND appointment_date = ${input.appointmentDate}
-        AND status IN ('pending', 'confirmed', 'completed')
-    `) as any[]
-    const slotEnd = startMin + duration
-    let overlapping = 0
-    for (const r of occRows) {
-      const s = timeToMinutes(r.appointment_time)
-      const e = s + r.total_duration
-      if (s < slotEnd && e > startMin) overlapping += 1
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const [inserted] = await sql.transaction([
+        // Insert the booking row. We always write `subtotal_kobo`,
+        // `discount_kobo`, `voucher_id`, and `voucher_code` — even when
+        // the customer didn't redeem a voucher (subtotal == total,
+        // discount == 0, voucher fields NULL) — so downstream readers
+        // never have to special-case the no-voucher path.
+        sql`
+          INSERT INTO bookings (
+            id, user_id, booking_reference, location_id, location_name, location_address,
+            appointment_date, appointment_time, total_duration,
+            subtotal_kobo, discount_kobo, voucher_id, voucher_code, total_price_kobo,
+            customer_name, customer_email, customer_phone,
+            status, payment_status, payment_method, notes
+          ) SELECT
+            ${bookingId}, ${input.userId}, ${reference},
+            ${location.id}, ${location.name}, ${location.address},
+            ${input.appointmentDate}, ${input.appointmentTime}, ${duration},
+            ${subtotal}, ${discountKobo}, ${input.voucher?.voucherId ?? null}, ${input.voucher?.voucherCode ?? null}, ${total},
+            ${input.customerName}, ${input.customerEmail.toLowerCase()}, ${input.customerPhone},
+            'pending', 'unpaid', ${input.paymentMethod}, ${input.notes ?? null}
+          WHERE (
+            SELECT count(*) FROM bookings
+            WHERE location_id = ${input.locationId}
+              AND appointment_date = ${input.appointmentDate}::date
+              AND status IN ('pending', 'confirmed', 'completed')
+              AND appointment_time::time < (${input.appointmentTime}::time + ${duration} * interval '1 minute')
+              AND appointment_time::time + total_duration * interval '1 minute' > ${input.appointmentTime}::time
+          ) < ${location.slots_per_window}
+          RETURNING id
+        `,
+        ...resolved.map((service) => sql`
+          INSERT INTO booking_services (
+            id, booking_id, category_id, category_name,
+            treatment_id, treatment_name, duration, price_kobo
+          )
+          SELECT ${uuidv4()}, ${bookingId}, ${service.categoryId}, ${service.categoryName},
+            ${service.treatmentId}, ${service.treatmentName}, ${service.duration}, ${service.priceKobo}
+          WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ${bookingId})
+        `),
+      ], { isolationLevel: 'Serializable' })
+      if (!inserted.length) {
+        throw new Error('That slot just got booked by someone else. Please pick another time.')
+      }
+      break
+    } catch (error) {
+      const code = (error as { code?: string }).code
+      if ((code === '40001' || code === '40P01') && attempt < 4) continue
+      throw error
     }
-    if (overlapping >= location.slots_per_window) {
-      throw new Error(
-        'That slot just got booked by someone else. Please pick another time.',
-      )
-    }
-
-    // Insert the booking row. We always write `subtotal_kobo`,
-    // `discount_kobo`, `voucher_id`, and `voucher_code` — even when
-    // the customer didn't redeem a voucher (subtotal == total,
-    // discount == 0, voucher fields NULL) — so downstream readers
-    // never have to special-case the no-voucher path.
-    await sql`
-      INSERT INTO bookings (
-        id, user_id, booking_reference, location_id, location_name, location_address,
-        appointment_date, appointment_time, total_duration,
-        subtotal_kobo, discount_kobo, voucher_id, voucher_code, total_price_kobo,
-        customer_name, customer_email, customer_phone,
-        status, payment_status, payment_method, notes
-      ) VALUES (
-        ${bookingId}, ${input.userId}, ${reference},
-        ${location.id}, ${location.name}, ${location.address},
-        ${input.appointmentDate}, ${input.appointmentTime}, ${duration},
-        ${subtotal}, ${discountKobo}, ${input.voucher?.voucherId ?? null}, ${input.voucher?.voucherCode ?? null}, ${total},
-        ${input.customerName}, ${input.customerEmail.toLowerCase()}, ${input.customerPhone},
-        'pending', 'unpaid', ${input.paymentMethod}, ${input.notes ?? null}
-      )
-    `
-
-    // Insert the line items.
-    for (const s of resolved) {
-      await sql`
-        INSERT INTO booking_services (
-          id, booking_id, category_id, category_name,
-          treatment_id, treatment_name, duration, price_kobo
-        ) VALUES (
-          ${uuidv4()}, ${bookingId}, ${s.categoryId}, ${s.categoryName},
-          ${s.treatmentId}, ${s.treatmentName}, ${s.duration}, ${s.priceKobo}
-        )
-      `
-    }
-
-    await sql`COMMIT`
-  } catch (err) {
-    await sql`ROLLBACK`
-    throw err
   }
 
   return {
