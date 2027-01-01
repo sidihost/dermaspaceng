@@ -47,6 +47,14 @@ export type QStashScheduleConfig = {
 // it runs at so future contributors don't have to do the maths again.
 export const QSTASH_SCHEDULES: QStashScheduleConfig[] = [
   {
+    id: 'session-replay-retention',
+    path: '/api/cron/session-replay-retention',
+    cron: '15 2 * * *',
+    label: 'Session replay retention',
+    description:
+      'Daily at 3:15 AM Lagos — delete expired first-party recordings and their event chunks. Safe before migration 731; no recording content leaves the database.',
+  },
+  {
     id: 'birthday-wishes',
     path: '/api/cron/birthday-wishes',
     // 00:05 (12:05 AM) Africa/Lagos (UTC+1, no DST) — 5 minutes past midnight
