@@ -116,10 +116,12 @@ export async function createConsultation(row: Record<string, unknown>) {
   return rows[0]
 }
 
+// Only restoring a cancelled row claims a slot. Active rows already hold theirs,
+// so staff can still confirm or complete bookings that clashed before this guard.
 export async function updateConsultationStatus(id: string, status: string) {
   const rows = await serializable(
     `UPDATE consultations c SET status = $2, updated_at = NOW()
-    WHERE c.id = $1 AND ($2 = 'cancelled' OR NOT EXISTS (
+    WHERE c.id = $1 AND ($2 = 'cancelled' OR c.status IS DISTINCT FROM 'cancelled' OR NOT EXISTS (
       SELECT 1 FROM consultations other WHERE other.id <> c.id
       AND other.appointment_date = c.appointment_date
       AND ${branchKey('other.location')} = ${branchKey('c.location')}

@@ -199,6 +199,31 @@ test(
         assert.equal(await psql('SELECT count(*) FROM consultations'), '2')
       },
     )
+    await t.test(
+      'a clash from before 2027 keeps its rows, stays editable and does not block the index',
+      async () => {
+        await psql(`TRUNCATE consultations;
+      INSERT INTO consultations VALUES ('past1','vi','2026-12-02','14:00','pending',now()), ('past2','Victoria Island','2026-12-02','02:00 PM','confirmed',now())`)
+        for (const indexed of [false, true]) {
+          if (indexed)
+            await psql(
+              readFileSync(
+                'scripts/671-consultation-slot-uniqueness.sql',
+                'utf8',
+              ),
+            )
+          await booking.updateConsultationStatus('past1', 'confirmed')
+          await booking.updateConsultationStatus('past2', 'completed')
+          await booking.updateConsultationStatus('past1', 'cancelled')
+          await assert.rejects(
+            booking.updateConsultationStatus('past1', 'pending'),
+            { status: 409 },
+          )
+          await psql("UPDATE consultations SET status = 'pending'")
+        }
+        assert.equal(await psql('SELECT count(*) FROM consultations'), '2')
+      },
+    )
     await psql('DROP TABLE consultations')
   },
 )
