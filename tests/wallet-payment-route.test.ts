@@ -10,6 +10,9 @@ function harness(outcome: boolean | Error, free = false) {
   const route = load('app/api/bookings/initiate/route.ts', {
     'next/server': { NextResponse: { json: (body: unknown, init?: { status: number }) => ({ body, status: init?.status ?? 200 }) } },
     '@/lib/auth': { getCurrentUser: async () => ({ id: 'u1' }) },
+    // Keep this harness runnable on the pre-fix route, which queried SQL
+    // directly instead of delegating the atomic mutation to lib/booking.
+    '@/lib/db': { sql: async () => [] },
     '@/lib/booking': {
       createPendingBooking: async () => ({ bookingId: 'b1', bookingReference: 'DS-b1', totalKobo: free ? 0 : 8000 }),
       payBookingWithWallet: async (args: unknown) => {
