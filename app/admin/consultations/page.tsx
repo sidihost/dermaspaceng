@@ -1,8 +1,7 @@
 'use client'
 
-import { NewConsultation } from '@/components/consultation/new-consultation'
-
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { markSurfaceSeen } from '@/components/admin/sidebar'
 import { UserAvatar } from '@/components/shared/user-avatar'
@@ -234,7 +233,12 @@ export default function ConsultationsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <NewConsultation onBooked={fetchConsultations} />
+          <Link
+            href="/admin/consultations/new"
+            className="inline-flex h-9 items-center rounded-md bg-[#7B2D8E] px-4 text-sm font-medium text-white transition-colors hover:bg-[#5A1D6A]"
+          >
+            New consultation
+          </Link>
           <div className="flex items-center gap-2 text-sm">
             <ClipboardList className="h-4 w-4 text-gray-400" aria-hidden="true" />
             <span className="text-gray-600">{totalAll} total requests</span>
