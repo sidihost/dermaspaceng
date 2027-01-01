@@ -135,6 +135,20 @@ test('undated legacy appearance does not overwrite existing database settings', 
   assert.equal(preferenceStorage.getItem('derma-live-voice'), 'account')
 })
 
+test('legacy celebration history is imported only into its named account, never the anonymous or another account bucket', async () => {
+  values.set('ds_bday_seen_alice_2027', '1')
+  values.set('ds_bday_seen_bob_2027', '1')
+  values.set('ds_bday_seen_anon_2027', '1')
+  await activateAccountPreferences('alice'); await tick()
+  assert.equal(server.alice.entries.ds_bday_seen_alice_2027.value, '1')
+  assert.equal(server.alice.entries.ds_bday_seen_bob_2027, undefined)
+  assert.equal(server.alice.entries.ds_bday_seen_anon_2027, undefined)
+  user = 'bob'
+  await activateAccountPreferences('bob'); await tick()
+  assert.equal(server.bob.entries.ds_bday_seen_bob_2027.value, '1')
+  assert.equal(server.bob.entries.ds_bday_seen_alice_2027, undefined)
+})
+
 test('account writes are scoped and deletions persist as timestamped tombstones', async () => {
   await activateAccountPreferences('alice'); await tick()
   preferenceStorage.setItem('derma-account-consent', 'granted'); await tick()

@@ -162,8 +162,12 @@ export async function activateAccountPreferences(userId: string, signal?: AbortS
     }
     const quarantine: Record<string, string> = {}
     for (const key of legacyKeys) {
+      const celebrationOwner = key.match(/^ds_(?:bday|xmas|ny)_seen_(.+)_\d{4}$/)?.[1]
+      // These older flags already name an owner. Never upload another
+      // person's (or the anonymous bucket's) seen history into this account.
+      if (celebrationOwner && celebrationOwner !== userId.replace(/[^A-Za-z0-9_-]/g, '')) continue
       const value = read(key)
-      if (firstClaim && value !== null) {
+      if ((firstClaim || celebrationOwner) && value !== null) {
         if (SENSITIVE_LEGACY.has(key)) quarantine[key] = value
         else if (!entries[key]) entries[key] = { value, updatedAt: 1 }
       }
