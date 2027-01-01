@@ -864,11 +864,14 @@ export async function markBookingCompleted(bookingId: string): Promise<boolean> 
 
   await sql`BEGIN`
   try {
-    await sql`
+    const changed = await sql`
       UPDATE bookings
       SET status = 'completed', completed_at = NOW(), updated_at = NOW()
-      WHERE id = ${bookingId}
+      WHERE id = ${bookingId} AND status IN ('pending', 'confirmed')
+        AND completed_at IS NULL
+      RETURNING id
     `
+    if (!changed.length) return false
     // Only count *paid* bookings toward lifetime spend so a free /
     // comped session doesn't inflate the rollup.
     if (row.payment_status === 'paid') {

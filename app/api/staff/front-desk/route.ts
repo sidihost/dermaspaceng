@@ -1,3 +1,4 @@
+import { setBookingStatus } from '@/lib/booking-mutations'
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { requireAdminOrStaff } from "@/lib/auth"
@@ -498,29 +499,13 @@ export async function PATCH(req: Request) {
       if (!validStatus.includes(status)) {
         return NextResponse.json({ error: "Invalid status" }, { status: 400 })
       }
-      if (status === "completed") {
-        await sql`
-          UPDATE bookings
-             SET status = ${status},
-                 completed_at = NOW(),
-                 updated_at = NOW()
-           WHERE id = ${bookingId}
-        `
-      } else if (status === "cancelled") {
-        await sql`
-          UPDATE bookings
-             SET status = ${status},
-                 cancelled_at = NOW(),
-                 updated_at = NOW()
-           WHERE id = ${bookingId}
-        `
-      } else {
-        await sql`
-          UPDATE bookings
-             SET status = ${status},
-                 updated_at = NOW()
-           WHERE id = ${bookingId}
-        `
+      // The database booking lifecycle only supports these five states.
+      // Do not write checked_in/in_progress: those violate its CHECK constraint.
+      if (status === "checked_in" || status === "in_progress") {
+        return NextResponse.json({ error: "Check-in and in-progress statuses are not supported by the booking database. Use confirmed to keep the appointment reserved." }, { status: 400 })
+      }
+      if (!await setBookingStatus(bookingId, status)) {
+        return NextResponse.json({ error: "That time is now full, or the booking no longer exists. Choose another time before restoring it." }, { status: 409 })
       }
     }
 

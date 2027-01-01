@@ -1,3 +1,4 @@
+import { moveBooking } from '@/lib/booking-mutations'
 import { createConsultation, ConsultationSlotError } from '@/lib/consultation-booking'
 import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { streamText, tool, stepCountIs, type ModelMessage } from 'ai'
@@ -1551,16 +1552,9 @@ const tools = {
           }
         }
 
-        const moved = await sql`
-          UPDATE bookings
-          SET appointment_date = ${date},
-              appointment_time = ${time24},
-              updated_at = NOW()
-          WHERE id = ${b.id} AND status IN ('pending', 'confirmed')
-          RETURNING id
-        `
-        if (moved.length === 0) {
-          return { success: false, message: `Booking ${ref} can no longer be moved. Check /dashboard for its status.` }
+        const moved = await moveBooking(b.id, date, time24)
+        if (!moved) {
+          return { success: false, message: `That time is no longer available, or booking ${ref} can no longer be moved. Please choose another time or check /dashboard.` }
         }
 
         // Move the 24h reminder to match the new date/time. Cancel the

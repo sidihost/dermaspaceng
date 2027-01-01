@@ -270,14 +270,18 @@ export async function PATCH(req: Request, { params }: Params) {
       )
     }
     if (next === 'cancelled') {
-      await sql`
+      const changed = await sql`
         UPDATE bookings
            SET status = 'cancelled',
                cancellation_reason = ${body.reason ?? null},
                cancelled_at = NOW(),
                updated_at = NOW()
-         WHERE id = ${existing.id}
+         WHERE id = ${existing.id} AND status = ${existing.status}
+         RETURNING id
       `
+      if (!changed.length) {
+        return NextResponse.json({ error: 'Booking status changed. Refresh and try again.' }, { status: 409 })
+      }
       const recipientEmail = existing.customer_email || existing.user.email
       if (recipientEmail) {
         try {
@@ -310,13 +314,17 @@ export async function PATCH(req: Request, { params }: Params) {
         }
       }
     } else if (next === 'completed') {
-      await sql`
+      const changed = await sql`
         UPDATE bookings
            SET status = 'completed',
                completed_at = NOW(),
                updated_at = NOW()
-         WHERE id = ${existing.id}
+         WHERE id = ${existing.id} AND status = ${existing.status}
+         RETURNING id
       `
+      if (!changed.length) {
+        return NextResponse.json({ error: 'Booking status changed. Refresh and try again.' }, { status: 409 })
+      }
       // Roll the spend into the user's lifetime totals so the loyalty
       // counters stay in sync with the public completion path
       // (lib/booking.markBookingCompleted does the same).
@@ -379,12 +387,16 @@ export async function PATCH(req: Request, { params }: Params) {
         }
       }
     } else {
-      await sql`
+      const changed = await sql`
         UPDATE bookings
            SET status = ${next},
                updated_at = NOW()
-         WHERE id = ${existing.id}
+         WHERE id = ${existing.id} AND status = ${existing.status}
+         RETURNING id
       `
+      if (!changed.length) {
+        return NextResponse.json({ error: 'Booking status changed. Refresh and try again.' }, { status: 409 })
+      }
     }
   } else if (body.action === 'set_notes') {
     await sql`

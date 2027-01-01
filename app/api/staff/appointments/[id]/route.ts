@@ -1,3 +1,4 @@
+import { setBookingStatus } from '@/lib/booking-mutations'
 /**
  * Staff › Appointment detail API.
  *
@@ -248,30 +249,8 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid status.' }, { status: 400 })
     }
     const reason = (body.reason ?? '').slice(0, 500)
-    if (next === 'cancelled') {
-      await sql`
-        UPDATE bookings
-           SET status = ${next},
-               cancellation_reason = ${reason || null},
-               cancelled_at = NOW(),
-               updated_at = NOW()
-         WHERE id = ${booking.id}
-      `
-    } else if (next === 'completed') {
-      await sql`
-        UPDATE bookings
-           SET status = ${next},
-               completed_at = NOW(),
-               updated_at = NOW()
-         WHERE id = ${booking.id}
-      `
-    } else {
-      await sql`
-        UPDATE bookings
-           SET status = ${next},
-               updated_at = NOW()
-         WHERE id = ${booking.id}
-      `
+    if (!await setBookingStatus(booking.id, next, reason || null)) {
+      return NextResponse.json({ error: 'That time is now full, or the booking no longer exists. Choose another time before restoring it.' }, { status: 409 })
     }
 
     if (booking.user_id) {
