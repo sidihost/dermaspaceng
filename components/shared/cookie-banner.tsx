@@ -45,7 +45,7 @@ export function CookieBanner() {
   useEffect(() => { if (opened) heading.current?.focus() }, [opened])
 
   const choose = (value: ConsentChoices) => {
-    save(value)
+    void save(value)
     setOpened(false)
     setCustomise(false)
     returnFocus.current?.focus()
@@ -54,7 +54,7 @@ export function CookieBanner() {
   return (
     <>
       {visible && (
-        <section role="dialog" aria-modal="false" aria-live="polite" aria-labelledby="cookie-heading" aria-describedby="cookie-description"
+        <section role="region" aria-live="polite" aria-labelledby="cookie-heading" aria-describedby="cookie-description"
           onKeyDown={event => {
             if (event.key === 'Escape' && opened && consent) {
               setOpened(false)

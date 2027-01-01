@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { persistAccountConsent, prepareBrowserConsent } from '@/lib/account-preference-storage'
 import {
   CONSENT_CHANGED, CONSENT_COOKIE, CONSENT_MAX_AGE, CONSENT_STORAGE_KEY, CONSENT_VERSION,
   LEGACY_CONSENT_KEY, NO_OPTIONAL_CONSENT, consentFromCookie, hasReducedConsent,
@@ -10,10 +11,10 @@ import {
 type ConsentContextValue = {
   consent: CookieConsent | null
   ready: boolean
-  save: (choices: ConsentChoices) => void
+  save: (choices: ConsentChoices) => Promise<void>
 }
 const ConsentContext = createContext<ConsentContextValue>({
-  consent: null, ready: false, save: () => {},
+  consent: null, ready: false, save: async () => {},
 })
 export const useConsent = () => useContext(ConsentContext)
 
@@ -64,6 +65,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   const current = useRef<CookieConsent | null>(null)
 
   useLayoutEffect(() => {
+    prepareBrowserConsent()
     const sync = () => {
       const next = consentFromCookie(document.cookie)
       const reduced = hasReducedConsent(current.current || NO_OPTIONAL_CONSENT, next || NO_OPTIONAL_CONSENT)
@@ -82,12 +84,14 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
       if (event.key === CONSENT_STORAGE_KEY || event.key === null) sync()
     }
     window.addEventListener('storage', onStorage)
+    window.addEventListener(CONSENT_CHANGED, sync)
     window.addEventListener('pageshow', sync)
     window.addEventListener('focus', sync)
     // Also stop trackers when consent expires while a tab stays open.
     const timer = window.setInterval(sync, 30_000)
     return () => {
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener(CONSENT_CHANGED, sync)
       window.removeEventListener('pageshow', sync)
       window.removeEventListener('focus', sync)
       window.clearInterval(timer)
@@ -109,7 +113,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [consent])
 
-  const save = (choices: ConsentChoices) => {
+  const save = async (choices: ConsentChoices) => {
     const next: CookieConsent = { ...choices, version: CONSENT_VERSION, updatedAt: Date.now() }
     const reduced = hasReducedConsent(current.current || NO_OPTIONAL_CONSENT, next)
     document.cookie = `${CONSENT_COOKIE}=${encodeURIComponent(JSON.stringify(next))}; Path=/; Max-Age=${CONSENT_MAX_AGE}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
@@ -117,9 +121,15 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     current.current = next
     setConsent(next)
     if (!choices.analytics || reduced) clearOptionalIdentifiers()
+    // Start a keepalive account write before a withdrawal unloads trackers.
+    // Browser choice is immediate; the scoped copy survives an offline retry.
+    const persisted = persistAccountConsent(next)
     window.dispatchEvent(new Event(CONSENT_CHANGED))
     window.dispatchEvent(new Event('ds:cookies-settled'))
-    if (reduced) location.reload()
+    if (reduced) {
+      await Promise.race([persisted, new Promise(resolve => window.setTimeout(resolve, 800))])
+      location.reload()
+    }
   }
 
   return <ConsentContext.Provider value={{ consent, ready, save }}>{children}</ConsentContext.Provider>
