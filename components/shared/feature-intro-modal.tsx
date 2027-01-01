@@ -1,5 +1,7 @@
 'use client'
 
+import { preferenceStorage } from '@/lib/account-preference-storage'
+import { AccountPreferenceBoundary } from '@/components/auth/account-preferences-provider'
 import { useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -42,7 +44,11 @@ interface FeatureIntroModalProps {
  *
  * Shows once per user per storageKey.
  */
-export function FeatureIntroModal({
+export function FeatureIntroModal(props: FeatureIntroModalProps) {
+  return <AccountPreferenceBoundary><ReadyFeatureIntroModal {...props} /></AccountPreferenceBoundary>
+}
+
+function ReadyFeatureIntroModal({
   storageKey,
   eyebrow = 'Introducing',
   title,
@@ -58,7 +64,7 @@ export function FeatureIntroModal({
   useEffect(() => {
     if (!enabled) return
     try {
-      const seen = window.localStorage.getItem(`feature-intro:${storageKey}`)
+      const seen = preferenceStorage.getItem(`feature-intro:${storageKey}`)
       if (!seen) setOpen(true)
     } catch {
       // localStorage unavailable (private mode / SSR mismatch) — just show it.
@@ -68,7 +74,7 @@ export function FeatureIntroModal({
 
   function dismiss() {
     try {
-      window.localStorage.setItem(`feature-intro:${storageKey}`, '1')
+      preferenceStorage.setItem(`feature-intro:${storageKey}`, '1')
     } catch {
       /* ignore */
     }

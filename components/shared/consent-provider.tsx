@@ -1,6 +1,8 @@
 'use client'
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { persistAccountConsent, prepareBrowserConsent } from '@/lib/account-preference-storage'
+import { useAccountPreferences } from '@/components/auth/account-preferences-provider'
 import {
   CONSENT_CHANGED, CONSENT_COOKIE, CONSENT_MAX_AGE, CONSENT_STORAGE_KEY, CONSENT_VERSION,
   LEGACY_CONSENT_KEY, NO_OPTIONAL_CONSENT, consentFromCookie, hasReducedConsent,
@@ -10,10 +12,10 @@ import {
 type ConsentContextValue = {
   consent: CookieConsent | null
   ready: boolean
-  save: (choices: ConsentChoices) => void
+  save: (choices: ConsentChoices) => Promise<void>
 }
 const ConsentContext = createContext<ConsentContextValue>({
-  consent: null, ready: false, save: () => {},
+  consent: null, ready: false, save: async () => {},
 })
 export const useConsent = () => useContext(ConsentContext)
 
@@ -59,11 +61,19 @@ function mirrorChoice(consent: CookieConsent | null) {
 }
 
 export function ConsentProvider({ children }: { children: ReactNode }) {
+  const { ready: preferencesReady, accountId } = useAccountPreferences()
   const [consent, setConsent] = useState<CookieConsent | null>(null)
   const [ready, setReady] = useState(false)
+  const [syncedFor, setSyncedFor] = useState<string | null | undefined>(undefined)
   const current = useRef<CookieConsent | null>(null)
 
   useLayoutEffect(() => {
+    if (!preferencesReady) {
+      current.current = null
+      setReady(false)
+      return
+    }
+    prepareBrowserConsent()
     const sync = () => {
       const next = consentFromCookie(document.cookie)
       const reduced = hasReducedConsent(current.current || NO_OPTIONAL_CONSENT, next || NO_OPTIONAL_CONSENT)
@@ -71,6 +81,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
       // Do not emit another storage write while handling another tab's write.
       setConsent(next)
       setReady(true)
+      setSyncedFor(accountId)
       if (next) window.dispatchEvent(new Event('ds:cookies-settled'))
       if (!next || reduced) clearOptionalIdentifiers()
       if (reduced) location.reload() // unload third-party timers/listeners, not just script elements
@@ -82,20 +93,22 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
       if (event.key === CONSENT_STORAGE_KEY || event.key === null) sync()
     }
     window.addEventListener('storage', onStorage)
+    window.addEventListener(CONSENT_CHANGED, sync)
     window.addEventListener('pageshow', sync)
     window.addEventListener('focus', sync)
     // Also stop trackers when consent expires while a tab stays open.
     const timer = window.setInterval(sync, 30_000)
     return () => {
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener(CONSENT_CHANGED, sync)
       window.removeEventListener('pageshow', sync)
       window.removeEventListener('focus', sync)
       window.clearInterval(timer)
     }
-  }, [])
+  }, [preferencesReady, accountId])
 
   useEffect(() => {
-    if (!consent) return
+    if (!preferencesReady || syncedFor !== accountId || !consent) return
     const remaining = consent.updatedAt + CONSENT_MAX_AGE * 1000 - Date.now()
     // Browsers clamp timeouts above 2^31-1 ms; revisit long-lived choices safely.
     const timer = window.setTimeout(() => {
@@ -107,9 +120,10 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
       if (consent.analytics || consent.marketing || consent.device) location.reload()
     }, Math.min(Math.max(remaining, 0), 2_147_000_000))
     return () => window.clearTimeout(timer)
-  }, [consent])
+  }, [consent, preferencesReady, syncedFor, accountId])
 
-  const save = (choices: ConsentChoices) => {
+  const save = async (choices: ConsentChoices) => {
+    if (!preferencesReady || syncedFor !== accountId) return
     const next: CookieConsent = { ...choices, version: CONSENT_VERSION, updatedAt: Date.now() }
     const reduced = hasReducedConsent(current.current || NO_OPTIONAL_CONSENT, next)
     document.cookie = `${CONSENT_COOKIE}=${encodeURIComponent(JSON.stringify(next))}; Path=/; Max-Age=${CONSENT_MAX_AGE}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
@@ -117,10 +131,17 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     current.current = next
     setConsent(next)
     if (!choices.analytics || reduced) clearOptionalIdentifiers()
+    // Start a keepalive account write before a withdrawal unloads trackers.
+    // Browser choice is immediate; the scoped copy survives an offline retry.
+    const persisted = persistAccountConsent(next)
     window.dispatchEvent(new Event(CONSENT_CHANGED))
     window.dispatchEvent(new Event('ds:cookies-settled'))
-    if (reduced) location.reload()
+    if (reduced) {
+      await Promise.race([persisted, new Promise(resolve => window.setTimeout(resolve, 800))])
+      location.reload()
+    }
   }
 
-  return <ConsentContext.Provider value={{ consent, ready, save }}>{children}</ConsentContext.Provider>
+  const settled = preferencesReady && syncedFor === accountId && ready
+  return <ConsentContext.Provider value={{ consent: settled ? consent : null, ready: settled, save }}>{children}</ConsentContext.Provider>
 }

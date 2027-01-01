@@ -18,7 +18,8 @@ const choice = `${action} bg-derma-100 text-derma-800 hover:bg-derma-200`
 const quiet = `${action} text-derma-800 underline underline-offset-4 hover:text-derma-600`
 
 export function CookieSettingsButton({ className }: { className?: string }) {
-  return <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))}>Cookie settings</button>
+  const { ready } = useConsent()
+  return <button type="button" disabled={!ready} aria-busy={!ready} className={className} onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))}>Cookie settings</button>
 }
 
 export function CookieBanner() {
@@ -45,7 +46,7 @@ export function CookieBanner() {
   useEffect(() => { if (opened) heading.current?.focus() }, [opened])
 
   const choose = (value: ConsentChoices) => {
-    save(value)
+    void save(value)
     setOpened(false)
     setCustomise(false)
     returnFocus.current?.focus()
@@ -54,7 +55,7 @@ export function CookieBanner() {
   return (
     <>
       {visible && (
-        <section role="dialog" aria-modal="false" aria-live="polite" aria-labelledby="cookie-heading" aria-describedby="cookie-description"
+        <section role="region" aria-live="polite" aria-labelledby="cookie-heading" aria-describedby="cookie-description"
           onKeyDown={event => {
             if (event.key === 'Escape' && opened && consent) {
               setOpened(false)
