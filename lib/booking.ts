@@ -665,10 +665,73 @@ export async function confirmBookingPayment(args: {
     return { confirmed: false, bookingId: row.id }
   }
 
+  await bookingConfirmationEffects(row, args)
+  return { confirmed: true, bookingId: row.id }
+}
+
+/**
+ * Debit, record and confirm in ONE PostgreSQL statement (one Neon HTTP
+ * transaction). Lock the booking before touching its wallet, so retries
+ * cannot pay it twice. PostgreSQL rechecks the balance after waiting for a
+ * competing wallet update. A ledger/confirmation error rolls everything back.
+ * The amount and owner come from the booking, never from the request.
+ */
+export async function payBookingWithWallet(args: {
+  bookingId: string
+  userId: string
+  paymentReference: string
+}): Promise<boolean> {
+  const rows = (await sql`
+    WITH payable AS MATERIALIZED (
+      SELECT * FROM bookings
+      WHERE id = ${args.bookingId} AND user_id = ${args.userId}
+        AND status = 'pending' AND payment_status = 'unpaid'
+        AND payment_method = 'wallet' AND total_price_kobo > 0
+      FOR UPDATE
+    ), debited AS (
+      UPDATE wallets w
+      SET balance = w.balance - (p.total_price_kobo::numeric / 100),
+          updated_at = NOW()
+      FROM payable p
+      WHERE w.user_id = p.user_id
+        AND w.balance >= (p.total_price_kobo::numeric / 100)
+        AND w.is_active IS NOT FALSE AND COALESCE(w.currency, 'NGN') = 'NGN'
+      RETURNING w.id, w.user_id
+    ), recorded AS (
+      INSERT INTO transactions (
+        user_id, wallet_id, reference, type, status, amount, currency,
+        payment_method, description, metadata
+      )
+      SELECT d.user_id, d.id, ${args.paymentReference}, 'debit', 'completed',
+             p.total_price_kobo::numeric / 100, 'NGN', 'wallet',
+             'Booking payment ' || p.booking_reference,
+             jsonb_build_object('type', 'booking', 'booking_id', p.id,
+                                'booking_reference', p.booking_reference)
+      FROM debited d JOIN payable p ON p.user_id = d.user_id
+      RETURNING user_id
+    )
+    UPDATE bookings b
+    SET status = 'confirmed', payment_status = 'paid',
+        payment_method = 'wallet', payment_reference = ${args.paymentReference},
+        updated_at = NOW()
+    FROM payable p, recorded r
+    WHERE b.id = p.id AND r.user_id = p.user_id
+    RETURNING b.*
+  `) as any[]
+  if (!rows[0]) return false
+  await bookingConfirmationEffects(rows[0], { paymentReference: args.paymentReference, paymentMethod: 'wallet' })
+  return true
+}
+
+// Only the winner of a payment claim calls these best-effort effects.
+async function bookingConfirmationEffects(row: any, args: {
+  paymentReference: string
+  paymentMethod: 'wallet' | 'paystack'
+}): Promise<void> {
   // Ledger entry for card payments.
   // ------------------------------------------------------------------
   // The wallet booking path already inserts its own 'debit' row inside
-  // /api/bookings/initiate (transactionally with the balance deduction),
+  // payBookingWithWallet (atomically with the balance deduction),
   // so we must NOT insert a second one here for wallet payments. But the
   // Paystack path never recorded anything in the `transactions` ledger —
   // which is why card-paid bookings were completely missing from the
@@ -843,8 +906,6 @@ export async function confirmBookingPayment(args: {
   } catch (err) {
     console.error('[confirmBookingPayment] receipt email failed', err)
   }
-
-  return { confirmed: true, bookingId: row.id }
 }
 
 /**
@@ -853,39 +914,29 @@ export async function confirmBookingPayment(args: {
  * columns so the points/loyalty layer can earn-on-completion later.
  */
 export async function markBookingCompleted(bookingId: string): Promise<boolean> {
+  // The conditional UPDATE is the claim; the rollup consumes only the
+  // winning row. Both changes commit or roll back together, including when
+  // the user-summary update fails.
   const rows = (await sql`
-    SELECT user_id, total_price_kobo, status, payment_status, completed_at
-    FROM bookings WHERE id = ${bookingId} LIMIT 1
-  `) as any[]
-  const row = rows[0]
-  if (!row) return false
-  if (row.completed_at) return false // already completed
-  if (row.status === 'cancelled' || row.status === 'no_show') return false
-
-  await sql`BEGIN`
-  try {
-    await sql`
+    WITH completed AS (
       UPDATE bookings
       SET status = 'completed', completed_at = NOW(), updated_at = NOW()
       WHERE id = ${bookingId}
-    `
-    // Only count *paid* bookings toward lifetime spend so a free /
-    // comped session doesn't inflate the rollup.
-    if (row.payment_status === 'paid') {
-      await sql`
-        UPDATE users
-        SET total_spent_kobo = total_spent_kobo + ${row.total_price_kobo},
-            bookings_count = bookings_count + 1,
-            last_booking_at = NOW()
-        WHERE id = ${row.user_id}
-      `
-    }
-    await sql`COMMIT`
-    return true
-  } catch (err) {
-    await sql`ROLLBACK`
-    throw err
-  }
+        AND completed_at IS NULL
+        AND status NOT IN ('cancelled', 'no_show', 'completed')
+      RETURNING id, user_id, total_price_kobo, payment_status
+    ), rolled_up AS (
+      UPDATE users u
+      SET total_spent_kobo = u.total_spent_kobo + c.total_price_kobo,
+          bookings_count = u.bookings_count + 1,
+          last_booking_at = NOW()
+      FROM completed c
+      WHERE u.id = c.user_id AND c.payment_status = 'paid'
+      RETURNING u.id
+    )
+    SELECT id FROM completed
+  `) as any[]
+  return rows.length > 0
 }
 
 /**
@@ -896,6 +947,8 @@ export async function markBookingCompleted(bookingId: string): Promise<boolean> 
 export async function cancelBooking(args: {
   bookingId: string
   reason?: string | null
+  /** Automatic checkout cleanup must never cancel a payment that won a race. */
+  onlyIfUnpaid?: boolean
 }): Promise<{
   ok: boolean
   refundKobo: number
@@ -912,6 +965,8 @@ export async function cancelBooking(args: {
         updated_at = NOW()
     WHERE id = ${args.bookingId}
       AND status NOT IN ('cancelled', 'completed')
+      AND (NOT ${args.onlyIfUnpaid ?? false}::boolean
+           OR (status = 'pending' AND payment_status = 'unpaid'))
     RETURNING payment_status, payment_method, total_price_kobo, booking_reference
   `) as any[]
   const row = rows[0]

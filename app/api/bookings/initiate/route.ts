@@ -5,13 +5,12 @@ import {
   setBookingPaymentReference,
   confirmBookingPayment,
   cancelBooking,
-  formatNaira,
+  payBookingWithWallet,
   koboToNaira,
   totalKobo as sumLineItems,
   resolveServices,
 } from '@/lib/booking'
 import { initializePayment, generateReference } from '@/lib/paystack'
-import { sql } from '@/lib/db'
 import { isFeatureEnabled } from '@/lib/feature-flags'
 import { validateVoucher } from '@/lib/vouchers'
 
@@ -202,66 +201,41 @@ export async function POST(request: NextRequest) {
     }
 
     if (paymentMethod === 'wallet') {
-      // Wallet stores Naira (legacy DECIMAL), bookings track kobo.
-      const naira = koboToNaira(pending.totalKobo)
-      const walletRef = `WAL_BK_${pending.bookingId.slice(0, 8)}_${Date.now()}`
-
-      // We bypass `lib/wallet.ts` deliberately — its older API has
-      // type signatures that take `userId: number`, but our user IDs
-      // are uuids. Going direct against the table keeps types honest
-      // and the SQL transactional with the booking confirmation.
+      const walletRef = `WAL_BK_${pending.bookingId}`
       try {
-        await sql`BEGIN`
-        const wallets = (await sql`
-          SELECT id, balance FROM wallets
-          WHERE user_id = ${user.id}
-          FOR UPDATE
-        `) as any[]
-        if (wallets.length === 0) {
-          throw new Error('Wallet not set up yet. Please fund your wallet first.')
-        }
-        const wallet = wallets[0]
-        if (Number(wallet.balance) < naira) {
-          throw new Error(
-            `Insufficient wallet balance. You need ${formatNaira(pending.totalKobo)} to confirm this booking.`,
+        const paid = await payBookingWithWallet({
+          bookingId: pending.bookingId,
+          userId: user.id,
+          paymentReference: walletRef,
+        })
+        if (!paid) {
+          // Release only a still-pending, unpaid booking. Another payment
+          // or an admin action may have won a race with this request.
+          await cancelBooking({
+            bookingId: pending.bookingId,
+            reason: 'Wallet payment could not be made',
+            onlyIfUnpaid: true,
+          }).catch(() => {})
+          return NextResponse.json(
+            { error: 'Wallet payment could not be made. Check your balance and try again.' },
+            { status: 400 },
           )
         }
-        await sql`
-          UPDATE wallets
-          SET balance = balance - ${naira}, updated_at = NOW()
-          WHERE id = ${wallet.id}
-        `
-        await sql`
-          INSERT INTO transactions (
-            user_id, wallet_id, reference, type, status, amount, currency,
-            payment_method, description, metadata
-          ) VALUES (
-            ${user.id}, ${wallet.id}, ${walletRef}, 'debit', 'completed',
-            ${naira}, 'NGN', 'wallet',
-            ${`Booking payment ${pending.bookingReference}`},
-            ${JSON.stringify({ type: 'booking', booking_id: pending.bookingId, booking_reference: pending.bookingReference })}
-          )
-        `
-        await sql`COMMIT`
-      } catch (err: any) {
-        await sql`ROLLBACK`.catch(() => {})
-        // Cancel the pending booking so the slot frees up for someone else.
+      } catch (err) {
+        console.error('[bookings.initiate] wallet payment outcome unknown', err)
+        // The HTTP response may be lost after commit. This conditional
+        // cleanup waits for an in-flight payment and rechecks its state:
+        // it can release an unpaid hold, but never cancel a paid booking.
         await cancelBooking({
           bookingId: pending.bookingId,
-          reason: 'Wallet payment failed',
+          reason: 'Wallet payment could not be verified',
+          onlyIfUnpaid: true,
         }).catch(() => {})
         return NextResponse.json(
-          { error: err?.message || 'Wallet payment failed.' },
-          { status: 400 },
+          { error: 'Could not verify wallet payment. Check your bookings before trying again.' },
+          { status: 503 },
         )
       }
-
-      // Stamp the wallet reference + flip booking → confirmed.
-      await setBookingPaymentReference(pending.bookingId, walletRef)
-      await confirmBookingPayment({
-        paymentReference: walletRef,
-        paymentMethod: 'wallet',
-      })
 
       return NextResponse.json({
         status: 'paid',
