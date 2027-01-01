@@ -5046,12 +5046,17 @@ export default function DermaAI({
     setMessages(prev => [...prev, denyMessage])
   }
 
-  // Load consent from localStorage
+  // Observe cross-tab and server reconciliation, including withdrawals.
   useEffect(() => {
-    const storedConsent = localStorage.getItem('derma-account-consent')
-    if (storedConsent === 'granted') {
-      setAccountAccessConsent(true)
+    const hydrate = () => {
+      setAccountAccessConsent(localStorage.getItem('derma-account-consent') === 'granted')
     }
+    hydrate()
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'derma-account-consent' || event.key === null) hydrate()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   // Pick up state-change notices from /dashboard/settings so when the
@@ -5182,12 +5187,10 @@ export default function DermaAI({
       voiceCallMode: liveVoiceCallMode,
     } = chatSettingsRef.current
 
-    // Read consent freshly from storage as a fallback so we never send stale false
-    // after the user just clicked "Grant Access" (React state update hasn't applied yet).
-    let effectiveConsent = consentOverride ?? accountAccessConsent
-    if (!effectiveConsent && typeof window !== 'undefined') {
-      effectiveConsent = localStorage.getItem('derma-account-consent') === 'granted'
-    }
+    // The reconciled account cache is authoritative in both directions:
+    // stale true React state must never override a newer withdrawal.
+    const effectiveConsent = consentOverride !== false &&
+      localStorage.getItem('derma-account-consent') === 'granted'
 
     // Either (a) replay an already-trimmed history as-is, or (b)
     // append a brand-new user turn to whatever's currently on screen.

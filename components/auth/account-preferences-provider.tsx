@@ -24,7 +24,7 @@ export function AccountPreferencesProvider({ children }: { children: ReactNode }
       if (live) setResolved(userId)
     }
     if (!isLoading) void load()
-    const logout = () => { deactivateAccountPreferences(); setResolved(undefined) }
+    const logout = () => { deactivateAccountPreferences(); setResolved(null) }
     window.addEventListener('auth-logout', logout)
     return () => {
       live = false

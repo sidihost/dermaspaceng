@@ -6,7 +6,7 @@ import { CONSENT_COOKIE, CONSENT_MAX_AGE, consentFromCookie, parseConsent, type 
 const CACHE_PREFIX = 'ds.account-preferences.v1:'
 const OWNER_KEY = 'ds.account-preferences.owner'
 const CONSENT_OWNER = 'ds.cookies.owner'
-export const PREFERENCES_CHANGED = 'ds:account-preferences-changed'
+const OWNER_COOKIE = 'ds_consent_account'
 let owner: string | null = null
 let entries: PreferenceEntries = {}
 let generation = 0
@@ -15,7 +15,7 @@ export function hasActiveAccountPreferences(): boolean { return owner !== null }
 export function prepareBrowserConsent() {
   // Signed-in consumers mount only after activate(). A visitor must not use
   // the cookie left by a session that expired while this browser was closed.
-  if (!owner && (read(OWNER_KEY) || read(CONSENT_OWNER))) deactivateAccountPreferences()
+  if (!owner && (read(OWNER_KEY) || read(CONSENT_OWNER) || consentCookieOwner())) deactivateAccountPreferences()
 }
 
 function storage(): Storage | null {
@@ -24,6 +24,15 @@ function storage(): Storage | null {
 function read(key: string): string | null { try { return storage()?.getItem(key) ?? null } catch { return null } }
 function write(key: string, value: string) { try { storage()?.setItem(key, value) } catch { /* memory still works */ } }
 function remove(key: string) { try { storage()?.removeItem(key) } catch { /* restricted storage */ } }
+function consentCookieOwner(): string | null {
+  if (typeof document === 'undefined') return null
+  const value = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(OWNER_COOKIE + '='))
+  try { return value ? decodeURIComponent(value.slice(OWNER_COOKIE.length + 1)) : null } catch { return null }
+}
+function markConsentOwner(userId: string) {
+  write(CONSENT_OWNER, userId)
+  document.cookie = `${OWNER_COOKIE}=${encodeURIComponent(userId)}; Path=/; Max-Age=${CONSENT_MAX_AGE}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+}
 function cache() { if (owner) write(CACHE_PREFIX + owner, JSON.stringify(entries)) }
 function cacheConsent(consent: CookieConsent | null) {
   if (owner && consent) write(CACHE_PREFIX + owner + ':consent', JSON.stringify(consent))
@@ -60,6 +69,7 @@ function clearConsent() {
   remove('ds.cookies.preferences')
   remove('ds.cookies.consent')
   remove(CONSENT_OWNER)
+  document.cookie = `${OWNER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
 }
 function clearAccountCookieCaches() {
   document.cookie = 'user_selected_country=; Path=/; Max-Age=0; SameSite=Lax'
@@ -68,18 +78,18 @@ function clearAccountCookieCaches() {
 
 /** Synchronous teardown also runs before the logout route's hard navigation. */
 export function deactivateAccountPreferences() {
+  const hadOwner = owner || read(OWNER_KEY) || read(CONSENT_OWNER) || consentCookieOwner()
   generation++
   owner = null
   entries = {}
-  if (read(OWNER_KEY) || read(CONSENT_OWNER)) clearConsent()
-  if (read(OWNER_KEY)) clearAccountCookieCaches()
+  if (hadOwner) { clearConsent(); clearAccountCookieCaches() }
   remove(OWNER_KEY)
 }
 
 async function request(userId: string, payload?: { entries?: PreferenceEntries; consent?: CookieConsent }, signal?: AbortSignal) {
   const res = await fetch('/api/user/browser-preferences', {
     method: payload ? 'PATCH' : 'GET',
-    credentials: 'include', cache: 'no-store', signal,
+    credentials: 'include', cache: 'no-store', signal: signal || AbortSignal.timeout(5000),
     ...(payload ? {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, ...payload }), keepalive: true,
@@ -102,7 +112,7 @@ function enqueue(payload: { entries?: PreferenceEntries; consent?: CookieConsent
     const data = await request(userId, payload)
     if (owner !== userId || run !== generation) return
     const remote = parsePreferenceEntries(data.entries)
-    if (remote) { entries = mergePreferenceEntries(entries, remote); cache() }
+    if (remote) { applyEntries(mergePreferenceEntries(entries, remote)); cache() }
     const before = consentFromCookie(document.cookie)
     const selected = newestConsent(before, parseConsent(JSON.stringify(data.consent)))
     if (JSON.stringify(before) !== JSON.stringify(selected)) {
@@ -115,7 +125,7 @@ function enqueue(payload: { entries?: PreferenceEntries; consent?: CookieConsent
 }
 
 export function persistAccountConsent(consent: CookieConsent): Promise<unknown> {
-  if (owner) write(CONSENT_OWNER, owner)
+  if (owner) markConsentOwner(owner)
   cacheConsent(consent)
   return enqueue({ consent })
 }
@@ -127,7 +137,7 @@ const SENSITIVE_LEGACY = new Set(['derma-account-consent', 'derma-ai-permissions
  * rather than uploading private facts or enabling access for the next person.
  */
 export async function activateAccountPreferences(userId: string, signal?: AbortSignal) {
-  const previous = owner || read(OWNER_KEY) || read(CONSENT_OWNER)
+  const previous = owner || read(OWNER_KEY) || read(CONSENT_OWNER) || consentCookieOwner()
   if (previous && previous !== userId) {
     clearConsent()
     clearAccountCookieCaches()
@@ -135,12 +145,13 @@ export async function activateAccountPreferences(userId: string, signal?: AbortS
   const firstClaim = !previous
   generation++
   const run = generation
+  queue = Promise.resolve() // a previous login's pending request cannot block this one
   owner = userId
   write(OWNER_KEY, userId)
   entries = cachedEntries(userId)
   const browserConsent = newestConsent(consentFromCookie(document.cookie), parseConsent(read(CACHE_PREFIX + userId + ':consent')))
   installConsent(browserConsent)
-  if (browserConsent) write(CONSENT_OWNER, userId)
+  if (browserConsent) markConsentOwner(userId)
 
   const store = storage()
   if (store) {
@@ -171,7 +182,7 @@ export async function activateAccountPreferences(userId: string, signal?: AbortS
     const selected = newestConsent(browserConsent, parseConsent(JSON.stringify(data.consent)))
     installConsent(selected)
     cacheConsent(selected)
-    if (selected) write(CONSENT_OWNER, userId)
+    if (selected) markConsentOwner(userId)
     cache()
     void enqueue({ entries, ...(selected ? { consent: selected } : {}) })
   } catch { /* migration not applied / offline: scoped browser fallback */ }
@@ -180,13 +191,7 @@ export async function activateAccountPreferences(userId: string, signal?: AbortS
 export function startAccountPreferenceSync(): () => void {
   const onStorage = (event: StorageEvent) => {
     if (!owner || event.key !== CACHE_PREFIX + owner) return
-    const previous = entries
-    entries = mergePreferenceEntries(entries, cachedEntries(owner))
-    for (const [key, entry] of Object.entries(entries)) {
-      if (entry.value !== previous[key]?.value) {
-        window.dispatchEvent(new StorageEvent('storage', { key, newValue: entry.value }))
-      }
-    }
+    applyEntries(mergePreferenceEntries(entries, cachedEntries(owner)))
   }
   const retry = () => {
     if (!owner) return
@@ -198,6 +203,16 @@ export function startAccountPreferenceSync(): () => void {
   return () => {
     window.removeEventListener('storage', onStorage)
     window.removeEventListener('online', retry)
+  }
+}
+
+function applyEntries(next: PreferenceEntries) {
+  const previous = entries
+  entries = next
+  for (const [key, entry] of Object.entries(entries)) {
+    if (entry.value !== previous[key]?.value) {
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: entry.value }))
+    }
   }
 }
 

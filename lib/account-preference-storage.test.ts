@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   activateAccountPreferences, deactivateAccountPreferences, installConsent,
-  mergePreferenceEntries, newestConsent, persistAccountConsent, preferenceStorage,
+  mergePreferenceEntries, newestConsent, persistAccountConsent, preferenceStorage, startAccountPreferenceSync,
 } from './account-preference-storage'
 import { CONSENT_VERSION, consentFromCookie, type CookieConsent } from './cookie-consent'
 
@@ -167,4 +167,31 @@ test('restricted browser storage still supports in-memory account preferences', 
   await activateAccountPreferences('alice')
   preferenceStorage.setItem('derma-live-voice', 'memory-choice')
   assert.equal(preferenceStorage.getItem('derma-live-voice'), 'memory-choice')
+})
+
+test('restricted storage cannot hand one account consent cookie to another account', async () => {
+  Object.defineProperty(g.window, 'localStorage', { get() { throw new Error('blocked') } })
+  server.alice = { entries: {}, consent: choice(Date.now() - 100, true) }
+  await activateAccountPreferences('alice'); await tick()
+  assert.equal(consentFromCookie(g.document.cookie)?.analytics, true)
+  deactivateAccountPreferences()
+  assert.equal(consentFromCookie(g.document.cookie), null)
+  user = 'bob'
+  await activateAccountPreferences('bob'); await tick()
+  assert.equal(server.bob.consent, null)
+})
+
+test('reconnect reconciles newer remote master-grant tombstones and notifies consumers', async () => {
+  server.alice = { entries: { 'derma-account-consent': { value: 'granted', updatedAt: Date.now() - 100 } }, consent: null }
+  await activateAccountPreferences('alice'); await tick()
+  const stop = startAccountPreferenceSync()
+  const seen: Array<string | null> = []
+  g.window.addEventListener('storage', (event: any) => {
+    if (event.key === 'derma-account-consent') seen.push(event.newValue)
+  })
+  server.alice.entries['derma-account-consent'] = { value: null, updatedAt: Date.now() }
+  g.window.dispatchEvent(new Event('online')); await tick()
+  assert.equal(preferenceStorage.getItem('derma-account-consent'), null)
+  assert.deepEqual(seen, [null])
+  stop()
 })

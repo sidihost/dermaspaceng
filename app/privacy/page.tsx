@@ -340,6 +340,9 @@ const sections: LegalSection[] = [
         <p>
           Use Cookie settings in the site footer, or in your account under Settings, Permissions, to accept, reject or change individual purposes. All optional purposes default to off. Your versioned choice and timestamp are saved in this browser for 180 days; older choices are requested again. Withdrawing reloads the page to stop already-running optional scripts and clears known optional identifiers accessible to this site. It does not sign you out or erase earlier records. Your browser can remove third-party cookies that this site cannot access. Rejecting optional tools does not prevent sign-in or bookings. Browser notification permission is a separate choice.
         </p>
+        <p>
+          When signed in and account saving is available, your cookie choice and account-level assistant settings, permissions, memories and display preferences are also saved with your account so they can follow you to another device. Your newest valid cookie choice is restored without extending its 180-day period. If account saving is unavailable, the browser copy continues to work and is retried on reconnect or next sign-in. Signing out separates the active cookie choice from the next person using the browser. Device permissions, unfinished drafts and device-specific controls stay on that device.
+        </p>
       </>
     ),
   },
