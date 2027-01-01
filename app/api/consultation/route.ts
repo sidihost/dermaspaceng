@@ -1,6 +1,6 @@
+import { createConsultation, ConsultationSlotError, validateConsultationSlot } from '@/lib/consultation-booking'
 import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { NextResponse } from 'next/server'
-import { sql } from '@/lib/db'
 import { sendConsultationConfirmation } from '@/lib/email'
 import { verifyHCaptcha, getCurrentUser } from '@/lib/auth'
 import { v4 as uuidv4 } from 'uuid'
@@ -67,6 +67,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: dateError }, { status: 400 })
     }
 
+    validateConsultationSlot(location, appointmentDate, time)
+
     // Resolve signed-in session first so registered customers aren't treated
     // as anonymous visitors or forced through anonymous captcha checks.
     const currentUser = await getCurrentUser().catch(() => null)
@@ -119,24 +121,15 @@ export async function POST(request: Request) {
       return null
     })
 
-    await sql`
-      INSERT INTO consultations (
-        id, user_id, first_name, last_name, email, phone, location,
-        appointment_date, appointment_time, concerns, notes,
-        is_anonymous, user_agent, browser, os, device_type,
-        ip_address, geo_country, geo_city, geo_region,
-        track_token, ai_analysis, ai_generated_at
-      )
-      VALUES (
-        ${id}, ${userId}, ${firstName}, ${lastName}, ${email}, ${phone}, ${location},
-        ${appointmentDate}, ${time}, ${JSON.stringify(concerns || [])}, ${notes || ''},
-        ${isAnonymous}, ${device?.userAgent ?? null}, ${device?.browser ?? null},
-        ${device?.os ?? null}, ${device?.deviceType ?? null}, ${device?.ipAddress ?? null},
-        ${device?.geoCountry ?? null}, ${device?.geoCity ?? null}, ${device?.geoRegion ?? null},
-        ${trackToken}, ${aiAnalysis ? JSON.stringify(aiAnalysis) : null},
-        ${aiAnalysis ? new Date().toISOString() : null}
-      )
-    `
+    await createConsultation({
+      id, user_id: userId, first_name: firstName, last_name: lastName, email, phone, location,
+      appointment_date: appointmentDate, appointment_time: time, concerns: JSON.stringify(concerns || []), notes: notes || '',
+      is_anonymous: isAnonymous, track_token: trackToken,
+      user_agent: device?.userAgent ?? null, browser: device?.browser ?? null, os: device?.os ?? null,
+      device_type: device?.deviceType ?? null, ip_address: device?.ipAddress ?? null,
+      geo_country: device?.geoCountry ?? null, geo_city: device?.geoCity ?? null, geo_region: device?.geoRegion ?? null,
+      ai_analysis: aiAnalysis ? JSON.stringify(aiAnalysis) : null, ai_generated_at: aiAnalysis ? new Date().toISOString() : null,
+    })
 
     await notifyAdminAlert({
       category: 'consultationAlerts',
@@ -208,6 +201,7 @@ export async function POST(request: Request) {
     })
 
   } catch (error) {
+    if (error instanceof ConsultationSlotError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Consultation error:', error)
     return NextResponse.json(
       { error: 'Failed to submit consultation request' },

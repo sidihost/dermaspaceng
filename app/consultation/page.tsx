@@ -59,6 +59,8 @@ interface AuthUser {
   avatarUrl?: string | null
 }
 
+import { normalizeConsultationTime } from '@/lib/consultation-slots'
+
 const DRAFT_KEY = 'dermaspace-consultation-draft'
 
 // Consultations are offered Wednesday through Saturday only. Keep this
@@ -208,6 +210,28 @@ export default function ConsultationPage() {
     concerns: [] as string[],
     notes: '',
   })
+
+  const [availableTimes, setAvailableTimes] = useState<string[]>([])
+  const [availabilityError, setAvailabilityError] = useState('')
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityRefresh, setAvailabilityRefresh] = useState(0)
+  const availabilityDate = formData.date ? toAppointmentDate(formData.date) : ''
+  useEffect(() => {
+    setAvailableTimes([])
+    if (!availabilityDate || !formData.location) return
+    const controller = new AbortController()
+    setAvailabilityLoading(true)
+    setAvailabilityError('')
+    fetch(`/api/consultation/availability?location=${formData.location}&date=${availabilityDate}`, { cache: 'no-store', signal: controller.signal })
+      .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.error); return data })
+      .then(data => {
+        setAvailableTimes(data.available)
+        setFormData(prev => data.available.includes(normalizeConsultationTime(prev.time)) ? prev : { ...prev, time: '' })
+      })
+      .catch(err => { if (!controller.signal.aborted) { setAvailabilityError(err.message || 'Could not check available times.'); setFormData(prev => ({ ...prev, time: '' })) } })
+      .finally(() => { if (!controller.signal.aborted) setAvailabilityLoading(false) })
+    return () => controller.abort()
+  }, [formData.location, availabilityDate, availabilityRefresh])
 
   // Hydrate: auth + saved draft + preferred-clinic auto-jump.
   useEffect(() => {
@@ -371,7 +395,7 @@ export default function ConsultationPage() {
       case 1:
         return formData.location !== ''
       case 2:
-        return isConsultationBookingDate(formData.date) && formData.time !== ''
+        return isConsultationBookingDate(formData.date) && !availabilityLoading && !availabilityError && availableTimes.includes(normalizeConsultationTime(formData.time) || '')
       case 3:
         return Boolean(
           formData.firstName &&
@@ -425,6 +449,11 @@ export default function ConsultationPage() {
           captchaToken: captchaToken.trim(),
         }),
       })
+      if (res.status === 409) {
+        setFormData(prev => ({ ...prev, time: '' }))
+        setAvailabilityRefresh(v => v + 1)
+        setStep(2)
+      }
       if (res.ok) {
         try {
           localStorage.removeItem(DRAFT_KEY)
@@ -981,17 +1010,22 @@ export default function ConsultationPage() {
                 <Clock aria-hidden="true" className="h-3.5 w-3.5 text-[#7B2D8E]" />
                 Available times
               </h3>
+              {submissionError && <p role="alert" className="mb-3 rounded-lg bg-derma-100 p-3 text-sm font-medium text-derma-900">{submissionError}</p>}
+              <p role="status" className="mb-3 text-xs text-gray-500">{availabilityLoading ? 'Checking available times…' : availabilityError || (formData.date ? 'Lagos time. Unavailable times are disabled.' : 'Choose a date to see available times.')}</p>
+              {availabilityError && <button type="button" className="mb-3 text-sm font-medium text-[#7B2D8E] underline" onClick={() => setAvailabilityRefresh(v => v + 1)}>Retry checking times</button>}
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                 {getTimeSlotsForDate(formData.date).map((time) => {
                   const selected = formData.time === time
                   return (
                     <button
                       key={time}
+                      disabled={availabilityLoading || Boolean(availabilityError) || !availableTimes.includes(normalizeConsultationTime(time) || '')}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setSubmissionError('')
                         setFormData((prev) => ({ ...prev, time }))
-                      }
-                      className={`h-10 rounded-lg border text-xs font-medium transition-colors ${
+                      }}
+                      className={`h-10 rounded-lg border text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:line-through ${
                         selected
                           ? 'border-[#7B2D8E] bg-[#7B2D8E] text-white ring-2 ring-[#7B2D8E]/20'
                           : 'border-gray-200 bg-white text-gray-700 hover:border-[#7B2D8E] hover:bg-[#7B2D8E]/[0.04] hover:text-[#7B2D8E]'

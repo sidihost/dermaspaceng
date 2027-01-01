@@ -1,3 +1,12 @@
+import { z } from 'zod'
+import { randomUUID, randomBytes } from 'crypto'
+import { createConsultation } from '@/lib/consultation-booking'
+import { sendConsultationConfirmation } from '@/lib/email'
+import { buildConsultationEmailAction, formatConsultationLocation } from '@/lib/consultation-mode'
+import { resolveEmailOrigin } from '@/lib/email-url'
+import { scheduleConsultationReminder } from '@/lib/reminders'
+import { updateConsultationStatus, ConsultationSlotError } from '@/lib/consultation-booking'
+import { requireSameOrigin } from '@/lib/api-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireAdminOrStaff } from '@/lib/auth'
@@ -115,6 +124,8 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const csrf = requireSameOrigin(request)
+    if (csrf) return csrf
     const user = await requireAdminOrStaff()
     if (user.role === 'admin' && !getAdminPermissions(user).canSeeConsultations) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -141,11 +152,7 @@ export async function PUT(request: NextRequest) {
           ])
         await ensureConsultationRepliesSchema()
 
-        await sql`
-          UPDATE consultations 
-          SET status = ${value}, updated_at = NOW()
-          WHERE id = ${consultationId}
-        `
+        await updateConsultationStatus(consultationId, value)
         // Tear down the pending 1h-before reminder when the
         // consultation will no longer happen. We deliberately don't
         // cancel for 'confirmed' (the appointment is still on) or
@@ -280,10 +287,65 @@ export async function PUT(request: NextRequest) {
     if (error instanceof Error && error.message.startsWith('Unauthorized')) {
       return NextResponse.json({ error: error.message }, { status: 401 })
     }
+    if (error instanceof ConsultationSlotError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Update consultation error:', error)
     return NextResponse.json(
       { error: 'Failed to update consultation' },
       { status: 500 }
     )
+  }
+}
+
+const manualConsultationSchema = z.object({
+  firstName: z.string().trim().min(1).max(255),
+  lastName: z.string().trim().min(1).max(255),
+  email: z.string().trim().email().max(255),
+  phone: z.string().trim().min(5).max(50),
+  location: z.enum(['vi', 'ikoyi']),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().min(1).max(20),
+  notes: z.string().trim().max(5000).optional(),
+})
+
+export async function POST(request: NextRequest) {
+  try {
+    const csrf = requireSameOrigin(request)
+    if (csrf) return csrf
+    const me = await requireAdminOrStaff()
+    if (me.role === 'admin' && !getAdminPermissions(me).canSeeConsultations) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const parsed = manualConsultationSchema.safeParse(await request.json())
+    if (!parsed.success) return NextResponse.json({ error: 'Please complete the customer details, branch, date and time correctly.' }, { status: 400 })
+    const input = parsed.data
+    // Never attach this consultation to the staff member making the request.
+    // Email is matched server-side; the client cannot supply an arbitrary user_id.
+    const accounts = await sql`SELECT id FROM users WHERE lower(trim(email)) = lower(${input.email}) LIMIT 1`
+    const userId = accounts[0]?.id ?? null
+    const id = randomUUID()
+    const trackToken = userId ? null : randomBytes(32).toString('hex')
+    await createConsultation({
+      id, user_id: userId, first_name: input.firstName, last_name: input.lastName,
+      email: input.email, phone: input.phone, location: input.location,
+      appointment_date: input.date, appointment_time: input.time,
+      concerns: JSON.stringify([]), notes: input.notes || '',
+      is_anonymous: !userId, track_token: trackToken,
+    })
+    // Post-commit delivery/audit failures must not encourage a duplicate retry.
+    try {
+      await sql`INSERT INTO activity_log (staff_id, action_type, entity_type, entity_id, description)
+        VALUES (${me.id}, 'consultation_created', 'consultation', ${id}, 'Manual consultation booking')`
+      const action = buildConsultationEmailAction({ isAnonymous: !userId, appUrl: resolveEmailOrigin(), consultationId: id, trackToken })
+      await sendConsultationConfirmation({ email: input.email, firstName: input.firstName,
+        location: formatConsultationLocation(input.location), date: input.date, time: input.time,
+        trackUrl: action.trackUrl, dashboardUrl: action.dashboardUrl })
+    } catch (error) { console.error('Manual consultation follow-up failed:', error) }
+    void scheduleConsultationReminder(id, input.date, input.time)
+    return NextResponse.json({ success: true, consultationId: id }, { status: 201 })
+  } catch (error) {
+    if (error instanceof ConsultationSlotError) return NextResponse.json({ error: error.message }, { status: error.status })
+    if (error instanceof Error && error.message.startsWith('Unauthorized')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    console.error('Manual consultation failed:', error)
+    return NextResponse.json({ error: 'Could not book the consultation. Please try again.' }, { status: 500 })
   }
 }

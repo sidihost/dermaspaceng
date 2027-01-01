@@ -1,3 +1,4 @@
+import { createConsultation, ConsultationSlotError } from '@/lib/consultation-booking'
 import { notifyAdminAlert } from '@/lib/admin-alerts'
 import { streamText, tool, stepCountIs, type ModelMessage } from 'ai'
 import { BRANCH_COORDINATES } from '@/lib/branch-coordinates'
@@ -964,7 +965,7 @@ const tools = {
       phone: z.string().min(5),
       location: z.enum(['Victoria Island', 'Ikoyi']),
       appointmentDate: z.string().describe('ISO date (YYYY-MM-DD) for the consultation'),
-      appointmentTime: z.string().describe('Time like 10:00 AM or 14:30'),
+      appointmentTime: z.string().describe('An hourly slot, e.g. 10:00 AM or 14:00 (Lagos time). Wed/Thu 10:00–18:00; Fri/Sat 10:00–21:00'),
       concerns: z.array(z.string()).nullish().describe('Optional list of skin concerns'),
       notes: z.string().nullish().describe('Optional extra notes from the user'),
     }),
@@ -1000,18 +1001,13 @@ const tools = {
           return null
         })
 
-        await sql`
-          INSERT INTO consultations (
-            id, user_id, first_name, last_name, email, phone, location,
-            appointment_date, appointment_time, concerns, notes, status,
-            is_anonymous, track_token, ai_analysis, ai_generated_at
-          ) VALUES (
-            ${id}, ${userId}, ${firstName}, ${lastName}, ${email}, ${phone}, ${location},
-            ${appointmentDate}, ${appointmentTime}, ${concernsJson}::jsonb, ${notes ?? null}, 'pending',
-            ${isAnonymous}, ${trackToken}, ${aiAnalysis ? JSON.stringify(aiAnalysis) : null},
-            ${aiAnalysis ? new Date().toISOString() : null}
-          )
-        `
+        await createConsultation({
+          id, user_id: userId, first_name: firstName, last_name: lastName, email, phone, location,
+          appointment_date: appointmentDate, appointment_time: appointmentTime, concerns: concernsJson, notes: notes ?? null,
+          is_anonymous: isAnonymous, track_token: trackToken,
+          ai_analysis: aiAnalysis ? JSON.stringify(aiAnalysis) : null,
+          ai_generated_at: aiAnalysis ? new Date().toISOString() : null,
+        })
 
         await notifyAdminAlert({
           category: 'consultationAlerts', title: 'New consultation request',
@@ -1080,6 +1076,7 @@ const tools = {
               : '/consultation',
         }
       } catch (error) {
+        if (error instanceof ConsultationSlotError) return { success: false, message: error.message }
         console.error('bookConsultation error:', error)
         return {
           success: false,

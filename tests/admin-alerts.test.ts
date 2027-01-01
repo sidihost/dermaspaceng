@@ -156,7 +156,7 @@ test('consultation alerts after persistence for registered and anonymous request
     const events: any[] = []
     const route = load('app/api/consultation/route.ts', {
       'next/server': { NextResponse },
-      '@/lib/db': { sql: async () => { events.push('saved'); return [] } },
+      '@/lib/consultation-booking': { createConsultation: async () => { events.push('saved') }, validateConsultationSlot: () => ({}), ConsultationSlotError: class extends Error {} },
       '@/lib/email': { sendConsultationConfirmation: async () => { events.push('customer-email'); return true } },
       '@/lib/auth': { getCurrentUser: async () => signedIn ? { id: 'fixture-user' } : null, verifyHCaptcha: async () => true },
       uuid: { v4: () => 'fixture-id' },

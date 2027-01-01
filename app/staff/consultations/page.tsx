@@ -16,6 +16,8 @@
  * Brand rules: brand purple #7B2D8E, hairline borders, no shadows.
  */
 
+import { NewConsultation } from '@/components/consultation/new-consultation'
+
 import { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -241,6 +243,7 @@ export default function StaffConsultationsPage() {
         <p className="mt-1 text-sm text-gray-500">
           Confirm and follow up on skincare consultations.
         </p>
+        <div className="mt-3"><NewConsultation onBooked={fetchData} /></div>
       </header>
 
       {error && (
