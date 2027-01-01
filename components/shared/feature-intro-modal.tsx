@@ -1,6 +1,7 @@
 'use client'
 
 import { preferenceStorage } from '@/lib/account-preference-storage'
+import { AccountPreferenceBoundary } from '@/components/auth/account-preferences-provider'
 import { useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -43,7 +44,11 @@ interface FeatureIntroModalProps {
  *
  * Shows once per user per storageKey.
  */
-export function FeatureIntroModal({
+export function FeatureIntroModal(props: FeatureIntroModalProps) {
+  return <AccountPreferenceBoundary><ReadyFeatureIntroModal {...props} /></AccountPreferenceBoundary>
+}
+
+function ReadyFeatureIntroModal({
   storageKey,
   eyebrow = 'Introducing',
   title,

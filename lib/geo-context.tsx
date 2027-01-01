@@ -1,6 +1,7 @@
 "use client"
 
 import { hasActiveAccountPreferences, preferenceStorage } from './account-preference-storage'
+import { useAccountPreferences } from '@/components/auth/account-preferences-provider'
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { isCountryBlocked, normalizeCountryCode } from './geo-blocking'
 import {
@@ -130,11 +131,16 @@ function isBlockedExemptPathname(pathname: string): boolean {
 }
 
 export function GeoProvider({ children }: { children: ReactNode }) {
+  const { ready: preferencesReady, accountId } = useAccountPreferences()
   const [country, setCountryState] = useState<CountryInfo>(COUNTRIES.NG)
+  const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined)
   const [isDetected, setIsDetected] = useState(false)
   const [showBanner, setShowBanner] = useState(false)
+  const displayCountry = preferencesReady && loadedFor === accountId ? country : COUNTRIES.NG
 
   useEffect(() => {
+    setCountryState(COUNTRIES.NG)
+    setLoadedFor(accountId)
     let cancelled = false
 
     const applyDetectedCountry = (detectedCode: string | null) => {
@@ -150,7 +156,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      const savedManualCode = readStoredManualCountry()
+      const savedManualCode = preferencesReady ? readStoredManualCountry() : null
       const bannerDismissed = getCookie('geo_banner_dismissed') === 'true'
       const lastDetectedCode = readStoredLastDetected()
 
@@ -177,7 +183,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
 
     // 1) Immediately restore any explicit manual currency selection (leaving
     //    default first-time renders & crawlers strictly in NGN / Nigeria).
-    const initialManualCode = readStoredManualCountry()
+    const initialManualCode = preferencesReady ? readStoredManualCountry() : null
     if (initialManualCode && initialManualCode in COUNTRIES) {
       setCookie('user_selected_country', initialManualCode, 30)
       setCountryState(COUNTRIES[initialManualCode as CountryCode])
@@ -231,9 +237,10 @@ export function GeoProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [preferencesReady, accountId])
 
   const setCountry = (code: CountryCode) => {
+    if (!preferencesReady) return
     const countryInfo = COUNTRIES[code]
     if (countryInfo) {
       setCountryState(countryInfo)
@@ -248,7 +255,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
   }
 
   const convertPrice = (priceInNGN: number): number => {
-    const rate = EXCHANGE_RATES[country.currency] || 1
+    const rate = EXCHANGE_RATES[displayCountry.currency] || 1
     return Math.round(priceInNGN * rate * 100) / 100
   }
 
@@ -257,11 +264,11 @@ export function GeoProvider({ children }: { children: ReactNode }) {
 
     // Format based on currency with an explicit locale so SSR and client
     // hydration always produce identical text regardless of visitor locale.
-    if (country.currency === 'NGN') {
+    if (displayCountry.currency === 'NGN') {
       return `₦${converted.toLocaleString('en-US')}`
     }
 
-    return `${country.symbol}${converted.toLocaleString('en-US', {
+    return `${displayCountry.symbol}${converted.toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`
@@ -270,12 +277,12 @@ export function GeoProvider({ children }: { children: ReactNode }) {
   return (
     <GeoContext.Provider
       value={{
-        country,
+        country: displayCountry,
         setCountry,
         formatPrice,
         convertPrice,
-        isDetected,
-        showBanner,
+        isDetected: preferencesReady && loadedFor === accountId && isDetected,
+        showBanner: preferencesReady && loadedFor === accountId && showBanner,
         dismissBanner,
       }}
     >

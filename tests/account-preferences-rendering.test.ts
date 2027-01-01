@@ -13,6 +13,7 @@ type Preferences = { ready: boolean; accountId: string | null }
 type ProviderModule = {
   AccountPreferencesProvider: React.ComponentType<{ children: React.ReactNode }>
   useAccountPreferences?: () => Preferences
+  AccountPreferenceBoundary?: React.ComponentType<{ children: React.ReactNode }>
 }
 
 function renderProvider(auth: AuthFixture) {
@@ -74,8 +75,12 @@ function renderProvider(auth: AuthFixture) {
     preferences = module.exports.useAccountPreferences?.()
     return null
   }
+  const widget = React.createElement('aside', null, 'Account-only widget')
+  const dependent = module.exports.AccountPreferenceBoundary
+    ? React.createElement(module.exports.AccountPreferenceBoundary, null, widget)
+    : widget
   const html = renderToString(React.createElement(module.exports.AccountPreferencesProvider, null,
-    page, React.createElement(PreferenceProbe),
+    page, React.createElement(PreferenceProbe), dependent,
   ))
   return { html, preferences, storageCalls, keyedPageAncestors }
 }
@@ -104,4 +109,16 @@ test('account identity does not key the ancestor containing the whole page', () 
     const { keyedPageAncestors } = renderProvider({ user, isLoading: false })
     assert.deepEqual(keyedPageAncestors, [], 'identity keys would remount unrelated page state')
   }
+})
+
+test('only opted-in account widgets wait for preferences, not their page siblings', () => {
+  const { html } = renderProvider({ user: { id: 'alice' }, isLoading: false })
+  assert.match(html, /<h1>Account settings<\/h1>/)
+  assert.doesNotMatch(html, /Account-only widget/)
+})
+
+test('resolved visitors retain their normal widget rendering', () => {
+  const { html } = renderProvider({ user: null, isLoading: false })
+  assert.match(html, /<h1>Account settings<\/h1>/)
+  assert.match(html, /Account-only widget/)
 })

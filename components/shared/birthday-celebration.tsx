@@ -1,6 +1,7 @@
 'use client'
 
 import { preferenceStorage } from '@/lib/account-preference-storage'
+import { AccountPreferenceBoundary } from '@/components/auth/account-preferences-provider'
 /**
  * CelebrationBanner (BirthdayCelebration)
  * ---------------------------------------------------------------
@@ -56,6 +57,10 @@ interface FestiveResponse {
 const BANNER_TTL_MS = 8000
 
 export default function BirthdayCelebration() {
+  return <AccountPreferenceBoundary><ReadyBirthdayCelebration /></AccountPreferenceBoundary>
+}
+
+function ReadyBirthdayCelebration() {
   const pathname = usePathname()
   const { user: authUser, isAuthenticated } = useAuth()
   // Also wait while "Stay signed in?" is on screen; it shows on the next page.

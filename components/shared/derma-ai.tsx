@@ -1,6 +1,7 @@
 'use client'
 
 import { preferenceStorage as localStorage } from '@/lib/account-preference-storage'
+import { AccountPreferenceBoundary } from '@/components/auth/account-preferences-provider'
 import { useState, useRef, useEffect, useCallback, Component, type ReactNode } from 'react'
 import { Send, X, Mic, Volume2, ArrowRight, Inbox, Plus, Trash2, Phone, Calendar, Wallet, MapPin, Gift, Flower2, User, ExternalLink, ShieldCheck, Mail, ArrowUpRight, ArrowDownLeft, TrendingUp, Paperclip, Search, Globe, Copy, Check, RotateCcw, Download, MoreHorizontal, Pencil, LogOut, ThumbsUp, ThumbsDown, Star, AlertTriangle, TextCursor, FilePen, Navigation, Settings as SettingsIcon, ChevronRight, Info, FileText, LifeBuoy, Brain, Type, Video, Upload, AudioLines, Play, Pause, Camera, Lock, MonitorUp, MonitorOff, Smartphone } from 'lucide-react'
 import { getVapi, voiceToVapiOverrides } from '@/lib/vapi-client'
@@ -1808,7 +1809,11 @@ class DermaAIPanelBoundary extends Component<
   }
 }
 
-export default function DermaAI({
+export default function DermaAI(props: NonNullable<Parameters<typeof ReadyDermaAI>[0]> = {}) {
+  return <AccountPreferenceBoundary><ReadyDermaAI {...props} /></AccountPreferenceBoundary>
+}
+
+function ReadyDermaAI({
   mode = 'floating',
   open,
   onOpenChange,

@@ -1,6 +1,7 @@
 'use client'
 
 import { preferenceStorage as localStorage } from '@/lib/account-preference-storage'
+import { AccountPreferenceBoundary } from '@/components/auth/account-preferences-provider'
 /**
  * Site-wide notification banner.
  *
@@ -87,6 +88,10 @@ const VARIANT_STYLES: Record<string, string> = {
 }
 
 export function SiteBanner({ scope = 'site' }: { scope?: 'site' | 'dashboard' | 'admin' }) {
+  return <AccountPreferenceBoundary><ReadySiteBanner scope={scope} /></AccountPreferenceBoundary>
+}
+
+function ReadySiteBanner({ scope }: { scope: 'site' | 'dashboard' | 'admin' }) {
   const pathname = usePathname() ?? ''
   const onExcludedRoute = EXCLUDED_PREFIXES.some((p) => pathname.startsWith(p))
 

@@ -18,7 +18,8 @@ const choice = `${action} bg-derma-100 text-derma-800 hover:bg-derma-200`
 const quiet = `${action} text-derma-800 underline underline-offset-4 hover:text-derma-600`
 
 export function CookieSettingsButton({ className }: { className?: string }) {
-  return <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))}>Cookie settings</button>
+  const { ready } = useConsent()
+  return <button type="button" disabled={!ready} aria-busy={!ready} className={className} onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))}>Cookie settings</button>
 }
 
 export function CookieBanner() {

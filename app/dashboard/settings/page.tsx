@@ -1,6 +1,7 @@
 'use client'
 
 import { preferenceStorage as localStorage } from '@/lib/account-preference-storage'
+import { useAccountPreferences } from '@/components/auth/account-preferences-provider'
 import React, { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -272,6 +273,9 @@ function SettingsPageContent() {
   // up-front instead of waiting for an in-chat modal. `null` = not yet
   // hydrated (first client render only).
   const [aiAccountAccess, setAiAccountAccess] = useState<boolean | null>(null)
+  const { ready: accountPrefsReady, accountId } = useAccountPreferences()
+  const [aiHydratedFor, setAiHydratedFor] = useState<string | null | undefined>(undefined)
+  const aiRegionReady = accountPrefsReady && aiHydratedFor === accountId
 
   // Granular permissions. Each key controls whether a category of tools
   // should be called by the assistant. Defaults to all-on when the master
@@ -300,8 +304,9 @@ function SettingsPageContent() {
   // Hydrate toggles from localStorage on mount. Separate effect keeps SSR
   // clean and prevents a hydration mismatch if the user switches storage.
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || !accountPrefsReady) return
     setAiAccountAccess(localStorage.getItem('derma-account-consent') === 'granted')
+    setAiPermissions(DEFAULT_AI_PERMISSIONS)
     try {
       const raw = localStorage.getItem('derma-ai-permissions')
       if (raw) {
@@ -311,14 +316,15 @@ function SettingsPageContent() {
     } catch {
       /* ignore corrupt */
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    setAiHydratedFor(accountId)
+  }, [accountPrefsReady, accountId])
 
   // Disconnecting is a destructive-feeling action (user loses personalised
   // replies, wallet lookups, booking help), so we gate the off-toggle
   // behind an "Are you sure?" brand-coloured modal instead of flipping
   // silently. Connecting stays one-tap because there's nothing to lose.
   const [showAiDisconnectConfirm, setShowAiDisconnectConfirm] = useState(false)
+  useEffect(() => { setShowAiDisconnectConfirm(false) }, [accountId])
 
   // Toggle handler for master switch — writes through to localStorage so
   // the assistant picks up the change on the next message. When the user
@@ -395,7 +401,7 @@ function SettingsPageContent() {
   const [aiMemories, setAiMemories] = useState<string[]>([])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || !accountPrefsReady) return
     const hydrate = () => {
       try {
         const raw = localStorage.getItem('derma-ai-memories')
@@ -417,7 +423,7 @@ function SettingsPageContent() {
     const onFocus = () => hydrate()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [])
+  }, [accountPrefsReady, accountId])
 
   const writeAiMemories = (next: string[]) => {
     setAiMemories(next)
@@ -2515,7 +2521,10 @@ function SettingsPageContent() {
                   settings (vs an in-chat modal) means users who never
                   open the chat can still opt in proactively, and they
                   always have a clear way to revoke. */}
-              {activeSection === 'assistant' && (
+              {activeSection === 'assistant' && !aiRegionReady && (
+                <p role="status" className="text-sm text-gray-600">Loading assistant preferences…</p>
+              )}
+              {activeSection === 'assistant' && aiRegionReady && (
                 // Mirror the Account section's sizing vocabulary so this
                 // panel feels native to the rest of the dashboard — same
                 // responsive padding (p-4 sm:p-6), same border weight
@@ -2766,7 +2775,7 @@ function SettingsPageContent() {
           dialog) because the action is recoverable — the user can
           reconnect any time — and we want the UI to feel considered,
           not scary. */}
-      {showAiDisconnectConfirm && (
+      {showAiDisconnectConfirm && aiRegionReady && (
         <div
           className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
           role="dialog"

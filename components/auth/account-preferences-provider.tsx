@@ -1,13 +1,17 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '@/hooks/use-auth'
 import {
   activateAccountPreferences, deactivateAccountPreferences, startAccountPreferenceSync,
 } from '@/lib/account-preference-storage'
 
-/** Resolve account settings before mounting consumers with mount-only state.
- * No modal, new prompt or additional consent step is introduced.
+type AccountPreferenceState = { ready: boolean; accountId: string | null }
+const AccountPreferencesContext = createContext<AccountPreferenceState>({ ready: false, accountId: null })
+export const useAccountPreferences = () => useContext(AccountPreferencesContext)
+
+/** Only preference-dependent widgets opt into waiting. Page children always
+ * render, including signed-in server HTML and unsubmitted in-page forms.
  */
 export function AccountPreferencesProvider({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth()
@@ -19,9 +23,11 @@ export function AccountPreferencesProvider({ children }: { children: ReactNode }
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 5000)
     const load = async () => {
-      if (userId) await activateAccountPreferences(userId, controller.signal)
-      else deactivateAccountPreferences()
-      if (live) setResolved(userId)
+      try {
+        if (userId) await activateAccountPreferences(userId, controller.signal)
+        else deactivateAccountPreferences()
+      } catch { /* Restricted storage must not strand preference consumers. */ }
+      finally { if (live) setResolved(userId) }
     }
     if (!isLoading) void load()
     const logout = () => { deactivateAccountPreferences(); setResolved(null) }
@@ -34,10 +40,12 @@ export function AccountPreferencesProvider({ children }: { children: ReactNode }
     }
   }, [userId, isLoading])
 
-  // Server and initial hydration agree. Visitors keep the normal site;
-  // signed-in preference consumers wait for DB or the scoped offline copy.
-  if (isLoading || resolved !== userId) {
-    return <main className="flex min-h-[40dvh] items-center justify-center px-6 text-sm text-derma-800" aria-busy="true">Loading your preferences…</main>
-  }
-  return <div key={userId || 'visitor'} className="contents">{children}</div>
+  const ready = !isLoading && resolved === userId
+  return <AccountPreferencesContext.Provider value={{ ready, accountId: userId }}>{children}</AccountPreferencesContext.Provider>
+}
+
+/** Identity resets are restricted to opt-in account widgets, never page/forms. */
+export function AccountPreferenceBoundary({ children }: { children: ReactNode }) {
+  const { ready, accountId } = useAccountPreferences()
+  return ready ? <Fragment key={accountId || 'visitor'}>{children}</Fragment> : null
 }
