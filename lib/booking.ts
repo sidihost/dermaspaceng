@@ -695,7 +695,7 @@ export async function payBookingWithWallet(args: {
       FROM payable p
       WHERE w.user_id = p.user_id
         AND w.balance >= (p.total_price_kobo::numeric / 100)
-        AND w.is_active = TRUE AND w.currency = 'NGN'
+        AND w.is_active IS NOT FALSE AND COALESCE(w.currency, 'NGN') = 'NGN'
       RETURNING w.id, w.user_id
     ), recorded AS (
       INSERT INTO transactions (
