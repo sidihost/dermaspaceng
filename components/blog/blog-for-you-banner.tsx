@@ -50,6 +50,7 @@ export function BlogForYouBanner() {
 
   return (
     <Link
+      data-replay-block=""
       href="/blog/for-you"
       className="group mb-7 flex items-center gap-3 rounded-2xl border border-[#7B2D8E]/15 bg-[#7B2D8E]/[0.03] p-4 transition-colors hover:border-[#7B2D8E]/40 sm:p-5"
     >

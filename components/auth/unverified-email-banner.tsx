@@ -53,6 +53,7 @@ export function UnverifiedEmailBanner() {
 
   return (
     <div
+      data-replay-block=""
       role="region"
       aria-label="Verify your email"
       className="bg-[#7B2D8E] text-white border-b border-[#5A1D6A] px-4 py-2.5"

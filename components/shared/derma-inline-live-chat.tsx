@@ -1550,7 +1550,7 @@ export function InlineLiveHeaderControls({
   onMinimize?: () => void
 }) {
   return (
-    <div className="flex items-center gap-1">
+    <div data-replay-block="" className="flex items-center gap-1">
       {onToggleOptions && (
         <button
           type="button"
@@ -1707,11 +1707,13 @@ export function InlineLiveOptionsPopup({
   return (
     <>
       <div
+        data-replay-block=""
         aria-hidden="true"
         onClick={onClose}
         className="absolute inset-0 z-30 bg-gray-900/20"
       />
       <div
+        data-replay-block=""
         role="dialog"
         aria-label="Live chat options"
         data-testid="live-chat-options-panel"
@@ -2016,6 +2018,7 @@ export function InlineLeaveFeedbackScreen({
 
   return (
     <div
+      data-replay-block=""
       role="dialog"
       aria-modal="true"
       aria-label={canGoBack ? 'End live chat' : 'Rate support chat'}
@@ -2355,7 +2358,7 @@ export function InlineLiveFeed({
     (staffTypingName || staff?.displayName || 'Customer Care').replace(/\.$/, '')
 
   return (
-    <div className="space-y-3 pt-1" data-testid="inline-live-chat-feed">
+    <div data-replay-block="" className="space-y-3 pt-1" data-testid="inline-live-chat-feed">
       {/* Waiting queue card — crisp, zero-shadow card with Support ID copy */}
       {isWaiting && !isClosed && (
         <div
@@ -2745,6 +2748,7 @@ function GuestHandoffCard({
 
   return (
     <form
+      data-replay-block=""
       onSubmit={handleSubmit}
       className="rounded-2xl bg-white border border-[#7B2D8E]/25 p-3.5 space-y-2.5"
     >

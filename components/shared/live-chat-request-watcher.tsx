@@ -168,6 +168,7 @@ export function LiveChatRequestWatcher({ role }: { role: 'admin' | 'staff' }) {
 
   return (
     <div
+      data-replay-block=""
       role="status"
       aria-live="polite"
       data-testid="live-chat-request-banner"

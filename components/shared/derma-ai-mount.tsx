@@ -327,6 +327,7 @@ export default function DermaAIMount() {
           fails to mount. Mirrors the historical purple butterfly
           chip the brand has shipped since day one. */}
       {!wizardOpen && <button
+        data-replay-block=""
         ref={buttonRef}
         type="button"
         aria-label={

@@ -202,6 +202,7 @@ export function DermaLiveVoicePicker({ open, initialVoiceId, onClose, onStart }:
 
   return (
     <div
+      data-replay-block=""
       role="dialog"
       aria-modal="true"
       aria-label="Choose a voice for Derma AI Live"

@@ -398,6 +398,7 @@ export default function CelebrationWrapped({
     return (
       <MotionConfig reducedMotion="user">
         <div
+          data-replay-block=""
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden px-4 pb-6 pt-14 font-sans sm:pb-24 [@media(min-height:740px)]:pb-[136px]"
           style={{ backgroundColor: BRAND, color: '#FFFFFF' }}
         >
@@ -447,6 +448,7 @@ export default function CelebrationWrapped({
   return (
     <MotionConfig reducedMotion="user">
     <div
+      data-replay-block=""
       className="fixed inset-0 z-[100] flex flex-col overflow-hidden font-sans select-none"
       style={{ backgroundColor: BRAND, color: '#FFFFFF' }}
     >

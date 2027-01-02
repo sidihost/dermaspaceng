@@ -158,7 +158,7 @@ export default function CelebrationLocked({
         : Cake
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#7B2D8E] text-white flex flex-col justify-between px-4 py-6 sm:px-6">
+    <div data-replay-block="" className="relative min-h-screen overflow-hidden bg-[#7B2D8E] text-white flex flex-col justify-between px-4 py-6 sm:px-6">
       <FestiveBackdrop occasion={occasion} />
       <header className="relative z-10 mx-auto flex w-full max-w-lg items-center justify-between">
         <Link

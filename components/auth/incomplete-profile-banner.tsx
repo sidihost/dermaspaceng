@@ -46,7 +46,7 @@ export function IncompleteProfileBanner() {
   }
 
   return (
-    <div role="region" aria-label="Complete your profile" className="bg-white px-3 py-2 sm:px-4">
+    <div data-replay-block="" role="region" aria-label="Complete your profile" className="bg-white px-3 py-2 sm:px-4">
       <div className="mx-auto flex max-w-7xl items-stretch rounded-2xl bg-derma-100 p-1.5">
         <div className="relative w-16 shrink-0 overflow-hidden rounded-xl">
           <Image

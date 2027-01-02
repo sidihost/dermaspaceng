@@ -224,6 +224,7 @@ function ReadyBirthdayCelebration() {
 
   return (
     <div
+      data-replay-block=""
       role="status"
       aria-live="polite"
       className="fixed top-3 right-3 left-3 sm:left-auto z-[60] flex justify-center sm:justify-end pointer-events-none"

@@ -88,7 +88,7 @@ export default function ImpersonationBanner() {
     status.target?.name?.trim() || status.target?.email || 'this user'
 
   return (
-    <div className="fixed top-0 inset-x-0 z-[60] bg-derma-900 text-white shadow-md">
+    <div data-replay-block="" className="fixed top-0 inset-x-0 z-[60] bg-derma-900 text-white shadow-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 h-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <Eye className="w-4 h-4 flex-shrink-0" />

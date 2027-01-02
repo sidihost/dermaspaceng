@@ -6113,6 +6113,7 @@ function ReadyDermaAI({
           our own launcher here to avoid two buttons stacking. */}
       {!isPageMode && !isControlled && !hideLauncher && (
       <button
+        data-replay-block=""
         ref={buttonRef}
         onClick={() => {
           // Suppress the click if the pointer actually moved more than the
@@ -6266,6 +6267,7 @@ function ReadyDermaAI({
           affecting genuine outside-clicks. */}
       {!isPageMode && isOpen && (
         <div
+          data-replay-block=""
           className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[64] md:bg-transparent md:backdrop-blur-none"
           onClick={() => {
             if (Date.now() - panelOpenedAtRef.current < 350) return
@@ -6286,6 +6288,7 @@ function ReadyDermaAI({
           The 1px gray border + flat white fill match the flat-card
           language used elsewhere in the dashboard. */}
       <div
+        data-replay-block=""
         className={
           isPageMode
             ? 'relative w-full h-full'
