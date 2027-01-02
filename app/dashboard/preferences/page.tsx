@@ -36,8 +36,9 @@ export default function PreferencesPage() {
   return (
     <>
       <Header />
-      <main className="min-h-[100dvh] bg-white pb-28 md:pb-20">
-        <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 md:py-8">
+      {/* On phones the page takes back the strip kept for the chat button; Done sits beside that button instead. */}
+      <main className="min-h-[100dvh] bg-white pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-md:-mb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-5 sm:px-6 md:pt-8">
           <Link
             href="/dashboard"
             className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm text-gray-600 hover:text-derma-600"
@@ -149,7 +150,6 @@ export default function PreferencesPage() {
                       name="treatments"
                       label={o.value}
                       image={o.image}
-                      position={o.position}
                       sizes="(max-width: 640px) 50vw, 240px"
                       checked={answers.preferredServices.includes(o.value)}
                       onChange={() => toggle('preferredServices', o.value)}
@@ -186,7 +186,7 @@ export default function PreferencesPage() {
                 />
               </Section>
 
-              <div className="mt-8 border-t border-gray-200 pt-6 md:flex md:justify-end">
+              <div className="mt-8 border-t border-gray-200 pr-16 pt-6 md:flex md:justify-end xl:pr-0">
                 <Link
                   href="/dashboard"
                   className="flex min-h-12 items-center justify-center rounded-xl bg-derma-600 px-8 text-[15px] font-semibold text-white hover:bg-derma-800"

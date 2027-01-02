@@ -41,10 +41,10 @@ export function RowChoice({ type, name, label, hint, checked, onChange, picture 
   )
 }
 
-/** Photo choice for treatments and branches. */
+/** Picture choice: drawings for treatments, photos for branches. */
 export function PhotoChoice({
   type, name, label, hint, checked, onChange, image, position, sizes,
-}: ChoiceProps & { image: string; position: string; sizes: string }) {
+}: ChoiceProps & { image: string; position?: string; sizes: string }) {
   return (
     <label className={`${tile} flex flex-col overflow-hidden`}>
       <input type={type} name={name} value={label} checked={checked} onChange={onChange} className="peer sr-only" />
