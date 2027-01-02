@@ -16,6 +16,7 @@ import { IncompleteProfileBanner } from '@/components/auth/incomplete-profile-ba
 import { UnverifiedEmailBanner } from '@/components/auth/unverified-email-banner'
 import { PushSubscribePromptGate } from '@/components/shared/push-subscribe-prompt-gate'
 import { PageViewTracker } from '@/components/shared/page-view-tracker'
+import { SessionReplayRecorder } from '@/components/shared/session-replay-recorder'
 import { CookieBanner } from '@/components/shared/cookie-banner'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { AccountPreferencesProvider } from '@/components/auth/account-preferences-provider'
@@ -581,6 +582,7 @@ export default async function RootLayout({
             <Suspense fallback={null}>
               <PageViewTracker />
             </Suspense>
+            <RootErrorBoundary label="session-replay"><SessionReplayRecorder /></RootErrorBoundary>
           </NotifyProvider>
         </GeoProvider>
         </ConsentProvider>

@@ -106,6 +106,7 @@ type NavItem = {
 const adminNavItems: NavItem[] = [
   { href: '/admin', icon: LayoutDashboard, label: 'Dashboard', badge: null, group: 'main' },
   { href: '/admin/users', icon: Users, label: 'Users', badge: null, group: 'main' },
+  { href: '/admin/recordings', icon: Activity, label: 'Session recordings', badge: null, group: 'main' },
   { href: '/admin/staff', icon: UserCog, label: 'Staff', badge: null, group: 'main' },
   { href: '/admin/appeals', icon: ShieldAlert, label: 'Appeals', badge: null, group: 'main' },
   // Bookings management — admins land here from the sidebar to confirm,

@@ -8,7 +8,7 @@ import { useConsent } from './consent-provider'
 import { NO_OPTIONAL_CONSENT, OPEN_COOKIE_SETTINGS, type ConsentChoices } from '@/lib/cookie-consent'
 
 const purposes: { key: keyof ConsentChoices; title: string; description: string }[] = [
-  { key: 'analytics', title: 'Analytics & page history', description: 'Our own visit counter, plus Google Analytics and Microsoft Clarity when enabled. Includes sign-up steps, and page history linked to your signed-in profile that staff can see.' },
+  { key: 'analytics', title: 'Analytics & page history', description: 'Our visit counter and, when enabled, our own masked public-page session replays for admins, plus Google Analytics and Microsoft Clarity. Page history may link to your signed-in profile. Replay hides text and inputs and excludes private pages.' },
   { key: 'marketing', title: 'Marketing & third-party chat', description: 'Allows advertising pixels (Meta and TikTok) and Tawk chat when enabled. Google Tag Manager and custom scripts require both analytics and marketing.' },
   { key: 'device', title: 'Device recognition', description: 'Allows Fingerprint to recognise this browser on the integration-check page. It is not needed to book or sign in.' },
 ]

@@ -50,6 +50,9 @@ export default function ClientPageHistory() {
         </div>
         <h1 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-gray-900">Pages visited</h1>
         <p className="mt-2 text-sm text-gray-600 break-words">{name}&apos;s recorded browsing history</p>
+        <Link href={`/admin/recordings?userId=${encodeURIComponent(userId)}`}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-derma-800 underline">
+          Watch this customer&apos;s session recordings</Link>
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-100 pt-4">
           <p className="text-sm text-gray-600"><strong className="text-xl font-semibold tabular-nums text-derma-800">{total.toLocaleString()}</strong> recorded visits</p>
           <p className="text-xs leading-relaxed text-gray-500">Newest first · Times in Lagos · Sensitive link values hidden</p>
