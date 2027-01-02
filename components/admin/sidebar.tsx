@@ -32,7 +32,6 @@ import {
   Building2,
   Inbox,
   ShieldAlert,
-  Ban,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import useSWR, { mutate as globalMutate } from 'swr'
@@ -163,7 +162,6 @@ const adminNavItems: NavItem[] = [
   // health, force a re-sync from the manifest, and run any job on
   // demand without waiting for the next tick.
   { href: '/admin/schedules', icon: Clock, label: 'Schedules', badge: null, group: 'platform' },
-  { href: '/admin/blocking', icon: Ban, label: 'Blocked Visitors', badge: null, group: 'platform' },
 
   { href: '/admin/settings', icon: Settings, label: 'Settings', badge: null, group: 'main' },
 ]
