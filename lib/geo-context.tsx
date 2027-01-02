@@ -3,7 +3,7 @@
 import { hasActiveAccountPreferences, preferenceStorage } from './account-preference-storage'
 import { useAccountPreferences } from '@/components/auth/account-preferences-provider'
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { isCountryBlocked, normalizeCountryCode } from './geo-blocking'
+import { normalizeCountryCode } from './geo-blocking'
 import {
   COUNTRIES,
   EXCHANGE_RATES,
@@ -143,12 +143,12 @@ export function GeoProvider({ children }: { children: ReactNode }) {
     setLoadedFor(accountId)
     let cancelled = false
 
-    const applyDetectedCountry = (detectedCode: string | null) => {
+    const applyDetectedCountry = (detectedCode: string | null, blocked = false) => {
       if (cancelled) return
 
       if (
         detectedCode &&
-        isCountryBlocked(detectedCode) &&
+        blocked &&
         typeof window !== 'undefined' &&
         !isBlockedExemptPathname(window.location.pathname)
       ) {
@@ -204,15 +204,18 @@ export function GeoProvider({ children }: { children: ReactNode }) {
     //    visibility; currency stays NGN unless the user manually selects one.
     const detectLive = async () => {
       let liveCode: string | null = null
+      let blocked = false
       try {
         const res = await fetch('/api/geo', { cache: 'no-store' })
         if (res.ok) {
           const data = (await res.json()) as {
             country?: string | null
             detected?: boolean
+            blocked?: boolean
           }
           if (data.detected && data.country) {
             liveCode = normalizeCountryCode(data.country)
+            blocked = data.blocked === true
           }
         }
       } catch {
@@ -221,12 +224,16 @@ export function GeoProvider({ children }: { children: ReactNode }) {
 
       if (!liveCode && !cancelled) {
         liveCode = await detectBrowserEgressCountry()
+        if (liveCode) {
+          const res = await fetch(`/api/geo?country=${liveCode}`, { cache: 'no-store' }).catch(() => null)
+          blocked = res?.ok ? (await res.json().catch(() => null))?.blocked === true : false
+        }
       }
 
       if (cancelled) return
 
       if (liveCode) {
-        applyDetectedCountry(liveCode)
+        applyDetectedCountry(liveCode, blocked)
       } else if (!cookieCountry) {
         applyDetectedCountry(null)
       }

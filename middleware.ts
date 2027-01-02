@@ -6,13 +6,12 @@ import { aliasFor } from '@/lib/reserved-usernames'
 import { inspectRequest } from '@/lib/firewall'
 import { isOnboardingGatedPath, shouldRequireProfileCompletion } from '@/lib/auth-onboarding'
 import {
-  extractPublicClientIp,
-  isCountryBlocked,
   isGeoBlockExemptApiPath,
   lookupCountryByIp,
   normalizeCountryCode,
-  resolveRequestCountry,
 } from '@/lib/geo-blocking'
+import { ipInRanges, isAlwaysOpenPath, resolveVisitor, visitorHeaders } from '@/lib/access-blocks'
+import { getActiveBlocks } from '@/lib/access-gate'
 
 // Supported countries with their currencies
 const SUPPORTED_COUNTRIES: Record<string, { currency: string; symbol: string; name: string }> = {
@@ -164,6 +163,8 @@ function isMaintenanceExempt(pathname: string): boolean {
   )
 }
 
+const IP_BLOCKED_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access blocked | Dermaspace</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#111827;font-family:'Lexend Deca',system-ui,sans-serif"><main style="max-width:26rem;padding:1.5rem;text-align:center"><h1 style="font-size:1.5rem;margin:0 0 .75rem">Access blocked</h1><p style="margin:0;line-height:1.6;color:#4b5563">You can’t open Dermaspace from this connection. If you think this is a mistake, email <a style="color:#7B2D8E" href="mailto:info@dermaspaceng.com">info@dermaspaceng.com</a>.</p></main></body></html>`
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -232,8 +233,23 @@ export async function middleware(request: NextRequest) {
   // header, fall back to a cached public-IP lookup from `x-forwarded-for` so
   // VPN switches and geo-blocking work accurately on every host.
   const requestGeoCountry = (request as NextRequest & { geo?: { country?: string } }).geo?.country
-  const clientIp = extractPublicClientIp(request.headers)
-  let detectedCountry = resolveRequestCountry(request.headers, requestGeoCountry)
+  const visitor = resolveVisitor(request.headers, requestGeoCountry)
+  const clientIp = visitor.ip
+  let detectedCountry = visitor.country
+  const blocks = await getActiveBlocks()
+
+  // IP addresses an admin has blocked. Signed service calls (payments, mail,
+  // schedules) stay open so a mistaken block can never stop a payment.
+  if (!isAlwaysOpenPath(pathname) && ipInRanges(clientIp, blocks.ips)) {
+    const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
+    if (pathname.startsWith('/api')) {
+      return NextResponse.json({ error: 'Access blocked.' }, { status: 403, headers })
+    }
+    return new NextResponse(IP_BLOCKED_PAGE, {
+      status: 403,
+      headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+    })
+  }
 
   if (!detectedCountry && clientIp) {
     const cookieIp = request.cookies.get('geo_ip')?.value?.trim()
@@ -246,7 +262,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const blockedRegion = isCountryBlocked(detectedCountry)
+  const blockedRegion = !!detectedCountry && blocks.countries.includes(detectedCountry)
 
   if (blockedRegion) {
     if (pathname.startsWith('/api')) {
@@ -274,6 +290,11 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // Behind Cloudflare, routes must see the visitor's address, not Cloudflare's.
+  const corrected = visitorHeaders(request.headers, visitor)
+  const pass = () =>
+    corrected ? NextResponse.next({ request: { headers: corrected } }) : NextResponse.next()
+
   // Skip the rest of the middleware for API routes, static files,
   // and asset paths. The firewall and geo-block above still covered them.
   if (
@@ -283,7 +304,7 @@ export async function middleware(request: NextRequest) {
     pathname.includes('.') ||
     pathname === '/favicon.ico'
   ) {
-    return NextResponse.next()
+    return pass()
   }
 
   // Legacy /appeal/staff links → unified /appeal portal (the backend
@@ -340,7 +361,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Set geo cookies for client-side access
-  const response = NextResponse.next()
+  const response = pass()
 
   const countryData = SUPPORTED_COUNTRIES[country] || SUPPORTED_COUNTRIES['NG']
   const cookieOpts = getClientReadableCookieOptions(
