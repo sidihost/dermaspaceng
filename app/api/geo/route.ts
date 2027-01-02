@@ -1,28 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { lookupCountryByIp, normalizeCountryCode } from '@/lib/geo-blocking'
-import { resolveVisitor } from '@/lib/access-blocks'
-import { getActiveBlocks } from '@/lib/access-gate'
+import {
+  extractPublicClientIp,
+  isCountryBlocked,
+  lookupCountryByIp,
+  resolveRequestCountry,
+} from '@/lib/geo-blocking'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
   const requestGeoCountry = (request as NextRequest & { geo?: { country?: string } }).geo?.country
-  const visitor = resolveVisitor(request.headers, requestGeoCountry)
-  let country = visitor.country
+  let country = resolveRequestCountry(request.headers, requestGeoCountry)
   let source: 'header' | 'ip' | 'none' = country ? 'header' : 'none'
 
   if (!country) {
-    if (visitor.ip) {
-      country = await lookupCountryByIp(visitor.ip)
+    const clientIp = extractPublicClientIp(request.headers)
+    if (clientIp) {
+      country = await lookupCountryByIp(clientIp)
       if (country) {
         source = 'ip'
       }
     }
   }
 
-  // When no country could be read here, the browser may send the one it found.
-  const checked = country ?? normalizeCountryCode(request.nextUrl.searchParams.get('country'))
-  const blocked = !!checked && (await getActiveBlocks()).countries.includes(checked)
+  const blocked = isCountryBlocked(country)
 
   return NextResponse.json(
     {
